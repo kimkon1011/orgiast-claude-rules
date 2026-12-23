@@ -7,6 +7,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { resolvePcNumber } from './lib/pc-number.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { parseEnvText } from './env-kv.mjs';
+import { isEntry } from './is-entry.mjs';
 
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dirs = ['runner', 'src', 'config'];
@@ -140,14 +141,14 @@ function capture(stream, secrets, append) {
 const commandOptions = { windowsHide: true, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] };
 function childNames(pid) {
   const query = `$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | Select-Object -ExpandProperty Name`;
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], commandOptions)
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { ...commandOptions, windowsHide: true })
     .split(/\r?\n/).filter(Boolean);
 }
 function idle(pid, listChildren) {
   return listChildren(pid).every(name => /^conhost\.exe$/i.test(name));
 }
 function stopTree(pid) {
-  execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], commandOptions);
+  execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { ...commandOptions, windowsHide: true });
 }
 function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; }
@@ -309,7 +310,7 @@ export async function startRunner({
   } finally { lease?.release(); }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try {
     if (process.argv[2] === '--target') {
       const pc = deskPc(process.env, os.homedir());

@@ -21,7 +21,8 @@
     "prompts",
     "seo",
     "portable-knowhow",
-    "recurrence-prevention"
+    "recurrence-prevention",
+    "telegram-desk-runner"
   ],
   "files": [
     "HANDOVER.md",

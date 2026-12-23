@@ -17,6 +17,8 @@
     "scripts",
     "playbooks",
     "templates",
+    "site-sections",
+    "prompts",
     "seo",
     "portable-knowhow",
     "recurrence-prevention"
@@ -59,6 +61,9 @@
     "apps": {
       "reason": "社内アプリのソース。配布先PCの実行時参照なし"
     },
+    "articles": {
+      "reason": "記事原稿と制作物。配布先PCの実行時参照なし"
+    },
     "analysis": {
       "reason": "分析メモ。実行時参照なし"
     },
@@ -76,7 +81,8 @@
       "reason": "レポート置き場。実行時参照なし"
     },
     "results": {
-      "reason": "PR作業の結果レポート。配布先PCの実行時参照なし"
+      "reason": "PR作業の結果レポートは配布しない。X-0100 の測定台帳は実行先で生成する",
+      "runtimeRefOk": true
     },
     "package.json": {
       "reason": "repo 自体の依存宣言。tools の参照は対象アプリ側の package.json"

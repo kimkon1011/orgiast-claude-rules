@@ -520,6 +520,12 @@
       "rollout": "deny",
       "distributedAt": "2026-12-13T00:00:00+09:00",
       "denyAfter": "2026-12-20T00:00:00+09:00"
+    },
+    "past-session-absence-gate": {
+      "rollout": "deny",
+      "pilotDeny": true,
+      "distributedAt": "2026-12-21T00:00:00+09:00",
+      "denyAfter": "2026-12-28T00:00:00+09:00"
     }
   },
   "pilotHostsEvidence": "fleet-pc-map.json: kim-PC.hostname (2026-08-27 recorded observation)"

@@ -18,5 +18,7 @@
     "genbateam.toho@gmail.com": { "pcs": ["999"] }
   },
   "reportHost": "011",
-  "reportFallbackHost": "018"
+  "reportFallbackHost": "018",
+  "softLimitsApplyTo": "autonomous origins only; human/user/kim/staff/employee/interactive/manual excluded",
+  "hardStopAppliesTo": "all origins"
 }

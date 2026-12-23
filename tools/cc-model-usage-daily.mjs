@@ -17,24 +17,41 @@ export function defaultUsageFile() {
  * model-usage.jsonl を日次集計する。
  * @param {string} filePath jsonl ファイルのパス
  * @param {string} [date] YYYY-MM-DD 形式、省略時は全期間
- * @returns {{ date:string, total:number, byModel:Record<string,number>, opusRatio:number|null, opusWithoutReason:number }}
+ * @returns {{ date:string, total:number, byModel:Record<string,number>, opusRatio:number|null, opusWithoutReason:number, badLines:number, badSamples:Array<{line:number,error:string}> }}
  */
 export function dailySummary(filePath, date) {
-  const result = { date: date || 'all', total: 0, byModel: {}, opusRatio: null, opusWithoutReason: 0 };
+  const result = {
+    date: date || 'all',
+    total: 0,
+    byModel: {},
+    opusRatio: null,
+    opusWithoutReason: 0,
+    badLines: 0,
+    badSamples: [],
+  };
 
   let text;
   try {
-    text = fs.readFileSync(filePath, 'utf8');
+    text = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
   } catch {
     return { ...result, opusRatio: null };
   }
 
   let opusCount = 0;
-  for (const line of text.split(/\r?\n/)) {
-    const s = line.trim();
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const s = lines[index].replace(/^\uFEFF/, '').trim();
     if (!s) continue;
     let row;
-    try { row = JSON.parse(s); } catch { continue; }
+    try {
+      row = JSON.parse(s);
+    } catch (error) {
+      result.badLines++;
+      if (result.badSamples.length < 3) {
+        result.badSamples.push({ line: index + 1, error: error instanceof Error ? error.message : String(error) });
+      }
+      continue;
+    }
 
     // 日付フィルタ
     if (date) {
@@ -73,6 +90,9 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   const result = dailySummary(filePath, date);
+  if (result.badLines > 0) {
+    console.error(`WARNING: ${result.badLines} invalid model-usage JSONL line(s); samples=${JSON.stringify(result.badSamples)}`);
+  }
   console.log(JSON.stringify(result, null, 2));
 }
 

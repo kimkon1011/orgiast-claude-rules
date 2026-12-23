@@ -206,6 +206,20 @@ test('3. Action is not dispatched if under cooldown (last action within 3 days)'
   assert.strictEqual(decision.actions.length, 0, 'No action should be dispatched during cooldown');
 });
 
+test('opus_heavy のみ対象PCの生成済みルーティング表を調査する', () => {
+  const { actions } = decideActions({
+    violations: [
+      { kind: 'opus_heavy', pc: 'PC-A', evidence: 'Opus 80%', actualValue: 0.8, targetValue: 0.5 },
+      { kind: 'low_delegation', pc: 'PC-B', evidence: 'Delegation 30%' }
+    ],
+    state: { actions: [] }, now: NOW
+  });
+  const spec = actions.find(a => a.kind === 'opus_heavy').specContent;
+  assert.match(spec, /対象PC.*tools\/routing-table\.json.*categories\.extraction/);
+  assert.match(spec, /生成物.*直接編集しない/);
+  assert.doesNotMatch(actions.find(a => a.kind === 'low_delegation').specContent, /routing-table/);
+});
+
 // 4. auto-codex は1回の実行で3件目を発動しない（上限2）
 test('4. Limits auto-codex dispatches to maximum of 2 per run', () => {
   const violations = [

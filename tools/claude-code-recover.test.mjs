@@ -162,7 +162,8 @@ test('期限切れhold、Claude以外の上限、解除時刻未定の再開待�
   const usage = r.checks.find(c => c.name === '使用量');
   assert.equal(usage.ok, true);
   assert.equal(usage.detail, '再開待ちの記録あり（解除時刻なし）');
-  f.save(file, { ...job, resetAt: at(120) });
+  // 上限を見た時刻（stoppedAt）が最近の記録だけを根拠にする（2026-12-23 000 の誤判定の直し）。
+  f.save(file, { ...job, resetAt: at(120), stoppedAt: at(-30) });
   const waiting = await f.check();
   assert.equal(waiting.state, 'usage-wait');
   assert.equal(waiting.until, at(120));
@@ -276,4 +277,66 @@ test('全体の残り時間が起動コマンドの上限より短ければそ�
   assert.equal(startTimeout, 4000);
   assert.equal(aborted, true);
   assert.equal((await pending).state, 'failed');
+});
+
+function savePending(f, fields) {
+  f.save('usage-reset-resume/' + 'b'.repeat(24) + '.json', {
+    state: 'pending', kind: 'auto-session', executable: 'C:/local/claude.exe', resetAt: at(120), ...fields,
+  });
+}
+
+test('5日前の停止は解除見込みが未来でも待機せず、日本時間で説明する', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-5 * 1440), alertedAt: at(-1) });
+  const r = await f.check();
+  assert.equal(r.state, 'healthy');
+  assert.equal(r.until, null);
+  assert.match(r.checks.find(c => c.name === '使用量').detail,
+    /再開待ちの古い記録あり.*2026\/12\/18 16:00:00 JST.*いまの上限の根拠にしない/);
+});
+
+test('1時間前の停止は usage-wait 11', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-60) });
+  const r = await f.check();
+  assert.equal(r.state, 'usage-wait');
+  assert.equal(codes[r.state], 11);
+  assert.equal(r.until, at(120));
+});
+
+test('停止から5時間ちょうどまで待機し、1ミリ秒超えたら除外する', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-300), lastReason: '上限待ち' });
+  assert.equal((await f.check()).state, 'usage-wait');
+  assert.equal((await f.check({ now: now + 1 })).state, 'healthy');
+});
+
+test('停止時刻が欠落・不正・未来の場合は待機しない', async t => {
+  const f = fixture(t);
+  for (const stoppedAt of [undefined, 'invalid', at(1)]) {
+    savePending(f, { stoppedAt });
+    const r = await f.check();
+    assert.equal(r.state, 'healthy');
+    assert.equal(r.until, null);
+    assert.match(r.checks.find(c => c.name === '使用量').detail, /再開待ちの古い記録あり.*時刻不明/);
+  }
+});
+
+test('古い記録があっても有効な hold の解除見込みで待機する', async t => {
+  const f = fixture(t);
+  f.hold();
+  savePending(f, { stoppedAt: at(-301) });
+  const r = await f.check();
+  assert.equal(r.state, 'usage-wait');
+  assert.equal(r.until, at(60));
+  assert.match(r.checks.find(c => c.name === '使用量').detail, /解除見込み .*再開待ちの古い記録あり/);
+});
+
+test('再試行で上限継続を確認したときだけ startedAt も使う', async t => {
+  const f = fixture(t);
+  const retry = { stoppedAt: at(-301), startedAt: at(-10) };
+  savePending(f, retry);
+  assert.equal((await f.check()).state, 'healthy');
+  savePending(f, { ...retry, lastReason: '上限継続' });
+  assert.equal((await f.check()).state, 'usage-wait');
 });

@@ -22,6 +22,7 @@ function usage(home, now) {
   const hold = readPaceHold({ home, now });
   const dates = hold.hold ? [Date.parse(hold.until)] : [];
   let pending = false;
+  let stale = false, latestStale = -Infinity;
   // 使用率だけでは停止と判定しない。再開キューの Claude 上限記録だけを採用する。
   const dir = queueDir(home);
   let files = [];
@@ -33,14 +34,32 @@ function usage(home, now) {
       if (job.state !== 'pending' || job.kind !== 'auto-session' ||
           !/^claude(?:\.exe|\.cmd)?$/i.test(path.win32.basename(job.executable))) continue;
       if (job.lastReason && !['上限継続', '上限待ち'].includes(job.lastReason)) continue;
-      if (!job.resetAt) pending = true;
-      else if (Date.parse(job.resetAt) > now) dates.push(Date.parse(job.resetAt));
+      if (!job.resetAt) { pending = true; continue; }
+      const resetAt = Date.parse(job.resetAt);
+      if (!(resetAt > now)) continue;
+      // resetAt は見張りが更新する。再試行の開始時刻は上限を再確認した場合だけ使う。
+      const observations = [job.stoppedAt];
+      if (job.lastReason === '上限継続') observations.push(job.startedAt);
+      const observedAt = Math.max(...observations.filter(v => typeof v === 'string')
+        .map(Date.parse).filter(ms => ms <= now));
+      if (now - observedAt <= 5 * 60 * 60 * 1000) dates.push(resetAt);
+      else {
+        stale = true;
+        latestStale = Math.max(latestStale, observedAt);
+      }
     } catch { /* 不明な記録は使わない */ }
   }
   const until = dates.length ? iso(Math.max(...dates)) : null;
-  return { waiting: !!until, until, detail: until ? '解除見込み ' + until
+  let detail = until ? '解除見込み ' + until
     : pending ? '再開待ちの記録あり（解除時刻なし）'
-    : ['expired', 'not-held'].includes(hold.reason) ? 'hold なし' : 'unknown' };
+    : ['expired', 'not-held'].includes(hold.reason) ? 'hold なし' : 'unknown';
+  if (stale) {
+    const when = Number.isFinite(latestStale)
+      ? new Date(latestStale).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) + ' JST'
+      : '時刻不明';
+    detail += `。再開待ちの古い記録あり（上限の最終確認は${when}。いまの上限の根拠にしない）`;
+  }
+  return { waiting: !!until, until, detail };
 }
 
 // 固定スクリプト。対象の名前はデータとして渡し、起動直前にも状態と時刻を再取得する。

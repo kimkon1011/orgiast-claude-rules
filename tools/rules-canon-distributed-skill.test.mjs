@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { noticeFor } from './rules-canon.mjs';
 import { convergeRuleNotices, missingParagraphs, readRuleSource, sha256, stripBoardNotes } from './rules-canon.mjs';
 
 function setup() {
@@ -178,3 +179,32 @@ test('missingParagraphs は見出し直後の注記を除いた配布文を欠�
   const master = `## 節\n${moved}\n\n本文\n`;
   assert.deepEqual(missingParagraphs('## 節\n\n本文\n', master), []);
 });
+
+const coveredSkill = '.claude/skills/foo/SKILL.md';
+const noticeLength = noticeFor('', coveredSkill).length;
+for (const body of ['A'.repeat(Math.floor(noticeLength * 1.5)), '手順'.repeat(10), '', ' \t\n']) {
+  test(`covered skill with ${body.length} body characters is ${body.trim() ? 'kept' : 'replaced'}`, (t) => {
+    const { tmp, home, repo } = setup();
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const file = path.join(home, coveredSkill);
+    const original = Buffer.from('---\nname: foo\n---\n' + body);
+    fs.writeFileSync(file, original);
+    fs.writeFileSync(path.join(repo, 'RULES-MASTER.md'), original);
+    fs.writeFileSync(path.join(repo, 'config/rules-source-map.json'), JSON.stringify({
+      sources: [{ sha256: sha256(original) }],
+    }));
+
+    const result = convergeRuleNotices({ home, repo, only: [coveredSkill] });
+    assert.deepEqual(result.pending, []);
+    if (body.trim()) {
+      assert.deepEqual(result.kept, [coveredSkill]);
+      assert.deepEqual(result.changed, []);
+      assert.deepEqual(fs.readFileSync(file), original);
+      assert.ok(!fs.existsSync(path.join(home, '.claude/rules-source-archive')));
+      assert.ok(!fs.existsSync(path.join(home, '.claude/backups/rules-canon')));
+    } else {
+      assert.deepEqual(result.changed, [coveredSkill]);
+      assert.equal(fs.readFileSync(file, 'utf8'), noticeFor(original.toString(), file));
+    }
+  });
+}

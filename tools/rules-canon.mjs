@@ -218,12 +218,10 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       }
       continue;
     }
-    // Keep covered skills that would lose more than half their body, before any archive writes.
+    // Keep covered skills with a nonblank body before any archive writes.
     if (/SKILL\.md$/i.test(file)) {
       const frontmatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
-      const origLen = text.replace(frontmatter, '').length;
-      const noticeLen = notice.replace(frontmatter, '').length;
-      if (origLen > 0 && noticeLen < origLen * 0.5) {
+      if (text.replace(frontmatter, '').trim()) {
         kept.push(relative);
         continue;
       }

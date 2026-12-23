@@ -73,6 +73,7 @@ import { evaluateExternalChannelPromise } from './external-channel-unmonitored-g
 import { buildRecord, extractPromise, ledgerFile as progressLedgerFile, readLedger, writeLedger, applyPromise, latestOpenPromises, rollingSessionFields } from './auto-progress-ledger.mjs';
 import { appendInbox } from './lib/auto-progress-inbox.mjs';
 import { isUnchangedPeriodicReport } from './lib/unchanged-periodic-report.mjs';
+import { checkUnread } from './unread-shortcut-check.mjs';
 import { evaluateProgressHandoff } from './progress-handoff-check.mjs';
 
 
@@ -233,7 +234,10 @@ export function advisoryOnlyReason(reason) {
 export async function run(input, context, auditOptions = {}) {
   // Permission failures must be checked even when the inbox has consumed the
   // rewrite budget. Never demote these or a failed watch registration.
-  const invite = evaluateInvitePermissions(input?.last_assistant_message ?? input?.assistant_text ?? context.assistantText);
+  const finalText = input?.last_assistant_message ?? input?.assistant_text ?? context.assistantText;
+  const unread = checkUnread(finalText);
+  if (unread) return { decision: 'block', reason: unread, code: 'SKIPPED-VERIFICATION' };
+  const invite = evaluateInvitePermissions(finalText);
   if (invite.decision === 'block') return invite;
   const result = await runWithRelay(input, context, auditOptions);
   if (result.decision !== 'block' || result.record?.reasonCodes?.includes('AUTOPILOT-REGISTRATION-FAILED')) return result;
@@ -253,7 +257,7 @@ export async function run(input, context, auditOptions = {}) {
 // 共通 rollout へ通す。子ゲートで既に判定済みの block は blockedBy の名前を
 // 再利用するため、KEEP_DENY の判定を失わない。
 export async function applyStopRunnerPolicy(result, auditOptions = {}) {
-  if (result?.decision !== 'block') return result;
+  if (result?.decision !== 'block' || result.code === 'SKIPPED-VERIFICATION') return result;
   const names = result.record?.blockedBy?.length ? result.record.blockedBy : [result.gateName || 'stop-gate-runner'];
   const policies = await Promise.all(names.map(name => applyNamedGatePolicy(name, {
     decision: 'block', reason: result.reason,

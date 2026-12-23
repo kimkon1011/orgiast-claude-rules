@@ -1,0 +1,274 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { isEntry } from './is-entry.mjs';
+import { resolvePcNumber } from './lib/pc-number.mjs';
+import { readPaceHold } from './lib/pace-gate.mjs';
+import { queueDir } from './lib/usage-resume-queue.mjs';
+import { redactAll } from './lib/redact.mjs';
+
+export const codes = { healthy: 0, fixed: 0, 'needs-login': 10, 'usage-wait': 11, 'needs-human': 12, failed: 1, skipped: 0 };
+const summaries = {
+  healthy: '異常なし', fixed: '定期タスクを起動しました', 'needs-login': 'ログインが必要です',
+  'usage-wait': '使用量の制限が解除されるまで待機', 'needs-human': '確認が必要です',
+  failed: '診断または復旧に失敗しました', skipped: 'Windows 以外のため復旧を省略しました',
+};
+const iso = ms => new Date(ms).toISOString();
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+
+function usage(home, now) {
+  const hold = readPaceHold({ home, now });
+  const dates = hold.hold ? [Date.parse(hold.until)] : [];
+  let pending = false;
+  // 使用率だけでは停止と判定しない。再開キューの Claude 上限記録だけを採用する。
+  const dir = queueDir(home);
+  let files = [];
+  try { files = fs.readdirSync(dir); } catch { /* 未設置 */ }
+  for (const file of files) {
+    if (!/^[a-f0-9]{24}\.json$/.test(file)) continue;
+    try {
+      const job = read(path.join(dir, file));
+      if (job.state !== 'pending' || job.kind !== 'auto-session' ||
+          !/^claude(?:\.exe|\.cmd)?$/i.test(path.win32.basename(job.executable))) continue;
+      if (job.lastReason && !['上限継続', '上限待ち'].includes(job.lastReason)) continue;
+      if (!job.resetAt) pending = true;
+      else if (Date.parse(job.resetAt) > now) dates.push(Date.parse(job.resetAt));
+    } catch { /* 不明な記録は使わない */ }
+  }
+  const until = dates.length ? iso(Math.max(...dates)) : null;
+  return { waiting: !!until, until, detail: until ? '解除見込み ' + until
+    : pending ? '再開待ちの記録あり（解除時刻なし）'
+    : ['expired', 'not-held'].includes(hold.reason) ? 'hold なし' : 'unknown' };
+}
+
+// 固定スクリプト。対象の名前はデータとして渡し、起動直前にも状態と時刻を再取得する。
+const scheduler = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$runner = $env:RECOVER_RUNNER
+$order = $env:RECOVER_ORDER
+function Worker {
+  try {
+    $nodes = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -Property ProcessId,ParentProcessId,CommandLine)
+    $children = @($nodes | Where-Object { $_.CommandLine -match '(?:^|[\s"\\/])runner[\\/]run\.mjs(?:["\s]|$)' })
+    if ($runner -eq 'OrgiastTelegramDeskRunner') {
+      # 000 の runner.sqlite は終了後も残る。専用起動役と子の組で確認する。
+      $parents = @($nodes | Where-Object { $_.CommandLine -match 'telegram-desk[\\/]start\.mjs(?:["\s]|$)' })
+      if (@($children | Where-Object { $parents.ProcessId -contains $_.ParentProcessId }).Count) { return 'alive' }
+      if ($children.Count) { return 'unknown' }
+      return 'absent'
+    }
+    $file = Join-Path $env:USERPROFILE '.claude\telegram-desk-runner\runner.lock'
+    if (!(Test-Path -LiteralPath $file)) {
+      if ($children.Count) { return 'unknown' }
+      return 'absent'
+    }
+    $owner = (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).pid
+    if (!($owner -gt 0)) { return 'unknown' }
+    if ($nodes.ProcessId -notcontains $owner) {
+      if ($children.Count) { return 'unknown' }
+      return 'absent'
+    }
+    if (((Get-Date) - (Get-Item -LiteralPath $file).LastWriteTime).TotalMinutes -gt 20) { return 'stale' }
+    if ($children.ParentProcessId -contains $owner) { return 'alive' }
+    return 'unknown'
+  } catch { return 'unknown' }
+}
+$workerState = Worker
+$requested = @()
+if ($env:RECOVER_START) { $requested = @(ConvertFrom-Json -InputObject $env:RECOVER_START | ForEach-Object { $_ }) }
+$rows = @(foreach ($task in (Get-ScheduledTask)) {
+  $name = if ($task.TaskPath -eq '\') { $task.TaskName } else { $task.TaskPath + $task.TaskName }
+  if ($name -notin @($runner,$order,'OrgiastFleetAgent')) { continue }
+  if ($requested.Count -and $name -notin $requested) { continue }
+  $state = if ($task.Settings.Enabled -eq $false) { 'Disabled' } else { [string]$task.State }
+  $last = $null
+  $interval = $null
+  $started = $false
+  $errorFlag = $false
+  try {
+    $info = Get-ScheduledTaskInfo -InputObject $task
+    if ($info.LastRunTime.Year -gt 2000) { $last = $info.LastRunTime.ToUniversalTime().ToString('o') }
+    $periods = @(foreach ($t in $task.Triggers) {
+      if ($t.Enabled -eq $false) { continue }
+      if ($t.Repetition.Interval) { [Xml.XmlConvert]::ToTimeSpan($t.Repetition.Interval).TotalSeconds }
+      elseif ($t.DaysInterval) { 86400 * $t.DaysInterval }
+      elseif ($t.WeeksInterval) { 604800 * $t.WeeksInterval }
+    })
+    $interval = ($periods | Measure-Object -Minimum).Minimum
+    $old = $last -and $interval -gt 0 -and ((Get-Date) - $info.LastRunTime).TotalSeconds -gt (3 * $interval)
+    if ($requested.Count -and $state -eq 'Ready' -and ($old -or ($name -eq $runner -and $workerState -eq 'absent')) -and
+        [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -lt [long]$env:RECOVER_END) {
+      Start-ScheduledTask -InputObject $task
+      $started = $true
+    }
+  } catch { $errorFlag = $true }
+  [pscustomobject]@{name=$name;state=$state;last=$last;interval=$interval;started=$started;error=$errorFlag}
+})
+[pscustomobject]@{tasks=$rows;worker=$workerState} | ConvertTo-Json -Depth 4 -Compress
+`;
+
+// 制限時間後は結果の待機を打ち切る。診断対象や子プロセスを強制終了しない。
+function command(file, args, { env, signal }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const release = () => { child.stdout.destroy(); child.unref(); };
+    signal.addEventListener('abort', release, { once: true });
+    let stdout = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => {
+      if (stdout.length < 1024 * 1024) stdout += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', code => {
+      signal.removeEventListener('abort', release);
+      if (code === 0 || (file === 'claude' && code === 1 && stdout)) resolve(stdout);
+      else reject(Error());
+    });
+  });
+}
+
+function pcNumber(env) {
+  const host = env.COMPUTERNAME || os.hostname();
+  const value = host.match(/^\d{3}/)?.[0] || resolvePcNumber({ env, hostname: host }) || host;
+  return /^kim-?pc$/i.test(value) ? '000' : /^\d{3}$/.test(value) ? value : '';
+}
+
+export async function recover({
+  home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
+  run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
+  disk = fs.statfsSync,
+} = {}) {
+  const end = Date.now() + Math.min(budgetMs, 57_000);
+  const safeEnv = Object.fromEntries(Object.entries(env).filter(([k]) =>
+    /^(path|systemroot|windir|pathext|temp|tmp|home|userprofile|localappdata|appdata|programfiles|programfiles\(x86\)|programdata|computername|username|userdomain|comspec)$/i.test(k)));
+  Object.assign(safeEnv, { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
+  async function call(file, args, limit, extra = {}) {
+    const timeout = Math.min(limit, end - Date.now());
+    if (timeout <= 0) throw Error();
+    const controller = new AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        new Promise((_, reject) => {
+          timer = setTimeout(() => { controller.abort(); reject(Error()); }, timeout);
+        }),
+        run(file, args, { env: { ...safeEnv, ...extra }, timeout, signal: controller.signal }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  const checks = [], issues = new Set();
+  function add(name, detail, issue, action = null) {
+    if (issue) issues.add(issue);
+    checks.push({ name, ok: !issue, detail, action });
+  }
+  const { waiting, until, detail } = usage(home, now);
+  add('使用量', detail, waiting && 'usage-wait');
+  try {
+    const auth = JSON.parse(await call('claude', ['auth', 'status', '--json'], 10_000));
+    if (typeof auth.loggedIn !== 'boolean') throw Error();
+    const raw = auth.loginExpiresAt ?? auth.expiresAt ?? auth.expires_at ?? auth.tokenExpiresAt;
+    const expiry = typeof raw === 'number' ? raw * (raw < 1e12 ? 1000 : 1) : Date.parse(raw);
+    const known = Number.isFinite(new Date(expiry).getTime());
+    const expired = known && expiry <= now;
+    const warn = known && !expired && expiry - now < 72 * 3600_000;
+    add('ログイン', (auth.loggedIn ? 'ログイン済み' : '未ログイン') + ' 期限 ' +
+      (known ? iso(expiry) : 'unknown') + (warn ? ' warn（72時間未満）' : ''),
+      !auth.loggedIn || expired ? 'needs-login' : warn && 'needs-human');
+  } catch { add('ログイン', '確認失敗', 'failed'); }
+  try {
+    const repo = env.ORGIAST_NIGHTLY_REPO || path.join(home, '.claude/nightly-repo');
+    const counts = await call('git', ['-C', repo, 'rev-list', '--left-right', '--count', 'HEAD...origin/main'], 8000);
+    const [, ahead, behind] = counts.trim().match(/^(\d+)\s+(\d+)$/);
+    add('ルール同期', 'ローカルの origin/main に対し先行 ' + ahead + '、遅れ ' + behind, (+ahead || +behind) && 'needs-human');
+  } catch { add('ルール同期', '比較失敗', 'failed'); }
+  try {
+    const { bavail, bsize } = disk(home);
+    const free = bavail * bsize / 2 ** 30;
+    add('空き容量', free.toFixed(2) + ' GiB' + (free < 2 ? ' warn' : ''), free < 2 && 'needs-human');
+  } catch { add('空き容量', '確認失敗', 'failed'); }
+
+  if (platform !== 'win32') add('タスク・作業役', 'skipped');
+  else if (!/^\d{3}$/.test(pc)) add('PC番号', 'unknown', 'needs-human');
+  else {
+    const runner = 'OrgiastTelegramDeskRunner' + (pc === '000' ? '' : pc);
+    const order = 'OrgiastOrderPoll' + pc;
+    const required = [runner, order, 'OrgiastFleetAgent'];
+    const query = async names => JSON.parse(await call('powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', scheduler], 18_000,
+      { RECOVER_RUNNER: runner, RECOVER_ORDER: order, RECOVER_START: names ? JSON.stringify(names) : '',
+        RECOVER_END: String(Math.min(end, Date.now() + 17_000)) }));
+    try {
+      const { tasks, worker } = await query();
+      const missing = worker === 'absent';
+      const plans = new Map();
+      for (const name of required) {
+        if (!tasks.some(t => t.name === name)) add(name, '未登録', 'needs-human');
+      }
+      for (const t of tasks) {
+        if (!required.includes(t.name)) continue;
+        const last = Date.parse(t.last);
+        const known = Number.isFinite(last) && t.interval > 0;
+        const stale = known && now - last > 3000 * t.interval;
+        const state = ['Ready', 'Running', 'Disabled', 'Queued'].includes(t.state) ? t.state : 'unknown';
+        const name = t.name;
+        const info = state + ' 最終 ' + (Number.isFinite(last) ? iso(last) : 'unknown') +
+          ' 間隔 ' + (t.interval > 0 ? Number(t.interval) + '秒' : 'unknown') +
+          ' 3倍超 ' + (known ? stale ? 'あり' : 'なし' : 'unknown');
+        if (state === 'Disabled' || state === 'unknown') add(name, info, 'needs-human');
+        else if (t.error) add(name, info + ' 取得失敗', 'failed');
+        else if (state === 'Ready' && (stale || (t.name === runner && missing))) {
+          if (diagnoseOnly) add(name, info + ' 起動が必要', 'needs-human');
+          else plans.set(t.name, { name, info });
+        } else add(name, info);
+      }
+      const starting = plans.has(runner);
+      add('作業役', ({ alive: '稼働中', absent: '不在', stale: 'ロック更新が20分超停止' })[worker] ?? 'unknown',
+        worker !== 'alive' && !starting && 'needs-human');
+      if (plans.size) {
+        const result = await query([...plans.keys()]).catch(() => ({ tasks: [] }));
+        for (const [key, { name, info }] of plans) {
+          const row = result.tasks.find(t => t.name === key);
+          if (row?.started) {
+            issues.add('fixed');
+            add(name, info, null, 'Start-ScheduledTask で1回起動');
+          } else add(name, info + ' 起動できず', row?.state === 'Disabled' ? 'needs-human' : 'failed');
+        }
+      }
+    } catch { add('タスク', '取得または起動に失敗', 'failed'); }
+  }
+  const state = platform !== 'win32' ? 'skipped' :
+    ['needs-login', 'needs-human', 'failed', 'usage-wait', 'fixed'].find(s => issues.has(s)) || 'healthy';
+  return { state, summary: summaries[state], until, checks };
+}
+
+export function output(result, json) {
+  const line = json ? JSON.stringify(result) : [result.summary, ...result.checks.map(c =>
+    [c.name, c.detail, c.action].filter(Boolean).join(' '))].join('\n');
+  return redactAll(line).replace(/[\w.+%-]+@[\w.-]+/g, '[REDACTED]');
+}
+
+export function record(result, home, date = new Date()) {
+  const day = date.toLocaleDateString('sv-SE');
+  const state = path.join(home, '.claude/state/claude-code-recover');
+  const logs = path.join(home, '.claude/logs');
+  const line = output(result, true) + '\n';
+  fs.mkdirSync(state, { recursive: true });
+  fs.mkdirSync(logs, { recursive: true });
+  fs.writeFileSync(path.join(state, 'last.json'), line);
+  fs.appendFileSync(path.join(logs, 'claude-code-recover-' + day + '.log'), line);
+}
+
+if (isEntry(import.meta.url)) {
+  const json = process.argv.includes('--json');
+  const fail = () => ({ state: 'failed', summary: summaries.failed, until: null, checks: [] });
+  const finish = result => {
+    try { record(result, os.homedir()); } catch { result.state = 'failed'; result.summary = '記録に失敗しました'; }
+    process.stdout.write(output(result, json) + '\n', () => process.exit(codes[result.state]));
+  };
+  const watchdog = setTimeout(() => finish(fail()), 59_000);
+  const result = await recover({ diagnoseOnly: process.argv.includes('--diagnose-only') }).catch(fail);
+  clearTimeout(watchdog);
+  finish(result);
+}

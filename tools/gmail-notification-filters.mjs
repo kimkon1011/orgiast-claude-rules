@@ -10,7 +10,7 @@ import { isEntry } from './is-entry.mjs';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
-const APPLY_SCOPE = `${SETTINGS_SCOPE} https://www.googleapis.com/auth/gmail.labels`;
+const APPLY_SCOPE = `${SETTINGS_SCOPE} https://www.googleapis.com/auth/gmail.modify`; // DWD クライアントは gmail.labels 未許可・gmail.modify は許可（2026-12-24 実測）
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const GAS_SUBJECT = 'Summary of failures for Google Apps Script';
 

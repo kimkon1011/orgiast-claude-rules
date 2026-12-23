@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps } from './kim-inbox.mjs';
+import { compactItems, dedupeExisting, batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -697,6 +697,7 @@ test('notify CLI spools while aggregation is locked, then addItem imports exactl
   const spoolDir = path.join(dir, 'spool'), name = fs.readdirSync(spoolDir)[0];
   const record = fs.readFileSync(path.join(spoolDir, name), 'utf8');
   assert.doesNotMatch(record, /private/);
+  assert.match(JSON.parse(record).originalKey, /^[a-f0-9]{64}$/);
   fs.unlinkSync(lock);
   await addItem(home, { text: '別の通知' });
   assert.equal(fs.readdirSync(spoolDir).length, 0);
@@ -706,6 +707,8 @@ test('notify CLI spools while aggregation is locked, then addItem imports exactl
   await drainSpool(home);
   assert.equal(listItems(home).filter(i => i.source === 'spool-test').length, 1);
   assert.equal(listItems(home).find(i => i.source === 'spool-test').repeatCount, 1);
+  await notifyKim('進捗: 通知退避の検証 token=private', { home, userId: '', kind: 'info', plainJa: true, plainJaImpl: async () => '退避後の別表現' });
+  assert.equal(listItems(home).find(i => i.source === 'spool-test').count, 2);
 });
 
 test('notify CLI exits 1 when both inbox and spool writes fail', async t => {
@@ -1436,4 +1439,36 @@ test('spool の mtime が同じでも書き込み順を保ち、一時エラー�
     assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
     assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
   }
+});
+
+test('言い換えが毎回変わっても同じ原文は1件に数え、異なる原文とkindは分ける', async t => {
+  const home = seat(t);
+  let calls = 0;
+  const options = { home, kind: 'info', userId: '', token: '', plainJa: true,
+    plainJaImpl: async () => `通知の言い換えその${++calls}` };
+  const raw = '倉庫の同期が止まりました token=private';
+  for (let i = 0; i < 3; i++) await notifyKim(raw, options);
+  const items = listItems(home);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].count, 3);
+  assert.match(items[0].originalKey, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(items), /倉庫|private/);
+  const sameTranslation = { ...options, plainJaImpl: async () => items[0].text };
+  await notifyKim('経理の同期が止まりました', sameTranslation);
+  assert.equal(listItems(home).length, 2);
+  assert.equal(dedupeExisting(home).merged, 0);
+  assert.equal(compactItems(home).merged, 0);
+  await notifyKim(raw, { ...sameTranslation, kind: 'ask' });
+  assert.equal(listItems(home).length, 3);
+  await notifyKim(raw, { ...options, kind: 'ask' });
+  assert.equal(listItems(home).find(i => i.kind === 'ask').count, 2);
+});
+
+test('原文キーのない旧項目は本文で照合し、次回以降は正規化した原文で集約する', async t => {
+  const home = seat(t);
+  const old = await addItem(home, { text: '在庫確認のお知らせ' });
+  const options = { home, kind: 'info', userId: '', token: '', plainJa: true };
+  await notifyKim('在庫確認 3件', { ...options, plainJaImpl: async () => old.text });
+  await notifyKim('在庫確認 5件', { ...options, plainJaImpl: async () => '別の表現' });
+  assert.deepEqual(listItems(home).map(i => [i.id, i.count]), [[old.id, 3]]);
 });

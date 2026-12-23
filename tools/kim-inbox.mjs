@@ -297,13 +297,26 @@ function create(home, options, lockWaitMs) {
     }
     const kind = options.kind ?? 'info';
     if (['ask', 'info'].includes(kind)) {
-      const key = `${kind}\n${normalizeInboxText(text)}`;
-      const matches = listItems(home, { status: 'open' }).filter(i => !i.dedupeKey && contentDedupeKey(i) === key).sort(newestFirst);
+      const { originalKey, spoolId } = options;
+      // 退避ファイルの削除前に停止しても、同じ配達を再加算しない。
+      if (spoolId) {
+        const replay = listInboxMatches(home, i => i.spoolIds?.includes(spoolId), { originals: true })[0];
+        if (replay) return replay;
+      }
+      const key = contentDedupeKey({ kind, text });
+      const matches = listItems(home, { status: 'open' }).filter(i =>
+        !i.dedupeKey && i.kind === kind && (originalKey && i.originalKey
+          ? i.originalKey === originalKey : contentDedupeKey(i) === key)
+      ).sort(newestFirst);
+      // 本文しかない旧項目よりも原文が一致する項目を優先する。
+      if (originalKey) matches.sort((a, b) => Number(!!b.originalKey) - Number(!!a.originalKey));
       for (const match of matches) {
         let merged = false;
         const item = update(home, match.id, current => {
           if (current.status !== 'open') return;
           const now = new Date().toISOString();
+          if (originalKey) current.originalKey = originalKey;
+          if (spoolId) (current.spoolIds ??= []).push(spoolId);
           current.count = (current.count ?? current.repeatCount ?? 1) + 1;
           current.lastSeenAt = now;
           if (current.kind === 'info') { current.repeatCount = current.count; current.lastAt = now; current.text = text; }
@@ -318,15 +331,28 @@ function create(home, options, lockWaitMs) {
     return createNew(home, options);
   }, lockWaitMs);
 }
+// 旧項目を同じ本文のグループに加えても、異なる原文同士は連結しない。
+function groupByContent(items, bodyKey) {
+  const originalByBody = new Map();
+  for (const item of items) {
+    if (item.originalKey && !item.dedupeKey) originalByBody.set(bodyKey(item), item.originalKey);
+  }
+  const groups = new Map();
+  for (const item of items) {
+    const body = bodyKey(item);
+    const original = !item.dedupeKey && (item.originalKey || originalByBody.get(body));
+    const key = original ? `original:${item.kind}:${original}` : `body:${body}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
 export function compactItems(home) {
   return locked(home, 'info-aggregation', () => {
-    const groups = new Map();
-    for (const item of listItems(home, { status: 'open' })) {
-      if (item.dedupeKey || item.kind !== 'info' || isHighInfo(item) || hasWorkId(item)) continue;
-      const key = legacyInfoKey(item.text);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    }
+    const open = listItems(home, { status: 'open' }).filter(item =>
+      !item.dedupeKey && item.kind === 'info' && !isHighInfo(item) && !hasWorkId(item));
+    const groups = groupByContent(open, item => legacyInfoKey(item.text));
     const result = { groups: 0, merged: 0 };
     for (const items of groups.values()) {
       if (items.length < 2) continue;
@@ -337,6 +363,7 @@ export function compactItems(home) {
         let merged = 0;
         for (const duplicate of duplicates) update(home, duplicate.id, current => {
           if (current.status !== 'open') return;
+          if (current.originalKey) kept.originalKey = current.originalKey;
           kept.repeatCount = (kept.repeatCount ?? 1) + (current.repeatCount ?? 1);
           current.status = 'merged'; current.mergedInto = kept.id; merged++;
         });
@@ -349,12 +376,7 @@ export function compactItems(home) {
 export function dedupeExisting(home, { apply = false } = {}) {
   const inspect = () => {
     const open = listItems(home, { status: 'open' }).filter(item => ['ask', 'info'].includes(item.kind));
-    const groups = new Map();
-    for (const item of open) {
-      const key = contentDedupeKey(item);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    }
+    const groups = groupByContent(open, contentDedupeKey);
     const duplicateGroups = [...groups.values()].filter(items => items.length > 1);
     const merged = duplicateGroups.reduce((total, items) => total + items.length - 1, 0);
     if (apply) for (const items of duplicateGroups) {
@@ -363,6 +385,8 @@ export function dedupeExisting(home, { apply = false } = {}) {
       const lastSeenAt = items.map(item => item.lastSeenAt || item.lastAt || item.createdAt).sort().at(-1);
       update(home, kept.id, current => {
         if (current.status !== 'open') return;
+        const original = items.find(item => item.originalKey);
+        if (original) current.originalKey = original.originalKey;
         current.count = totalCount;
         current.lastSeenAt = lastSeenAt;
         if (current.kind === 'info') { current.repeatCount = totalCount; current.lastAt = lastSeenAt; }
@@ -435,7 +459,7 @@ export function mergeItemsInto(home, dedupeKey, ids) {
     return { keptId: kept.id, superseded: items.length - 1, count: total, branches };
   });
 }
-function createNew(home, { kind = 'info', text, source = '', from = resolveFleetLabel(home, { hostname: os.hostname() }), forwardMailId = null, dedupeKey, key, due, remainingDays, urgent = false, sessionId = '', priority, revision, dailyProgress = false, progressDay = '', doneWhen, progressAt, kindPromotedFrom, standingPermission, mergeHandoffReason }) {
+function createNew(home, { kind = 'info', text, source = '', from = resolveFleetLabel(home, { hostname: os.hostname() }), forwardMailId = null, dedupeKey, originalKey, spoolId, key, due, remainingDays, urgent = false, sessionId = '', priority, revision, dailyProgress = false, progressDay = '', doneWhen, progressAt, kindPromotedFrom, standingPermission, mergeHandoffReason }) {
   if (!['ask', 'info', 'deadline'].includes(kind)) throw new Error('kind は ask / info / deadline');
   if (doneWhen && kind !== 'ask') throw new Error('--done-when-gmail は ask 専用です');
   fs.mkdirSync(directory(home), { recursive: true });
@@ -443,6 +467,8 @@ function createNew(home, { kind = 'info', text, source = '', from = resolveFleet
   for (;;) {
     const id = `ki-${createdAt.replace(/\D/g, '').slice(0, 14)}-${randomBytes(2).toString('hex')}`;
     const item = { id, createdAt, ...(progressAt ? { progressAt } : {}), ...(priority === 'high' ? { priority } : {}), ...(dailyProgress ? { dailyProgress: true, progressDay, progressVersion: 1, dailyShown: {} } : {}), ...(urgent ? { urgent: true } : {}), ...(sessionId ? { sessionId: clean(sessionId) } : {}), ...(kind === 'deadline' ? { key, due: due || '', remainingDays: remainingDays ?? null } : {}), ...(dedupeKey ? { dedupeKey: inboxDedupeKey(dedupeKey) } : {}), ...(['ask', 'info'].includes(kind) ? { count: 1, lastSeenAt: progressAt || createdAt } : {}), ...(kind === 'info' ? { repeatCount: 1, lastAt: progressAt || createdAt } : {}), ...(doneWhen ? { doneWhen } : {}), ...(kindPromotedFrom ? { kindPromotedFrom } : {}), ...(standingPermission ? { standingPermission } : {}), ...(mergeHandoffReason ? { mergeHandoffReason: clean(mergeHandoffReason) } : {}), kind, source: clean(source), from: clean(from), text: source === 'tema-blocked-send' ? redactSecrets(String(text ?? '')) : clean(text), status: 'open', shownSessions: [], shownCount: 0, lastShownAt: null, answeredAt: null, answer: null, answerSession: null, forwardMailId, forwardError: null };
+    if (!dedupeKey && originalKey) item.originalKey = originalKey;
+    if (spoolId) item.spoolIds = [spoolId];
     if (revision !== undefined) item.revision = revision;
     try { fs.writeFileSync(path.join(directory(home), `${id}.json`), JSON.stringify(item, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); return item; }
     catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -500,7 +526,9 @@ export function spoolItem(home, options) {
     ...(options.mergeHandoffReason ? { mergeHandoffReason: clean(options.mergeHandoffReason) } : {}),
     from: clean(options.from ?? resolveFleetLabel(home, { hostname: os.hostname() })),
     ...(options.progressAt ? { progressAt: options.progressAt } : {}), ...(options.sessionId ? { sessionId: clean(options.sessionId) } : {}),
-    dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` };
+    ...(!options.dedupeKey && options.originalKey
+      ? { originalKey: options.originalKey, spoolId: id }
+      : { dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` }) };
   writeJsonDurableSync(file, record, { mode: 0o600 });
   return { delivered: 'spooled', id };
 }
@@ -527,7 +555,8 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
       const file = path.join(dir, name);
       try {
         const record = JSON.parse(fs.readFileSync(file, 'utf8'));
-        if (!['ask', 'info'].includes(record.kind) || typeof record.text !== 'string' || !record.dedupeKey) throw new Error('invalid spool record');
+        const contentRecord = /^[a-f0-9]{64}$/.test(record.originalKey) && name === `${record.spoolId}.json`;
+        if (!['ask', 'info'].includes(record.kind) || typeof record.text !== 'string' || (!record.dedupeKey && !contentRecord)) throw new Error('invalid spool record');
         const item = await addItem(home, { ...record, execImpl, signal }, { drain: false, lockWaitMs });
         if (item.status === 'open' && item.forwardError) break; // Retry forwarding on the next pass as well.
         fs.unlinkSync(file);
@@ -644,6 +673,7 @@ function archiveEntry(item) {
   const { id, createdAt, kind, status, dedupeKey, source, forwardMailId, forwardError,
     answeredAt, lastAt, answer, text, sessionId, dailyProgress, autoExpired } = item;
   return { id, createdAt, kind, status, dedupeKey, source, forwardMailId, forwardError, answeredAt, lastAt,
+    ...(item.spoolIds ? { spoolIds: item.spoolIds } : {}),
     contentKey: kind === 'ask' ? contentDedupeKey(item) : undefined,
     ...(kind === 'ask' ? { answer, text, sessionId } : {}),
     ...(autoExpired ? { autoExpired } : {}),

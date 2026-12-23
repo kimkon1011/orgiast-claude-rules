@@ -16,10 +16,23 @@ export function validUrgency(flag, requestId, now = Date.now()) {
   return flag?.approvedBy === 'kim' && /急ぎ/.test(flag.kimQuote || '') && !!flag.source
     && !!requestId && flag.requestId === requestId && from <= now && now < to && to - from <= 3600000 && to > from;
 }
+// 金さん承認 2026-12-23（作戦ボード「決まり」R-1632）: 復旧プログラム1本だけは直接実行してよい。
+// 引数は --json・--diagnose-only・--stalled-minutes <数字> だけ。--allow-reboot は通さない。
+export function recoveryArgs(args) {
+  if (!Array.isArray(args) || !/^tools[\\/]claude-code-recover\.mjs$/i.test(args[0] || '')) return false;
+  for (let i = 1; i < args.length; i++) {
+    if (args[i] === '--json' || args[i] === '--diagnose-only') continue;
+    if (args[i] === '--stalled-minutes' && /^[0-9]+$/.test(args[i + 1] || '')) { i++; continue; }
+    if (/^--stalled-minutes=[0-9]+$/.test(args[i])) continue;
+    return false;
+  }
+  return true;
+}
 export function allowedDelegation(argv) {
   if (!Array.isArray(argv) || argv.some(v => typeof v !== 'string' || /[\r\n]/.test(v))) return false;
   const exe = path.basename(argv[0] || '').toLowerCase();
   if (/^claude(?:\.exe|\.cmd)?$/.test(exe) && argv[1] === '-p' && argv.length >= 3) return true;
+  if (/^node(?:\.exe)?$/.test(exe)) return recoveryArgs(argv.slice(1));
   // Readback uses the wrapper's own read operation; no shell expressions are evaluated.
   return exe === 'read-report' && argv.length === 2 && /(?:^|[\\/])(?:REPORT\.md|DONE\.txt|PROGRESS\.md)$/i.test(argv[1]);
 }
@@ -43,7 +56,7 @@ export function guardedExec(argv, { home = process.env.ORGIAST_HOME || os.homedi
   if (!decision.allow) return { status: 2, stderr: decision.reason };
   if (argv[0] === 'read-report') return { status: 0, stdout: fs.readFileSync(argv[1], 'utf8') };
   // A delegated Claude process is no longer a direct Grobo shell. Preserve every unrelated environment variable.
-  const env = { ...process.env, ORGIAST_EXEC_ACTOR: 'claude-delegated' };
+  const env = { ...process.env, ORGIAST_EXEC_ACTOR: /^node(?:\.exe)?$/i.test(path.basename(argv[0])) ? 'recovery-program' : 'claude-delegated' };
   delete env.GROBO_DIRECT_EXEC;
   for (const key of ['SAND_DATA_ROOT', 'SAND_CLIENT_APP_VERSION', 'SAND_PACKAGED', 'SAND_LOCAL_EXEC_GENERATION']) delete env[key];
   return spawn(argv[0], argv.slice(1), { env, encoding: 'utf8', windowsHide: true, shell: false });
@@ -72,6 +85,7 @@ export function allowedCommand(command) {
   const args = tokens.map(t => t.replace(/^(["'])(.*)\1$/, '$2'));
   const executable = args.shift()?.toLowerCase();
   if (['claude', 'claude.exe', 'claude.cmd'].includes(executable)) return args[0] === '-p' && args.length > 1;
+  if (['node', 'node.exe'].includes(executable)) return recoveryArgs(args);
   if (!['get-content', 'cat', 'type'].includes(executable)) return false;
   if (args[0]?.toLowerCase() === '-literalpath') args.shift();
   if (args.length !== 1 || /[*?\[\],]/.test(args[0])) return false;

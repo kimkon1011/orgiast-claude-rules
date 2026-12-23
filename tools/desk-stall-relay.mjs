@@ -34,15 +34,14 @@ const safeId = id => typeof id === 'string' && /^[\w.:~-]{1,128}$/.test(id) && r
 export function body(rows) {
   const blocks = rows.map(({pc,reason,sinceMinutes,lastSeenAt}) => {
     const last = lastSeenAt == null ? '不明' : local(new Date(lastSeenAt).getTime())+' 日本時間';
-    const request = reason === 'ログイン切れ'
-      ? 'ログイン切れです。金さんの承認が出ている範囲で対応してください。範囲の外のときは、起きたことだけを書いてください。'
-      : pc + String.raw` の Claude Code を claude -p で1回起動し、次の1行を実行させて、出力をそのままこのチャットへ返してください。
-node "%USERPROFILE%\.claude\nightly-repo\tools\claude-code-recover.mjs" --json
-（このファイルが無いときは "%USERPROFILE%\orgiast-claude-rules\tools\claude-code-recover.mjs"）`;
-    return `止まっているPC: ${pc}（理由: ${reason}、${sinceMinutes ?? '不明'}分前から。最後の応答 ${last}）\n\nお願い: ${request}`;
+    const request = reason === 'ログイン切れ' ? 'ログイン切れです。まず①で状態を確認してください。' : pc + ' で①から進めてください。';
+    return `止まっているPC: ${pc}（理由: ${reason}、${sinceMinutes ?? '不明'}分前から。最後の応答 ${last}）\nお願い: ${request}`;
   });
   return ['【依頼】AI連絡（Claude Code）へ。000 の見張り（AI を使わない定期プログラム）からの自動の知らせです。',
-    ...blocks,'起動がうまくいかなかったときは、起きたこと（オフライン・上限・ログイン切れなど）と確かめた方法を書いてください。上のお願い以外の操作はしないでください。',
+    ...blocks,
+    '① 専用ボット「AI連絡（Claude Code）」だけが、対象PCごとに nightly-repo 直下で次の1行をまず1回だけ直接実行してください。ほかのコマンドや引数は追加しないでください。\nnode tools/claude-code-recover.mjs --json',
+    '② 結果がログイン切れ（needs-login）の場合だけ、再起動せず、グロボ自身のブラウザで表示名「金功勇」・組織「オージャスト」を確認し、Claude のログインの承認ボタンまで押して構いません。パスワード・認証コードなどは入力しません。入力欄やアカウント選択が出た場合、または表示名・組織が不明または異なる場合は何も押さず、金さんへ知らせてください。',
+    '③ 再起動はほかの方法で復旧できず、復旧プログラムが条件を満たしたと判断したときだけの最終手段です。グロボの判断で再起動しないでください。結果と確認方法をこのチャットへ返し、上のお願い以外の操作はしないでください。',
     '■ 調べものが必要になったとき（人に聞く前に）\n探す→広げて再捜索→それでも無ければ聞く、の順で進めてください。聞くのは探し終えた後だけにしてください。推測で絞らない・決めつけないでください。\n広げ方：場所名、用途の言葉、主要事業者名（複数）、表記ゆれ・略称・英字、別アカウント（各Gmail）。\n探す場所：Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）／全メールアカウント／Google Drive／freee／過去の会話／gb-reports／案件フォルダ／追いかけ台帳。'].join('\n\n');
 }
 

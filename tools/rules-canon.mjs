@@ -61,8 +61,28 @@ export function stripBoardNotes(text) {
   return removedFinalLine ? stripped.replace(/\r?\n$/, '') : stripped;
 }
 
-// The source map contains only block IDs and provenance. Rule text lives exclusively in RULES-MASTER.md.
+// 移行済みの節には触れず、ボードの決定を配布用の表示にだけ追記する。
+const gb230Block = '89fa9b8aa50b7067';
+const groboSource = 'rules/grobo-direct-work.md';
+const begin = '<!-- BEGIN: ふわ優先・GB-230追記 -->';
+const end = '<!-- END: ふわ優先・GB-230追記 -->';
+function boardSupplement(repo) {
+  const file = path.join(repo, groboSource);
+  if (!fs.existsSync(file)) return '';
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const start = text.indexOf(begin);
+  if (start < 0) return '';
+  const stop = text.indexOf(end, start);
+  if (stop < 0) throw new Error('GB-230 配布ブロックの終端がありません');
+  return text.slice(start, stop + end.length) + '\n';
+}
+const entryPoints = ['AGENTS.md', '.claude/CLAUDE.md', '.codex/AGENTS.md'];
+
 export function readRuleSource(relative, repo = repoRoot) {
+  return restoreRuleSource(relative, repo, { includeSupplement: true });
+}
+
+function restoreRuleSource(relative, repo, { includeSupplement }) {
   relative = relative.replaceAll('\\', '/').replace(/^\.\.\//, '');
   const mapPath = path.join(repo, 'config/rules-source-map.json');
   if (!fs.existsSync(mapPath)) return fs.readFileSync(path.join(repo, relative), 'utf8');
@@ -71,10 +91,13 @@ export function readRuleSource(relative, repo = repoRoot) {
   if (!entry) return fs.readFileSync(path.join(repo, relative), 'utf8');
   const master = fs.readFileSync(path.join(repo, 'RULES-MASTER.md'), 'utf8').replace(/\r\n/g, '\n');
   const blocks = new Map([...master.matchAll(/<!-- rule-block:([a-f0-9]+) -->\n([\s\S]*?)\n<!-- end-rule-block -->/g)].map(m => [m[1], m[2]]));
-  return entry.blocks.map(id => {
+  const supplement = includeSupplement && (relative === groboSource || entry.blocks.includes(gb230Block)) ? boardSupplement(repo) : '';
+  const body = entry.blocks.map(id => {
     if (!blocks.has(id)) throw new Error(`Missing canonical block ${id}`);
-    return stripBoardNotes(blocks.get(id));
+    const block = stripBoardNotes(blocks.get(id));
+    return id === gb230Block && supplement ? block + '\n' + supplement.trimEnd() : block;
   }).join('\n\n') + '\n';
+  return relative === groboSource ? body + supplement : body;
 }
 // Compatibility reader for code/tests that address a former rule document by path.
 // Only files from this checkout whose body is the canonical notice are redirected.
@@ -86,7 +109,8 @@ export function readCanonicalFile(file, options) {
       const relative = path.relative(repoRoot, absolute).replaceAll('\\', '/');
       const map = JSON.parse(fs.readFileSync(path.join(repoRoot, 'config/rules-source-map.json'), 'utf8'));
       if (map.sources.some(s => s.origin === 'repo' && s.relative === relative)) {
-        const text = readRuleSource(relative);
+        // 旧ファイルの互換読み出しでは正本の本文だけを復元し、配布用の追記は含めない。
+        const text = restoreRuleSource(relative, repoRoot, { includeSupplement: false });
         const encoding = typeof options === 'string' ? options : options?.encoding;
         return encoding ? text : Buffer.from(text);
       }
@@ -119,13 +143,15 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   const masterText = fs.readFileSync(master, 'utf8');
   if (pc !== undefined && !/^\d{3}$/.test(pc)) throw new Error('Invalid PC number');
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
+  const supplement = boardSupplement(repo);
+  const entryNotice = relative => entryPoints.includes(relative.replaceAll('\\', '/')) ? supplement : '';
   const changed = [], pending = [], distributed = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
     if (only) continue;
     const file = path.join(home, relative);
     if (fs.existsSync(file)) continue;
-    if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, noticeFor('', file), { flag: 'wx' }); }
+    if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, noticeFor('', file) + entryNotice(relative), { flag: 'wx' }); }
     changed.push(relative);
   }
   for (const relative of only || localSources(home)) {
@@ -133,11 +159,37 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       pending.push(relative); continue;
     }
     const file = path.join(home, relative), bytes = fs.readFileSync(file), text = bytes.toString('utf8');
-    const notice = noticeFor(text, file);
+    const base = noticeFor(text, file);
+    const extra = entryNotice(relative);
+    const notice = base + extra;
     const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
     if (normalized === notice.replace(/\r\n/g, '\n')) continue;
     // Only upgrade an exact, previously generated notice. Local additions still need coverage.
-    const upgrade = notice === RULES_NOTICE && normalized.trimEnd() === BASE_NOTICE.trimEnd();
+    const upgrade = base === RULES_NOTICE && normalized.trimEnd() === BASE_NOTICE.trimEnd();
+    // 旧案内・管理ブロックには追加だけを行い、前後の個別指示はそのまま残す。
+    if (extra && !upgrade) {
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      const addition = extra.replaceAll('\n', eol);
+      if (text.includes(addition)) continue;
+      const pointer = '<!-- END: オージャスト共通ルール -->';
+      const absolute = '<!-- END: 絶対ルール -->';
+      const at = text.includes('<!-- BEGIN: 絶対ルール') && text.includes('GB-230')
+        ? text.indexOf(absolute)
+        : text.includes('<!-- BEGIN: オージャスト共通ルール') ? text.indexOf(pointer) : -1;
+      if (!text.includes(begin) && (at >= 0 || text.replace(/\r\n/g, '\n').trim() === RULES_NOTICE.trim())) {
+        const pos = at >= 0 ? at : text.length;
+        const before = text.slice(0, pos);
+        const updated = before + (before.endsWith('\n') ? '' : eol) + addition + text.slice(pos);
+        if (!preview) {
+          archiveFile(file, path.join(home, '.claude/backups/rules-canon', sha256(bytes), relative));
+          if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before update: ${relative}`);
+          fs.writeFileSync(file, updated);
+          if (fs.readFileSync(file, 'utf8') !== updated) throw new Error(`Notice readback failed: ${relative}`);
+        }
+        changed.push(relative);
+        continue;
+      }
+    }
     const hash = sha256(bytes);
     // deploySkills が配った写しは正本から再配布されるので置き換えない
     const skillMatch = relative.match(/^(?:\.claude[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md)$/);

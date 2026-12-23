@@ -67,6 +67,12 @@ export function classify(cmd) {
   if (lines.length === 0) return 'direct';
   if (lines.length >= 2) return 'direct';
   const line = lines[0];
+  // 4104 で分かるのは Grok Bot まで。専用ボットへの限定は依頼先で行う。
+  // 不正な末尾を従来の部分一致（例: |cat REPORT.md）に通さない。
+  if (/^node[ \t]+tools[\\/]claude-code-recover\.mjs/i.test(line)) {
+    return /^node[ \t]+tools[\\/]claude-code-recover\.mjs(?:[ \t]+(?:--json|--diagnose-only|--stalled-minutes(?:=|[ \t]+)[0-9]+))*$/.test(line)
+      ? 'recovery' : 'direct';
+  }
   if (classifyCommand(line)) {
     const lower = line.toLowerCase();
     if (lower.includes('claude -p') || lower.includes('claude.exe -p') || lower.includes('claude.cmd -p') || lower.includes('run-cc')) {

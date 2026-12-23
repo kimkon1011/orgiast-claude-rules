@@ -15,6 +15,7 @@ import { notifyOwner, resolveOwner } from './notify-owner.mjs';
 import { ledgerFile, readLedger, latestOpenPromises, rowKey, isUnattendedRow, isNoopPromise, MAX_RESUMES, OPEN_STATUSES } from './auto-progress-ledger.mjs';
 export { isUnattendedRow } from './auto-progress-ledger.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
+import { fleet, settings, report } from './lib/watch-fleet.mjs';
 import { collectCaseProgress } from './case-progress-digest.mjs';
 import { checkProgressSummary } from './auto-progress-check.mjs';
 import { redactSecrets } from './redact-secrets.mjs';
@@ -314,8 +315,13 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), now
     if (currentSlot === '朝' && localOwner === 'kim@orgiast.jp') {
       try { deadlineText = await (io.readDeadlineDigest || readDeadlineDigest)({ home, today: new Date(now + 9 * 3600000).toISOString().slice(0, 10) }); }
       catch (e) { deadlineText = '今週の期限\n期限台帳を取得できません。再試行が必要です。'; (io.stderr || console.error)(`deadline digest: ${e.message}`); }
+      try {
+        const {pcs}=settings();
+        const snapshot=await (io.watchFleet ?? fleet(home))('report',{pcs});
+        deadlineText=[deadlineText,report(snapshot,pcs,now)].filter(Boolean).join('\n');
+      } catch { /* 未配布・通信障害でも朝報は続行 */ }
     }
-        const inboxSince = state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : now - WINDOW_MS;
+    const inboxSince = state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : now - WINDOW_MS;
     const doneInbox = (io.listKimInboxItems ?? listKimInboxItems)(home, { status: 'open' }).filter(item =>
       item.source === 'auto-progress-done' && (Date.parse(item.createdAt || item.lastAt) || 0) > inboxSince);
     // kim の通常台帳も許可済み progress-digest 経路へ push する。会話開始待ちに戻さない。

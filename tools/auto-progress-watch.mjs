@@ -15,7 +15,7 @@ import { ledgerFile, readLedger, writeLedger, cleanupOldLedgerTemps, OPEN_STATUS
 export { MAX_RESUMES } from './auto-progress-ledger.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { notifyOwner, resolveOwner, sendOwnerToast } from './notify-owner.mjs';
-import { escalateKimDecisions } from './auto-progress-escalate.mjs';
+import { escalateKimDecisions, sweepStaleEscalations } from './auto-progress-escalate.mjs';
 import { isQuietHours, kimAction } from './auto-progress-digest.mjs';
 import { completionActions } from './lib/auto-progress-artifact.mjs';
 import { reportCheckProgress } from './lib/auto-progress-heartbeat.mjs';
@@ -300,7 +300,7 @@ export function deterministicVerdict(evidence, now) {
 export function askLlm(prompt, { spawnImpl = spawnSync } = {}) {
   const tool = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
   // llm-ask 内部の FALLBACK_CHAIN が groq → gemini → openrouter などへ自動で落とす。
-  const result = spawnImpl(process.execPath, [tool, '--category', 'classification', '--provider', 'groq', '--max', '160', prompt], { encoding: 'utf8', timeout: 90000, windowsHide: true });
+  const result = spawnImpl(process.execPath, [tool, '--category', 'classification', '--provider', 'groq', '--max', '160', prompt], { env: { ...process.env, ORGIAST_CALLER: 'auto-progress-watch.mjs' }, encoding: 'utf8', timeout: 90000, windowsHide: true });
   if (result.error || result.status !== 0) return null;
   return String(result.stdout || '').trim() || null;
 }
@@ -1368,12 +1368,21 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), now
   try { Object.assign(summary, await watchFleetMail({ home, now, dryRun, io })); }
   catch { summary.fleetExpired ??= 0; summary.fleetBlocked ??= 0; summary.errors.push('fleet-mail monitoring failed'); }
   try {
-    const sweepResult = sweepMobilePushQueue(home, { now });
-    if (sweepResult.expired || sweepResult.deduplicated) {
+    const sweepResult = sweepMobilePushQueue(home, { now, dryRun });
+    if (sweepResult.kimInboxNotify && !dryRun) {
+      await (io.addKimInboxItem ?? addItem)(home, sweepResult.kimInboxNotify);
+    }
+    if (sweepResult.expired || sweepResult.deduplicated || sweepResult.undeliverable) {
       summary.mobilePushSweep = sweepResult;
     }
   } catch (error) {
     summary.errors.push(`mobile-push-sweep: ${String(error?.message ?? error).slice(0, 120)}`);
+  }
+  try {
+    const staleResult = await (io.sweepStaleEscalations ?? sweepStaleEscalations)({ home, now, dryRun });
+    if (staleResult.dropped.length) summary.staleEscalationsDropped = staleResult.dropped.length;
+  } catch (error) {
+    summary.errors.push(`stale-escalations: ${String(error?.message ?? error).slice(0, 120)}`);
   }
   endPhase('maintenance');
   await sendDeferredNotices();

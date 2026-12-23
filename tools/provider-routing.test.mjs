@@ -50,7 +50,7 @@ test('LLM CLI reads only the OpenRouter file, records real provider/model and bi
     return new Response(JSON.stringify({ choices: [{ message: { content: model } }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.00123 } }));
   };`);
   for (const provider of ['kimi', 'deepseek']) {
-    const output = execFileSync(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--no-fallback', 'OK'], {
+    const output = execFileSync(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', provider, '--no-fallback', 'OK'], {
       encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: '', DEEPSEEK_API_KEY: 'wrong-native-key', MOONSHOT_API_KEY: 'wrong-native-key' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     assert.equal(output.trim(), gatewayModel(provider));
@@ -126,7 +126,7 @@ test('daily cap and budget reports use actual billed USD rather than a generic g
   assert.equal(previousMonthBudget({ home, now: new Date('2026-11-01T12:00:00Z'), configFile }).executorUsd, 6);
 });
 test('mistral routes through the OpenRouter wallet and maps direct-only model ids', () => {
-  assert.deepEqual(routeCandidate({ provider: 'mistral' }), { provider: 'openrouter', model: 'mistralai/mistral-medium-3.1' });
-  assert.equal(gatewayModel('mistral', 'mistral-large-latest'), 'mistralai/mistral-medium-3.1');
+  assert.deepEqual(routeCandidate({ provider: 'mistral' }), { provider: 'openrouter', model: 'mistralai/mistral-medium-3-5' });
+  assert.equal(gatewayModel('mistral', 'mistral-large-latest'), 'mistralai/mistral-medium-3-5');
   assert.equal(gatewayModel('mistral', 'mistralai/codestral-2508'), 'mistralai/codestral-2508');
 });

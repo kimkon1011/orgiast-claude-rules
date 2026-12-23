@@ -22,7 +22,7 @@ import { DEFAULT_SEAT_HOSTNAMES, matchesSeatHostname, resolveBotDisplayName, res
 import { generateCardsFromBrief, generateSessionId } from './meet-cue.mjs';
 import { matchMeetingInquiries, INQUIRY_SHEET, INQUIRY_TAB, readSheet } from './lib/inquiry-sheet.mjs';
 import { addItem } from './kim-inbox.mjs';
-import { calendarStartMs, isInternalEmail, loadStaffAddresses } from './lib/calendar-shared.mjs';
+import { calendarStartMs, isInternalEmail, loadStaffAddresses, logCalendarGuardSkip, titleTimeMatchesEvent } from './lib/calendar-shared.mjs';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -418,9 +418,15 @@ export async function attemptAutoLogin({ home = homeDir(), fetchImpl = globalThi
  * 社内のみの予定の説明欄にカンペ URL を追記（「📝カンペ（社内用）」行）。
  * 既に同じ URL があれば何もしない。重複防止。
  */
-export async function appendCueUrlToDescription({ token, calendarId, event, docUrl, fetchImpl = globalThis.fetch }) {
+export async function appendCueUrlToDescription({ token, calendarId, event, docUrl, fetchImpl = globalThis.fetch, signal }) {
+  if (titleTimeMatchesEvent(event.summary, event.start, event.end) === false) {
+    logCalendarGuardSkip('title-time-mismatch', 'meet-cue-scheduler');
+    return { appended: false, reason: 'title-time-mismatch' };
+  }
   const existingDesc = event.description || '';
   const line = `📝カンペ（社内用）: ${docUrl}`;
+  // HTML 化された説明欄（<br> 区切りで1行）を行単位で消すと他のリンクまで消えるため、既存カンペ行があれば触らない
+  if (/<(?:br|a|p|div)\b/i.test(existingDesc) && existingDesc.includes('📝カンペ（社内用）')) return { appended: false, reason: 'already_exists_html' };
   const description = existingDesc.split(/\r?\n/).filter(entry => !/^\s*📝カンペ（社内用）\s*[:：]/u.test(entry)).join('\n');
   const updated = [description, line].filter(Boolean).join('\n');
   if (updated === existingDesc) return { appended: false, reason: 'already_exists' };
@@ -429,7 +435,7 @@ export async function appendCueUrlToDescription({ token, calendarId, event, docU
   const res = await fetchImpl(patchUrl, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(event.etag ? { 'If-Match': event.etag } : {}) },
-    body: JSON.stringify(patchBody),
+    body: JSON.stringify(patchBody), signal,
   });
   if (!res.ok) throw new Error(`Description append failed HTTP ${res.status}: ${await res.text()}`);
   return { appended: true };
@@ -685,6 +691,12 @@ async function runSchedulerPass(options = {}) {
     const meetInfo = extractMeetInfo(event);
     const eventKey = `${meetInfo.conferenceCode}_${startIso}`;
     const itemState = state[eventKey] || {};
+    // 前日に meeting-prep が貼ったカンペを当日も使う（別 Doc を作らない）
+    const existingCue = (event.description || '').match(/📝カンペ（社内用）\s*[:：]\s*(?:<a\b[^>]*>)?\s*https:\/\/docs\.google\.com\/document\/d\/([\w-]+)\/([^\s"<]*)/u);
+    if (!itemState.docId && existingCue) {
+      itemState.docId = existingCue[1];
+      itemState.staffUrl = `https://docs.google.com/document/d/${existingCue[1]}/edit`;
+    }
 
     // 2. Jev / Opt-in / Cache classification
     const classRes = await classifyEvent(event, {

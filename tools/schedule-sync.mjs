@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { classifyEstimate, estimateSendersQuery } from './lib/estimate-sites.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +16,7 @@ import { getDriveToken, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { isScheduleCandidate } from './lib/schedule-candidate.mjs';
 import { FALLBACK_CHAIN } from './llm-fallback.mjs';
 import { isEntry } from './is-entry.mjs';
-import { AI_CALENDAR, calendarEndMs, GAKKAI_CALENDAR, isAcademicEvent, isAcademicGroup, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
+import { AI_CALENDAR, calendarEndMs, calendarWriteGuard, GAKKAI_CALENDAR, isAcademicEvent, isAcademicGroup, isRecruitingInterview, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
 export { isScheduleCandidate } from './lib/schedule-candidate.mjs';
 
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -115,6 +116,11 @@ export function createCalendarClient(token, fetchImpl = globalThis.fetch, signal
     },
     async create(body) {
       const safeBody = Object.hasOwn(body, 'attendees') ? { ...body, attendees: sanitizeAttendees(body.attendees) } : body;
+      if (isRecruitingInterview(body)) {
+        if (calendarId !== GAKKAI_CALENDAR) throw new Error('面談設定は制作チームのカレンダーに登録してください');
+        if (safeBody.attendees) safeBody.attendees = safeBody.attendees.filter(a => a.email.toLowerCase() !== USER);
+      }
+      if (calendarWriteGuard(safeBody, { source: 'schedule-sync' })) return { skipped: true, guard: true };
       try { return await request('?sendUpdates=none', { method: 'POST', body: JSON.stringify(safeBody) }); }
       catch (error) { if (error.status !== 409) throw error; return request(`/${body.id}`); }
     },
@@ -128,6 +134,7 @@ export function createCalendarClient(token, fetchImpl = globalThis.fetch, signal
 }
 
 export function isAutomatedGmail(row) {
+  if (classifyEstimate(row)) return false;
   if (row.listUnsubscribe?.trim()) return true;
   if ((row.labels || []).some(label => ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS'].includes(label))) return true;
   const address = String(row.from || row.sender || '').match(/[^\s<>@]+@[^\s<>@]+/)?.[0] || '';
@@ -158,7 +165,7 @@ export async function collectMessages({ sources, since, until, home, discordDeni
       do {
         // The impersonated mailbox also receives CC, aliases and group mail.
         // A to:kim restriction would silently discard those received messages.
-        const query = `-in:sent -in:drafts -category:promotions -category:social -category:forums after:${Math.floor(cutoff / 1000) - 1} before:${Math.ceil(until / 1000) + 1}`;
+        const query = `-in:sent -in:drafts {(-category:promotions -category:social -category:forums) (${estimateSendersQuery()})} after:${Math.floor(cutoff / 1000) - 1} before:${Math.ceil(until / 1000) + 1}`;
         const page = await gmailSearch({ user: USER, query, max: 100, withBody: true, pageToken, fetchImpl });
         for (const row of page.messages) {
           const time = Number(row.internalDate) || Date.parse(row.date);
@@ -258,7 +265,7 @@ export function makeLlm({ home, dryRun, signal, execute = execFileAsync, log = c
       const promptFile = path.join(promptDir, 'prompt.json');
       fs.writeFileSync(promptFile, prompt, { mode: 0o600 });
       args.push('--prompt-file', promptFile);
-      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_HOME: home } });
+      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'schedule-sync.mjs', ORGIAST_HOME: home } });
       if (result.stderr?.trim()) log(result.stderr.trim());
       return result.stdout;
     } catch (error) {
@@ -360,8 +367,8 @@ export function isDuplicate(candidate, event) {
   const [start, end] = bounds(candidate);
   return start < time(event.end) && end > time(event.start) && titleSimilar(candidate.title, event.summary);
 }
-export function targetCalendarForGroup(group, event = {}) {
-  return isAcademicGroup(group) ? GAKKAI_CALENDAR : routeCalendar(event, { origin: 'sync' });
+export function targetCalendarForGroup(group, event = {}, source) {
+  return isAcademicGroup(group) ? GAKKAI_CALENDAR : routeCalendar(event, { origin: 'sync', group, source });
 }
 export function eventBody(candidate, message, index) {
   const [start, end] = bounds(candidate);
@@ -564,7 +571,7 @@ export async function runScheduleSync(options = {}, dependencies = {}) {
             if (!calendar) row.status = 'calendar-unverified';
             else {
               const body = eventBody(candidate, message, index);
-              row.calendarId = targetCalendarForGroup(message.chat, body);
+              row.calendarId = targetCalendarForGroup(message.chat, body, message.source);
               if (row.calendarId === GAKKAI_CALENDAR && !gakkaiCalendar) {
                 const token = await wait((dependencies.getCalendarToken || calendarToken)({ signal, impersonate: GAKKAI_CALENDAR }));
                 gakkaiCalendar = createCalendarClient(token, globalThis.fetch, signal, GAKKAI_CALENDAR);
@@ -607,7 +614,7 @@ export async function runScheduleSync(options = {}, dependencies = {}) {
       done.add(key);
     }
     if (!dryRun) {
-      const send = dependencies.dm || (body => sendDiscordDm(USER, body, { home, fetchImpl }));
+      const send = dependencies.dm || (body => sendDiscordDm(USER, body, { home, fetchImpl, temaMode: 'warn', source: 'schedule-sync' }));
       const pending = [...results.values()].filter(row => ['created', 'review'].includes(row.status) && !notified.has(row.key));
       let batch = [], size = 0;
       const flush = async () => {

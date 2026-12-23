@@ -15,7 +15,25 @@ import { main as doneNotify } from './feedback-done-notify.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DONE = new Set(['done','closed','rejected','完了','対応済','却下']);
 function readJson(file, fallback) {try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}}
-function save(file, data) {fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n');fs.renameSync(tmp,file);}
+export function save(file, data, renameSync=fs.renameSync) {
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const tmp=file+'.'+process.pid+'.tmp';
+  fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n');
+  // fs.renameSync による EPERM/EBUSY/EACCES のリトライロジックを追加
+  const retryCodes = new Set(['EPERM', 'EBUSY', 'EACCES']);
+  for (let i = 0; i < 3; i++) {
+    try {
+      renameSync(tmp, file);
+      return;
+    } catch (e) {
+      if (!retryCodes.has(e.code) || i === 2) {
+        throw e; // 他のエラーまたは最終リトライでも失敗した場合は再スロー
+      }
+      // 200ms 待機 (同期)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    }
+  }
+}
 export function loadConfig(home, env = process.env, localFile = path.join(here,'.feedback-zero-local.json')) {
   const config = {};
   const dir=path.join(home,'.claude');
@@ -113,7 +131,7 @@ function promptFor(job) {
 }
 export function runCodex(job, dir, stateDir) {
   const promptFile=path.join(stateDir,'feedback-zero-prompt.md');fs.writeFileSync(promptFile,promptFor(job));
-  try {return spawnSync(process.execPath,[path.join(here,'codex-do.mjs'),'--prompt-file',promptFile,'--cwd',dir,'--origin','unattended','--kind','implement','--timeout','1800'],{encoding:'utf8',timeout:1850000,windowsHide:true,maxBuffer:4*1024*1024});}
+  try {return spawnSync(process.execPath,[path.join(here,'codex-do.mjs'),'--prompt-file',promptFile,'--cwd',dir,'--origin','unattended','--kind','implement','--timeout','1800'],{env: { ...process.env, ORGIAST_CALLER: 'feedback-zero-sweep.mjs' }, encoding:'utf8',timeout:1850000,windowsHide:true,maxBuffer:4*1024*1024});}
   finally {fs.rmSync(promptFile,{force:true});}
 }
 function issueCreationError(error, repo, gh) {
@@ -126,7 +144,7 @@ function issueCreationError(error, repo, gh) {
   return `Issue化失敗: 反映先 ${repo} を実行アカウント${login ? ` ${login}` : ''} が参照できない（招待待ち）`;
 }
 
-export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now(),maxJobs=8}={}) {
+export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now(),renameSync=fs.renameSync}={}) {
   const registry=readJson(registryFile,null);
   if(!registry || !Array.isArray(registry.apps) || new Set(registry.apps.map(e=>e.appName)).size!==registry.apps.length)throw new Error('registry 不正または重複');
   const stateDir=path.join(home,'.claude'), stateFile=path.join(stateDir,'feedback-zero-state.json'), lock=path.join(stateDir,'feedback-zero-sweep.lock');
@@ -156,7 +174,7 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
     };
     for(const entry of registry.apps) {
       const row={appName:entry.appName,remaining:null,status:'未取得',errors:[],queued:0,deferred:0};rows.push(row);
-      const persist=()=>{if(!dryRun)save(stateFile,state);};
+      const persist=()=>{if(!dryRun)save(stateFile,state,renameSync);};
       try {
         const env=appConfig(entry,config), intake=await fetchPending(entry,env,fetchImpl);
         row.status=intake.partial?'未取得（取得上限・一部のみ）':'取得済';
@@ -199,17 +217,17 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
           job ||= {item,issue,status:'queued',createdAt:new Date(now).toISOString()};
           state.jobs[key]=job;persist();
           if(['awaiting-review','running'].includes(job.status))continue;
-          if(job.retryAt>now){row.deferred++;continue;}
+          if(job.retryAt>now && !['unattended_budget','sweep_daily_limit'].includes(job.reason)){row.deferred++;continue;}
           const dir=appDirectory(resolveRef(entry.refs.appDir,env));
           if(!dir || !fs.existsSync(dir)){job.status='deferred';job.reason='作業ディレクトリ参照キー未設定';job.retryAt=nextLocalMidnight(now);row.deferred++;persist();continue;}
           const decision=gate({home,origin:'unattended',now});
-          if(decision.deferred || launched>=maxJobs) {
-            job.status='deferred';job.reason=decision.reason || 'sweep_daily_limit';job.retryAt=decision.retryAt || nextLocalMidnight(now);row.deferred++;persist();continue;
+          if(decision.deferred) {
+            job.status='deferred';job.reason=decision.reason;job.retryAt=decision.retryAt;row.deferred++;persist();continue;
           }
           job.status='running';persist();launched++;
           const result=await execute(job,dir,stateDir);
           const deferred=parseDeferred(result.status,result.stdout);
-          if(deferred){job.status='deferred';job.reason=deferred.reason;job.retryAt=Math.max(deferred.retryAt,nextLocalMidnight(now));row.deferred++;}
+          if(deferred){job.status='deferred';job.reason=deferred.reason;job.retryAt=deferred.retryAt;row.deferred++;}
           else if(result.status===0 && !result.error){job.status='awaiting-review';delete job.retryAt;}
           else {job.status='deferred';job.reason='実装・検証失敗';job.retryAt=nextLocalMidnight(now);row.deferred++;}
           persist();row.queued++;
@@ -227,7 +245,8 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
     }
     const remaining=rows.reduce((n,r)=>n+(r.remaining || 0),0);
     // repo_unreachable は設定/権限の既知スキップ。Issue化失敗や要修復 unknown に積まない。
-    const unknown=unassigned?0:rows.filter(r=>r.status!=='repo_unreachable' && (r.status!=='取得済' || r.errors.length)).length;
+    // Issue完了・原票の完了更新待ち は Issue が既に CLOSED 済みのため failure 扱いにしない。
+    const unknown=unassigned?0:rows.filter(r=>r.status!=='repo_unreachable' && (r.status!=='取得済' || r.errors.some(e=>!e.includes('Issue完了・原票の完了更新待ち')))).length;
     let notification={delivered:'none'};
     if(!dryRun && !unassigned && (remaining>0 || unknown>0)) {
       // 宛先は FEEDBACK_KIM_DISCORD_ID を優先し、未設定なら notify-kim の既定解決（環境変数 or txt）に任せる。

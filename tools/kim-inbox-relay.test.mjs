@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -110,6 +111,7 @@ test('headless flags, SDK metadata, subagents and non-kim seats never force rela
   assert.equal(f.judge('', { raw: JSON.stringify({ entrypoint: 'sdk-cli' }) }).decision, 'pass');
   for (const input of [{ agent_id: 'worker' }, { entrypoint: 'sdk-ide' }, { transcript_path: '/projects/a/subagents/b.jsonl' }]) assert.equal(interactiveInboxSession(input, { home: f.home, env: {} }), false);
   fs.writeFileSync(path.join(f.home, '.claude.json'), '{}');
+  fs.writeFileSync(path.join(f.home, '.claude', 'cost-reporter.env'), 'REPORTER_LABEL=non-kim-test');
   assert.equal(f.judge().decision, 'pass');
 });
 test('1 可 records the shown ask via answerItem; quoted, ambiguous, stale and other-session replies do not', async t => {
@@ -197,7 +199,7 @@ test('two inbox blocks exhaust the shared turn budget, but permission blocks sur
   process.env.ORGIAST_HOME = f.home;
   t.after(() => { if (old === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = old; });
   const ctx = { raw: '', humanText: '', assistantText: '' };
-  const options = { mode: 'off', policyOptions: { home: f.home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
+  const options = { mode: 'off', policyOptions: { keepDenyFile: missingKeepDeny, home: f.home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   for (let n = 0; n < 2; n++) assert.equal((await run({ ...f.input, assistant_text: '完了' }, ctx, options)).decision, 'block');
   const changed = await run({ ...f.input, assistant_text: `${f.section([item])}\nGitHub の画面で Merge をクリックしてください。` }, ctx, options);
   assert.notEqual(changed.decision, 'block');
@@ -228,6 +230,25 @@ test('hundreds of reserved asks rotate in bounded batches without starving progr
   const initial = new Set(items.filter(i=>i.shownCount>0).map(i=>i.id));
   selectContext(items,{sessionId:f.input.session_id,now,home:f.home});
   assert.ok(items.some(i=>i.shownCount>0 && !initial.has(i.id)));
+});
+
+test('long-unshown ask keeps a reserved slot when many new asks arrive', async t => {
+  const f = fixture(t);
+  const oldAt = new Date(now - 30 * 86400000).toISOString();
+  const old = await addItem(f.home, { kind: 'ask', text: '古い blocker の承認: 長期未提示の飢餓防止' });
+  updateInboxItem(f.home, old.id, i => {
+    i.shownCount = 11;
+    i.lastShownAt = oldAt;
+    i.createdAt = oldAt;
+  });
+  for (let n = 0; n < 20; n++) await addItem(f.home, { kind: 'ask', text: `新しい ask ${n}` });
+  const items = listItems(f.home);
+  const text = selectContext(items, { sessionId: f.input.session_id, now, home: f.home });
+  const refreshed = items.find(i => i.id === old.id);
+  assert.ok(
+    refreshed.shownCount === 12 || text.includes(old.id) || text.includes('長期未提示の飢餓防止'),
+    `expected starved ask to be shown; shownCount=${refreshed.shownCount} text=${text.slice(0, 300)}`
+  );
 });
 
 test('duplicate same workId+decide: only representative needs written; both are receipts', async t => {

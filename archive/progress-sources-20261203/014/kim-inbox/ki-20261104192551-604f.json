@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261104192551-604f",
+  "createdAt": "2026-11-04T19:25:51.908Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-04T19:25:51.908Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "待機中の枠が足りません。目標 3 本に対し、現在は 0 本（なし）です。3 本を開こうとしましたが、30 秒経っても枠が増えませんでした。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

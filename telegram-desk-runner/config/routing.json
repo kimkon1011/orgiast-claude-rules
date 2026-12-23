@@ -1,0 +1,10 @@
+{
+  "accounts": { "000": "kim", "004": "nishi", "019": "nishi", "008": "seisaku", "011": "cr", "018": "cr", "014": "kanau", "999": "genba" },
+  "businesses": [
+    { "id": "booth", "name": "展示会ブース", "pc": "014", "fallback": ["000", "019"] },
+    { "id": "event", "name": "一般イベント", "pc": "008", "fallback": ["000", "019"] },
+    { "id": "gakkai-sales", "name": "学会の出展獲得", "pc": "018", "fallback": ["000", "011"] },
+    { "id": "automation", "name": "制作アプリ・営業自動化・学会制作の自動化", "pc": "011", "fallback": ["000", "018"] },
+    { "id": "general", "name": "経営・総務・その他", "pc": "000", "fallback": ["019", "999"] }
+  ]
+}

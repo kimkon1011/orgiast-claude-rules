@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261112015559-352b",
+  "createdAt": "2026-11-12T01:55:59.783Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-12T01:55:59.783Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "利用枠の上限に達したため、〔Claude〕の処理が止まっています。自動では再開しません。人が復旧内容を確認し、再開するかを判断します。\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 89df2f222406dc48a036）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

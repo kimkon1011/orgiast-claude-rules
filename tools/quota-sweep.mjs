@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import { publishSeatPr } from './pr-land.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { repositoryTarget } from './lib/seat-github.mjs';
@@ -14,18 +15,47 @@ import { buildClaudeHeadlessArgs, parseAutoSessionEnvText } from './auto-session
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { notifyKim } from './notify-kim.mjs';
 import { parseRetryAfter } from './claude-plan-usage.mjs';
-import { decideSweep, readClaudeWindows, readCodexWindows, shouldStopTick, jsonlFiles, sameReset, resetToleranceMinutes } from './lib/quota-windows.mjs';
+import { decideSweep, inspectSweep, readClaudeWindows, readCodexWindows, shouldStopTick, jsonlFiles, sameReset, resetToleranceMinutes } from './lib/quota-windows.mjs';
 import { discoverWsl, passiveWslHomes, wslPath, interactiveCodex, nativeCommand } from './lib/quota-sweep-host.mjs';
 import { syncWslCodexAuth } from './lib/codex-wsl-auth-sync.mjs';
 import { runBounded } from './lib/quota-sweep-process.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 export const DEFAULT_GOAL = 'このリポで node --test tools/*.test.mjs を実行し、失敗しているテスト・壊れた import・node --check で落ちるファイルを直す。全部緑なら docs/ 内のリンク切れ（相対パスの実在）を直す。受け入れ基準: node --test tools/*.test.mjs が緑、変更は git commit -F msg -- <paths> で小さくコミット';
 export const MAX_TICKS = 8;
 const terminal = new Set(['exhausted', 'final', 'ceiling', 'deadline', 'no-goal']);
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
 const json = (file, fallback = {}) => { const text = read(file); return text ? JSON.parse(text) : fallback; };
-const atomic = (file, value) => { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n'); fs.renameSync(tmp, file); };
+const ATOMIC_RETRY_MS = [50, 150, 400];
+const ATOMIC_RETRYABLE = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** Windows で rename が EPERM/EACCES/EBUSY になる対策: 50/150/400ms リトライ → writeFileSync フォールバック。tmp は必ず後始末。 */
+export function atomic(file, value) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  const body = JSON.stringify(value, null, 2) + '\n';
+  let lastError;
+  for (let i = 0; i <= ATOMIC_RETRY_MS.length; i++) {
+    try {
+      fs.writeFileSync(tmp, body);
+      fs.renameSync(tmp, file);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!ATOMIC_RETRYABLE.has(error?.code)) {
+        try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+        throw error;
+      }
+      if (i < ATOMIC_RETRY_MS.length) sleepSync(ATOMIC_RETRY_MS[i]);
+    }
+  }
+  try {
+    fs.writeFileSync(file, body);
+    console.error(`atomic: rename failed (${lastError?.code || lastError?.message}); fell back to writeFileSync: ${file}`);
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+  }
+}
 
 export function selectGoal({ goals = '', handoff = '' } = {}) {
   const actionable = value => value && !/^(?:なし|無し|none|完了|済|done)(?:\s*[（(][^）)]*[）)])?\s*[。.]?$/i.test(value.trim()) && !/^\s*(?:\[x\]|~~)/i.test(value);
@@ -366,8 +396,17 @@ export function prepareTree({ home, provider, run, previous, needRelativePointer
   run('git', ['fetch', 'origin', 'main', '--quiet'], shared);
   if (!fs.existsSync(tree)) run('git', ['worktree', 'add', '--detach', tree, 'origin/main'], shared);
   // Relative worktree pointer is usable by both Windows git and WSL git.
-  const pointer = readWorktreePointer(pointerFile(tree), io);
-  if (!pointer) throw new Error('Dedicated worktree has no gitdir pointer');
+  let pointer;
+  try { pointer = readWorktreePointer(pointerFile(tree), io); } catch (e) { pointer = null; }
+  if (!pointer) {
+    // 2026-11-29: quota-sweep-repo がスタンドアロン clone または壊れた worktree の場合、
+    // 削除して shared repo から worktree を作り直す。これにより3件連続 failed の再発を防止する。
+    log(`quota-sweep: ${tree} is not a valid worktree; removing and recreating`);
+    try { fs.rmSync(tree, { recursive: true, force: true }); } catch {}
+    run('git', ['worktree', 'add', '--detach', tree, 'origin/main'], shared);
+    pointer = readWorktreePointer(pointerFile(tree), io);
+    if (!pointer) throw new Error('Worktree recreated but still has no gitdir pointer');
+  }
   let pointerWarning = null;
   if (path.isAbsolute(pointer)) {
     const relative = `gitdir: ${path.relative(tree, pointer).replaceAll('\\', '/')}\n`;
@@ -495,9 +534,10 @@ export async function createPullRequest({ run, tree, branch, log, spawnImpl, fet
   try {
     return run('gh', args, tree);
   } catch (error) {
-    // gh not installed: fall back to GitHub REST API via credential fill.
-    if (/ENOENT/.test(error.message)) {
-      log(`quota-sweep: gh not found; falling back to GitHub API: ${error.message}`);
+    // gh not installed or not authenticated: fall back to GitHub REST API via credential fill.
+    // exit 4 = gh CLI is present but not logged in (2026-12-10 実測: codex worktree で gh auth 未設定).
+    if (/ENOENT/.test(error.message) || /\(exit 4[,\s)]/.test(error.message)) {
+      log(`quota-sweep: gh not found or not authenticated; falling back to GitHub API: ${error.message}`);
       try {
         return await createPullRequestViaApi({ run, tree, branch, log, spawnImpl, fetchImpl });
       } catch (apiError) {
@@ -685,7 +725,7 @@ export async function runSweep(decision, context) {
           try {
             prUrl = run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url', '--jq', '.[0].url // empty'], tree);
           } catch (ghError) {
-            if (!/ENOENT/.test(ghError.message)) throw ghError;
+            if (!/ENOENT/.test(ghError.message) && !/\(exit 4[,\s)]/.test(ghError.message)) throw ghError;
           }
           if (!prUrl || isKimOperated(home)) prUrl = await createPullRequest({ run, tree, branch, log, spawnImpl, fetchImpl: context.fetchImpl, home });
         }
@@ -705,7 +745,7 @@ export async function runSweep(decision, context) {
     // 停止理由と failureKey は executor-usage 側にも残す。quota-sweep.jsonl だけに置いていたため、
     // executor-usage しか読まない delegation-health では全滅行が no_output と表示され、原因
     // （EPERM・窓情報不足・対話検出）が見えなかった（2026-10-21 の codex 6連続 failed が該当）。
-    const usageRow = { t: row.ts, provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
+    const usageRow = { t: row.ts, ...usageCategory({ category: 'implement', caller: 'quota-sweep' }), provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
     if (reason) usageRow.reason = reason;
     if (failureKey) usageRow.failureKey = failureKey;
     fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify(usageRow) + '\n');
@@ -782,10 +822,17 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     if (!decisions.length) {
       // 読み取り自体が失敗していた場合、これまでは「窓が無い」とだけ出て原因が残らなかった。
       const readIssues = Object.entries(observed.reasons ?? {}).filter(([, r]) => r).map(([p, r]) => `${p}: ${r}`);
-      log(`skip: no eligible reset window${readIssues.length ? ` (${readIssues.join('; ')})` : ''}`);
+      const skipped = inspectSweep({ windows: observed, now: now(), ...options }).skipped.map(s => `${s.provider}: ${s.reason}`);
+      const detail = [...new Set([...readIssues, ...skipped])];
+      log(`skip: no eligible reset window${detail.length ? ` (${detail.join('; ')})` : ''}`);
     }
     for (const decision of decisions) {
       if (await active(decision.provider)) { log(`skip: interactive ${decision.provider}`); continue; }
+      // claude-pace が ahead/stopped のとき無人の追加起動だけ止める（対話セッションは触らない）
+      if (decision.provider === 'claude') {
+        const paceGate = (io.shouldSkipForPace ?? shouldSkipForPace)({ home, job: 'quota-sweep', detail: `${decision.provider}:${decision.window}` });
+        if (paceGate.skip) { log(`skip: claude-pace hold (${paceGate.why})`); continue; }
+      }
       await runSweep(decision, { ...io, leadMinutes: options.leadMinutes, minRemainingPercent: options.minRemainingPercent, home, state, save: () => atomic(stateFile, state), windows: currentWindows, active, log, env, now, spawnImpl, wsl });
     }
     return emit({ decision: decisions, state });

@@ -2,6 +2,7 @@
 // 使い方: node tools/grok-x-fetch.mjs --url <URL> [--model <model>]
 // 認証: XAI_API_KEY (env もしくは ~/.claude/xai.env)。
 
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -110,7 +111,7 @@ export async function fetchXPost(options, dependencies = {}) {
   try {
     const usageFilePath = path.join(getClaudeDirFn(), 'executor-usage.jsonl');
     const logLine = JSON.stringify({
-      t: new Date().toISOString(),
+      t: new Date().toISOString(), ...usageCategory({ category: 'x_fetch', caller: 'grok-x-fetch' }),
       provider: 'grok',
       model,
       in: usage.input_tokens ?? usage.prompt_tokens ?? 0,

@@ -1,5 +1,6 @@
 # RULES-MASTER — 全AI共通ルールの唯一の正本
 
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1451（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 GitHub: kimkon1011/orgiast-claude-rules / RULES-MASTER.md
 承認根拠: 金功勇さん 2026-12-03 03:42〜03:44。旧本文は archive/rules-sources-20261203 に原形保存。アーカイブは証跡であり現行指示ではない。
 
@@ -2317,6 +2318,7 @@ user に手作業を1つでも書く直前に、対象システムの現在状�
 <a id="rule-2e82b136c3697e89"></a>
 <!-- rule-block:2e82b136c3697e89 -->
 ### 1.3 GASの管理と実行（§1.3〜1.4）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1452（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-764d7d8742a416d4"></a>
@@ -2776,6 +2778,7 @@ kim が過去ログを掘る必要が生じ、その場で恒久ルール化の�
 <a id="rule-983c363648326444"></a>
 <!-- rule-block:983c363648326444 -->
 ### 1.6 設定とhook（§1.6〜1.7）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1453（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a47dacd1a142629c"></a>
@@ -2835,6 +2838,7 @@ PowerShell hookのstdinは`Read-StdinUtf8`ヘルパーでUTF-8として読む（
 <a id="rule-8daa061738609d48"></a>
 <!-- rule-block:8daa061738609d48 -->
 ### 1.8〜1.10 プロジェクト立ち上げ
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1454（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-f4a4a30c2a4f1144"></a>
@@ -2905,6 +2909,7 @@ CLI未インストールは「手作業で…」と言わず自分で`winget`/`s
 <a id="rule-aaae4a0a2fd9c0bd"></a>
 <!-- rule-block:aaae4a0a2fd9c0bd -->
 ### 1.11 DWDとアカウント所有権（§1.11〜1.12）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1455（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4986c566f7512c10"></a>
@@ -3423,6 +3428,7 @@ kim「**ほかのアカウントでまた同じ試行錯誤が発生している
 <a id="rule-8ace21fd4474165f"></a>
 <!-- rule-block:8ace21fd4474165f -->
 ##### 中央キューは2本立て（どちらもリポ直下の JSON を各PCが raw から取得する）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1456（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3fd48f12975badb5"></a>
@@ -3493,6 +3499,7 @@ kim「**ほかのアカウントでまた同じ試行錯誤が発生している
 <a id="rule-80a852b492d7a5aa"></a>
 <!-- rule-block:80a852b492d7a5aa -->
 ##### 🔴 keyserve に手を入れる前に必ず読む: git は本番より古い（2026-09-02 実測）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1457（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-94c8fb5c7be5542b"></a>
@@ -3534,6 +3541,7 @@ PCがあればその瞬間に 401 で締め出され、鍵配布が全滅する�
 <a id="rule-51348ee675041ab1"></a>
 <!-- rule-block:51348ee675041ab1 -->
 #### 1.15.3 PC間の Claude Code 同士の連絡（fleet-mail）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1458（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-db2997fbc544fc01"></a>
@@ -3978,6 +3986,7 @@ userの費用対効果が最優先で、Claude本体は最も高い経路。
 <a id="rule-be49301a85525c5c"></a>
 <!-- rule-block:be49301a85525c5c -->
 ### 1.19 マキモノとハイブリッド企画書
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1459（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-09a430972826cf7a"></a>
@@ -4048,6 +4057,7 @@ userの費用対効果が最優先で、Claude本体は最も高い経路。
 <a id="rule-878f9035a8d204d5"></a>
 <!-- rule-block:878f9035a8d204d5 -->
 ### 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置）（kim 2026-09-19 決定・全PC）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1460（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e4aef3d4c8941aff"></a>
@@ -4886,6 +4896,7 @@ node tools/feedback-kit/install.mjs --app <対象アプリのパス> --name "<�
 <a id="rule-6fadde16400fd749"></a>
 <!-- rule-block:6fadde16400fd749 -->
 ## 3. セットアップ手順
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1461（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-50b59b8ca69473ab"></a>
@@ -5015,6 +5026,7 @@ macOS/Linux は `install-orgiast.sh` を同様に取得して `bash` で実行�
 <a id="rule-e8387e26fa0d4394"></a>
 <!-- rule-block:e8387e26fa0d4394 -->
 ## 付録: 事故履歴と根拠
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1462（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4193ccd181ba6a31"></a>
@@ -5394,6 +5406,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 <a id="rule-230867538f6bb7d0"></a>
 <!-- rule-block:230867538f6bb7d0 -->
 # オージャスト Claude Code の基本理念（kim 2026-11-06）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1463（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d3fe329bcdf4cfc2"></a>
@@ -5499,6 +5512,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-ee0b07fa0c3f0711"></a>
 <!-- rule-block:ee0b07fa0c3f0711 -->
 # 🛑 絶対ルール（kim 2026-11-26 厳命・全PC・全AI・全アカウント。他のどのルールより先に読む）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1039（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 f92a4ea7cb611856](#rule-f92a4ea7cb611856)
@@ -6899,6 +6913,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-eb059d5ea7943bd0"></a>
 <!-- rule-block:eb059d5ea7943bd0 -->
 # AI統一台帳（担当・ルール・週次枠・返信待ち・締切の正本）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1464（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-464c621112c4b8a0"></a>
@@ -6965,6 +6980,7 @@ https://docs.google.com/spreadsheets/d/1x0D7vy0QRbombIFDaLL0YrcHIG9ZzZmZDV7ZDNiS
 <a id="rule-829479589bf3809d"></a>
 <!-- rule-block:829479589bf3809d -->
 # Claude ペース（7日枠 90% 着地）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1465（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-b908707a20e24403"></a>
@@ -7020,6 +7036,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 <a id="rule-f369a2c3d895f48d"></a>
 <!-- rule-block:f369a2c3d895f48d -->
 # 案件の条件は書き留めて持ち続ける（条件保持ルール・2026-12-01 ふわ・再発防止）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1466（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-03e2fa5b6f3c5f20"></a>
@@ -7350,6 +7367,7 @@ function dropNulls(o) {
 <a id="rule-d7e41ad91d624092"></a>
 <!-- rule-block:d7e41ad91d624092 -->
 # グロボ直接作業ルール
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1046（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d9a0a42cc7035238"></a>
@@ -7469,6 +7487,7 @@ function dropNulls(o) {
 <a id="rule-e1135b33528ce066"></a>
 <!-- rule-block:e1135b33528ce066 -->
 # 社内メンバーからの金さん宛て連絡は、拾ってから30分以内に一次返事（kim 2026-12-01 再発防止フル）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1467（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-56eb8a0b62e906fe"></a>
@@ -7536,6 +7555,7 @@ function dropNulls(o) {
 <a id="rule-55749f2595ce557c"></a>
 <!-- rule-block:55749f2595ce557c -->
 # 社内の質問・返事は、見回りの回のうちに返事まで送る（kim 2026-11-27）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1468（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7931d7f05e1cb6bb"></a>
@@ -7633,6 +7653,7 @@ paths:
 <a id="rule-114d428fa4b89250"></a>
 <!-- rule-block:114d428fa4b89250 -->
 # 学会運営会社（PCO）への新規連絡は禁止（ストック・送信禁止）（kim 承認 2026-11-17）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1469（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3480db1b56ddca70"></a>
@@ -7706,6 +7727,7 @@ plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・�
 <a id="rule-7dd3d8cb02abc0f0"></a>
 <!-- rule-block:7dd3d8cb02abc0f0 -->
 # 代理返答での約束
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1470（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2c781e1aa8c00e21"></a>
@@ -7725,6 +7747,7 @@ plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・�
 <a id="rule-0a883fc3d401f2ee"></a>
 <!-- rule-block:0a883fc3d401f2ee -->
 # 予定の先回り（schedule-autopilot）— 全PC・全アカウント（kim 指示 2026-11-20）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1471（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3cbb65ef7a4f1457"></a>
@@ -7805,6 +7828,7 @@ plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・�
 <a id="rule-0035a20979037e68"></a>
 <!-- rule-block:0035a20979037e68 -->
 # 見積の送料は梱包サイズと公式運賃から計算する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1472（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1fab7e53d86cd32d"></a>
@@ -7878,6 +7902,7 @@ node tools/shipping-fare-estimate.mjs --packages '[{"name":"大","l":1070,"w":12
 <a id="rule-fedc8ccf3c1add7a"></a>
 <!-- rule-block:fedc8ccf3c1add7a -->
 # 倉庫への「フリマ売却品の発送依頼」は1回で発送まで完結させる（kim 承認 2026-11-17）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1473（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-16f3ff0938593fd6"></a>
@@ -8762,6 +8787,7 @@ Why: 2026-06-30、 イベント見積/実施計画 + PJ フォルダ 自動作�
 <a id="rule-61906b4bf4c621cb"></a>
 <!-- rule-block:61906b4bf4c621cb -->
 # Claude 設定ファイル編集・hook 作法 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1474（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-646b77f7104f3705"></a>
@@ -8896,6 +8922,7 @@ pwsh -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseF
 <a id="rule-6f8d867bfee39b54"></a>
 <!-- rule-block:6f8d867bfee39b54 -->
 # 秘匿値・クレデンシャルの再聞き禁止 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1475（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6949782399f11172"></a>
@@ -9069,6 +9096,7 @@ EOラーニング企画アプリで migration 適用時、過去セッション�
 <a id="rule-c317ca39020e4946"></a>
 <!-- rule-block:c317ca39020e4946 -->
 # Critical event の二重通知詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1476（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-87f64346f01e8225"></a>
@@ -9183,6 +9211,7 @@ webhook 通知を見落とした場合に備え、日次ルーチンに pending 
 <a id="rule-6026a181616f72a7"></a>
 <!-- rule-block:6026a181616f72a7 -->
 # 見せる資料はハイブリッド企画書モデルで作る
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1477（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-c7a5f3405533a2c2"></a>
@@ -9226,6 +9255,7 @@ Claude単独版は写真で3回差し戻し、Genspark単独版は数字・テ�
 <a id="rule-2c9b1bed11b56f75"></a>
 <!-- rule-block:2c9b1bed11b56f75 -->
 # Discord Application 命名・共有 MCP コネクタ 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1478（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-51807646cacac7dc"></a>
@@ -9429,6 +9459,7 @@ URL は持っているだけで任意投稿できる鍵だから。台帳に載�
 <a id="rule-acc44b419bed5d81"></a>
 <!-- rule-block:acc44b419bed5d81 -->
 # Google Drive 運用ルール 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1479（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-eab3dc29c1332a98"></a>
@@ -9480,6 +9511,7 @@ ONBOARDING.compressed.md §2.9 の詳細。
 <a id="rule-395038e398c8b75f"></a>
 <!-- rule-block:395038e398c8b75f -->
 # DWD（Domain-Wide Delegation）による Google API 連携詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1480（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-cf1af8851210a17d"></a>
@@ -9688,6 +9720,7 @@ Supabase Auth の Google ログインを使うと、OAuth 同意画面(GCP Conso
 <a id="rule-74ca0a02977941e6"></a>
 <!-- rule-block:74ca0a02977941e6 -->
 # GAS（Google Apps Script）clasp運用・コマンドキュー詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1481（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a5a516939407c1e3"></a>
@@ -10189,6 +10222,7 @@ Vercel で `Sensitive` フラグの env（`CRON_SECRET`, `ANTHROPIC_API_KEY` 等
 <a id="rule-bff7c3bc8334d0c2"></a>
 <!-- rule-block:bff7c3bc8334d0c2 -->
 # Growi 社内マニュアル取り込み 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1482（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-042f38247f74fa38"></a>
@@ -10230,6 +10264,7 @@ ONBOARDING.compressed.md §2.7 の詳細。
 <a id="rule-f80dfff88f2900ab"></a>
 <!-- rule-block:f80dfff88f2900ab -->
 # レーン事前確認（lane preflight）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1483（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e4acb20dca2e6669"></a>
@@ -10352,6 +10387,7 @@ Drive MCP の制約と、それを吸収する規約（update / delete / move �
 <a id="rule-96ba2540715e76bf"></a>
 <!-- rule-block:96ba2540715e76bf -->
 # 新規メンバー取り込み用 貼り付けプロンプト全文
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1484（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7bf3357b781df51e"></a>
@@ -10752,6 +10788,7 @@ C. 採用＋委譲規律チェック: Codex/Gemini/Kimi/Manusの使用状況＋O
 <a id="rule-fa879bcca5163424"></a>
 <!-- rule-block:fa879bcca5163424 -->
 # プロジェクト立ち上げ標準プレイブック 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1485（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d37e756126856cfd"></a>
@@ -11048,6 +11085,7 @@ npm run dev
 <a id="rule-38052db4ebfe10ec"></a>
 <!-- rule-block:38052db4ebfe10ec -->
 # トークン効率・モデルルーティング・費用対効果 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1486（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-195f835f8ae9fd30"></a>
@@ -11535,6 +11573,7 @@ Fable/Opus本体は直接ツール4回で警告・8回で停止。`[LANE-OK]` �
 <a id="rule-1c7e148905bf6d59"></a>
 <!-- rule-block:1c7e148905bf6d59 -->
 # Workspace URL 形式・手作業依頼の書き方 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1487（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-49ef5b2966b92a51"></a>
@@ -11996,6 +12035,7 @@ kim は「システム関係はさっぱりわからない」と明言してい�
 <a id="rule-a24487a41f13af89"></a>
 <!-- rule-block:a24487a41f13af89 -->
 # 手順①：<何をするか>（所要N分）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1488（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
     1. このリンクを開く → [表示名](URL)
     2. <どのタブ/どのメニュー>をクリック（※<間違えやすい場所>にはありません）
     3. <画面のどこまでスクロール>
@@ -12127,6 +12167,7 @@ Playwright 等で人にログインさせる画面（headless:false）は、次�
 <a id="rule-7ce50355921f6ac9"></a>
 <!-- rule-block:7ce50355921f6ac9 -->
 # すべての変更後にテストしてから報告する 詳細
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1489（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1d5f14fb441b962f"></a>
@@ -12623,6 +12664,7 @@ Claude は MCP `list_messages` で読んだ本文が化けているのを見て�
 <a id="rule-6935b8f21df8e31b"></a>
 <!-- rule-block:6935b8f21df8e31b -->
 # カレンダー空き日程の出し方（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1490（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3c87f779f3086ad4"></a>
@@ -13115,6 +13157,7 @@ C：会社名（来社）
 <a id="rule-2b495871045fc212"></a>
 <!-- rule-block:2b495871045fc212 -->
 # メール送信の作法（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1491（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5b9e6031f0321a61"></a>
@@ -13254,6 +13297,7 @@ C：会社名（来社）
 <a id="rule-54517df7c77b60fa"></a>
 <!-- rule-block:54517df7c77b60fa -->
 # 請求から入金確認まで（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1492（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4c5211bd262b5384"></a>
@@ -13395,6 +13439,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-f05e0e7306242e7b"></a>
 <!-- rule-block:f05e0e7306242e7b -->
 # 見せる資料の作り方（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1493（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-54b740cad10d272a"></a>
@@ -13543,6 +13588,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-277433fc52f461cb"></a>
 <!-- rule-block:277433fc52f461cb -->
 # 中古品・部品の探し方（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1494（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fc4a173441ba7b2d"></a>
@@ -13649,6 +13695,7 @@ Web検索で以下のプラットフォームを横断する:
 <a id="rule-6d53a0821a55b935"></a>
 <!-- rule-block:6d53a0821a55b935 -->
 # 名刺発注（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1495（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e32ed318df7cdf74"></a>
@@ -13759,6 +13806,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-02f6164421c6f2d3"></a>
 <!-- rule-block:02f6164421c6f2d3 -->
 # GoogleのURLの渡し方（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1496（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-bc14a533bccd7a93"></a>
@@ -13839,6 +13887,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-fdf5ad72377f1b8c"></a>
 <!-- rule-block:fdf5ad72377f1b8c -->
 # 社内に頼む・聞くときの書き方（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1497（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 5b9e6031f0321a61](#rule-5b9e6031f0321a61)
@@ -13958,6 +14007,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-175dc2383619921f"></a>
 <!-- rule-block:175dc2383619921f -->
 # 手続き代行の即時開始（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1498（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-265856f0dd309048"></a>
@@ -14190,6 +14240,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-20aba3d46cdb43bd"></a>
 <!-- rule-block:20aba3d46cdb43bd -->
 # 期限確認と訪問集約（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1499（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 5b9e6031f0321a61](#rule-5b9e6031f0321a61)
@@ -14294,6 +14345,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-166e96ea50ca9d3f"></a>
 <!-- rule-block:166e96ea50ca9d3f -->
 # 空港・フライト案内の検証（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1500（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a71b122ddaa92e61"></a>
@@ -14399,6 +14451,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-9a7ebc1bd6d3aabd"></a>
 <!-- rule-block:9a7ebc1bd6d3aabd -->
 # 所在と現地作業の割り振り（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1501（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 5b9e6031f0321a61](#rule-5b9e6031f0321a61)
@@ -14498,6 +14551,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-f9112a05bbfea5a7"></a>
 <!-- rule-block:f9112a05bbfea5a7 -->
 # GSC根拠つき新規記事プリフライト（X-0101適用）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1502（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 e5572c8e40dee81e](#rule-e5572c8e40dee81e)
@@ -14733,6 +14787,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-753be8906f900645"></a>
 <!-- rule-block:753be8906f900645 -->
 # 送信前の整合性チェック
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1503（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 25a80bfb61efa3ff](#rule-25a80bfb61efa3ff)
@@ -14817,6 +14872,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-19793638ec8e0a45"></a>
 <!-- rule-block:19793638ec8e0a45 -->
 # 再帰的自己改善（AI共通ノウハウ）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1504（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5e7aa46ed15f9815"></a>
@@ -14958,6 +15014,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-be31f7472edec6a1"></a>
 <!-- rule-block:be31f7472edec6a1 -->
 # 一回にまとめる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-072（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1a965a3618e6fcf4"></a>
@@ -14991,6 +15048,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-b21191f2cfd82bcd"></a>
 <!-- rule-block:b21191f2cfd82bcd -->
 # 止まった作業を台帳に入れる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1505（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-461992a2526681f1"></a>
@@ -15081,6 +15139,7 @@ scan が拾う条件:
 <a id="rule-275122859fdfdfdc"></a>
 <!-- rule-block:275122859fdfdfdc -->
 # 聞く前にAIが先に探す（kim 2026-11-28 GB-231）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1506（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3a20fe6ccd18b66b"></a>
@@ -15132,6 +15191,7 @@ Drive全体・Gmail・過去の会話・案件フォルダを先に探す。見�
 <a id="rule-13e36436f3734dc4"></a>
 <!-- rule-block:13e36436f3734dc4 -->
 # LINEグループ送信の手順（ONBOARDING から無損失で移設・サイズ上限対応 2026-11-28）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1507（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-0ff588471a544171"></a>
@@ -15151,6 +15211,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-17b83d7b7df9857d"></a>
 <!-- rule-block:17b83d7b7df9857d -->
 # 「この後の自動進行」宣言の台帳（ONBOARDING から無損失で移設・サイズ上限対応 2026-11-28）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1508（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 0ff588471a544171](#rule-0ff588471a544171)
@@ -15283,6 +15344,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-ec872ae795fc544a"></a>
 <!-- rule-block:ec872ae795fc544a -->
 # 「AしたらB」は決めた時点で台帳に登録する（kim 2026-11-30・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1509（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9948f73d5341235e"></a>
@@ -15320,6 +15382,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-62adae7de6ae6e19"></a>
 <!-- rule-block:62adae7de6ae6e19 -->
 # 確かめずに断定しない（kim 2026-11-30 GB-239）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1510（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6110724d730691b2"></a>
@@ -15380,6 +15443,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-14ccaf247eb47d57"></a>
 <!-- rule-block:14ccaf247eb47d57 -->
 # 25 グロボは直接実行しない（読み取りだけでも違反）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1511（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-30a5e5054b511f81"></a>
@@ -15468,6 +15532,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-226b17fcb8275c2f"></a>
 <!-- rule-block:226b17fcb8275c2f -->
 # 見回りで私的語による除外はしない（kim 2026-11-30）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1512（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-338163096714ec44"></a>
@@ -15491,6 +15556,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-8ab75fa7bf8b7868"></a>
 <!-- rule-block:8ab75fa7bf8b7868 -->
 # 連絡はふだんのチャットで・メールは最後の手段（kim 2026-11-30）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1513（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-951b4f2c116f7b47"></a>
@@ -15513,6 +15579,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-7ec8e902d012f93f"></a>
 <!-- rule-block:7ec8e902d012f93f -->
 # ブラウザのサインイン委任：保存ログインは全部試す（kim 2026-11-30）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1514（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e30c309a9ce3b564"></a>
@@ -15533,6 +15600,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-e932b0f475fa0422"></a>
 <!-- rule-block:e932b0f475fa0422 -->
 # 採用関係はふわの見回りで拾わない（kim 2026-11-30）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1515（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1def37573832bd3d"></a>
@@ -15553,6 +15621,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-795815ccb8c3f4e2"></a>
 <!-- rule-block:795815ccb8c3f4e2 -->
 # 34 質問には最初の一文で答える（2026-11-30 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1516（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9ffe2830d8a603c0"></a>
@@ -15621,6 +15690,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-58a35b288db5014d"></a>
 <!-- rule-block:58a35b288db5014d -->
 # 35 社内メンバーからの金さん宛て連絡は、拾ってから30分以内に一次返事（2026-12-01）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1517（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5a252686cdae7465"></a>
@@ -15654,6 +15724,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-100b5e2e7a5e4198"></a>
 <!-- rule-block:100b5e2e7a5e4198 -->
 # 36 案件の条件は書き留めて持ち続ける（条件保持ルール・2026-12-01）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1518（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-af661cbcf85f4fa2"></a>
@@ -15698,6 +15769,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-d0c3b71446be73a3"></a>
 <!-- rule-block:d0c3b71446be73a3 -->
 # 見積・マッチングサイト通知を全部拾う（2026-12-02 金さん）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1519（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-ca7bad442a10edd0"></a>
@@ -15723,6 +15795,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-ff1cfe930d4f5a57"></a>
 <!-- rule-block:ff1cfe930d4f5a57 -->
 # 決まった社内連絡はその回に送る（2026-12-02 金さん）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1520（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-02b5c6d61a718271"></a>
@@ -15830,6 +15903,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-d36c7933ab9c254e"></a>
 <!-- rule-block:d36c7933ab9c254e -->
 # ルールの正本と全AIへの配布
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1521（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 63b885322cb441de](#rule-63b885322cb441de)
@@ -16912,6 +16986,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 <a id="rule-a7f7d31367f46f22"></a>
 <!-- rule-block:a7f7d31367f46f22 -->
 # 金さんの決定台帳
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1522（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9376571b2d44bd3e"></a>
@@ -17040,6 +17115,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 <a id="rule-94231a5d15e62a13"></a>
 <!-- rule-block:94231a5d15e62a13 -->
 # Decision Records
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1523（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-68f405fdb3c6922a"></a>
@@ -17078,6 +17154,7 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 <a id="rule-848dfccdd177003c"></a>
 <!-- rule-block:848dfccdd177003c -->
 # autopilot
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1524（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-37f4bde16edb7ec5"></a>
@@ -17246,6 +17323,7 @@ description: Webサイトのアクセシビリティ（操作性・視認性）�
 <a id="rule-9b8df921a908eaec"></a>
 <!-- rule-block:9b8df921a908eaec -->
 # アクセシビリティ改善（better-accessibility）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1525（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-33e64bf52f166ed0"></a>
@@ -17832,6 +17910,7 @@ description: AIコーディングの検証シナリオを作成・管理し、�
 <a id="rule-0b35def6dd262579"></a>
 <!-- rule-block:0b35def6dd262579 -->
 # Create Verification Skill — AIコーディングエージェント検証組み込み
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1526（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fe21386f6efaba37"></a>
@@ -18095,6 +18174,7 @@ description: 日次レポート（Daily.md）を自動出力する。セッシ�
 <a id="rule-8d06c69606bca562"></a>
 <!-- rule-block:8d06c69606bca562 -->
 # Daily.md レポート生成
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1527（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 e5572c8e40dee81e](#rule-e5572c8e40dee81e)
@@ -18208,6 +18288,7 @@ description: コード変更・デプロイ・cron・env・UI 変更後に Claud
 <a id="rule-77d689f28403b436"></a>
 <!-- rule-block:77d689f28403b436 -->
 # 実行→検証→完了報告を Claude 側で完結（2段検証）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1528（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6ea387231c10588b"></a>
@@ -18564,6 +18645,7 @@ description: 別PC・別アカウントのClaude Codeへ質問や連絡を送り
 <a id="rule-03ab688e7ccf4281"></a>
 <!-- rule-block:03ab688e7ccf4281 -->
 # PC間の連絡（v2）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1529（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d545a5b2cc70fbe4"></a>
@@ -18672,6 +18754,7 @@ description: 新規 GAS プロジェクトの立ち上げ標準手順（clasp + 
 <a id="rule-27133764a0dec68e"></a>
 <!-- rule-block:27133764a0dec68e -->
 # GAS プロジェクト立ち上げ標準シーケンス
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1530（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5c88c77d35b70be0"></a>
@@ -19032,6 +19115,7 @@ description: 「組織指示に入れて」「全体ルールに追加」「全�
 <a id="rule-1cbca3fee36f7c9d"></a>
 <!-- rule-block:1cbca3fee36f7c9d -->
 # 全PC・全アカウントへルールを適用する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1531（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6f3a2a1b2c38a5fb"></a>
@@ -19206,6 +19290,7 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 
 ### Google Drive コネクタが無い / 未認可のとき
 
+> 【作戦ボード振り分け（2026-12-23）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `search_files` や `download_file_content` が使えない（ツール一覧に Google Drive が無い、
 認証が必要と言われる）場合、**索引を取り寄せる経路が塞がっている**。
 このとき Claude は「できません」で終わらせず、**下の手順をそのまま user に提示する**こと。
@@ -19233,6 +19318,7 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 非対話セッションでは OAuth を実行できないので、上の手順を user に渡すこと。
 
 ### 本文の取り寄せ（必要になった Part だけ）
+> 【作戦ボード振り分け（2026-12-23）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `get` が exit 3 で止まったら、その案内どおりに:
 1. 表示された fileId を `download_file_content`（`exportMimeType: text/plain`）で呼ぶ → 保存パスを控える
 2. `node ~/orgiast-claude-rules/tools/growi-manual.mjs ingest <保存パス>`
@@ -19242,6 +19328,7 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 
 ## 一次ソース（Drive）
 
+> 【作戦ボード振り分け（2026-12-23）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - マニュアル本体フォルダ: `1LMRI2jFpVG3WnDYlepgbOuyJ6ZBYzI8B`
   （所有 seisaku-team@orgiast.jp / orgiast.jp ドメインに reader 共有。**一般公開ではない**）
 - 索引の置き場: 共通ハブ `1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw`（`growi-manual-index.tsv` / `growi-manual-meta.json`）
@@ -19254,17 +19341,20 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 
 ## それでも足りないとき
 
+> 【作戦ボード振り分け（2026-12-23）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 1. **一次で不足/古い時**: user に個別 Markdown エクスポートを依頼（配置先 `docs/_source/growi/`、ファイル名は元ページタイトルのまま）。案内文:
    > 社内マニュアル_NotebookLM連携 フォルダのデータでは不足／古いので、対象ページを Growi で個別 Markdown エクスポートして `docs/_source/growi/` に置いてください（ファイル名は元のページタイトルのまま）。
 2. **最終手段**: チャット貼り付け / PDF。
 
 ## 廃止済み経路
+> 【作戦ボード振り分け（2026-12-23）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 旧 `growi-rag` フォルダ（`1jVubtQMQ0zS5GlTYFjs9c5yrOZfVroV3`）は 2025-10-30 更新停止。緊急で旧版が必要な場合以外使わない。
 <!-- end-rule-block -->
 
 
 ## 出典: repo/skills/handoff-report/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-23）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d1cc7b41be65c32c"></a>
 <!-- rule-block:d1cc7b41be65c32c -->
 ---
@@ -19276,6 +19366,7 @@ description: 「完了しました」「やったよ」「手渡し」「引き�
 <a id="rule-86051e45a8b0e0f4"></a>
 <!-- rule-block:86051e45a8b0e0f4 -->
 # 完了・手渡し報告を最初から揃える
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1620（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fa41ca5fb8c7ffa5"></a>
@@ -19286,6 +19377,7 @@ description: 「完了しました」「やったよ」「手渡し」「引き�
 <a id="rule-e8e6108fc9864cf4"></a>
 <!-- rule-block:e8e6108fc9864cf4 -->
 ## 1. 3行を最初に書く
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1621（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2bc35915beed18a2"></a>
@@ -19379,6 +19471,7 @@ description: マキモノ（AI指示書マーケット）から完成済みの�
 <a id="rule-3e016162191e91d8"></a>
 <!-- rule-block:3e016162191e91d8 -->
 # マキモノから完成済み指示書を使う
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1532（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3646ab78f3180186"></a>
@@ -19406,6 +19499,7 @@ description: 「/meishi 〇〇」の短縮名。名刺発注（マヒト法人�
 <a id="rule-3e819c2131a34697"></a>
 <!-- rule-block:3e819c2131a34697 -->
 # /meishi <名前> （meishi-order の短縮名）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1533（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-324a9c2e5a7a45bc"></a>
@@ -19577,6 +19671,7 @@ description: |
 <a id="rule-5ee5b75699314d11"></a>
 <!-- rule-block:5ee5b75699314d11 -->
 # Modern Web Guidance
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1534（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5a0f063053a8039d"></a>
@@ -19763,6 +19858,7 @@ description: Reブース（再利用できる展示会ブース）のお客様�
 <a id="rule-cc2649707b7b6916"></a>
 <!-- rule-block:cc2649707b7b6916 -->
 # Reブース お客様インタビュー記事 ＋ 掲載打診
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1535（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6c6845a02ff50300"></a>
@@ -19937,6 +20033,7 @@ description: 合言葉「返信チェック」。kim 宛で未返信の Messenge
 <a id="rule-7db50b6d4e5f0da4"></a>
 <!-- rule-block:7db50b6d4e5f0da4 -->
 # 返信チェック（kim 宛の未返信 → キューに積む → 返信案 → OK 分だけ送信 → 修正を学習）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1536（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-838480dc883dff61"></a>
@@ -20497,6 +20594,7 @@ description: `/session start` `/session close` `/session triage` のようにス
 <a id="rule-3609b808d8563397"></a>
 <!-- rule-block:3609b808d8563397 -->
 # session スキルへ振り分ける
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1537（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4dc196c1c2c95100"></a>
@@ -20934,6 +21032,7 @@ description: 新しいセッションを前セッションの引き継ぎから�
 <a id="rule-1b99f4fd2a355460"></a>
 <!-- rule-block:1b99f4fd2a355460 -->
 # 前セッションの引き継ぎから作業を開始する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1538（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2b6db1693158834b"></a>
@@ -21259,6 +21358,7 @@ description: Webサイトを公開・デプロイ・本番反映する前、ま�
 <a id="rule-068296f818a59ef6"></a>
 <!-- rule-block:068296f818a59ef6 -->
 # サイト公開前チェック（25項目）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1539（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7775fa80b44a9295"></a>
@@ -22463,6 +22563,7 @@ description: WordPressサイトの速度改善策を診断・適用する。キ�
 <!-- rule-block:4475c86b3773f44f -->
 <!-- BEGIN: 絶対ルール (自動同期・編集しても上書きされる) -->
 # 🛑 絶対ルール（kim 2026-11-26 厳命・全PC・全AI・全アカウント。他のどのルールより先に読む）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1039（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 4506a4f921ca4287](#rule-4506a4f921ca4287)
@@ -24243,6 +24344,7 @@ metadata:
 <a id="rule-d69360ac29a7aabd"></a>
 <!-- rule-block:d69360ac29a7aabd -->
 # 作業フォルダの STATUS.md（必須）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1540（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fe766ebe29f6af33"></a>
@@ -25559,6 +25661,7 @@ license: Proprietary. LICENSE.txt has complete terms
 <a id="rule-ee27ae7cbdfa3e11"></a>
 <!-- rule-block:ee27ae7cbdfa3e11 -->
 # Built-in browser
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1541（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d2646c36a318b6bd"></a>
@@ -25959,6 +26062,7 @@ license: Proprietary. LICENSE.txt has complete terms
 <a id="rule-2100e22ab7afb190"></a>
 <!-- rule-block:2100e22ab7afb190 -->
 # Claude in Chrome
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1542（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2dc7eb20abc6f4b6"></a>
@@ -26110,6 +26214,7 @@ license: Proprietary. LICENSE.txt has complete terms
 <a id="rule-1c8778e795ee1285"></a>
 <!-- rule-block:1c8778e795ee1285 -->
 # Computer use (desktop control)
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1543（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a8cd5089ee7bc3ed"></a>
@@ -26587,6 +26692,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-7059e46383a541a7"></a>
 <!-- rule-block:7059e46383a541a7 -->
 # DOCX creation, editing, and analysis
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1544（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-779c9ec667d1a60f"></a>
@@ -26977,6 +27083,7 @@ description: Import a memory export from another AI assistant into Claude's memo
 <a id="rule-4f473ad03b11e6df"></a>
 <!-- rule-block:4f473ad03b11e6df -->
 # Importing memory from another assistant
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1545（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e1b6774d28295b52"></a>
@@ -27146,6 +27253,7 @@ description: 株式会社オージャストで管理監督者（労働基準法�
 <a id="rule-04c4bb3b5aa2f035"></a>
 <!-- rule-block:04c4bb3b5aa2f035 -->
 # 管理監督者取扱い確認書の作成
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1546（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-427bd2e09ab23d9a"></a>
@@ -28815,6 +28923,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-cad6f692ea72c0e9"></a>
 <!-- rule-block:cad6f692ea72c0e9 -->
 # PDF Processing Guide
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1547（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 7337f3d0aa29e9a8](#rule-7337f3d0aa29e9a8)
@@ -29265,6 +29374,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-5b99db8890beb1c5"></a>
 <!-- rule-block:5b99db8890beb1c5 -->
 # PPTX creation, editing, and analysis
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1548（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d6795816916cbc9f"></a>
@@ -30765,6 +30875,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-7b289f6599d3f24f"></a>
 <!-- rule-block:7b289f6599d3f24f -->
 # XLSX creation, editing, and analysis
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1549（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4e2f50cf5f598975"></a>
@@ -31556,6 +31667,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: pr3130-1f01b50f/CLAUDE.md.template
 
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1048（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 参照: [共通項目 354531b89337e707](#rule-354531b89337e707)
 
 参照: [共通項目 b4dbb335c48d822e](#rule-b4dbb335c48d822e)
@@ -38602,6 +38714,7 @@ metadata:
 <a id="rule-0ad4aed1bff78fb7"></a>
 <!-- rule-block:0ad4aed1bff78fb7 -->
 # handoff-regret-gate の偽陽性（2例目: skill 説明文の引用パス）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1550（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e41bd0277d9d24d6"></a>
@@ -39789,6 +39902,7 @@ metadata:
 <a id="rule-0fbbff0e67f82218"></a>
 <!-- rule-block:0fbbff0e67f82218 -->
 # notify-管理者.mjs にフラグを渡すと、その文字列がそのまま DM になる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1551（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-23dc215ad81ab7f2"></a>
@@ -39838,6 +39952,7 @@ metadata:
 <a id="rule-bf36aa3761b180af"></a>
 <!-- rule-block:bf36aa3761b180af -->
 # Claude 側ログの不在は、外部システムの不在の証拠ではない（絶対ルール / 2026-09-10 管理者 厳命）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1552（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fe65836ed52bb432"></a>
@@ -40199,6 +40314,7 @@ metadata:
 <a id="rule-3f44cd644fa5faf9"></a>
 <!-- rule-block:3f44cd644fa5faf9 -->
 # Claude Mobile の addReply は複数経路から呼ばれる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1553（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7befa18c07425910"></a>
@@ -41195,6 +41311,7 @@ metadata:
 <a id="rule-76192d38a5b52a7e"></a>
 <!-- rule-block:76192d38a5b52a7e -->
 # 権限境界の手渡しは handoff-regret ではない（2026-09-20）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1554（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e2340256ead1f560"></a>
@@ -42129,6 +42246,7 @@ metadata:
 <a id="rule-6f52bc9823660fd9"></a>
 <!-- rule-block:6f52bc9823660fd9 -->
 # 自動セッションは「報告が新しいか」を最初に確認する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1555（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-532c9f192b53fae8"></a>
@@ -42204,6 +42322,7 @@ metadata:
 <a id="rule-909d6eaab7b8c0a1"></a>
 <!-- rule-block:909d6eaab7b8c0a1 -->
 # `.github/workflows/*` を含む PR は automerge で永久にマージされない
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1556（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-07721f6b533756e1"></a>
@@ -42384,6 +42503,7 @@ metadata:
 <a id="rule-e59f3bd05527e723"></a>
 <!-- rule-block:e59f3bd05527e723 -->
 # auto-session の「作業ディレクトリ = auto-session-tree」は当てにしない
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1557（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-8dc4028f2613ace5"></a>
@@ -42891,6 +43011,7 @@ metadata:
 <a id="rule-df3965e08297c66b"></a>
 <!-- rule-block:df3965e08297c66b -->
 # コードを直しても `--resolve` を呼ばないと同じFBが無限に再注入される
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1558（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-08664237bc7f4c09"></a>
@@ -42955,6 +43076,7 @@ metadata:
 <a id="rule-5b2fa8f3f0863718"></a>
 <!-- rule-block:5b2fa8f3f0863718 -->
 # 壁面の端数は「防炎の白布を四方から張る」で埋める（2026-08-28 管理者 決定）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1559（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-39cf4db29c2aadc5"></a>
@@ -43465,6 +43587,7 @@ metadata:
 <a id="rule-a0ccc0d5d3534397"></a>
 <!-- rule-block:a0ccc0d5d3534397 -->
 # 不具合フォームは「Discord 通知必須 + 未対応の毎日プッシュ」までがセット（全アカウント）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1560（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-91b625471a8f7095"></a>
@@ -43854,6 +43977,7 @@ metadata:
 <a id="rule-43fe6abfd76685d0"></a>
 <!-- rule-block:43fe6abfd76685d0 -->
 # 命名規約前提の収集は「規約を守った1割」しか拾わない。実ファイル名を先に見る
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1561（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-78c56ce8a0f58fdd"></a>
@@ -44131,6 +44255,7 @@ metadata:
 <a id="rule-3fc007268347ba12"></a>
 <!-- rule-block:3fc007268347ba12 -->
 # 実装着手の前に「同一 Issue の既存 PR」を必ず引く
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1562（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-69c1730101c3e6bb"></a>
@@ -44200,6 +44325,7 @@ metadata:
 <a id="rule-e884d298d71c64ba"></a>
 <!-- rule-block:e884d298d71c64ba -->
 # 既存リソースの再作成・再作業を user に振らない（絶対ルール、2026-06-24）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1563（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-08eb1983a954a28b"></a>
@@ -44583,6 +44709,7 @@ metadata:
 <a id="rule-bbb33178afe1e3a3"></a>
 <!-- rule-block:bbb33178afe1e3a3 -->
 # 手渡し前に project_* memory のローカルリポと .env.local を確認する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1564（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-39b52cbace852447"></a>
@@ -45038,6 +45165,7 @@ metadata:
 <a id="rule-657928e01e37503d"></a>
 <!-- rule-block:657928e01e37503d -->
 # 他セッションが編集中のツリーから `clasp push -f` しない。live 断面 + 自分の差分だけを push する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1565（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-030a210bb5cd475c"></a>
@@ -45981,6 +46109,7 @@ metadata:
 <a id="rule-019515a9bc8e23ab"></a>
 <!-- rule-block:019515a9bc8e23ab -->
 # worktree へ委譲する前に依存を整える（node_modules は worktree に付いてこない）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1566（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-20bc00da85503233"></a>
@@ -46046,6 +46175,7 @@ metadata:
 <a id="rule-5fba88f52defbd81"></a>
 <!-- rule-block:5fba88f52defbd81 -->
 # codex-do の usage-limit 判定は `/429/i` の裸マッチで誤爆する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1567（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2433cb211ce6d929"></a>
@@ -46730,6 +46860,7 @@ metadata:
 <a id="rule-f962d8e1139e5df0"></a>
 <!-- rule-block:f962d8e1139e5df0 -->
 # Codex への指示は必ず `--prompt-file` で渡す。argv と TTY が委譲を静かに殺す
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1568（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3fe940cc2ffc6b09"></a>
@@ -47294,6 +47425,7 @@ metadata:
 <a id="rule-8093a68771f7223b"></a>
 <!-- rule-block:8093a68771f7223b -->
 # 「テスト全緑」を完了条件にしない。実データで直接叩いて受け入れる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1569（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e18dad8f9a89e2c3"></a>
@@ -47434,6 +47566,7 @@ metadata:
 <a id="rule-131258d72e509554"></a>
 <!-- rule-block:131258d72e509554 -->
 # Codex CLI は Windows ネイティブで使わない。WSL2 Ubuntu 経由で使う
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1570（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-78725eb4b36682cd"></a>
@@ -48408,6 +48541,7 @@ metadata:
 <a id="rule-bdb1519f86b80854"></a>
 <!-- rule-block:bdb1519f86b80854 -->
 # クレデンシャル横断注入は classifier が止める
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1571（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6294d0b1395d51bc"></a>
@@ -48480,6 +48614,7 @@ metadata:
 <a id="rule-8fdc7a818082dbac"></a>
 <!-- rule-block:8fdc7a818082dbac -->
 # あらゆる credential の再聞きは絶対禁止 (2026-06-16 汎用化)
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1572（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-55a32b63a49bb4c1"></a>
@@ -50993,6 +51128,7 @@ metadata:
 <a id="rule-07f2f1bd92ef18b7"></a>
 <!-- rule-block:07f2f1bd92ef18b7 -->
 # .NET / PowerShell の Screen キャプチャは DPI-aware にしないと部分キャプチャになる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1573（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d4c18c751559f40e"></a>
@@ -51362,6 +51498,7 @@ metadata:
 <a id="rule-a2257b8863804135"></a>
 <!-- rule-block:a2257b8863804135 -->
 # Drive の親フォルダ走査は「親がルートか」を必ず判定してから行う
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1574（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7d5462bec6fa3c0b"></a>
@@ -51962,6 +52099,7 @@ metadata:
 <a id="rule-680c892c0dd70cbc"></a>
 <!-- rule-block:680c892c0dd70cbc -->
 # 実行→検証→完了報告のサイクルを Claude 側で完結
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1575（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-546480472d24d807"></a>
@@ -52649,6 +52787,7 @@ metadata:
 <a id="rule-0f77257f589b877f"></a>
 <!-- rule-block:0f77257f589b877f -->
 # Fable 5.1 vs Opus 5: ルーティンタスクでは Fable の優位が出ない（実測）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1576（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-f8cb0622565b54d2"></a>
@@ -53230,6 +53369,7 @@ metadata:
 <a id="rule-6dce86bda18ff500"></a>
 <!-- rule-block:6dce86bda18ff500 -->
 # fleet-mail の prompt は読み取り専用セッションで走る（シェル無し）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1577（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9ab26ff30c05fb38"></a>
@@ -53504,6 +53644,7 @@ metadata:
 <a id="rule-92dcfb90f7b4454a"></a>
 <!-- rule-block:92dcfb90f7b4454a -->
 # fork PR 停滞の真因は3つの独立した関門（2026-09-26 実測）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1578（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-b0065967d96da0b1"></a>
@@ -53775,6 +53916,7 @@ metadata:
 <a id="rule-fa529edf02a483f4"></a>
 <!-- rule-block:fa529edf02a483f4 -->
 # 学会協賛ナビ: 投資不動産・資産形成業界は完全禁止
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1579（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d9f7f9661726d666"></a>
@@ -53978,6 +54120,7 @@ metadata:
 <a id="rule-149d98760a552fcc"></a>
 <!-- rule-block:149d98760a552fcc -->
 # コマンドキュー processCommandQueue は LockService + 即時 trash で並走防止
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1580（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-39999a0ee80db66a"></a>
@@ -54259,6 +54402,7 @@ metadata:
 <a id="rule-24f16fc16c7a3cde"></a>
 <!-- rule-block:24f16fc16c7a3cde -->
 # GAS bound ダイアログの機能を `google.script.run` の成功に依存させない（2026-09-10 実害）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1581（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-89e98dc9dede9345"></a>
@@ -54317,6 +54461,7 @@ metadata:
 <a id="rule-398c941c679f7eff"></a>
 <!-- rule-block:398c941c679f7eff -->
 # GAS → Discord Bot トークンAPIが `403 {"code":40333}` で失敗する（権限問題に見えて実は違う）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1582（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-ae26d9367f6830f8"></a>
@@ -54480,6 +54625,7 @@ metadata:
 <a id="rule-5e6754d21bcaa712"></a>
 <!-- rule-block:5e6754d21bcaa712 -->
 # 数式エラーキャッシュは「数式セルだけ個別に setFormula」で再評価
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1583（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4dfad8f6ac1ccf39"></a>
@@ -54603,6 +54749,7 @@ metadata:
 <a id="rule-5f7141ef4f5bf5f3"></a>
 <!-- rule-block:5f7141ef4f5bf5f3 -->
 # HtmlService は `<script>` の `//` を行コメントとして削る（文字列・正規表現の中でも）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1584（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-67bd2a1a9e14a17a"></a>
@@ -55024,6 +55171,7 @@ metadata:
 <a id="rule-dda15365ff9853a1"></a>
 <!-- rule-block:dda15365ff9853a1 -->
 # src/*.test.js を GAS に push すると「プロジェクト全体」が死ぬ
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1585（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-98ddb3052c906c88"></a>
@@ -56039,6 +56187,7 @@ metadata:
 <a id="rule-3ac14475b3cf715d"></a>
 <!-- rule-block:3ac14475b3cf715d -->
 # GitHub Actions の schedule は1〜3時間遅れる。定刻を「もう走ったはず」の根拠に使わない
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1586（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d885ff71a25d6dbf"></a>
@@ -56519,6 +56668,7 @@ metadata:
 <a id="rule-6bffebe23997feb3"></a>
 <!-- rule-block:6bffebe23997feb3 -->
 # Bash ツールに PowerShell の here-string を書かない（無言で壊れる）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1587（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-53935643457148be"></a>
@@ -57177,6 +57327,7 @@ metadata:
 <a id="rule-760f36197a8961ce"></a>
 <!-- rule-block:760f36197a8961ce -->
 # `&&` チェーンの途中に `grep -c` を置くと 0 件で全部止まる(2026-09-09 実害)
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1588（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-29423f01a5355d05"></a>
@@ -57945,6 +58096,7 @@ metadata:
 <a id="rule-1066b3666de6cb4d"></a>
 <!-- rule-block:1066b3666de6cb4d -->
 # handoff-regret-gate は引用コンテキスト内の [手渡し判定] を偽陽性で拾う
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1589（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-288f4bafdb7101e3"></a>
@@ -58095,6 +58247,7 @@ metadata:
 <a id="rule-5874e561d6c27b07"></a>
 <!-- rule-block:5874e561d6c27b07 -->
 # 手渡しスクリプトに `stash@{N}` を固定で書かない（番号は必ずずれる）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1590（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-ec97330599f4f5ad"></a>
@@ -59431,6 +59584,7 @@ metadata:
 <a id="rule-1911bacc651fa13e"></a>
 <!-- rule-block:1911bacc651fa13e -->
 # マージ直後の「設置版に未反映」判定は誤診しやすい
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1591（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-ad0fd31ec44dc424"></a>
@@ -59533,6 +59687,7 @@ metadata:
 <a id="rule-d2fa21062e41ebf3"></a>
 <!-- rule-block:d2fa21062e41ebf3 -->
 # 内部宛メッセージはチャットに表示、Gmail 下書きは外部宛だけ（絶対ルール / 2026-09-11 kim 厳命）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1592（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a710a843fc8e4d57"></a>
@@ -60577,6 +60732,7 @@ metadata:
 <a id="rule-918a844d04541676"></a>
 <!-- rule-block:918a844d04541676 -->
 # ローカルLLM機の購入は現状ペイしない（2026-08-23 判定）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1593（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a0330fcac849a784"></a>
@@ -60756,6 +60912,7 @@ metadata:
 <a id="rule-654cf29c708c5f0c"></a>
 <!-- rule-block:654cf29c708c5f0c -->
 # `origin` が無いリポジトリでは、未コミット差分は消えたら終わり
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1594（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7f3a24fe75bdcfb9"></a>
@@ -61085,6 +61242,7 @@ Androidのワイヤレスデバッグは**起動のたびにポートが変わ�
 <a id="rule-b224bf68a96c75e7"></a>
 <!-- rule-block:b224bf68a96c75e7 -->
 ## 判断
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-271（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 b548c6321957f4f8](#rule-b548c6321957f4f8)
@@ -62112,6 +62270,7 @@ metadata:
 <a id="rule-6c97c80caba858d8"></a>
 <!-- rule-block:6c97c80caba858d8 -->
 # マージ完了の定義は実行環境反映まで（PR #571 実例 2026-09-27）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1595（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-fa0906157a5a5111"></a>
@@ -62805,6 +62964,7 @@ metadata:
 <a id="rule-8cc48acae591841d"></a>
 <!-- rule-block:8cc48acae591841d -->
 # 直接できる作業は絶対に user に振らない(絶対ルール)
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1596（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-54e48c34cded7bfa"></a>
@@ -65452,6 +65612,7 @@ metadata:
 <a id="rule-c2dac46d0c1bbe28"></a>
 <!-- rule-block:c2dac46d0c1bbe28 -->
 # 「Claude にできないこと」と「いま必要なこと」は別判定（2026-09-20）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1597（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-e0e558c8a6ba5897"></a>
@@ -65502,6 +65663,7 @@ metadata:
 <a id="rule-2025855a77214d10"></a>
 <!-- rule-block:2025855a77214d10 -->
 # Opus 4.7 で temperature は deprecated
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1598（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-ba1b8c2f88910d1e"></a>
@@ -65593,6 +65755,7 @@ metadata:
 <a id="rule-64f121843d71aa18"></a>
 <!-- rule-block:64f121843d71aa18 -->
 # オージャスト既存 bound script は clasp で Claude 側管理
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1599（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-b998aa03d2e76da0"></a>
@@ -65657,6 +65820,7 @@ metadata:
 <a id="rule-dfdd6f48f475eac7"></a>
 <!-- rule-block:dfdd6f48f475eac7 -->
 # orgiast-main のローカル成果は翌朝消える前提で、生成直後に push まで済ませる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1600（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1884e1bcb32cef0f"></a>
@@ -66654,6 +66818,7 @@ metadata:
 <a id="rule-cdff253753e6e682"></a>
 <!-- rule-block:cdff253753e6e682 -->
 # PowerShell 5.1 で日本語入り .ps1 を作る時の 2 大罠
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1601（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-8e1ad1d2c8dda6d2"></a>
@@ -67054,6 +67219,7 @@ metadata:
 <a id="rule-b296c003bbe12691"></a>
 <!-- rule-block:b296c003bbe12691 -->
 # pr-merge.mjs は detached HEAD だと「マージ成功」を失敗と誤報告する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1602（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-cd1c0376e37c44d7"></a>
@@ -67317,6 +67483,7 @@ metadata:
 <a id="rule-ba9915a8ece0be30"></a>
 <!-- rule-block:ba9915a8ece0be30 -->
 # 自律進行ルール (proactive continuation)
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1603（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a24bc7196a433ff8"></a>
@@ -68262,6 +68429,7 @@ metadata:
 <a id="rule-a82492a823977ca2"></a>
 <!-- rule-block:a82492a823977ca2 -->
 # PWA 更新の自動 reload パターン
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1604（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-b56280a6c994c05f"></a>
@@ -69032,6 +69200,7 @@ metadata:
 <a id="rule-e75aaa528ebe28a3"></a>
 <!-- rule-block:e75aaa528ebe28a3 -->
 # register-hooks.mjs は ORGIAST_REPO を指定しないと新 hook を静かに落とす
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1605（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2bcb15cb4e23092c"></a>
@@ -70014,6 +70183,7 @@ metadata:
 <a id="rule-3eb6ee5103766783"></a>
 <!-- rule-block:3eb6ee5103766783 -->
 # SA で Google Drive にファイル作成する時の一発解（DWD パターン）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1606（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-66074ef428df99e2"></a>
@@ -70859,6 +71029,7 @@ metadata:
 <a id="rule-58e82226e31d0f13"></a>
 <!-- rule-block:58e82226e31d0f13 -->
 # 秘密ファイル読み取り拒否＝検証断念の理由にしない（2026-09-18）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1607（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-42e172bce29d29f5"></a>
@@ -71667,6 +71838,7 @@ metadata:
 <a id="rule-36523f64099fccd9"></a>
 <!-- rule-block:36523f64099fccd9 -->
 # 共有 config を変更する手順を user に渡す前に 「既存があるか」 を必ず確認
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1608（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-0778db2ebed89973"></a>
@@ -72477,6 +72649,7 @@ metadata:
 <a id="rule-0654b3e47c98e10a"></a>
 <!-- rule-block:0654b3e47c98e10a -->
 # 1晩の数字で夜間バッチの改善を断定しない（2026-09-29 実測で反証済み）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1609（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-43ce38ab49d24eb7"></a>
@@ -72675,6 +72848,7 @@ metadata:
 <a id="rule-3f32a4390565fb02"></a>
 <!-- rule-block:3f32a4390565fb02 -->
 # 懇親会・打上げ等の会費は「実費 + 20% buffer」で徴収する
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-652（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-65847656552c3b94"></a>
@@ -73752,6 +73926,7 @@ metadata:
 <a id="rule-cc3aa61ba115844d"></a>
 <!-- rule-block:cc3aa61ba115844d -->
 # Supabase Auth の Site URL は本番デプロイ時に必ず設定する／config push は非TTYで自動適用される
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1610（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4de5a0c80e85d774"></a>
@@ -73802,6 +73977,7 @@ metadata:
 <a id="rule-c67a634ced2fe29a"></a>
 <!-- rule-block:c67a634ced2fe29a -->
 # Supabase 接続情報の再聞きは絶対禁止
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1611（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9512664cc4e3baee"></a>
@@ -74608,6 +74784,7 @@ metadata:
 <a id="rule-de7c2bd8b320183f"></a>
 <!-- rule-block:de7c2bd8b320183f -->
 # USB DisplayLink (UDisplay) 暴走の根絶手順
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1612（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a19197569a0b7516"></a>
@@ -75413,6 +75590,7 @@ metadata:
 <a id="rule-f2f1b8a4ed06fe0e"></a>
 <!-- rule-block:f2f1b8a4ed06fe0e -->
 # 手作業依頼の step は 5 要素 を毎回書く
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1613（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-398e5cae94a91a1f"></a>
@@ -75812,6 +75990,7 @@ metadata:
 <a id="rule-5fd5b0fd5dfe1fe7"></a>
 <!-- rule-block:5fd5b0fd5dfe1fe7 -->
 # Vercel Hobby plan の Cron は信頼できない
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1614（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-d4cc98309e46fee8"></a>
@@ -76407,6 +76586,7 @@ metadata:
 <a id="rule-3be78c6ebb8bdac0"></a>
 <!-- rule-block:3be78c6ebb8bdac0 -->
 # デプロイ済み機能の検証をFBシートに残さず、同じセッションで疎通まで終わらせる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1615（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-545cfbe0713b3176"></a>
@@ -77998,6 +78178,7 @@ metadata:
 <a id="rule-6e4bb44678223c27"></a>
 <!-- rule-block:6e4bb44678223c27 -->
 # Google タスクの「URL の taskId」は API の実タスクIDではない
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1616（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3eaa4537641bcac8"></a>
@@ -78283,6 +78464,7 @@ metadata:
 <a id="rule-acf9dc9679a9aa48"></a>
 <!-- rule-block:acf9dc9679a9aa48 -->
 # pnpm symlink が `/c/...` を指すと Windows node が壊れる（aujust-sales-automation・2026-09-01 実測）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1617（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-400cd92eead1211d"></a>
@@ -78412,6 +78594,7 @@ metadata:
 <a id="rule-4260431605da5e83"></a>
 <!-- rule-block:4260431605da5e83 -->
 # Git Bash → `wsl --cd <linux path>` は MSYS のパス変換で壊れる
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1618（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-38a6546b3bba82d7"></a>
@@ -78583,6 +78766,7 @@ metadata:
 <a id="rule-7cb56b2fdd1d0638"></a>
 <!-- rule-block:7cb56b2fdd1d0638 -->
 # 配布物の有無は `origin/main` で判定する（作業ツリーを見るな）
+> 【作戦ボードへ移行済み（2026-12-23）】この節の正は作戦ボード「決まり」タブ R-1619（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-6de00cf5d0b55ca2"></a>

@@ -15,14 +15,18 @@ export function scanMarkdown(text) {
   const code = new Set();
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
-    const marker = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
       code.add(i);
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      const close = lines[i].match(/^( *)(`{3,}|~{3,})(.*)$/);
+      if (close && close[1].length <= fence.maxIndent && close[2][0] === fence.char
+          && close[2].length >= fence.length && !close[3].trim()) fence = null;
       continue;
     }
+    const list = lines[i].match(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)+/);
+    const indent = list ? list[0].length : 0;
+    const marker = lines[i].slice(indent).match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (marker && !(marker[1][0] === '`' && marker[2].includes('`'))) {
-      fence = { char: marker[1][0], length: marker[1].length };
+      fence = { char: marker[1][0], length: marker[1].length, maxIndent: indent + 3 };
       code.add(i);
       continue;
     }

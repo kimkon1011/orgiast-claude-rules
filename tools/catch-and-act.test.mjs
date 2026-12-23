@@ -371,11 +371,13 @@ test('reply and request create only inbox records; inbox forwarding failures pro
 test('automatic notification replies are completed without creating asks while human mail is unchanged', async t => {
   const d = setup(t), reply = classification({ kind: 'reply_needed', draft: '確認します。' });
   assert.equal(isNotificationSender({ sender: 'Google Apps Script <noreply-apps-scripts-notifications@google.com>', subject: 'Summary of failures for Google Apps Script' }), true);
+  assert.equal(isNotificationSender({ automated: true, sender: 'tanaka@example.co.jp', subject: '見積のご相談' }), false);
   const gas = await act({ message: msg({ automated: true, sender: 'noreply-apps-scripts-notifications@google.com', subject: 'Summary of failures for Google Apps Script' }), classification: reply }, 'gas', d);
   const github = await act({ message: msg({ sender: 'GitHub <notifications@github.com>', subject: '[repo] CI failed' }), classification: reply }, 'github', d);
   assert.deepEqual([gas.action, github.action], ['auto_notification_skipped', 'auto_notification_skipped']);
+  assert.deepEqual([gas.reason, github.reason], ['notification-sender-or-subject', 'notification-sender-or-subject']);
   assert.equal(gas.status, 'done'); assert.equal(github.status, 'done'); assert.equal(d.calls.length, 0);
-  const human = await act({ message: msg({ sender: '取引先 <sales@example.net>', subject: '見積依頼' }), classification: reply }, 'human', d);
+  const human = await act({ message: msg({ automated: true, sender: 'tanaka@example.co.jp', subject: '見積のご相談' }), classification: reply }, 'human', d);
   assert.equal(human.action, 'reply_drafted'); assert.equal(d.calls.length, 1); assert.equal(d.calls[0].kind, 'ask');
 });
 

@@ -336,7 +336,7 @@ export async function act(item, key, { home, root, watch, now, calendar, getCale
   const watched = (watch.events || []).some(w => w.sender === m.sender && Date.parse(w.expires) > now);
   const lahainaPhoto = c.kind === 'submission' && m.chat === '株式会社ラハイナ' && (m.attachments || []).some(isPhoto);
   if (isNotificationSender(m) && !watched && !lahainaPhoto) {
-    const reason = m.automated ? 'automated' : 'notification-sender-or-subject';
+    const reason = 'notification-sender-or-subject';
     console.log(`[catch-and-act] auto_notification_skipped key=${hash(key).slice(0, 12)} reason=${reason}`);
     return { status: 'done', action: 'auto_notification_skipped', reason };
   }

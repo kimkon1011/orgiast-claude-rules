@@ -50,7 +50,7 @@ export function runTool(file, args, { cwd, env, timeout, signal, captureWarnings
   });
 }
 
-async function status({ currentCommand, env, repo, files, root, login, paceDir, now, signal, start }) {
+async function status({ base, currentCommand, env, repo, files, root, login, paceDir, now, signal, start }) {
   const parts = ['Node '+process.version, '作業役 '+runnerVersion, 'OS '+type()+' '+release(),
     'PC '+(hostname().match(/^\d{3}/)?.[0] ?? '取れず（番号なし）'), '稼働 '+Math.floor(process.uptime())+'秒'];
   parts.push('実行中の用件 '+(currentCommand ? currentCommand.kind+'（開始時刻 '+currentCommand.startedAt+'）' : 'なし'));
@@ -63,6 +63,21 @@ async function status({ currentCommand, env, repo, files, root, login, paceDir, 
     if (result.code !== 0) throw Error();
     return result;
   };
+  let watchLine='未確認';
+  try {
+    const record=JSON.parse(await files.readFile(join(base,'state','grobo-watch.json'),'utf8'));
+    const age=now()-record.checkedAt;
+    if (age>=0 && age<900000) {
+      const app=record.apps.grobo;
+      if (app.status==='正常') watchLine='正常（サインイン確認、受信未確認）';
+      if (app.status==='起動し直した') watchLine=app.status;
+      if (app.status==='切れている') {
+        const reasons=['ログイン切れ','サインイン未確認','起動回数上限','起動失敗','プロセス確認失敗','起動要求中'];
+        watchLine='切れている〔'+(reasons.includes(app.reason)?app.reason:'詳細未確認')+'〕';
+      }
+    } else watchLine='未確認（記録が古い）';
+  } catch {}
+  parts.push('グロボ: '+watchLine);
   await item('ブランチ',async () => (await git('rev-parse','--abbrev-ref','HEAD')).output);
   await item('HEAD',async () => (await git('rev-parse','--short','HEAD')).output);
   await item('未コミット',async () => (await git('--no-optional-locks','status','--porcelain')).lines+'件');

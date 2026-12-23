@@ -1,5 +1,5 @@
 {
-  "commit": "27ce821bfdad2bd3a16b092318ad8fd988670ef4",
+  "commit": "79a537eb36ffe38035ef408168e87cece16fb8e9",
   "dirty": false,
   "files": {
     "runner/run.mjs": "f842dd5336cdf0df3906c5988d9db58db8e8aaf5d53bb75c45c3c852caee770e",
@@ -43,7 +43,7 @@
     "src/incidents.js": "119cf2bfb98111c6968e29e38acc4167c5006f8ea1273d411349032ed23bf0db",
     "src/ledger.js": "5854de80e79f8f8423b504210c7968adf27192cab6c9c0373ebe9497729ed82f",
     "src/commands.js": "ffc116966798847bfeafad58a8df386ee734bf80c7cf61403dc47c5bb068950d",
-    "runner/cmds.mjs": "bb1c8c444de7ece5c2edb9f1aeeb4c33bf76351142f5785f9ff502860abab6af",
+    "runner/cmds.mjs": "2031a23163790941e0fe9fe1a1aff8bde70afbc9e71408bef281f8fd93c7f95a",
     "runner/usage-report.mjs": "3f31c464ebdacd0e6fde7bf62451928dacf373b8978efbc5eb48df4c56d04a48",
     "runner/cmd.mjs": "4d21e83ba8ecc7e323828ab260cd2cde101bcdb92053df053e6025612fd332ad",
     "package.json": "196ada07133d6b03ef76bdf15b0dc8b58af8edfbedaa6a54f3244a3ef38064da"

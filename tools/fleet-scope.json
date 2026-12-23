@@ -2499,6 +2499,12 @@
       "reason": "全PCで登録する Claude ペース管理の毎時ジョブ"
     },
     {
+      "path": "tools/register-grobo-watch.ps1",
+      "scope": "fleet",
+      "step": "task:grobo-watch",
+      "reason": "全PCで5分おきにアプリを確認し、副機で停止監視を補う"
+    },
+    {
       "path": "tools/register-grobo-direct-exec-audit.ps1",
       "scope": "fleet",
       "step": "task:quota-sweep",

@@ -10,6 +10,14 @@
       "repair": ["register-boot-check.mjs"]
     },
     {
+      "id": "task:grobo-watch",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": { "name": "OrgiastGroboWatch" },
+      "description": "REQUESTED-BY 金功勇 2026-12-23 「グロボが9台で切れている場合もすぐにキャッチして日常的に復旧できるようにして。Claude codeを復旧しようとおもったらグロボが切れていたという事態にならないように。」「これはふわにやらせることができるかな。フワのほうが圧倒的に安く使用量が多いので、ふわにできることはふわにやらせて、グロボにしかできないことをグロボにさせるようにして。」",
+      "repair": ["register-grobo-watch.mjs"]
+    },
+    {
       "id": "task:usage-reset-resume",
       "type": "scheduled-task",
       "severity": "optional",

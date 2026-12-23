@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { track } from './lib/send-hold.mjs';
+import { deskPc } from './telegram-desk-runner-start.mjs';
+import { fleet,settings } from './lib/watch-fleet.mjs';
 import { createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
 import fs from 'node:fs';
@@ -37,7 +39,7 @@ export function body(rows) {
     const request = reason === 'ログイン切れ' ? 'ログイン切れです。まず①で状態を確認してください。' : pc + ' で①から進めてください。';
     return `止まっているPC: ${pc}（理由: ${reason}、${sinceMinutes ?? '不明'}分前から。最後の応答 ${last}）\nお願い: ${request}`;
   });
-  return ['【依頼】AI連絡（Claude Code）へ。000 の見張り（AI を使わない定期プログラム）からの自動の知らせです。',
+  return ['【依頼】AI連絡（Claude Code）へ。主副の見張り（AI を使わない定期プログラム）からの自動の知らせです。',
     ...blocks,
     '① 専用ボット「AI連絡（Claude Code）」だけが、対象PCごとに nightly-repo 直下で次の1行をまず1回だけ直接実行してください。ほかのコマンドや引数は追加しないでください。\nnode tools/claude-code-recover.mjs --json',
     '② 結果がログイン切れ（needs-login）の場合だけ、再起動せず、グロボ自身のブラウザで表示名「金功勇」・組織「オージャスト」を確認し、Claude のログインの承認ボタンまで押して構いません。パスワード・認証コードなどは入力しません。入力欄やアカウント選択が出た場合、または表示名・組織が不明または異なる場合は何も押さず、金さんへ知らせてください。',
@@ -166,7 +168,19 @@ export async function run(opts = {}) {
   const lock = file+'.lock';
   const log = {at:new Date(now()).toISOString(),events:[]};
   const event = (status,pcs=[]) => log.events.push({status,pcs});
-  let state,locked=false;
+  let state,locked=false,lease;
+  const coordinator=opts.coordinator;
+  let writes=Promise.resolve(),queued;
+  function checkpoint() {
+    if (!lease) return Promise.resolve();
+    // 同じ巡回で複数PCが止まっていれば予約を一括保存する。
+    if (!queued) queued=writes=writes.then(()=>{
+      queued=null;
+      signal.throwIfAborted();
+      return coordinator.call('save',{id:lease,state:structuredClone(state)},signal);
+    });
+    return queued;
+  }
   function save() {
     signal.throwIfAborted();
     if (dryRun) return;
@@ -187,6 +201,7 @@ export async function run(opts = {}) {
     return code;
   }
   async function tick() {
+    if (coordinator && ![coordinator.primary,coordinator.secondary].includes(coordinator.pc)) return 0;
     if (!dryRun) {
       fs.mkdirSync(dirname(file),{recursive:true});
       if (fs.existsSync(lock) && now()-fs.statSync(lock).mtimeMs > 120000) fs.unlinkSync(lock);
@@ -196,8 +211,26 @@ export async function run(opts = {}) {
     state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {pcs:{}};
     let rows;
     try { rows=await io.stalls(signal); validate(rows); }
-    catch { return failure('listError','停止一覧の取得に失敗しました',1); }
+    catch {
+      if (coordinator && coordinator.pc!==coordinator.primary) return 1;
+      return failure('listError','停止一覧の取得に失敗しました',1); }
     signal.throwIfAborted();
+    let ready;
+    if (coordinator && !dryRun) {
+      const {pc,primary,secondary,call}=coordinator;
+      const dir=join(home,'gb-reports');
+      try {
+        fs.mkdirSync(dir,{recursive:true});
+        fs.writeFileSync(join(dir,'latest-desk-stalls.md'),[new Date(now()).toISOString(),
+          ...rows.map(r=>r.pc+' '+r.reason+' '+(r.sinceMinutes??'?')+'分'),rows.length+'件'].join('\n'));
+      } catch { event('見回り用ファイルの保存失敗'); }
+      ready=await online();
+      const claim=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.map(r=>[r.pc,r.reason]))},signal);
+      if (!claim.id) { event(ready?'待機':'このPCは送信役ではない'); return 0; }
+      lease=claim.id;
+      if (claim.state?.pcs) state=claim.state;
+      else if (pc!==primary) state={pcs:{}};
+    }
     delete state.listError;
     const {pcs} = state;
     for (const pc of Object.keys(pcs)) {
@@ -215,7 +248,7 @@ export async function run(opts = {}) {
     if (!targets.length) { delete state.checkError; save(); return 0; }
     const allowed = typeof chatID === 'string' && !!chatID && Array.isArray(routesConfig.aiChats)
       && routesConfig.aiChats.includes(chatID);
-    if (!await online()) {
+    if (!(ready ?? await online())) {
       event(allowed ? 'このPCは送信役ではない' : '未登録の送り先');
       return allowed ? 0 : 2;
     }
@@ -228,14 +261,18 @@ export async function run(opts = {}) {
         const duration = sinceMinutes ?? Math.floor((now()-p.firstSeenAt)/minute);
         const count = p.uncertain ? `グロボへの依頼は${p.relayCount}回で、最後の送信は未確認です。` :
           `グロボへ ${p.relayCount} 回依頼しましたが、まだ戻っていません。`;
-        await kim(home,`PC ${pc} の Claude Code が ${reason} で ${duration} 分止まっています。${count}`,`desk-stall:${pc}:${p.firstSeenAt}`);
         p.notifiedKimAt=now();
+        await checkpoint();
+        try { await kim(home,`PC ${pc} の Claude Code が ${reason} で ${duration} 分止まっています。${count}`,`desk-stall:${pc}:${p.firstSeenAt}`);
+        } catch (error) { p.notifiedKimAt=null; throw error; }
         save();
       }
       if (!due(r)) return false;
       if (reason !== '応答なし' || p.relayCount || p.attempted && !p.pending) return true;
       p.attempted=true;
       save();
+      await checkpoint();
+      signal.throwIfAborted();
       let result;
       try { result=await io.recover(pc,p.pending,signal); }
       catch {
@@ -289,6 +326,8 @@ export async function run(opts = {}) {
       p.lastMessageId=null;
     }
     save();
+    await checkpoint();
+    signal.throwIfAborted();
     try {
       const receipt=await send(chatID,text);
       for (const pc of ids) pcs[pc].lastMessageId=safeId(receipt?.pendingMessageID);
@@ -328,7 +367,7 @@ export async function run(opts = {}) {
     return 0;
   }
   const expired = new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
-  try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick(),expired]); }
+  try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick().finally(()=>checkpoint()),expired]); }
   catch { log.exitCode=1; event(signal.aborted ? '制限時間超過' : '処理失敗'); }
   finally { clearTimeout(timer); if (locked) fs.rmSync(lock,{force:true}); }
   const line=redactAll(JSON.stringify(log)).replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi,'[REDACTED]');
@@ -342,7 +381,11 @@ export async function run(opts = {}) {
 
 if (isEntry(import.meta.url)) {
   const {values}=parseArgs({options:{'dry-run':{type:'boolean'},json:{type:'boolean'}}});
-  try { process.exitCode=await run({dryRun:values['dry-run']}); }
+  try {
+    const home=homedir();
+    const {primary,secondary}=settings();
+    process.exitCode=await run({home,dryRun:values['dry-run'],coordinator:{primary,secondary,pc:deskPc(process.env,home),call:fleet(home)}});
+  }
   catch { console.log(JSON.stringify({exitCode:1,error:'監視の設定または記録に失敗しました'})); process.exitCode=1; }
   if (process.exitCode === 1) process.stdout.write('',()=>process.exit(1));
 }

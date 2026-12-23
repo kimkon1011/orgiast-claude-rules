@@ -1,3 +1,4 @@
+import { measure } from './usage.mjs';
 import { caseDir, generated } from './share.mjs';
 import { writeHistory } from './history.mjs';
 import { knowledge, validUsed } from './knowledge.mjs';
@@ -202,7 +203,18 @@ async function perform({ row, cwd, resume, engine, send, journal, lease, signal,
   return { state: result.kind };
 }
 
-export async function runJob({ lease, row, call, heartbeatMs = HEARTBEAT_MS, leaseNow = Date.now, signal: shutdown, ...options }) {
+export async function runJob(options) {
+  const usage = await measure(options);
+  let outcome;
+  try {
+    outcome = await executeJob(options, usage);
+    return outcome;
+  } finally {
+    await usage.write(outcome?.pause ? 'paused' : outcome?.state ?? 'failed');
+  }
+}
+
+async function executeJob({ lease, row, call, heartbeatMs = HEARTBEAT_MS, leaseNow = Date.now, signal: shutdown, ...options }, usage) {
   const controller = new AbortController();
   const signal = shutdown ? AbortSignal.any([shutdown, controller.signal]) : controller.signal;
   // 通信断中も、最後に確認できた作業権の期限を越えて AI を走らせない。
@@ -214,7 +226,10 @@ export async function runJob({ lease, row, call, heartbeatMs = HEARTBEAT_MS, lea
   async function send(op, args) {
     // 次の票を別PCが取得できるようになる前に下書きを共有する。
     if (['finish','requestApproval','fail','release','park'].includes(op)) await finalPush();
-    const result = await call(op, { ...args, lease }, signal);
+    const state = { finish:args?.kind, requestApproval:'waiting', fail:'failed', release:'paused', park:'paused', propose:'proposed' }[op];
+    const payload = { ...args, lease };
+    if (state) payload.usage = await usage.snapshot(state);
+    const result = await call(op, payload, signal);
     if (op === 'requestApproval') {
       waiting = true;
       clearTimeout(expiry);
@@ -250,7 +265,10 @@ export async function runJob({ lease, row, call, heartbeatMs = HEARTBEAT_MS, lea
       if (options.resume) await original(options.resume);
       await send(op);
     }
-    const engine = options.routing ? options.routing.forJob(row, switching, hasOutput) : options.engine;
+    const engine = options.routing ? options.routing.forJob(row, switching, hasOutput, usage.launch) : args => {
+      usage.launch('claude');
+      return options.engine(args);
+    };
     cwd = options.resume?.cwd ?? await caseDir(options.root,caseId);
     if (!options.resume) {
       for (const name of generated) await unlink(join(cwd,name)).catch(e => { if (e.code !== 'ENOENT') throw e; });
@@ -276,7 +294,7 @@ export async function runJob({ lease, row, call, heartbeatMs = HEARTBEAT_MS, lea
       return { state: 'waiting' };
     }
     if (shutdown?.aborted) {
-      await call('release', { lease }, AbortSignal.timeout(3000)).catch(() => {});
+      await call('release', { lease, usage:await usage.snapshot('stopped') }, AbortSignal.timeout(3000)).catch(() => {});
       return { state: 'stopped' };
     }
     if (signal.aborted || error instanceof ApiError && error.status === 409) return { state: 'lost' };

@@ -14,6 +14,8 @@ import { pickup, runJob } from './job.mjs';
 import { openJournal } from './journal.mjs';
 import { openLedger } from './ledger.mjs';
 import { createLedgerWriter } from './followup.mjs';
+import { runnerVersion, redact, tail } from '../src/commands.js';
+import { execute as runCmd } from './cmds.mjs';
 import { HEARTBEAT_MS, WAKE_MS, RESCAN_MS } from '../src/timing.js';
 
 const rootDir = join(import.meta.dirname, '..', '.desk-runner');
@@ -32,9 +34,9 @@ export function lockRunner(root) {
 }
 
 export function createRunner({ root = rootDir, call, engine, engines = engine ? undefined : configuredEngines(), worker = '窓口担当',
-  pc, account = accounts[pc], paceDir, share, maxJobs = 6, reportMs = 60_000,
+  pc, account = accounts[pc], paceDir, usageFile, share, maxJobs = 6, reportMs = 60_000,
   pollMs = WAKE_MS, heartbeatMs = HEARTBEAT_MS, timeoutMs = 45 * 60_000, concurrency = 1,
-  retryAfterMs = 15 * 60_000, verify, now = Date.now, leaseNow = Date.now, wait = sleep, ledgerWrite, inbox, bridgeEnv = {}, push, knowledgeOptions } = {}) {
+  executeCommand = runCmd, commandWait = sleep, retryAfterMs = 15 * 60_000, verify, now = Date.now, leaseNow = Date.now, wait = sleep, ledgerWrite, inbox, bridgeEnv = {}, push, knowledgeOptions } = {}) {
   if (pc !== undefined && (!knownPc(pc) || account !== accounts[pc])) throw Error('担当PC設定が不正です');
   for (const n of [maxJobs,reportMs,pollMs, heartbeatMs, timeoutMs, concurrency, retryAfterMs]) {
     if (!Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647) throw new Error('実行設定が不正です');
@@ -46,9 +48,8 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
   let retryAt = 0, seen = null;
   // next の1回の結果を空き枠へ順に渡す。同じ印で1件ずつDBを読み直さない。
   const queue = new Map();
-  async function scan(signal, journal, ledger, checkInbox) {
-    const version = (await call('wake', {}, signal)).version;
-    checkInbox(version);
+  async function scan(signal, journal, ledger, readWake) {
+    const version = await readWake();
     const started = now();
     const mode = pc && paceDecision(pace,journal.starts(),maxJobs);
     if (mode?.stop || pc && routing?.login().loggedIn === false) {
@@ -77,7 +78,7 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
   }
 
   async function execute(claim, signal, journal) {
-    const outcome = await runJob({ ...claim, call, engine, routing, root, share, knowledgeOptions, journal, signal, verify, heartbeatMs, timeoutMs, leaseNow });
+    const outcome = await runJob({ ...claim, now, paceDir, usageFile, call, engine, routing, root, share, knowledgeOptions, journal, signal, verify, heartbeatMs, timeoutMs, leaseNow });
     if (['text', 'human', 'url', 'proposed', 'failed'].includes(outcome.state)) journal.clearPauses(claim.lease.id);
     if (claim.resume && !outcome.pause && outcome.state !== 'waiting') {
       queue.delete(claim.lease.token);
@@ -105,24 +106,89 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
     const busyCases = new Set();
     let reportTimer, reporting;
     let journal, ledger, failure, backlog, bridges, timer, checking, inboxVersion, lastWake = -Infinity;
-    function checkInbox(version) {
-      if (!backlog || active.aborted) return;
+    let cmdVersion, receiving, pending = false, blockedUntil = 0, timerVersion;
+    async function finishCommand(item) {
+      let result;
+      try {
+        result = await executeCommand(item.kind,item.args,{ paceDir, now, root, login:routing?.login, signal:active });
+      } catch { result = { ok:false, error:'用件の実行に失敗しました' }; }
+      const body = { pc, id:item.id, ok:result.ok, output:tail(redact(result.output)), error:redact(result.error) };
+      for (let attempt = 0; attempt <= 3 && !active.aborted; attempt++) {
+        try {
+          if (attempt) await commandWait(2000*attempt,undefined,{ signal:active });
+          await call('cmdDone',body,AbortSignal.any([active,AbortSignal.timeout(10000)]));
+          return;
+        } catch (e) { if (e.status === 409) return; }
+      }
+    }
+
+    // 実行中に届いた印も、今の組が終わったら確認する。
+    function receive() {
+      if (!pc || active.aborted || now() < blockedUntil) return;
+      pending = true;
+      receiving ??= drain().finally(() => { receiving = null; });
+      return receiving;
+    }
+    async function drain() {
+      while (pending && !active.aborted) {
+        pending = false;
+        let items;
+        try {
+          items = await call('cmdNext',{ pc, version:runnerVersion },AbortSignal.any([active,AbortSignal.timeout(10000)]));
+        } catch (e) {
+          if ([400,403].includes(e.status)) {
+            blockedUntil = now()+600000;
+            console.warn('窓口が cmdNext を拒否しました。命令受けを10分休みます');
+          }
+          cmdVersion = null;
+          return;
+        }
+        if (!Array.isArray(items)) return;
+        if (items.length === 5) pending = true;
+        for (const item of items) {
+          if (active.aborted) return;
+          await finishCommand(item);
+        }
+      }
+    }
+
+    // 主ループと独立タイマーで、進行中の問い合わせと直近の返事を共用する。
+    function readWake(background = false) {
+      if (checking) return checking;
+      if (!background && timerVersion && now()-lastWake < WAKE_MS) {
+        const { version } = timerVersion;
+        timerVersion = null;
+        return version;
+      }
+      timerVersion = null;
       lastWake = now();
-      const changed = version && inboxVersion !== version;
-      if (version) inboxVersion = version;
-      backlog.tick(changed);
+      checking = call('wake',pc ? { pc } : {},active).then(({ version,cmd }) => {
+        if (background) timerVersion = { version };
+        if (backlog && !active.aborted) {
+          const changed = version && inboxVersion !== version;
+          if (version) inboxVersion = version;
+          backlog.tick(changed);
+        }
+        if (pc && cmd && cmd !== cmdVersion && now() >= blockedUntil) {
+          cmdVersion = cmd;
+          receive();
+        }
+        return version;
+      }).finally(() => { checking = null; });
+      return checking;
     }
     try {
       journal = openJournal(root, now);
       if (pc) {
-        async function report() {
+        async function report(initial = false) {
           await routing?.check(active,journal);
           pace = await readPace(paceDir,now());
           const login = routing?.login() ?? { loggedIn:true,expiresAt:null };
-          await call('heartbeat',{ pc,account,login,pace,share:share?.status() ?? 'off',version:'2a' },
-            AbortSignal.any([active,AbortSignal.timeout(10_000)])).catch(() => {});
+          const result = await call('heartbeat',{ pc,account,login,pace,share:share?.status() ?? 'off',version:runnerVersion },
+            AbortSignal.any([active,AbortSignal.timeout(10000)])).catch(() => {});
+          if (initial || result?.cmds > 0) receive();
         }
-        await report();
+        await report(true);
         reportTimer = setInterval(() => {
           reporting ??= report().catch(() => {}).finally(() => { reporting = null; });
         },reportMs);
@@ -138,17 +204,13 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
       if (!remote && inbox) {
         try {
           backlog = openBacklog(root, { call, cli:inbox, now, signal:active, bridge:bridges?.inbox });
-          // 通常の scan と印を共用。作業枠の停止中にも回収を続ける。
-          if (!once) timer = setInterval(() => {
-            bridges?.tick();
-            backlog.tick();
-            if (!checking && now() - lastWake >= WAKE_MS) {
-              checking = call('wake', {}, active).then(({ version }) => checkInbox(version))
-                .catch(() => {}).finally(() => { checking = null; });
-            }
-          }, WAKE_MS);
         } catch { console.warn('未決の待ち行を開けませんでした'); }
       }
+      if (!once && (pc || backlog)) timer = setInterval(() => {
+        bridges?.tick();
+        backlog?.tick();
+        if (!checking && now()-lastWake >= WAKE_MS) readWake(true).catch(() => {});
+      },WAKE_MS);
       if (!perTicket) retryAt = Math.max(retryAt, journal.quotaReset());
       function forbidden(error) {
         if (error.status !== 403) return false;
@@ -158,7 +220,7 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
       }
       async function poll() {
         if (pc) pace = await readPace(paceDir,now());
-        await scan(active, journal, ledger, checkInbox);
+        await scan(active, journal, ledger, readWake);
         let result = { state: 'empty' };
         for (const [key, { record, id, dueAt, caseId }] of [...queue].sort((a,b) => Number(!!a[1].internal) - Number(!!b[1].internal))) {
           const mode = pc && paceDecision(pace,journal.starts(),maxJobs);
@@ -231,12 +293,14 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
       if (once && !active.aborted) await ledger?.settle();
       clearInterval(reportTimer);
       clearInterval(timer);
+      if (once) { await reporting; await receiving; }
       if (once) await backlog?.close();
       stop.abort();
       if (!once) await backlog?.close();
       await bridges?.close();
       await Promise.allSettled(running.values());
       await reporting;
+      await receiving;
       await ledger?.close();
       journal?.close();
       unlock();

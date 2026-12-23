@@ -1,3 +1,4 @@
+import { tierOf } from './usage.js';
 import { business } from './routing.js';
 import { record, historyOf } from './history.js';
 import { randomUUID } from 'node:crypto';
@@ -33,7 +34,7 @@ function save(tx, row) {
   }
   const normalized = normalizeRow({ ...row, updatedAt: nextUpdatedAt(tx) });
   if (normalized.missingRequired) throw new Error(normalized.missingRequiredLabel);
-  for (const key of ['business','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate']) {
+  for (const key of ['business','tier','usage','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate']) {
     if (Object.hasOwn(row,key)) normalized[key] = row[key];
   }
   tx.put('rows', normalized.id, normalized);
@@ -58,6 +59,7 @@ export function createTicket(tx, { text, chatId, classification, receivedAt, cas
   const requestedAt = receivedAt ?? new Date().toISOString();
   const b = business(classification.business);
   const initial = { business:b.id, ownerPc:ownerPc || b.pc, runPc:null, emergency:null, id, caseId: caseId ?? id, topicName, history: [] };
+  if (Object.hasOwn(classification,'tier')) initial.tier = tierOf(classification.tier);
   record(initial, 'owner', 'request', text, requestedAt);
   return save(tx, deadline({
     ...initial, to: '作業担当', channel: 'telegram', chatId: String(chatId),

@@ -26,13 +26,14 @@ export function createClient({ endpoint, secret, fetch = globalThis.fetch, retry
         });
         if (response.ok) {
           const result = await response.json();
-          if (op === 'wake' && typeof result?.version !== 'string') return { version: null };
+          if (op === 'wake') return { version:typeof result?.version === 'string' ? result.version : null,
+            ...(typeof result?.cmd === 'string' ? { cmd:result.cmd } : {}) };
           return result;
         }
         await response.body?.cancel();
-        if (response.status < 500 && ![408, 429].includes(response.status)) throw new ApiError(response.status);
+        if (op.startsWith('cmd') || response.status < 500 && ![408, 429].includes(response.status)) throw new ApiError(response.status);
       } catch (error) {
-        if (error instanceof ApiError) throw error;
+        if (op.startsWith('cmd') || error instanceof ApiError) throw error;
       }
       // 印の障害で定期的なDB確認まで止めない。
       if (op === 'wake') return { version: null };

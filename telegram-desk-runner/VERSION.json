@@ -1,8 +1,8 @@
 {
-  "commit": "270ee0f7ebe6e87c9d8c8114cebebb9141e864af",
+  "commit": "a51c070ef7a8bf4f4cdafdece3ef1a8175634a9d",
   "dirty": false,
   "files": {
-    "runner/run.mjs": "11bf07a606cc54e45d634afed996e56a88a70eecb8b755e1bad1b06d1a9e3bf4",
+    "runner/run.mjs": "dd20296968f718fccd0aa26f61faf810092a6e1e28f7338a82ad395ab903215a",
     "src/routing.js": "c5e05a4a65cc6d778cc8c1f08257754735ba8e0a4ffc25ea29efc44b34554543",
     "config/routing.json": "f2d7f080231f8b4a0d11e9f849f92bb0113e9f376556d54e59b941d52086e130",
     "src/text.js": "c10ce43960831413713c1cf7f6081e7bd03906872c7ad07caa10fd0e86623b27",
@@ -16,12 +16,14 @@
     "runner/disallowed-tools.json": "30bb8cdaa25510f47e6b0589facbbef6faff2427a4d7372baa08e874856b1d4a",
     "src/notifications.js": "b2a86a20077d444927d6dac58c08a97b8e255d7ca0991c9077e9d618b3dc7d2e",
     "runner/push-bridge.mjs": "999db82760f0433f0a8708669fc94128dc9146d83c9812b135f0e7d8764d3761",
-    "runner/client.mjs": "91cac78f88a2e6833716533ee9956cf45976051005987baf7cff4ba4281cc68c",
-    "runner/routing.mjs": "6dff43175015c64ca5c815ab988fd64a9c9caa08544718c2ea7f53b1a0df5cc2",
-    "runner/job.mjs": "0698588985b19bd82a0b7f3c1d9715938990310b7959560b7b27074bd6ecebb1",
+    "runner/client.mjs": "9df6b4d5ad005beec9eb114095418020636203442e7d361f2d5d2b49906376f3",
+    "runner/routing.mjs": "104674ce73b40c307d8396f5a3303a331d330c6ac57359ab3565227b4661b35e",
+    "runner/job.mjs": "24c6fd16ff168a69ffcfa1ef5a3a03d452f54da51b84f376e8961f075b94a9cc",
+    "runner/usage.mjs": "67f4ab01dfeec12b1a450ec9c402e588d326a602ed3ac2a4ddae7d792c1e22c0",
+    "src/usage.js": "f21c328712f1d25a62df7d6edf1517958eb5462fbccfd391fa8964b9fc87665e",
     "runner/history.mjs": "236255a6939d1d6bea9245e8791907d3adbf1296494c0a34f5e00995ab5f7b7b",
     "runner/knowledge.mjs": "d04cf66849d57519d8828e507332e7c402623450c47044835b48bf2f9e4eb354",
-    "src/store/index.js": "b6e00f9bd789de68ac5e0f359f50239f17f8bcdd26dd581749e934b86574d82e",
+    "src/store/index.js": "dca3071797bad45a3b85955480dd505090c6da80b8410fd44f25f1ebf4931cd0",
     "src/store/postgres.js": "518e510eb7933ea293728877194a0f22f1189b0ed2780369bce40b3592fd2165",
     "runner/incidents.mjs": "78789307d776604bddb66ed27fd6b35e1c4c5752c4a3fbf48dbeeff27491ea9c",
     "src/evidence.js": "f4fbad2dfcd0047893763a9aed8f538de3b623c29c13fe50894f57ef468df088",
@@ -37,7 +39,11 @@
     "src/cards.js": "526bf96d3edb059a1de15befc734dfd2fded62fb1049d0ab9da68323ab22880e",
     "src/history.js": "294796de52a3419fbeecadc08065f1b516bd1e70177568c3637a83949242d417",
     "src/incidents.js": "119cf2bfb98111c6968e29e38acc4167c5006f8ea1273d411349032ed23bf0db",
-    "src/ledger.js": "fecafcba6a0ac3e6bd6592e8b1c60fcf1a1fac3be4157bbdda80bfe8e61233f7",
+    "src/ledger.js": "cd8cbefe7edf5c8cdcc751aca87a1f9a2c3026074dbbd66edaaf5f75986a7c65",
+    "src/commands.js": "5b19db010604f288c31ce07bf430f0721f85aa5c3c95eda5253aad7fc8920637",
+    "runner/cmds.mjs": "6f542e1ae8615b02d0fc9470a8df2d557569d15e17c787bd72ec9530dbffc47a",
+    "runner/usage-report.mjs": "3f31c464ebdacd0e6fde7bf62451928dacf373b8978efbc5eb48df4c56d04a48",
+    "runner/cmd.mjs": "7d30eb6faa41c59e54fa67f8a5f3dad8e70ad514bd56afea1c872b07754953db",
     "package.json": "196ada07133d6b03ef76bdf15b0dc8b58af8edfbedaa6a54f3244a3ef38064da"
   }
 }

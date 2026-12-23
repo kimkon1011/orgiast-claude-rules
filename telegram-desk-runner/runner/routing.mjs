@@ -43,7 +43,8 @@ export function createRouting({ claude, codex, status }, now, call, pc) {
     if (!status || now() < checkAt) return;
     checkAt = now() + 10 * minute;
     let auth;
-    try { auth = await status(signal); } catch { return; }
+    // 確認そのものに失敗したとき（起動直後の時間切れなど）は10分待たず、30秒後に確かめ直す。
+    try { auth = await status(signal); } catch { checkAt = now() + minute / 2; return; }
     if (auth.loggedIn === false) blocked = { pause:'login', retryAt:blocked?.retryAt };
     if (auth.loggedIn === true) {
       if (blocked?.retryAt > now()) blocked = { pause:'quota', retryAt:blocked.retryAt };
@@ -64,23 +65,28 @@ export function createRouting({ claude, codex, status }, now, call, pc) {
     } catch { /* 通知障害で依頼を止めず、次回に再試行する。 */ }
   }
 
-  function forJob(row, send, hasOutput) {
+  function forJob(row, send, hasOutput, launch = () => {}) {
+    function invokeClaude(args) {
+      launch('claude');
+      return claude(args);
+    }
     let switched = false;
     async function alternate(args) {
       if (!switched && !row?.incidentId) await send('alternate');
       switched = true;
+      launch('codex', true);
       return codex(args);
     }
     return async args => {
-      if (!claude) return codex(args);
+      if (!claude) { launch('codex'); return codex(args); }
       if (switched) return alternate(args);
       if (blocked?.pause === 'quota' && blocked.retryAt <= now()) blocked = undefined;
       if (blocked && codex) return canSwitch(blocked,row?.dueAt,now()) ? alternate(args) : blocked;
       let run;
-      try { run = await claude(args); }
+      try { run = await invokeClaude(args); }
       catch (first) {
         if (!first.launchFailed || !codex) throw first;
-        try { run = await claude(args); }
+        try { run = await invokeClaude(args); }
         catch (second) {
           if (!second.launchFailed) throw second;
           blocked = { pause:'launch' };

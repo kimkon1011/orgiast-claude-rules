@@ -194,3 +194,18 @@ test('共通判定: 消費台帳の破損は未消費扱いに戻さない', asy
   assert.equal((await response.json()).code, 'APPROVAL_READ_FAILED');
   assert.equal(f.calls.filter(c => c.init.method === 'POST').length, 0);
 });
+
+test('登録されたAIだけ承認不要、未登録の社外宛ては承認なしで停止', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ai-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const check = chatID => checkSendApproval({
+    chatID, text: '確認用', config, env: { ORGIAST_HOME: home },
+    isAiChat: id => id === 'fixture-bot', isInternal: () => false,
+    readChat: async () => ({}), readMessages: async () => [],
+  });
+  const ai = await check('fixture-bot');
+  assert.equal(ai.decision, 'pass');
+  assert.deepEqual(ai.reasons, ['AI のチャット']);
+  const external = await check('fixture-external');
+  try { assert.equal(external.decision, 'block'); } finally { external.release?.(); }
+});

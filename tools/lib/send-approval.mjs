@@ -1,5 +1,6 @@
 // 承認の解釈はここに集約する。ファイル・ネットワークには触れない。
 // 既存メール経路の公開APIは維持し、ファイルを読む実装は別モジュールに分離する。
+import { stripAiNote } from './ai-note.mjs';
 export { normalizeApprovedBody, bodyHash, approvalFile, validApprovalMarker, approvalHashReferences, hasReferencedApproval } from './send-approval-marker.mjs';
 export function htmlToText(s) {
   const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
@@ -56,7 +57,8 @@ export function isExternalChat({ chatID, accountID }, { isInternal }) {
 }
 
 function bodyDifference(shown, sending) {
-  const a = normalizeBody(shown).split('\n'), b = normalizeBody(sending).split('\n');
+  const lines = value => normalizeBody(stripAiNote(String(value ?? '')).text).split('\n');
+  const a = lines(shown), b = lines(sending);
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     if (a[i] === b[i]) continue;
     const left = [...(a[i] ?? '')], right = [...(b[i] ?? '')];

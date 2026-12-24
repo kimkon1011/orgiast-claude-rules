@@ -13,6 +13,7 @@
 //   4: receipt 無効（期限切れ・コンテキスト変化・承認状態でない）
 //   5: human-ask-gate 違反
 
+import { stripAiNote } from './lib/ai-note.mjs';
 import fs from 'node:fs';
 import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
@@ -168,6 +169,17 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && (message.mentions == null || (Array.isArray(message.mentions) && message.mentions.length === 0))
     && Number.isFinite(at) && at >= dispatchedAt && at <= observedAt
     && matchesBeeperText(message.text, text);
+}
+
+function readBody(file) {
+  const { text, removed } = stripAiNote(fs.readFileSync(file, 'utf8'));
+  if (removed.length) console.error(JSON.stringify({ autoFix: 'ai-note-removed', removed }));
+  return text;
+}
+
+function matchesStandingBody(item, text) {
+  return [item.body, item.draft?.text, item.decision?.finalText]
+    .every(value => typeof value === 'string' && stripAiNote(value).text === text);
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
@@ -339,7 +351,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   if (!receiptID) throw new Error('--receipt が必要です');
 
   // 本文は必ずファイルから
-  const rawText = fs.readFileSync(bodyFile, 'utf8');
+  const rawText = readBody(bodyFile);
   let text = rawText.trim();
   if (!text) throw new Error('本文が空です');
   // Strip HUMAN-ONLY tag for validation but still validate regardless of its presence
@@ -355,7 +367,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       const chat = await findChat(TITLE, readChats);
       const { evidence } = assertStandingScope({ home, date, text: validationText, now: clock() });
       if (item.category !== 'daily-post' || item.channel !== 'line' || item.from?.name !== TITLE || chat.id !== chatID || item.thread !== chatID
-        || item.body !== validationText || item.draft?.text !== validationText || item.decision?.finalText !== validationText || item.decision?.reason !== evidence) {
+        || !matchesStandingBody(item, validationText) || item.decision?.reason !== evidence) {
         throw new Error('常設承認の本文・宛先・根拠が一致しません');
       }
       standingEvidence = JSON.parse(evidence);
@@ -390,7 +402,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     const chat = await findChat(TITLE, readChats);
     const { evidence } = assertStandingScope({ home, date, text, now: clock() });
     if (item.category !== 'daily-post' || item.channel !== 'line' || item.from?.name !== TITLE || chat.id !== chatID || item.thread !== chatID
-      || item.body !== text || item.draft?.text !== text || item.decision?.finalText !== text || item.decision?.reason !== evidence) {
+      || !matchesStandingBody(item, text) || item.decision?.reason !== evidence) {
       throw new Error('常設承認の本文・宛先・根拠が一致しません');
     }
     return date;
@@ -574,7 +586,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
       console.error(`--internal-opt-in は社内チャットだけに使えます（config/internal-senders.json の beeperInternalChats に ${chatID} がありません）。社外宛ては金さんの承認が必要です。`);
       return 1;
     }
-    let dryText = fs.readFileSync(bodyFile, 'utf8').trim();
+    let dryText = readBody(bodyFile).trim();
     try { assertNoHandback(dryText, { env: process.env }); }
     catch (error) {
       if (error?.code === 'HANDBACK_BLOCKED') { console.error(error.message); return 4; }

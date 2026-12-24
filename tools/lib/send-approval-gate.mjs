@@ -1,3 +1,4 @@
+import { isAiRecipient } from './pre-send-reply-check.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -80,7 +81,7 @@ function lockLedger(file, now = Date.now()) {
 
 export async function checkSendApproval({ chatID, text, readChat, readMessages, consumedPath, env = process.env,
   config, permissions, standingPermission, now = Date.now(),
-  isInternal = isInternalBeeperChat }) {
+  isAiChat = id => isAiRecipient([id]), isInternal = isInternalBeeperChat }) {
   const mode = approvalMode(env);
   const finish = result => ({ ...result, mode, decision: !result.ok && mode === 'block' ? 'block' : 'pass' });
   const pass = reason => finish({ ok: true, code: 'OK', reasons: [reason], replyKinds: [] });
@@ -88,6 +89,7 @@ export async function checkSendApproval({ chatID, text, readChat, readMessages, 
   config ||= loadApprovalConfig();
   consumedPath ||= consumedFile(env);
   if (config.approvalChatIDs.includes(chatID) || isInternal(chatID)) return pass('社内・承認チャット');
+  if (isAiChat(chatID)) return pass('AI のチャット');
   let chat;
   try { chat = await readChat(chatID); } catch { chat = {}; }
   if (!isExternalChat({ ...chat, chatID }, { isInternal })) return pass('社内チャット');

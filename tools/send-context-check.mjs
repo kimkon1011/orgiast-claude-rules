@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { stripAiNote } from './lib/ai-note.mjs';
 import { track } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -296,7 +297,10 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   if(!['line','gmail','discord','beeper'].includes(channel)||!target||!file) throw new Error('使い方: node tools/send-context-check.mjs --channel line|gmail|discord|beeper --target <宛先IDまたはメール> --text-file <送る本文> [--intended-change "<変更内容>"] [--periodic-report --recipient <宛先名>] [--kim-approved "<承認の根拠メモ>"]');
   const kimApproved = parseKimApprovedNote(argv);
   const kimApprovedAt = parseKimApprovedAt(argv);
-  const text=fs.readFileSync(file,'utf8').trim();
+  const raw = fs.readFileSync(file, 'utf8');
+  const { text: draft, removed } = channel === 'beeper' ? stripAiNote(raw) : { text: raw, removed: [] };
+  if (removed.length) (deps.stderr ?? console.error)(JSON.stringify({ autoFix: 'ai-note-removed', removed }));
+  const text = draft.trim();
   const finish = (code, reasons = []) => {
     track({ repairOf:deps.repairOf, channel, to:target, text, home:deps.home, check:'send-context-check', reasons, holdId:val('--hold-id') }, code === 0, deps.stderr);
     return code;

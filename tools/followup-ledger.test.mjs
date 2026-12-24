@@ -281,7 +281,7 @@ test('parseArgs / computeDue / decideAction basics', () => {
   assert.ok(resolveNow('2026-11-27T15:00:00+09:00') instanceof Date);
 });
 
-test('A: overdue no-reply → one nudge with footer; second check no duplicate', async () => {
+test('A: overdue no-reply → one nudge without footer; second check no duplicate', async () => {
   const dir = tmpDir('a');
   const now = new Date('2026-11-27T14:00:00+09:00');
   const mockFile = writeMock(dir, { replies: { 'chat-1': [] }, fail: {}, sent: [] });
@@ -294,7 +294,7 @@ test('A: overdue no-reply → one nudge with footer; second check no duplicate',
     void r1;
     const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1);
-    assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.doesNotMatch(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const store1 = loadLocalStore(path.join(dir, 'ledger.json'));
     const row1 = store1.items.find((i) => i.id === 'A1');
     assert.equal(row1.status, '催促済み');
@@ -619,7 +619,7 @@ test('K: seed nudgeText is used as nudge body', async () => {
     const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 1);
     assert.match(mock.sent[0].text, /【専用催促】K1の件です/);
-    assert.match(mock.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.doesNotMatch(mock.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   });
 });
 
@@ -755,7 +755,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
 
     const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1, 'TEST-A: first check sends one nudge');
-    assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.doesNotMatch(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(mock1.sent[0].chatId, 'mock-chat-A');
 
     const store1 = loadLocalStore(path.join(dir, 'ledger.json'));

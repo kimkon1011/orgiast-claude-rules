@@ -1,3 +1,4 @@
+import { listAll, listOpen } from './lib/send-hold.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,4 +48,19 @@ test('送信前チェック(pre-send-reply-check)に組み込み済み', () => {
   const src = fs.readFileSync(new URL('./pre-send-reply-check.mjs', import.meta.url), 'utf8');
   assert.match(src, /unverified-claim-check\.mjs/);
   assert.match(src, /UNVERIFIED_CLAIM/);
+});
+
+test('下書き確認では止め置きを作らず、既存の止め置きも閉じない', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'claim-hold-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'draft.txt');
+  const run = (...args) => main(['--file', file, ...args], { home, stderr() {}, stdout() {} });
+  fs.writeFileSync(file, '資料はありません。');
+  assert.equal(run(), 2);
+  assert.equal(listAll(home).length, 0);
+  assert.equal(run('--channel', 'beeper', '--chat', 'fixture-chat'), 2);
+  assert.equal(listOpen(home).length, 1);
+  fs.writeFileSync(file, '承知しました。');
+  assert.equal(run(), 0);
+  assert.equal(listOpen(home).length, 1);
 });

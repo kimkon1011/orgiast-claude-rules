@@ -10,7 +10,7 @@ import { main as consistency, afterSendCleanup } from './send-consistency-check.
 import { main as unverified } from './unverified-claim-check.mjs';
 import { judge } from './delegation-prompt-check.mjs';
 import { loadRoutes } from './lib/human-ask.mjs';
-import { directory, listOpen, listAll, recordHold, show, withdraw, closeResent, resolveByPass, hash } from './lib/send-hold.mjs';
+import { homeDir, track, directory, listOpen, listAll, recordHold, show, withdraw, closeResent, resolveByPass, hash } from './lib/send-hold.mjs';
 import { stats } from './send-hold.mjs';
 import { chase } from './send-hold-chase.mjs';
 import { delegate, repairText } from './lib/send-hold-actions.mjs';
@@ -29,9 +29,38 @@ function temp(t) {
 }
 function cli(home,name,args) {
   return spawnSync(process.execPath,[join(import.meta.dirname,name+'.mjs'),...args],
-    {env:{...process.env,ORGIAST_HOME:home,HOME:home,USERPROFILE:home},encoding:'utf8'});
+    {windowsHide:true,env:{...process.env,ORGIAST_HOME:home,HOME:home,USERPROFILE:home},encoding:'utf8'});
 }
 const quiet = () => {};
+
+test('試験の止め置きはプロセス専用の一時ホームを使い、環境指定と明示指定を優先する', t => {
+  const previous = process.env.ORGIAST_HOME;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ORGIAST_HOME;
+    else process.env.ORGIAST_HOME = previous;
+  });
+  delete process.env.ORGIAST_HOME;
+  assert.notEqual(process.env.NODE_TEST_CONTEXT, undefined);
+  const isolated = homeDir();
+  assert.notEqual(isolated, os.homedir());
+  assert.equal(homeDir(), isolated);
+  const input = { check:'fixture', text:'一時保存の確認' };
+  track(input, false, quiet);
+  const [row] = listOpen();
+  assert.equal(show(row.id, isolated).bodyHash, hash(input.text));
+  assert.equal(fs.existsSync(join(directory(os.homedir()), row.id + '.json')), false);
+
+  const configured = temp(t), explicit = temp(t);
+  process.env.ORGIAST_HOME = configured;
+  assert.equal(homeDir(), configured);
+  track({ ...input, text:'環境指定' }, false, quiet);
+  track({ ...input, home:explicit, text:'明示指定' }, false, quiet);
+  assert.deepEqual(listOpen(configured).map(r => r.bodyHash), [hash('環境指定')]);
+  assert.deepEqual(listOpen(explicit).map(r => r.bodyHash), [hash('明示指定')]);
+  delete process.env.ORGIAST_HOME;
+  assert.equal(homeDir(), isolated);
+  assert.deepEqual(listOpen().map(r => r.id), [row.id]);
+});
 const history = async (_,target) => ({target,messages:[]});
 const api = { getChat:async id=>({id,participants:[]}),listMessages:async()=>({items:[]}),listChats:async()=>({items:[]}) };
 for (const name of ['pre-send-reply-check','send-consistency-check','unverified-claim-check','delegation-prompt-check','send-context-check']) {

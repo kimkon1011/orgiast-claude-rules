@@ -281,7 +281,7 @@ test('Discordだけは未配備のfleet収集器をunsupportedとして明示し
 test('CLI 終了コード0/2/3とJSON',async t=>{
  const home=temp(t),file=path.join(home,'body.txt');fs.writeFileSync(file,base.text);
  for(const [patch,expected] of [[{},0],[{scheduledSends:[{draftId:'d1'}]},2],[{unverified:['sentHistory']},3]]){
-  const lines=[];const code=await main(['--channel','gmail','--to',base.to,'--body-file',file,'--json'],{readRecentSent:async()=>[],collect:async()=>({...base,...patch}),stdout:s=>lines.push(s)});
+  const lines=[];const code=await main(['--channel','gmail','--to',base.to,'--body-file',file,'--json'],{home,readRecentSent:async()=>[],collect:async()=>({...base,...patch}),stdout:s=>lines.push(s)});
   assert.equal(code,expected);assert.equal(JSON.parse(lines[0]).ok,expected===0);
  }
 });

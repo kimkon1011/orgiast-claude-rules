@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { track, reconcileSent } from './lib/send-hold.mjs';
+import { homeDir, track, reconcileSent } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,6 +29,8 @@ export function isGmailUnavailable(account) {
 const aiRoom = input => input.channel === 'beeper' && isAiRecipient([input.to]);
 const bodyHash = text => createHash('sha256').update(text).digest('hex');
 const homeOf = deps => deps.home ?? process.env.ORGIAST_HOME ?? os.homedir();
+// 通常時は空文字を含め従来の保存先を維持し、試験時は止め置きだけを隔離する。
+const holdHomeOf = deps => deps.home ?? homeDir(() => homeOf(deps));
 export const subjectHash = subject => createHash('sha256').update(normalizeSubject(subject)).digest('hex');
 export const registryPath = home => path.join(home, '.claude', 'sent-registry.jsonl');
 export function readSentRegistry(home) {
@@ -338,7 +340,7 @@ export async function collectSendConsistency(input, deps = {}) {
   return data;
 }
 export async function assertSendConsistency(input, deps = {}) {
-  const record = (ok, reasons) => track({ ...input, repairOf:deps.repairOf, home:homeOf(deps), check:'send-consistency-check',
+  const record = (ok, reasons) => track({ ...input, repairOf:deps.repairOf, home:holdHomeOf(deps), check:'send-consistency-check',
     caseId:input.draftId || input.threadId, reasons }, ok, deps.stderr);
   try {
     const result = await evaluateConsistency(input, deps);
@@ -403,7 +405,7 @@ export async function afterSendCleanup(input, deps = {}) {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
     if(!readSentRegistry(home).some(r=>r.messageId===record.messageId && r.at===at))throw Error('送信済み記録の読み戻し失敗');
   }catch(error){result.ok=false;result.registry=false;result.error=error.message;(deps.stdout ?? console.log)(JSON.stringify({afterSendCleanup:result}));return result;}
-  try { reconcileSent(record,home); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
+  try { reconcileSent(record,holdHomeOf(deps)); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
   // 成功済み送信はカード台帳の破損・書込失敗に関係なく先に永続化する。
   try {
     const marked = markCardSent(input, { home, by: input.account || input.channel || 'AI', at });

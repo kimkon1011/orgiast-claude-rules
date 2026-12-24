@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261125110950-77de",
+  "createdAt": "2026-11-25T11:09:50.122Z",
+  "sessionId": "fcf1186e-c299-498e-9057-9eb75feb5021",
+  "dedupeKey": "lost-prompt:fcf1186e-c299-498e-9057-9eb75feb5021",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T11:09:50.122Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-25T11:09:50.122Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (fcf1186e-c299-498e-9057-9eb75feb5021)\n1件: ﻿あなたは株式会社オージャスト（代表 金功勇）の作業担当です。送信・公開・掲載・応募者への連絡は一切しないでください。新しい求人の掲載や有料媒体の申込みもしない",
+  "status": "open",
+  "shownSessions": [
+    "6b559400-26ac-4f96-93b4-ccfb75ad9926",
+    "7d3c180d-4863-4637-9364-c6f4940ccd47"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-26T07:15:45.590Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

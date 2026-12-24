@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimRecipient } from './lib/kim-dm-policy.mjs';
 import { readFile, writeFile, mkdir, rename, open, unlink, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
@@ -10,6 +11,7 @@ import { upload } from './drive-upload.mjs';
 import { runRegisterPs1 } from './lib/run-register-ps1.mjs';
 import { deliverKim } from './notify-kim.mjs';
 import { isEntry } from './is-entry.mjs';
+import { recordRun } from './lib/change-gate.mjs';
 
 export const SPREADSHEET_ID = '1E-MFGU8MSYiWf8BmXXdgIFdlFQuYLa4P9zmlLKd8o6w';
 export const CSV_FOLDER = '1c3XZMdq0adkzQ1RKuZ5kI3ozy__R4vsJ';
@@ -310,7 +312,7 @@ export function createAutopilot(deps = {}) {
       // 返信前に記録し、送信応答を失っても同じ受信へ二度返信しません。
       state.lastMessageId = message.id; delete state.inFlight; await stateSave(state);
       if (text) {
-        if (userId === KIM_DISCORD_USER_ID) await (deps.deliverKim || deliverKim)(text, { home, plainJa: false, source: 'sga-autopilot' });
+        if (isKimRecipient({ id: userId })) await (deps.deliverKim || deliverKim)(text, { home, plainJa: false, source: 'sga-autopilot' });
         else await request(`/channels/${channel.id}/messages`, { content: text.slice(0, 2000), message_reference: { message_id: message.id }, allowed_mentions: { parse: [] } });
       }
       results.push({ id: message.id, text });
@@ -354,6 +356,7 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     const { command, options } = parseArgs(argv);
     const result = await createAutopilot().execute(command, options);
+    recordRun('sga-autopilot', { changed: !result?.skipped, llmInvoked: false, items: result?.skipped ? 0 : 1, note: command });
     console.log(options.json ? JSON.stringify(result, null, 2) : result.text ?? JSON.stringify(result, null, 2));
   } catch (error) { console.error(error.stack ?? String(error)); process.exitCode = 1; }
 }

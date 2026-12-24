@@ -23,7 +23,10 @@ export function discoverGates(dir = toolsDir) {
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'hook-dispatch-manifest.json'), 'utf8'));
     for (const event of ['PreToolUse', 'Stop']) for (const hook of manifest.events?.[event] || []) {
       const file = [...String(hook.command).matchAll(/"([^"\r\n]+\.mjs)"/g)].at(-1)?.[1];
-      if (file) names.add(path.posix.basename(file.replace(/\\/g, '/'), '.mjs'));
+      if (file) {
+        const rel = file.replaceAll('\\', '/').replace(/^\$\{repo\}\/tools\//, '').replace(/\.mjs$/, '');
+        if (!rel.startsWith('..') && fs.existsSync(path.join(dir, `${rel}.mjs`))) names.add(rel);
+      }
     }
   } catch { /* older or partially synchronized trees still use the registrar */ }
   // Detect a new deny hook even if its author forgot both registries.

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "settled": [
+    { "id": "seisaku-team-password", "fact": "seisaku-team@ の保存パスワードは正しい。詰まりは自動入力側", "contradicts": "seisaku-team.{0,40}(パスワード).{0,40}(誤り|間違|違っ|食い違|古い)", "source": "作戦ボード「カイゼン」タブ: 事故38（K-039）" },
+    { "id": "codex-device-code-workspace", "fact": "ChatGPT ワークスペースの端末コードサインイン設定は有効（12/12 既存Googleセッションで完了）", "contradicts": "(ワークスペース|workspace).{0,40}(設定|管理者).{0,40}(無効|disabled|許可されていない)", "source": "作戦ボード「カイゼン」タブ: 事故22（K-025）" },
+    { "id": "beeper-messenger-send", "fact": "Messenger 返信は Beeper の Facebook ブリッジで送信できる", "contradicts": "(Messenger|メッセンジャー).{0,60}(経路は尽き|送れません|送信できません)", "source": "作戦ボード「カイゼン」タブ: 事故15（K-018）" }
+  ],
+  "routes": [
+    { "id": "claude-account-switch", "match": "アカウント切替|アカウント切り替え|claude.{0,10}login|画面承認", "source": "作戦ボード「カイゼン」タブ: 事故37（K-038）", "routes": [
+      { "name": "グロボ（他のAIのブラウザ操作）", "aliases": ["グロボ", "globo", "grobo", "ブラウザ作業"] },
+      { "name": "自PCの実測経路", "aliases": ["自PC", "自ＰＣ", "自分のPC"] },
+      { "name": "別PC・別アカウントの既存セッション", "aliases": ["別PC", "別アカウントの既存セッション"] }
+    ] },
+    { "id": "saved-login", "match": "サインインでき(?:ない|ません)|ログインでき(?:ない|ません)|保存ログイン", "source": "作戦ボード「カイゼン」タブ: 事故7（K-010）", "routes": [
+      { "name": "保存ログインを全件試す", "aliases": ["保存ログイン全件", "保存ログインを全件", "保存ログインを全部"] },
+      { "name": "1Password の別エントリ", "aliases": ["1Password の別エントリ", "1Passwordの別エントリ"] },
+      { "name": "既存セッション", "aliases": ["既存のセッション"] }
+    ] },
+    { "id": "profile-lookup", "match": "特定でき(?:ない|ません)|職業|プロフィール", "source": "作戦ボード「カイゼン」タブ: 事故2（K-005）", "routes": [
+      { "name": "Messenger グループ経由の Facebook プロフィール", "aliases": ["Messenger グループ", "Messengerグループ", "Facebook プロフィール", "Facebookプロフィール"] },
+      { "name": "Web 検索", "aliases": ["Web検索", "ウェブ検索"] },
+      { "name": "Beeper 履歴", "aliases": ["Beeper履歴"] }
+    ] },
+    { "id": "messenger-send", "match": "Messenger|メッセンジャー", "source": "作戦ボード「カイゼン」タブ: 事故15（K-018）", "routes": [
+      { "name": "Beeper Facebook ブリッジ", "aliases": ["Facebook ブリッジ", "Facebookブリッジ"] },
+      { "name": "コネクタ", "aliases": ["connector"] },
+      { "name": "ブラウザ", "aliases": ["browser"] }
+    ] },
+    { "id": "priority-pass", "match": "Priority ?Pass|プライオリティ", "source": "作戦ボード「カイゼン」タブ: 事故9（K-012）・3・4・5", "routes": [
+      { "name": "Web 経由の代行", "aliases": ["Web経由", "Web 経由", "ウェブ経由"] },
+      { "name": "保護参照で認証コードをブラウザ作業へ渡す", "aliases": ["保護参照", "verification_code"] },
+      { "name": "連携済み 1Password", "aliases": ["1Password"] }
+    ] },
+    { "id": "codex-signin", "match": "codex.{0,20}(サインイン|ログイン|login)|端末コード", "source": "作戦ボード「カイゼン」タブ: 事故22（K-025）", "routes": [
+      { "name": "既存 Google セッション経由", "aliases": ["既存 Google セッション", "既存Googleセッション", "既存のGoogleセッション"] },
+      { "name": "ワークスペース設定の実測", "aliases": ["ワークスペース設定", "workspace設定"] }
+    ] },
+    { "id": "gmail-signin", "match": "Gmail.{0,20}(サインイン|ログイン)|seisaku-team@", "source": "作戦ボード「カイゼン」タブ: 事故38（K-039）", "routes": [
+      { "name": "自動入力側の切り分け", "aliases": ["自動入力"] },
+      { "name": "保存ログイン全件", "aliases": ["保存ログインを全件", "保存ログインを全部"] },
+      { "name": "既存セッション", "aliases": ["既存のセッション"] }
+    ] }
+  ]
+}

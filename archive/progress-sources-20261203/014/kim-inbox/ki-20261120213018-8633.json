@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120213018-8633",
+  "createdAt": "2026-11-20T21:30:18.403Z",
+  "dedupeKey": "morning-session-sweep:014DELL:2026-11-21",
+  "count": 2,
+  "lastSeenAt": "2026-11-21T21:30:13.596Z",
+  "repeatCount": 2,
+  "lastAt": "2026-11-21T21:30:13.596Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "014DELL",
+  "text": "早朝セッション巡回（014DELL）: kim 待ち 1件／作業途中 2件／外部待ち 0件（計 3件）\n・クラフトフィックス回収の引き継ぎドキュメントを読み、6章の1（大阪8件・東京の退｜kim 待ち｜期限: 11/21/20:33｜1送ってよい 2可 3Beeperで\n・014｜営業自動化アプリを見て、ブースでアプローチすべき先・返信すべき先・連絡すべき先を｜作業途中｜期限: なし｜進捗どう？\n・014｜未確定です。着手できる候補が残りませんでした。｜作業途中｜期限: なし｜STANDAGE 送信可\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 59件（kim の対応不要）",
+  "status": "open",
+  "shownSessions": [
+    "58d17fe3-5fdd-47da-9286-aa2689e1a520",
+    "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T07:20:32.924Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "7d959df92d5fb8a37607737783b3d00a6753f0c9de76aa2014fce4de0b71f622",
+    "count": 1,
+    "lastAt": "2026-11-27T07:22:01.364Z",
+    "sessions": {
+      "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T07:22:01.364Z"
+      }
+    }
+  }
+}

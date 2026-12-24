@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { deliverKim, KIM_DISCORD_USER_ID } from './notify-kim.mjs';
 import { notifyOwner } from './notify-owner.mjs';
-import { sendDiscordDm } from './discord-dm.mjs';
+import { sendDiscordDm as realSendDiscordDm } from './discord-dm.mjs';
+const sendDiscordDm = (target, body, options={}) => realSendDiscordDm(target, body, { preSendCheck: async () => ({ ok: true, findings: [] }), assertContextApproved: async () => ({ reason:'test' }), ...options });
 import { listItems } from './kim-inbox.mjs';
 
 function home(t) {
@@ -15,13 +16,14 @@ function home(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-test('all old exception categories and emergency reports use inbox without transport', async t => {
+test('kim 宛は常に inbox だけで Discord API を呼ばない', async t => {
   const dir = home(t);
-  for (const [kind, text] of [['action', '判断してください'], ['digest', '【進捗まとめ】'], ['done-requested', '✅ 完了'], ['automatic', '緊急の障害']]) {
-    const result = await deliverKim(text, { home: dir, userId: KIM_DISCORD_USER_ID, kind, plainJa: false, token: 'unused', sessionId: 'kim-no-dm-session',
-      allowlist: [{ category: 'all', pattern: '.*' }], fetchImpl: () => assert.fail('kim transport forbidden') });
-    assert.equal(result.delivered, 'session-inbox');
-    assert.equal(result.kind, kind === 'action' ? 'ask' : 'info');
+  for (const [kind, text] of [['action', '判断してください'], ['automatic', '緊急の障害'], ['digest', '【進捗まとめ】'], ['done-requested', '✅ 完了']]) {
+    const calls = [];
+    const result = await deliverKim(text, { home: dir, userId: KIM_DISCORD_USER_ID, kind, plainJa: false, token: 'unused', sessionId: 'kim-no-dm-session', discordAllowed: () => ({ allowed: true }), fetchImpl: async () => { calls.push('called'); return Response.json({}); } });
+    assert.equal(result.delivered, 'session-inbox', `テキスト「${text}」がDM配送されました`);
+    assert.equal(result.channel, 'kim-inbox');
+    assert.equal(calls.length, 0, `テキスト「${text}」でDiscordが呼ばれました`);
   }
   assert.equal(listItems(dir).length, 4);
   assert.ok(listItems(dir).every(item => item.sessionId === 'kim-no-dm-session'));
@@ -43,11 +45,21 @@ test('direct Discord CLI routes kim to inbox but still delivers to employees', a
     resolve: async () => ({ id: KIM_DISCORD_USER_ID }), fetchImpl: () => assert.fail('DM forbidden'), kind: 'action' });
   assert.equal(kim.delivered, 'session-inbox'); assert.equal(listItems(dir)[0].kind, 'ask');
   const calls = [];
-  const employee = await sendDiscordDm('staff', '連絡です', { home: dir, token: 'fixture', noCopyKim: true,
+  const checkedAt = new Date().toISOString();
+  let historyReads = 0;
+  // The new seven-item check runs against complete fixture data, not live services.
+  const consistencyDeps = {
+    fetchHistory: async () => { historyReads++; return { target: 'channel', messages: [] }; },
+    taskCsv: 'Task To Run\n', followupStore: { rows: [] }, followupRows: async () => [],
+    pcMap: { fixture: {} }, fleetSnapshot: { labels: ['fixture'], checkedAt, sentHistory: [], scheduledSends: [], otherDrafts: [] },
+    calendarEvents: async () => [],
+  };
+  const employee = await sendDiscordDm('staff', '連絡です', { home: dir, token: 'fixture', noCopyKim: true, draftReadAt: checkedAt, consistencyDeps,
     resolve: async () => ({ id: '123', displayName: '社員' }), fetchImpl: async (url, options) => {
       calls.push({ url, body: JSON.parse(options.body) }); return Response.json({ id: 'channel' });
     } });
   assert.equal(employee.delivered, true); assert.equal(calls.length, 2);
+  assert.equal(historyReads, 2, '整合性チェックは収集時と送信直前に履歴を読み戻す');
   assert.equal(calls[0].body.recipient_id, '123');
 });
 
@@ -56,11 +68,12 @@ test('raw DM channel transports are audited; new bypasses fail this inventory', 
   const audited = new Map([
     ['autopilot-tick.mjs', 'readControls'], // Opens channel only to read incoming commands.
     ['event-shop-reply-context.mjs', 'channels.push'], // Read-only context collection.
+    ['send-context-check.mjs', '/messages?limit=100'], // Opens DM only to read context; no message POST.
     ['kim-push-relay.mjs', 'messages?after='], // Reads old DMs; pushKim is a separate phone push.
     ['discord-dm.mjs', 'const inbox = isKim;'],
     ['feedback-nag.mjs', 'if (deferred) return deferred;'],
     ['notify-kim.mjs', 'return persistKim(home,'],
-    ['sga-autopilot.mjs', 'if (userId === KIM_DISCORD_USER_ID) await (deps.deliverKim || deliverKim)'],
+    ['sga-autopilot.mjs', 'if (isKimRecipient({ id: userId })) await (deps.deliverKim || deliverKim)'],
     ['feedback-kit/gas/templates/FeedbackRelay.js', 'kim-inbox'],
   ]);
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {

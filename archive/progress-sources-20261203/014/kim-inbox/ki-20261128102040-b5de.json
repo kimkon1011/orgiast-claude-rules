@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128102040-b5de",
+  "createdAt": "2026-11-28T10:20:40.282Z",
+  "sessionId": "3678e6f5-1aa1-494d-889e-cbf5eb9943f8",
+  "dedupeKey": "3678e6f5-1aa1-494d-889e-cbf5eb9943f8",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T10:20:40.282Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜Reブースで未送信になっている謝罪・日程連絡（富士工業、リアン、低温フーズ、ベス\n理由: 作業は kim の確認返信待ちで停止しており、次のステップは人間の返答を待つ必要がある\n確認事項: kimからの返信（4社の下書き内容確認と指示）を受け取り次第、未送信台帳への登録を完了する",
+  "status": "open",
+  "shownSessions": [
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T14:43:21.673Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

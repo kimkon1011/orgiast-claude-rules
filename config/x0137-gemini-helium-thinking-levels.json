@@ -1,0 +1,57 @@
+{
+  "proposalId": "X-0137",
+  "topic": "gemini-helium-thinking-levels",
+  "status": "manual-pilot",
+  "observedAt": "2026-12-21",
+  "product": "Google Antigravity",
+  "model": "gemini-helium",
+  "selectorLevels": ["Low", "Medium", "High", "Extra"],
+  "cliEffort": {
+    "Low": "low",
+    "Medium": "medium",
+    "High": "high",
+    "Extra": "xhigh"
+  },
+  "routes": {
+    "formatting_and_transcription": {
+      "effort": "low",
+      "automatic": false
+    },
+    "booth_concept_draft": {
+      "effort": "medium",
+      "automatic": false
+    },
+    "estimate_outline": {
+      "effort": "medium",
+      "automatic": false
+    },
+    "requirements_conflict_review": {
+      "effort": "high",
+      "automatic": false
+    },
+    "complex_layout_review": {
+      "effort": "xhigh",
+      "automatic": false,
+      "requires": [
+        "multiple-physical-or-venue-constraints",
+        "medium-or-high-left-material-conflicts",
+        "baseline-output-saved-for-comparison"
+      ]
+    }
+  },
+  "measurement": {
+    "claimsAreTargets": false,
+    "fields": [
+      "accepted-findings",
+      "findings-needing-correction",
+      "elapsed-time",
+      "reported-usage"
+    ]
+  },
+  "sources": [
+    "https://antigravity.google/docs/models/?app=antigravity",
+    "https://antigravity.google/blog/gemini-helium-in-google-antigravity/",
+    "https://antigravity.google/docs/changelog/",
+    "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
+  ]
+}

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { categoryConfig, canonicalCategory, isMeteredBlockedCategory } from './llm-category.mjs';
+import { chainForCategory } from './llm-fallback.mjs';
 // routing-table.mjs — eval-harness の実測(~/.claude/eval-results.jsonl)から、カテゴリ別に
 // 出力は追跡外(gitignore)のマシンローカル生成物。コミットしない(夜間 eval が再生成する)。
 // 「成功率≥90% を満たす中で最安(同率なら最速)」のプロバイダ/モデルを選び tools/routing-table.json に書く。
@@ -11,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const ROUTING_CATEGORIES = Object.freeze(['classification', 'extraction', 'summarize', 'jp_reply', 'code']);
+export const ROUTING_CATEGORIES = Object.freeze(['classification', 'extraction', 'summarize', 'jp_reply', 'code', 'digest', 'jp_reply_draft']);
 
 function userHome() {
   const h = os.homedir();
@@ -83,7 +85,12 @@ export function aggregateMeasurements(rows, category) {
 export function buildRoutingTable(rows, { now = new Date() } = {}) {
   const categories = {};
   for (const category of ROUTING_CATEGORIES) {
-    const candidates = aggregateMeasurements(rows, category).filter((x) => x.rate >= 0.9 && x.usdPerTask != null);
+    const candidates = chainForCategory(category, aggregateMeasurements(rows, category)).filter((x) => x.rate >= 0.9 && x.usdPerTask != null);
+    if (isMeteredBlockedCategory(category) && !candidates.length) {
+      const { provider, model } = categoryConfig.categories[canonicalCategory(category)].fallback;
+      categories[category] = { provider, model, provisional: true, policy: 'non-metered', rate: null, usdPerTask: null, msAvg: null, samples: 0 };
+      continue;
+    }
     if (!candidates.length) continue;
     const strong = candidates.filter((x) => x.samples >= 2);
     const pool = strong.length ? strong : candidates;
@@ -110,6 +117,10 @@ export function rebuildRoutingTable({ resultsFile = DEFAULT_RESULTS, outFile = r
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${JSON.stringify(table, null, 2)}\n`, 'utf8');
   for (const [category, entry] of Object.entries(table.categories)) {
+    if (entry.policy === 'non-metered') {
+      console.log(`カテゴリ ${category}: ${entry.provider}/${entry.model} / 非従量既定（計測なし）`);
+      continue;
+    }
     const provisional = entry.provisional ? ' (暫定・計測1回)' : '';
     console.log(`カテゴリ ${category}: ${entry.provider}/${entry.model} / 成功率 ${(entry.rate * 100).toFixed(0)}% / $${entry.usdPerTask}/task / ${entry.msAvg}ms / n=${entry.samples}${provisional}`);
   }

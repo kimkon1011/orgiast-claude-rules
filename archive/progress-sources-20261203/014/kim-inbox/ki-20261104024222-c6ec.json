@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261104024222-c6ec",
+  "createdAt": "2026-11-04T02:42:22.936Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=handoff-investigation-gate verdict=deny remedy=tools/gate-remedies.md:available",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "repeatCount": 2,
+  "lastAt": "2026-11-04T02:42:22.936Z"
+}

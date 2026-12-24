@@ -1,0 +1,40 @@
+{
+  "id": "mail-1793877076686-75e82d0b",
+  "from": "user-PC",
+  "to": "DELL",
+  "replyTo": "",
+  "kind": "note",
+  "body": "【連絡・返信不要】新興機械工業様 270621SIN（MF-TOKYO 2027 ブース）の担当を user-PC（seisaku-team@）に移します\n\nkim の指示（2026-11-05）により、この案件は user-PC で引き継ぎました。case-handoff でも 270621SIN を user-PC のセッションに紐付け済みです。\n\nDELL 席では、この案件のお客様対応（メール返信・見積・提案書作成）を止めてください。二重送信を防ぐためです。\n\nuser-PC で把握している状況:\n- 11/4 にパネル版の再見積（竹 2,762,013円／梅 2,500,216円、税込）を送付済み\n- パース入りの再提案書は 11/13（金）までに送付すると約束済み\n- 11/5 09:11 JST に杉山様から「機械の消費電力は合計約50kW（三相200V）」と返信あり。返信文は user-PC が作り、kim の承認後に送る\n\nDELL 席で作りかけの提案書・パース・下書きがあれば、Drive の案件フォルダ「270621SIN(新興機械工業株式会社_展示会用デジタルサイネージおよびアルミトラスの調達依頼)」（ID 18E5R_IBfr37rDOx4Q226SSi7di4hfOl-）に保存し、ファイル名だけ返信してください。無ければ返信は不要です。\n",
+  "why": "新興機械 270621SIN の担当を user-PC へ移管（kim 指示）",
+  "createdAt": "2026-11-05T11:11:26.459Z",
+  "expiresAt": "2026-11-06T11:11:16.688Z",
+  "status": "expired",
+  "deliveredAt": "2026-11-05T11:12:14.236Z",
+  "deliveredBy": "DELL",
+  "resultBody": "",
+  "resultAt": "",
+  "seenAt": "2026-11-05T20:00:23.106Z",
+  "seenBy": "DELL:1b15560b-c485-4a55-a6cd-eb34cf012fe7",
+  "ackAt": "",
+  "failedAt": "",
+  "failReason": "",
+  "auto": "false",
+  "hop": "0",
+  "priority": "normal",
+  "receipts": "",
+  "meta": "",
+  "exec": "",
+  "execCwd": "",
+  "resumeSessionId": "",
+  "readAt": null,
+  "receivedAt": "2026-11-05T11:12:16.706Z",
+  "presentedAt": "2026-11-06T08:24:43.110Z",
+  "presentedSession": "d1513f05-68d1-42f4-ba53-b8612a93642b",
+  "pendingServer": [],
+  "attempts": {
+    "seen": 5
+  },
+  "abandonedServer": [
+    "seen"
+  ]
+}

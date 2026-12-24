@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261124181418-7fde",
+  "createdAt": "2026-11-24T18:14:18.339Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T18:14:18.339Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 経費漏れチェックの夜間ジョブ（作業用014）が 11/25 に complete=false・シート追記0件で終わっていました。原因は2つで、(1) この席は kim@orgiast.jp の Gmail を読めない（「GWS proxy: kim is calendar-only」）、(2) Yahoo 検索ツール yahoo-mail-search.mjs がこの PC に無い（MODULE_NOT_FOUND）。どちらも「一時障害」と扱われ、全件が保留になって追記ゼロになっていました。\n修正: 読めない受信箱は「unavailable（別席で要照合）」として理由を1回だけ記録し、読めた seisaku-team@ の結果はシートへ追記するようにしました。complete=false は維持し、別席で再照合できるよう確定扱いにはしません。PR https://github.com/kimkon1011/orgiast-claude-rules/pull/2706 （commit 63f86b8e、変更3ファイル、テスト 29/29 合格・Windows で確認、git diff --check 合格）。\n判断してほしいこと: この PR を main にマージしてよいか。\n返事の例: 「マージしてよい」→ CI 全緑を確認して pr-merge.mjs 2706 を実行し、翌朝の本番結果で追記件数を確認します。「やめる」→ PR を閉じます。\n",
+  "status": "answered",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-25T18:01:18.603Z",
+  "answer": "PR #2706 は MERGED（2026-11-24T22:07:46Z）のため自動クローズ。判断は不要です。",
+  "answerSession": "kim-inbox-autoclose",
+  "forwardMailId": null,
+  "forwardError": null
+}

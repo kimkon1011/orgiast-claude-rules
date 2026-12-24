@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261118044148-dc5b",
+  "createdAt": "2026-11-18T04:41:48.503Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T04:41:48.503Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "サイト英語化 進捗: 主要ページの英訳が完了（両サイトとも13ページ）。全ページの原稿取得は rebooth 145件・orgiast 380件。英語の静的サイト生成と noindex 配置のタスクを自動で開始しました。",
+  "status": "seen",
+  "shownSessions": [
+    "0190cb23-c820-4bea-8018-cd97486c507b",
+    "058220f3-8230-4e87-aae5-cce68dbc2d86",
+    "98d079c8-e0f3-4b70-b435-b06156e622e7"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-18T06:11:32.619Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -47,7 +47,8 @@ function coveredByIntended(sentence, intendedChanges) {
     return [...keywords(s)].some(w => k.has(w));
   });
 }
-const commonObject = (a, b) => [...keywords(a)].some(w => keywords(b).has(w));
+const completionWord = new RegExp(`^(?:${done.source})$`);
+const commonObject = (a, b) => [...keywords(a)].some(w => !completionWord.test(w) && keywords(b).has(w));
 const actions = text => Object.keys(groups).filter(key => groups[key].test(text));
 const sameAction = (a, b) => actions(a).some(g => actions(b).includes(g));
 const directive = text => /ください|くれ|お願い|してね|送ってね|しておいて|書く|記入|投函|提出|コピー|持って行|持ち帰|入れ|置[くい]|送[るっ]|出して/.test(text)

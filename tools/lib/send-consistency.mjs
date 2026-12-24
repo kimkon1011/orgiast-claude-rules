@@ -146,7 +146,17 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   for (const row of input.otherDrafts || []) if (!(input.draftId && row.draftId === input.draftId && (!row.account || !input.account || row.account === input.account)) && sameTo(input.to,row.to) && subjectMatches(row)) add('DUP_OTHER_DRAFT',2,row.where || row.account || row.draftId,'他の下書きなし',row.draftId,'同じ用件の下書きが残っています');
   for (const line of text.split(/\r?\n/)) {
     for (const d of datesIn(line, now, true)) if (d.weekday && d.weekday !== d.actualWeekday) add('DATE_WEEKDAY_MISMATCH',3,line,d.actualWeekday,d.weekday,'日付と曜日が不一致');
-    if (/候補|締切|〆切|期限|まで|開催|日程|ご都合/.test(line) && !/いただいた|送付した|ありがとう|先日/.test(line)) for (const d of datesIn(line, now)) if ((d.timed ? d.at : d.at + 86400000) <= now) add('DATE_PAST',6,line,'未来の日付',d.raw,'期日が過ぎています');
+    for (const sentence of line.split(/[。？?！!\r]/)) {
+      if (!/候補|締切|〆切|期限|まで|開催|日程|ご都合/.test(sentence) ||
+          /いただいた|送付した|ありがとう|先日|過ぎて|過ぎた|超過|遅れて/.test(sentence)) continue;
+      let offset = 0;
+      for (const d of datesIn(sentence, now)) {
+        offset = sentence.indexOf(d.raw, offset) + d.raw.length;
+        const after = sentence.slice(offset).trimStart();
+        if (/^(?:入社|付|発行|取得|受領|時点|現在|以降|から|に[^、,。\d\s]{0,24}?(?:ました|でした|した|った|いた|んだ|けた|れた|えた)(?=$|[、,のでがとこも]))/.test(after)) continue;
+        if ((d.timed ? d.at : d.at + 86400000) <= now) add('DATE_PAST',6,sentence,'未来の日付',d.raw,'期日が過ぎています');
+      }
+    }
   }
   const names = Array.isArray(input.knownNames) ? input.knownNames : Object.values(input.knownNames || {}).flat();
   const nameKey = v => String(v).replace(/[\s　様]/g,'');

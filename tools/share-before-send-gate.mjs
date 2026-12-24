@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { extractFileId, shareLedgerPath } from './lib/drive-share.mjs';
+import { companyDomain, extractFileId, shareLedgerPath } from './lib/drive-share.mjs';
 import { extractAddresses } from './internal-recipient-gmail-guard.mjs';
 import { readStdin } from './transcript-tail.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -41,7 +41,8 @@ export async function checkExternalLinks(text, dependencies = {}) {
 }
 
 const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
-const INTERNAL_DOMAIN = 'orgiast.jp';
+const INTERNAL_DOMAIN = companyDomain;
+const internalHint = '会社のドメインに共有するか、相手を共有先に足してください。';
 
 function hasRecipientAccess(activePermissions, email) {
   const normalizedEmail = email.toLowerCase();
@@ -126,6 +127,12 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
           checks.push(check);
           continue;
         }
+        if (dependencies.internalBeeperChat === true && check.mimeType !== 'application/vnd.google-apps.form' &&
+            active.some(p => p.type === 'domain' && p.domain?.toLowerCase() === INTERNAL_DOMAIN && VIEW_ROLES.has(p.role))) {
+          check.ok = true;
+          checks.push(check);
+          continue;
+        }
         const publicPermissions = active.filter(p => p.type === 'anyone');
         if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
       } else {
@@ -161,6 +168,9 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
       check.ok = false;
       check.reason = controller.signal.aborted || ['AbortError', 'TimeoutError'].includes(error?.name) ? '確認がタイムアウトしました' :
         /^(?:Drive API HTTP \d{3}|Google形式|Office形式|rtpof=true|Drive\/Docs URL|anyoneWithLink|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
+      if (dependencies.internalBeeperChat === true) {
+        check.reason = check.reason.startsWith('anyoneWithLink') ? internalHint : `${check.reason}。${internalHint}`;
+      }
     } finally { clearTimeout(timer); }
     checks.push(check);
   }

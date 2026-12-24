@@ -1,3 +1,6 @@
+import { encodeSendHeaders } from './lib/beeper-headers.mjs';
+import { isInternalBeeperChat } from './lib/internal-senders.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -6,11 +9,17 @@ import { assertExternalLinks } from './share-before-send-gate.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { checkSendApproval, consumeApproval, consumedFile } from './lib/send-approval-gate.mjs';
 
+const connectionCodes = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+function failedToConnect(error) {
+  const cause = error.cause ?? error;
+  return connectionCodes.has(cause.code) || (cause.code === 'ETIMEDOUT' && cause.syscall === 'connect');
+}
+
 export class BeeperApiError extends Error {
   constructor(message, code, status) {
     super(message);
     this.name = 'BeeperApiError';
-    this.code = code; // 'BEEPER_UNAUTHORIZED' | 'BEEPER_DOWN' | 'BEEPER_ERROR'
+    this.code = code;
     this.status = status;
   }
 }
@@ -113,8 +122,10 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, heade
 
   const bases = [...new Set([target.baseUrl, ...(target.via === 'gateway' ? (target.hosts?.length ? target.hosts : ['http://000KimPC:23380']) : [])]
     .filter(Boolean).map(value => String(value).replace(/\/+$/, '')))];
+  const triedBases = [];
   let response, lastDown;
   for (const baseUrl of bases) {
+    triedBases.push(baseUrl);
     try {
       response = await fetchImpl(`${baseUrl}${suffix}`, {
         method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs),
@@ -126,11 +137,24 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, heade
         } catch { /* 疎通成功は設定書き戻し失敗より優先する */ }
       }
       break;
-    } catch (err) { lastDown = err; }
+    } catch (err) {
+      if (!failedToConnect(err)) {
+        const invalid = err instanceof TypeError && (!err.cause || err.cause.code === 'ERR_INVALID_URL');
+        // 読み取りは従来どおり次の接続先を試す。書き込みは届いた可能性が残るので、ここで止めて呼び出し側に読み戻させる。
+        if (invalid || method !== 'GET') {
+          const message = String(err.message).replaceAll(token, '[redacted]');
+          throw Object.assign(new BeeperApiError(message, invalid ? 'SEND_REQUEST_INVALID' : 'BEEPER_ERROR', 0), { cause: err });
+        }
+      }
+      lastDown = err;
+      // POST の接続先変更も再送なので、先に履歴を確認する。
+      if (method !== 'GET') break;
+    }
   }
   if (!response) {
-    const error = new BeeperApiError(`Beeper API server down or unreachable (試行: ${bases.join(', ')} / 宛先IP変更の可能性)`, 'BEEPER_DOWN', 0);
-    error.triedBases = bases; error.cause = lastDown; throw error;
+    if (!lastDown) throw new BeeperApiError('Beeper API の応答を取得できません', 'BEEPER_ERROR', 0);
+    const error = new BeeperApiError(`Beeper API server down or unreachable (試行: ${triedBases.join(', ')} / 宛先IP変更の可能性)`, 'BEEPER_DOWN', 0);
+    error.triedBases = triedBases; error.cause = lastDown; throw error;
   }
 
   if (response.status === 401) {
@@ -173,9 +197,9 @@ export async function listMessages(chatID, { limit, cursor, direction } = {}, op
 }
 
 export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets, premiseSources, premiseRechecked, standingPermission } = {}, options = {}) {
-  assertPreSendPass({ chatID, text, home: options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir() });
-  // A Beeper chat ID does not identify the recipients' Google accounts.
-  await assertExternalLinks(text);
+  const home = options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir();
+  assertPreSendPass({ chatID, text, home });
+  await assertExternalLinks(text, { internalBeeperChat: isInternalBeeperChat(chatID, { home }) });
   const body = { text };
   if (replyToMessageID) body.replyToMessageID = replyToMessageID;
   if (attachment) body.attachment = attachment;
@@ -201,14 +225,39 @@ export async function sendMessage(chatID, text, { replyToMessageID, attachment, 
         if (approval.decision === 'block') throw Object.assign(new BeeperApiError('send-approval-gate', approval.code, 403), { reasons: approval.reasons });
       }
     }
-    return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { ...options, method: 'POST', body, headers,
-      onSuccess: () => {
-        if (approval?.ok && approval.approvalId) {
-          preserveLock = true;
-          consumeApproval(consumedPath, approval.approvalId, chatID);
-          preserveLock = false;
+    const onSuccess = () => {
+      if (approval?.ok && approval.approvalId) {
+        preserveLock = true;
+        consumeApproval(consumedPath, approval.approvalId, chatID);
+        preserveLock = false;
+      }
+    };
+    const endpoint = `/v1/chats/${encodeURIComponent(chatID)}/messages`;
+    const request = { ...options, method: 'POST', body, headers: encodeSendHeaders(headers), onSuccess };
+    const waits = [2000, 5000];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await beeperFetch(endpoint, request);
+      } catch (error) {
+        if (!(error instanceof BeeperApiError) || error.code !== 'BEEPER_DOWN' || attempt >= waits.length) throw error;
+        await (options.sleep ?? delay)(waits[attempt]);
+        const history = await listMessages(chatID, { limit: 50 }, {
+          env, token: options.token, fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
+        });
+        if (!Array.isArray(history?.items)) throw new BeeperApiError('再送前の履歴を確認できません', 'BEEPER_ERROR', 0);
+        const now = Date.now();
+        const compact = value => String(value ?? '').replace(/\s+/g, '');
+        const match = history.items.find(item => {
+          const age = now - new Date(item.timestamp).getTime();
+          return item.isSender === true && (!item.chatID || item.chatID === chatID) &&
+            age >= 0 && age <= 120000 && compact(item.text) === compact(text);
+        });
+        if (match) {
+          onSuccess();
+          return { chatID, pendingMessageID: match.id, alreadySent: true };
         }
-      } });
+      }
+    }
   } finally { approval?.release?.({ preserve: preserveLock }); }
 }
 

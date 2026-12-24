@@ -10,6 +10,7 @@
 //   node tools/beeper-gateway.mjs init-token   # 中継トークンを作る（既にあれば何もしない。値は表示しない）
 //   node tools/beeper-gateway.mjs serve [--host 127.0.0.1 --port 23381]  # 中継を起動（既定 0.0.0.0:23380。LAN 側を python 転送にするときは 127.0.0.1:23381）
 //   node tools/beeper-gateway.mjs check        # このPCから中継/ローカル経由で読み取り疎通を確認（送信しない）
+import { readSendHeader } from './lib/beeper-headers.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -34,6 +35,7 @@ export const DEFAULT_CODE_PATHS = [
   fileURLToPath(import.meta.url),
   path.join(TOOLS_DIR, 'is-entry.mjs'),
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'beeper-headers.mjs'),
   path.join(TOOLS_DIR, 'lib', 'human-ask.mjs'),
   path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
   path.join(TOOLS_DIR, 'lib', 'send-approval.mjs'),
@@ -210,7 +212,7 @@ export function createGatewayServer(opts) {
       const gateEnv = { ...process.env, ...(askMode ? { HUMAN_ASK_GATE: askMode } : {}) };
       if (humanAskMode(gateEnv) !== 'off') {
         try {
-          const ids = String(req.headers['x-human-ask-ticket'] || '').split(',').map(id => id.trim()).filter(Boolean);
+          const ids = String(readSendHeader(req.headers, 'x-human-ask-ticket') || '').split(',').map(id => id.trim()).filter(Boolean);
           askTickets = loadTickets(ids, humanAsk.ticketDir || resolveTicketDir());
         } catch (error) {
           const violations = [{ code: error.code || 'TICKET_NOT_FOUND', message: error.message, ticketId: error.ticketId }];
@@ -229,7 +231,7 @@ export function createGatewayServer(opts) {
       const routesConfig = humanAsk.routesConfig || loadRoutes();
       const configuredSources = routesConfig.routes?.find(item => item.chatID === route.chatID)?.premiseSources
         || routesConfig.premiseSources?.[route.chatID] || [];
-      const headerSources = String(req.headers['x-premise-source'] || '').split(',').map(value => value.trim()).filter(Boolean);
+      const headerSources = String(readSendHeader(req.headers, 'x-premise-source') || '').split(',').map(value => value.trim()).filter(Boolean);
       const sourceIDs = [...new Set([...configuredSources, ...headerSources])];
       let messages = [], sources = [], retrievalFailed = false;
       const read = async chatID => {
@@ -252,7 +254,7 @@ export function createGatewayServer(opts) {
         }
       }
       const premise = await runPremiseGate({ action: validationText, chatID: route.chatID, messages, sources, routesConfig,
-        rechecked: String(req.headers['x-premise-rechecked'] || ''), entry: 'beeper-gateway', env: gateEnv,
+        rechecked: String(readSendHeader(req.headers, 'x-premise-rechecked') || ''), entry: 'beeper-gateway', env: gateEnv,
         home: humanAsk.home, judge: humanAsk.premiseJudge, logger: humanAsk.premiseLogger, retrievalFailed });
       if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
         log(403, { kind: 'send', reason: 'premise-check', verdicts: premise.results.map(item => item.verdict) });
@@ -266,7 +268,7 @@ export function createGatewayServer(opts) {
         return response.json();
       };
       approval = await checkSendApproval({ ...sendApproval, chatID: route.chatID, text: parsed.text, consumedPath,
-        env: sendApproval.env || process.env, standingPermission: req.headers['x-standing-permission'],
+        env: sendApproval.env || process.env, standingPermission: readSendHeader(req.headers, 'x-standing-permission'),
         readChat: id => readApproval(`/v1/chats/${encodeURIComponent(id)}`),
         readMessages: (id, limit) => readApproval(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
       });

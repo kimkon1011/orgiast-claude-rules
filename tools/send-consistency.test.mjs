@@ -552,3 +552,17 @@ test('自動収集は自席の古い予約を復活させず、他席の同じ�
  const remote=checkSendConsistency(await collectSendConsistency(base,deps));
  assert.deepEqual(remote.findings.map(f=>f.code),['DUP_SCHEDULED']);
 });
+
+test('DATE_PAST は文ごとに期日と出来事の日付を区別する', () => {
+  const past = text => checkSendConsistency({ ...base, now: '2026-12-24T10:00:00+09:00', text })
+    .findings.filter(f => f.code === 'DATE_PAST').map(f => f.actual);
+  assert.deepEqual(past('10/16入社の3名分の届出は、本来の期限を過ぎています。Aさんの分は1/10（日）が期限の目安なので、早めに進めていただけますか？'), []);
+  assert.deepEqual(past('通知書（10/20付）はこちらにあるので、必要でしたらお渡しします。支払いが必要になる場合は、払う前に金額と期限を知らせていただけますか？'), []);
+  assert.deepEqual(past('12/20までにご返信ください。'), ['12/20']);
+  assert.deepEqual(past('候補日は12/10（木）と12/26（土）です。'), ['12/10（木）']);
+  assert.deepEqual(past('締切は12/1です。'), ['12/1']);
+  for (const suffix of ['入社','付','発行','取得','受領','時点','現在','以降','から','に送りました']) {
+    assert.deepEqual(past(`12/1${suffix}、締切は12/1です。`), ['12/1']);
+  }
+  assert.deepEqual(past('12/1が期限を過ぎた件です！12/2ですか？締切は12/3です。'), ['12/3']);
+});

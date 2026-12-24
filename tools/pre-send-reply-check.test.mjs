@@ -415,3 +415,10 @@ test('最初の一文の両検査はAI宛てのみ注意になる', async t => {
     assert.ok(codesOf(human.result.findings).includes(code));
   }
 });
+
+test('完了表現だけでは対象が一致せず、同じ対象への記入の再指示は止める', () => {
+  const result = check('提出済みかどうかの確認から、お願いできますか？',
+    [msg('', { attachments: [{ type: 'img', description: '通知書を提出済みで' }] })]);
+  assert.ok(!result.findings.some(f => f.code === 'DONE_REINSTRUCTED'));
+  blocked(check('通知書に記入してください', [msg('通知書に記入しました')]), 'DONE_REINSTRUCTED');
+});

@@ -515,3 +515,22 @@ test('live hook uses current ACL for internal recipients, even with a stale shar
   assert.equal((await judge(input, { ...opts, checkLive })).decision, 'block');
   assert.equal((await judge(message(), { ...opts, checkLive })).decision, 'block');
 });
+
+test('Beeperの社内チャットだけ会社ドメイン共有を認め、公開を促さない', async () => {
+  const { companyDomain } = await import('./lib/drive-share.mjs');
+  const domain = { type: 'domain', role: 'reader', domain: companyDomain };
+  const anyone = { type: 'anyone', role: 'reader', allowFileDiscovery: false };
+  const check = (internalBeeperChat, permissions) => assertExternalLinks(url, {
+    internalBeeperChat, getToken: async () => 'fixture',
+    apiFetch: async () => Response.json({ permissions }), fetchImpl: async () => new Response('ok'),
+  });
+  await check(true, [domain]);
+  await check(true, [anyone]);
+  for (const permissions of [[], [{ ...domain, deleted: true }], [{ ...domain, domain: 'invalid' }], [{ ...domain, role: 'none' }]]) {
+    await assert.rejects(check(true, permissions), error =>
+      /会社のドメインに共有するか、相手を共有先に足す|相手を共有先に足してください/.test(error.message) &&
+      !/公開リンク|anyoneWithLink/.test(error.message));
+  }
+  await assert.rejects(check(false, [domain]), /anyoneWithLink/);
+  await check(false, [anyone]);
+});

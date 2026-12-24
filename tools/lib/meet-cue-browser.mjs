@@ -9,7 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { resolveBrowserExecutable } from './human-login.mjs';
+// ここで開くのはBot用の画面。人のログインは meet-cue.mjs login が runHumanLogin で行う（human-login-guard が読み込みを検査する）。
+import { resolveBrowserExecutable, runHumanLogin } from './human-login.mjs';
 import { findChromium } from '../gpage-fetch.mjs';
 import { MEET_SELECTORS, normalizeCaptionRows } from './meet-cue-core.mjs';
 

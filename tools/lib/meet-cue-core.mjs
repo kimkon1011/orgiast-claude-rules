@@ -336,8 +336,8 @@ ${cardSummaries.join('\n')}`;
  */
 export function buildJevQuestions(cards = []) {
   const actionCriteria = {
-    none: '今カードを出す必要がない、または静観すべき',
-    generate: 'カード一覧に適切なものがないが、社員に助け舟・セリフを出すべき',
+    none: '挨拶・相づち・雑談・接続や画面の確認だけで、返す中身がない',
+    generate: 'お客様が不満・困りごと・要望・質問・感想・懸念・保留を述べた、または事前メモの項目に関わる話が出た（合うカードがない場合もこれを選ぶ）',
   };
   for (const c of cards) {
     actionCriteria[c.id] = `[${c.title}] ${c.trigger}`;
@@ -359,7 +359,7 @@ export function buildJevQuestions(cards = []) {
     },
     action: {
       type: 'choice',
-      instructions: '社員に今カンペカードを提示すべきか判定してください。',
+      instructions: '直近のお客様の発言に対して、社員が次に言うとよい言葉を画面に出すべきか判定してください。迷ったら出す方を選びます。',
       criteria: actionCriteria,
     },
   };

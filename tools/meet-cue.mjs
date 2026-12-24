@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parseArgs } from 'node:util';
@@ -101,7 +101,35 @@ export function getLatestSessionId(home = homeDir()) {
   return null;
 }
 
-export async function generateCardsFromBrief(brief = '', home = homeDir()) {
+async function askLlm({ prompt, parse, budgetMs, attemptMs, execImpl }) {
+  const deadline = Date.now() + budgetMs;
+  const promptFile = path.join(os.tmpdir(), `meet-cue-prompt-${randomUUID()}.txt`);
+  try {
+    fs.writeFileSync(promptFile, prompt, { mode: 0o600 });
+    for (const provider of ['groq', 'mistral', 'deepseek']) {
+      const timeout = Math.min(attemptMs, deadline - Date.now());
+      if (timeout <= 0) break;
+      try {
+        const { stdout } = await execImpl(process.execPath, [
+          getLlmAskPath(), '--category', 'general',
+          '--provider', provider, '--prefer-provider',
+          '--prompt-file', promptFile,
+        ], { timeout, windowsHide: true });
+        const result = parse(stdout);
+        if (result != null) return result;
+        console.error(`${provider}: 応答を解析できません`);
+      } catch (error) {
+        const reason = error?.killed ? '時間切れ' : error?.code ?? (error instanceof SyntaxError ? 'JSON不正' : '実行失敗');
+        console.error(`${provider}: ${reason}`);
+      }
+    }
+    return null;
+  } finally {
+    fs.rmSync(promptFile, { force: true });
+  }
+}
+
+export async function generateCardsFromBrief(brief = '', home = homeDir(), execImpl = execFileAsync) {
   if (!brief.trim()) return [...STANDARD_CARDS];
 
   const prompt = `打合せ事前情報から、面談中に役立つカンペカード（5〜10枚）をJSON配列で作成してください。
@@ -122,22 +150,11 @@ export async function generateCardsFromBrief(brief = '', home = homeDir()) {
 事前情報:
 ${brief}`;
 
-  const promptFile = path.join(os.tmpdir(), `meet-cue-prompt-${Date.now()}.txt`);
-  fs.writeFileSync(promptFile, prompt, 'utf8');
-
-  try {
-    const { stdout } = await execFileAsync(process.execPath, [
-      getLlmAskPath(), '--category', 'general',
-      '--provider', 'gemini',
-      '--prompt-file', promptFile,
-    ], { timeout: 15000, windowsHide: true });
-
-    fs.rmSync(promptFile, { force: true });
-
+  function parse(stdout) {
     const jsonMatch = stdout.match(/\[\s*\{[\s\S]*\}\s*\]/);
     if (jsonMatch) {
       const generated = JSON.parse(jsonMatch[0]);
-      if (Array.isArray(generated) && generated.length > 0) {
+      if (Array.isArray(generated) && generated.some(card => card?.id)) {
         // Sanitize generated cards data
         const sanitizedGenerated = generated.map(c => sanitizeCardData(c, brief));
 
@@ -152,13 +169,10 @@ ${brief}`;
         });
       }
     }
-  } catch (e) {
-    console.error('meet-cue: llm-ask カード生成警告:', e.message);
-  } finally {
-    fs.rmSync(promptFile, { force: true });
+    return null;
   }
-
-  return [...STANDARD_CARDS];
+  const cards = await askLlm({ prompt, execImpl, budgetMs: 75000, attemptMs: 30000, parse });
+  return cards ?? [...STANDARD_CARDS];
 }
 
 export async function generateHelpCue({ brief = '', captionsText = '', execImpl = execFileAsync } = {}) {
@@ -178,16 +192,7 @@ ${brief || 'なし'}
 直近の字幕:
 ${captionsText}`;
 
-  const promptFile = path.join(os.tmpdir(), `meet-cue-gen-${Date.now()}.txt`);
-  fs.writeFileSync(promptFile, prompt, 'utf8');
-
-  try {
-    const { stdout } = await execImpl(process.execPath, [
-      getLlmAskPath(), '--category', 'general',
-      '--provider', 'groq', '--prefer-provider',
-      '--prompt-file', promptFile,
-    ], { timeout: 20000, windowsHide: true });
-
+  function parse(stdout) {
     const jsonMatch = stdout.match(/\{\s*"say"[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
@@ -200,13 +205,9 @@ ${captionsText}`;
         return sanitizeCardData(cue, brief);
       }
     }
-  } catch {
     return null;
-  } finally {
-    fs.rmSync(promptFile, { force: true });
   }
-
-  return null;
+  return askLlm({ prompt, execImpl, budgetMs: 20000, attemptMs: 9000, parse });
 }
 
 export async function main(argv = process.argv.slice(2), deps = {}) {

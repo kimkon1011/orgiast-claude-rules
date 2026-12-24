@@ -18,7 +18,7 @@ import { isEntry } from './is-entry.mjs';
 import { askJev } from './jev.mjs';
 import { getDriveToken, driveApi, DRIVE_SCOPE } from './lib/drive-auth.mjs';
 import { readCueDocument, setupCueDocument, insertGreetingIfNeeded } from './lib/meet-cue-doc.mjs';
-import { DEFAULT_SEAT_HOSTNAMES, matchesSeatHostname, resolveBotDisplayName, resolveSeatHostnames } from './lib/meet-cue-core.mjs';
+import { DEFAULT_SEAT_HOSTNAMES, STANDARD_CARDS, matchesSeatHostname, resolveBotDisplayName, resolveSeatHostnames } from './lib/meet-cue-core.mjs';
 import { generateCardsFromBrief, generateSessionId, verifyAndRecordLogin } from './meet-cue.mjs';
 import { companyName, matchMeetingInquiries, INQUIRY_SHEET, INQUIRY_TAB, readSheet } from './lib/inquiry-sheet.mjs';
 import { addItem } from './kim-inbox.mjs';
@@ -758,7 +758,11 @@ async function runSchedulerPass(options = {}) {
           itemState.cardsFile = path.join(prepDir, 'cards.json');
           itemState.briefFile = path.join(prepDir, 'brief.txt');
 
-          itemState.memoHash = memoHash;
+          if (cards.every(card => STANDARD_CARDS.some(c => c.id === card.id))) {
+            delete itemState.memoHash; // 標準カードで入室し、次の巡回で専用カードを再生成する
+          } else {
+            itemState.memoHash = memoHash;
+          }
         }
         itemState.prepared = true;
       } catch (err) {

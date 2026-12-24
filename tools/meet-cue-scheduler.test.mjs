@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { STANDARD_CARDS } from './lib/meet-cue-core.mjs';
 
 import {
   isTargetEvent,
@@ -891,6 +892,28 @@ test('確認間隔は成功12時間、失敗3時間で、再ログイン通知�
     addInfo: () => assert.fail('通信失敗で再ログインを依頼しない') });
 });
 
+test('標準カードだけでも入室準備を完了し、専用カードができるまで次の巡回で再生成する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'memo-retry-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const event = createMockEvent({ summary: 'カンペ 打合せ', description: cueLine('doc') });
+  const item = { docId: 'doc', memoHash: 'old' };
+  let calls = 0;
+  const opts = {
+    ...createMockSchedulerOptions(event, async () => assert.fail(), home), dryRun: false,
+    state: { ['abc-defg-hij_' + event.start.dateTime]: item },
+    generateCardsFromBrief: async () => ++calls === 1 ? [...STANDARD_CARDS] : [{ id: 'custom' }, ...STANDARD_CARDS],
+  };
+  await runScheduler(opts);
+  assert.equal(item.prepared, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(item.cardsFile, 'utf8')), STANDARD_CARDS);
+  assert.equal(item.memoHash, undefined);
+  await runScheduler(opts);
+  assert.ok(item.memoHash);
+  assert.equal(JSON.parse(fs.readFileSync(item.cardsFile, 'utf8'))[0].id, 'custom');
+  await runScheduler(opts);
+  assert.equal(calls, 2);
+});
+
 test('巡回はkimの写しから古いIDを置換し、事前メモが変わったときだけ再生成する', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'memo-refresh-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -906,7 +929,7 @@ test('巡回はkimの写しから古いIDを置換し、事前メモが変わっ
     readSheet: async () => [[], ...['一社', '二社'].map(name => ['', '', 'client@example.com', '', '', name, '別案件'])],
     insertGreetingIfNeeded: async ({ docId }) => greetings.push(docId),
     readCueDocument: async () => ({ memoText }),
-    generateCardsFromBrief: async brief => { briefs.push(brief); return []; },
+    generateCardsFromBrief: async brief => { briefs.push(brief); return [{ id: 'custom' }]; },
     fetchImpl: async (url, init) => {
       if (init.method === 'PATCH') {
         patches.push([url, JSON.parse(init.body)]);

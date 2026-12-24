@@ -32,7 +32,7 @@ import {
   saveLatestSessionId,
   getLatestSessionId,
   getLlmAskPath,
-  main, describeJoinFailure, generateHelpCue,
+  main, describeJoinFailure, generateHelpCue, generateCardsFromBrief,
 } from './meet-cue.mjs';
 
 import {
@@ -198,8 +198,9 @@ test('buildJevState & buildJevQuestions: 120秒窓、簡略化されたカード
   assert.equal(questions.action.type, 'choice');
   assert.ok(questions.action.criteria.c1);
   assert.ok(questions.action.criteria.c2);
-  assert.ok(questions.action.criteria.none);
-  assert.ok(questions.action.criteria.generate);
+  assert.equal(questions.action.instructions, '直近のお客様の発言に対して、社員が次に言うとよい言葉を画面に出すべきか判定してください。迷ったら出す方を選びます。');
+  assert.equal(questions.action.criteria.none, '挨拶・相づち・雑談・接続や画面の確認だけで、返す中身がない');
+  assert.equal(questions.action.criteria.generate, 'お客様が不満・困りごと・要望・質問・感想・懸念・保留を述べた、または事前メモの項目に関わる話が出た（合うカードがない場合もこれを選ぶ）');
 });
 
 test('parseJevResponse: confidence < 0.7 や未知 ID、エラー応答の処理', () => {
@@ -1050,15 +1051,53 @@ test('書き込み失敗・重複・生成失敗なら提示履歴も通知も�
   assert.equal((await runDecisionRound({ ...opts, now: opts.now + 300000, insertCue: async () => {} })).presented, true);
   assert.equal(calls, 2);
   assert.equal(buildJevState({ brief: '金'.repeat(1600) }).match(/金+/)[0].length, 1500);
+});
+
+test('実行失敗・解析不能なら次のAIを試し、残り時間を上限にする', async t => {
+  t.mock.method(console, 'error', () => {});
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  const calls = [];
+  const responses = [null, '{"say":}', '{"say":"確認します"}', null, '[{"id":"custom","say":"確認します"}]'];
+  const execImpl = async (_, args, { timeout }) => {
+    calls.push([args[args.indexOf('--provider') + 1], timeout, args.at(-1)]);
+    now += timeout;
+    const stdout = responses.shift();
+    if (stdout === null) throw Object.assign(Error('failed'), { code: 1 });
+    return { stdout: stdout ?? '解析不能' };
+  };
+  assert.equal((await generateHelpCue({ execImpl })).say, '確認します');
+  const file = calls[0][2];
+  assert.deepEqual(calls, [['groq', 9000, file], ['mistral', 9000, file], ['deepseek', 2000, file]]);
+  assert.equal(fs.existsSync(file), false);
+
+  calls.length = 0;
+  const cards = await generateCardsFromBrief('メモ', undefined, execImpl);
+  assert.equal(cards[0].id, 'custom');
+  assert.deepEqual(calls.map(call => call.slice(0, 2)), [['groq', 30000], ['mistral', 30000]]);
+
+  calls.length = 0;
+  assert.deepEqual(await generateCardsFromBrief('メモ', undefined, execImpl), STANDARD_CARDS);
+  const limits = calls.map(call => call[1]);
+  assert.deepEqual(limits, [30000, 30000, 15000]);
+});
+
+test('助け舟は全滅時に null を返し、失敗ログに字幕を含めない', async t => {
+  const logs = t.mock.method(console, 'error', () => {});
+  const providers = [];
+  const captionsText = '非公開の字幕本文';
   let captured;
-  assert.equal(await generateHelpCue({ execImpl: async (_, args, opts) => {
+  assert.equal(await generateHelpCue({ captionsText, execImpl: async (_, args, opts) => {
+    providers.push(args[args.indexOf('--provider') + 1]);
     captured = { args, opts, prompt: fs.readFileSync(args.at(-1), 'utf8') };
-    throw Error('timeout');
+    throw Object.assign(Error(captionsText), { killed: true, stderr: captionsText });
   } }), null);
-  assert.equal(captured.opts.timeout, 20000);
+  assert.deepEqual(providers, ['groq', 'mistral', 'deepseek']);
+  assert.deepEqual(logs.mock.calls.map(c => c.arguments), providers.map(p => [`${p}: 時間切れ`]));
+  assert.equal(fs.existsSync(captured.args.at(-1)), false);
+  assert.equal(captured.opts.timeout, 9000);
   assert.ok(!captured.args.includes('--no-fallback'));
   assert.ok(captured.args.includes('--prefer-provider'));
-  assert.equal(captured.args[captured.args.indexOf('--provider') + 1], 'groq');
   assert.match(captured.prompt, /直近の字幕の発言に具体的に触れる/);
 });
 

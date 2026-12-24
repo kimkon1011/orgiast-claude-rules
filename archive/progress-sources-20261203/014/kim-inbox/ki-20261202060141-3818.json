@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202060141-3818",
+  "createdAt": "2026-12-02T06:01:41.960Z",
+  "dedupeKey": "estimate:715a4c09bb528963205d:1a22eb103aa0b55b",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T06:01:41.960Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T06:01:41.960Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／【PRONIアイミツ】ご紹介案件の進捗報告のお願い。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42790105\nhttps://imitsu.jp/mypage/supplier/competitions/15179988\n通知ID: 1a22eb103aa0b55b",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

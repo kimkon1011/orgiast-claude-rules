@@ -47,11 +47,52 @@ test('未許可 kind は実行せず警告する', async () => {
   assert.match(posts[0], /未許可 kind『shell』/);
 });
 
+test('run の sync-now は追加の指示を無視して強制同期だけを1回実行する', async () => {
+  const calls = [];
+  const result = await processDirective({
+    id: 'sync-1', kind: 'run', targets: 'all', task: 'sync-now', args: ['--dry-run'], body: 'other-command',
+  }, {
+    repo: process.cwd(), label: 'PC', hostname: 'host', post: async () => {},
+    run: (program, args) => { calls.push([program, args]); return { status: 0 }; },
+  });
+  assert.equal(result.action, 'run');
+  assert.deepEqual(calls, [['node', ['tools/onboarding-sync.mjs', '--force']]]);
+});
+
+test('run の未知の task は実行せず拒否する', async () => {
+  const result = await processDirective({ id: 'bad-task', kind: 'run', targets: 'all', task: 'unknown' }, {
+    label: 'PC', hostname: 'host', run: () => assert.fail('未許可の task が実行された'),
+  });
+  assert.equal(result.action, 'rejected');
+});
+
 test('targets は label / hostname の部分一致で、対象外をスキップする', () => {
   assert.equal(targetMatches('開発', 'kim開発機', 'DESKTOP-1'), true);
   assert.equal(targetMatches('TOP-1', '別PC', 'DESKTOP-123'), true);
   assert.equal(targetMatches('営業', 'kim開発機', 'DESKTOP-1'), false);
   assert.equal(targetMatches('', 'x', 'y'), true);
+});
+
+test('targetMatches はカンマ区切りで複数PCを指定できる', () => {
+  // 単一一致（従来どおり）
+  assert.equal(targetMatches('008XPS8300', '008XPS8300', 'host'), true);
+  // カンマ区切りで1台目が一致
+  assert.equal(targetMatches('008XPS8300,014DELL', '008XPS8300', 'host'), true);
+  // カンマ区切りで2台目が一致
+  assert.equal(targetMatches('008XPS8300,014DELL', '014DELL', 'host'), true);
+  // 空白入り
+  assert.equal(targetMatches(' 008XPS8300 , 014DELL ', '014DELL', 'host'), true);
+  // 全角読点
+  assert.equal(targetMatches('008XPS8300、014DELL', '014DELL', 'host'), true);
+  // 不一致
+  assert.equal(targetMatches('008XPS8300,014DELL', 'OTHER', 'host'), false);
+  // 'all'
+  assert.equal(targetMatches('all', 'ANY', 'any'), true);
+  // 空文字
+  assert.equal(targetMatches('', 'x', 'y'), true);
+  // 配列
+  assert.equal(targetMatches(['008XPS8300', '014DELL'], '014DELL', 'host'), true);
+  assert.equal(targetMatches(['008XPS8300', '014DELL'], 'OTHER', 'host'), false);
 });
 
 test('expiresAt 超過は実行しない', async () => {
@@ -353,7 +394,7 @@ test('opt-in prompt は argv 配列・shell false・stdin EOF で起動する', 
   const posts = [];
   const result = await processDirective({ id: 'p-ok', kind: 'prompt', targets: 'all', why: 'test', body: '`literal`' }, { home, repo: process.cwd(), label: 'PC', hostname: 'host', dryRun: false, post: async (message) => posts.push(message), spawnImpl });
   assert.equal(result.action, 'prompt');
-  assert.deepEqual(invocation.args, ['-p', '--', '`literal`']);
+  assert.deepEqual(invocation.args, ['-p', '--model', 'opus', '--', '`literal`']);
   assert.equal(invocation.options.shell, false);
   assert.equal(invocation.ended, true);
   assert.match(posts[0], /exit=0/);

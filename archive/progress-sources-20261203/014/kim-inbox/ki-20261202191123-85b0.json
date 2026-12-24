@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202191123-85b0",
+  "createdAt": "2026-12-02T19:11:23.621Z",
+  "sessionId": "a1a4764e-0690-4cf6-9d60-a2729454d29d",
+  "dedupeKey": "lost-prompt:a1a4764e-0690-4cf6-9d60-a2729454d29d",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:11:23.621Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:11:23.621Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (a1a4764e-0690-4cf6-9d60-a2729454d29d)\n1件: C:\\Users\\USER\\.claude\\nightly-repo の AGENTS.md とユーザー指示を最優先で厳守し、以下を最後まで実行してください。作",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

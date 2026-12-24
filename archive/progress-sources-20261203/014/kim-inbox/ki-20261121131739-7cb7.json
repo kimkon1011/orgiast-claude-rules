@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261121131739-7cb7",
+  "createdAt": "2026-11-21T13:17:39.551Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T13:17:39.551Z",
+  "kind": "ask",
+  "source": "plan3oku-03-booth-margin",
+  "from": "014DELL",
+  "text": "【3億円計画 打ち手3】ブース見積の粗利率下限30%ルールで運用してよいですか（番号で答えるだけ）\n\n起きたこと: 直近のブース19件の粗利率は16.2%（案件一覧の売上27,479,622円・原価23,027,168円）。直近12か月の17件中10件が30%未満で、主な原因は見積の値引き（計9,385,509円）。ルール案（粗利率30%下限・値引きは値引き前見積額の15%まで・例外は金さんの事前承認）を Doc にまとめた。\nルール案 Doc（kim@orgiast.jp で開いてください）: https://docs.google.com/document/d/1jgeaziMmHnWbnO3n8mA0dyfa0XuWJHc1wG-zq9L4Rqk/edit?authuser=kim@orgiast.jp\n年間効果【推計】: 255万〜501万円（今の件数）、月7件に増えれば約1,260万〜2,480万円。\n\n1. このまま運用する（推奨）。2026-12-01 以降の新規見積から適用し、30%未満または値引き15%超の見積は送付前に金さんの承認を取る。\n2. 値引きの上限を20%に緩めて運用する。\n3. 今は運用しない（理由を一言）。\n\n推奨: 1（30%割れの主因が値引きで、失注2件を見込んでも年255万円【推計】のプラス）。\n返事の例: 「1」\n",
+  "status": "open",
+  "shownSessions": [
+    "1216056a-e689-402a-a687-b903a155b645",
+    "7f11d6d2-08f6-4f4b-83a3-d7aadc009bf0"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T08:04:20.767Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "6ce8585872328834517834c98d8c518e060b7b95b601ae48f15e85257fdc8b04",
+    "count": 1,
+    "lastAt": "2026-11-27T08:05:47.650Z",
+    "sessions": {
+      "7f11d6d2-08f6-4f4b-83a3-d7aadc009bf0": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T08:05:47.650Z"
+      }
+    }
+  }
+}

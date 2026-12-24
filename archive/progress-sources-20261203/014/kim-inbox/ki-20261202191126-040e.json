@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202191126-040e",
+  "createdAt": "2026-12-02T19:11:26.959Z",
+  "sessionId": "40dc70ca-3b56-4320-9a41-50a23548ae90",
+  "dedupeKey": "lost-prompt:40dc70ca-3b56-4320-9a41-50a23548ae90",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:11:26.959Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:11:26.959Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (40dc70ca-3b56-4320-9a41-50a23548ae90)\n1件: このフォルダの COMMON.md と BRIEF-FINAL.md を読み、その指示どおりに調査して REPORT-FINAL.md / STATUS-FIN",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

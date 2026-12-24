@@ -1,0 +1,37 @@
+{
+  "id": "ki-20261123143012-c2c5",
+  "createdAt": "2026-11-23T14:30:12.042Z",
+  "progressAt": "2026-11-23T14:30:01.697Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:f953cc3d-4009-4ffc-bece-14a19168b5b3:014ブース営業 DB・カレンダー読み取り経路 Codex 結果",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T14:30:01.697Z",
+  "kindPromotedFrom": "info",
+  "kind": "ask",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: USER ／ セッションの目的: 014ブース営業 DB・カレンダー読み取り経路 Codex 結果 ／ 作業ID: f953cc3d\n自動進行の進捗: 014ブース営業 DB・カレンダー読み取り経路 Codex 結果（止まっている（再開上限））\nあなたの作業待ち: 014ブース営業 DB・カレンダー読み取り経路 Codex 結果\n21:12 以降の毎時起動が、引き継ぎメモ12番の手順で Codex に再実行させ、PR を作ります（マージは承認待ちに回します）\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [
+    "7de061cd-731f-498a-986f-fa57a1af8780",
+    "41c32102-ecf2-4d1b-93b0-84dde83e304d",
+    "ec54c3a5-d3c1-4932-ae08-a4d5bf163bbd"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-26T08:16:34.386Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "e864d0471b4526343f61e7e64fc6717505d61c32e995ba8a5c05d9bf3938153e",
+    "count": 1,
+    "lastAt": "2026-11-24T05:30:34.587Z",
+    "sessions": {
+      "7de061cd-731f-498a-986f-fa57a1af8780": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T05:30:34.587Z"
+      }
+    }
+  }
+}

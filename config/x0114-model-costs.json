@@ -1,0 +1,10 @@
+{
+  "claude-sonnet-4.6": { "input": 3.00, "cacheRead": 0.30 },
+  "claude-opus-5.5": { "input": 4.00, "cacheRead": 0.20 },
+  "claude-haiku-5.5": { "input": 0.10, "cacheRead": 0.01 },
+  "deepseek-v4-flash": { "input": 0.30, "cacheRead": 0.006 },
+  "deepseek-v4-pro": { "input": 0.66, "cacheRead": 0.022 },
+  "gemini-4-neon": { "input": 3.00, "cacheRead": 0.15 },
+  "gemini-3-flash": { "input": 0.50, "cacheRead": 0.05 },
+  "grok-4.7": { "input": 2.00, "cacheRead": 0.50 }
+}

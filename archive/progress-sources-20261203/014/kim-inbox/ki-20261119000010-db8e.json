@@ -1,0 +1,42 @@
+{
+  "id": "ki-20261119000010-db8e",
+  "createdAt": "2026-11-19T00:00:10.637Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-23",
+  "progressVersion": 5,
+  "dailyShown": {
+    "4be26cc7-8704-4085-9fa1-e30d4e8c69a7": {
+      "day": "2026-11-20",
+      "version": 2
+    }
+  },
+  "dedupeKey": "auto-progress-daily:e55675dd-1872-4260-97b8-559a9f72769c",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T00:00:08.304Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "DELL",
+  "text": "【進捗・毎朝】トーエネック様（佐藤様）返信の到着確認\n作業ID: e55675dd-1872-4260-97b8-559a9f72769c\n未達一覧:\n未達\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: check を再実行し、進捗を確認する",
+  "status": "seen",
+  "shownSessions": [
+    "fd960e54-d4e4-45df-a244-a167e3083d13"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-23T13:57:28.790Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "4c7b9c1e7c58c092617546e1ebb64afa6bba00d66610b8908725de7b8f77fbc4",
+    "count": 1,
+    "lastAt": "2026-11-23T13:58:26.618Z",
+    "sessions": {
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-23",
+        "at": "2026-11-23T13:58:26.618Z"
+      }
+    }
+  }
+}

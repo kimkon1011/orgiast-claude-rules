@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261124180611-de0c",
+  "createdAt": "2026-11-24T18:06:11.317Z",
+  "dedupeKey": "rescue-branch-review",
+  "count": 5,
+  "lastSeenAt": "2026-11-26T04:10:11.144Z",
+  "kind": "ask",
+  "source": "nightly-bootstrap",
+  "from": "014DELL",
+  "text": "rescue ブランチのレビュー・削除承認待ち（最新: rescue/auto-session-20261126-131002 ／ 計 10 件）\n対象ブランチ:\n- rescue/auto-session-20261122-213602\n- rescue/auto-session-20261122-213802\n- rescue/auto-session-20261123-180602\n- rescue/auto-session-20261123-181202\n- rescue/auto-session-20261124-111503\n- rescue/auto-session-20261125-030603\n- rescue/auto-session-20261125-203603\n- rescue/auto-session-20261126-061002\n- rescue/auto-session-20261126-062002\n- rescue/auto-session-20261126-131002",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "0c78df0b-9379-4885-b9af-dbef3d71de73"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-26T07:16:56.204Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "lastAt": "2026-11-26T04:10:11.144Z",
+  "deliveredToKim": {
+    "revision": "00ad73f6f6ac2e3c3e777f3ef7ae3461808d5da812a7e7c8ba8e88119ef0af86",
+    "count": 1,
+    "lastAt": "2026-11-26T07:22:22.365Z",
+    "sessions": {
+      "0c78df0b-9379-4885-b9af-dbef3d71de73": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T07:22:22.365Z"
+      }
+    }
+  }
+}

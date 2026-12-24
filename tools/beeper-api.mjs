@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { assertExternalLinks } from './share-before-send-gate.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { checkSendApproval, consumeApproval, consumedFile } from './lib/send-approval-gate.mjs';
+import { fetchDeskApprovals } from './lib/desk-approvals.mjs';
 
 const connectionCodes = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
 function failedToConnect(error) {
@@ -216,7 +217,8 @@ export async function sendMessage(chatID, text, { replyToMessageID, attachment, 
     if (local) {
       approval = await checkSendApproval({ ...options.sendApproval, chatID, text, consumedPath, env,
         standingPermission: Object.entries(headers).find(([key]) => key.toLowerCase() === 'x-standing-permission')?.[1],
-        readChat: id => getChat(id, options), readMessages: (id, limit) => listMessages(id, { limit }, options) });
+        readChat: id => getChat(id, options), readMessages: (id, limit) => listMessages(id, { limit }, options),
+        deskApprovals: options.sendApproval?.deskApprovals ?? (process.env.NODE_TEST_CONTEXT ? undefined : () => fetchDeskApprovals({ env })) });
       if (!approval.ok) {
         // 本文・差分行・トークンをログへ出さない。
         const logPath = path.join(path.dirname(consumedPath), 'send-approval-gate.jsonl');

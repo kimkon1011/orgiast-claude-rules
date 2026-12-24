@@ -24,6 +24,7 @@ import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 import { checkSendApproval, consumeApproval } from './lib/send-approval-gate.mjs';
+import { fetchDeskApprovals } from './lib/desk-approvals.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
@@ -40,6 +41,7 @@ export const DEFAULT_CODE_PATHS = [
   path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
   path.join(TOOLS_DIR, 'lib', 'send-approval.mjs'),
   path.join(TOOLS_DIR, 'lib', 'send-approval-gate.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'desk-approvals.mjs'),
   path.join(TOOLS_DIR, '..', 'config', 'send-approval-gate.json'),
   path.join(TOOLS_DIR, 'lib', 'premise-check-prompt.txt'),
   path.join(TOOLS_DIR, '..', 'config', 'human-ask-routes.json'),
@@ -271,6 +273,8 @@ export function createGatewayServer(opts) {
         env: sendApproval.env || process.env, standingPermission: readSendHeader(req.headers, 'x-standing-permission'),
         readChat: id => readApproval(`/v1/chats/${encodeURIComponent(id)}`),
         readMessages: (id, limit) => readApproval(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
+        deskApprovals: sendApproval.deskApprovals ?? (process.env.NODE_TEST_CONTEXT ? undefined
+          : () => fetchDeskApprovals({ env: sendApproval.env || process.env })),
       });
       if (!approval.ok) {
         log(approval.decision === 'block' ? 403 : 200, { reason: 'send-approval', code: approval.code, mode: approval.mode });

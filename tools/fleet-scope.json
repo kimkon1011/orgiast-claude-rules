@@ -2985,6 +2985,18 @@
       "scope": "kim-only",
       "step": null,
       "reason": "各PCの設定と定期タスクを読むだけの棚卸し。設定の変更もタスクの登録もしない（各PCの定期実行に配線するときは別の変更で fleet に変える）"
+    },
+    {
+      "path": "tools/lib/desk-approvals.mjs",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "受付の承認カードを問い合わせる共通依存"
+    },
+    {
+      "path": "docs/send-approval-gate.md",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "送信の承認の門の説明文書"
     }
   ]
 }

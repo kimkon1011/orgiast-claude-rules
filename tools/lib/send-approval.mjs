@@ -1,5 +1,6 @@
 // 承認の解釈はここに集約する。ファイル・ネットワークには触れない。
 // 既存メール経路の公開APIは維持し、ファイルを読む実装は別モジュールに分離する。
+import { createHash } from 'node:crypto';
 import { stripAiNote } from './ai-note.mjs';
 export { normalizeApprovedBody, bodyHash, approvalFile, validApprovalMarker, approvalHashReferences, hasReferencedApproval } from './send-approval-marker.mjs';
 export function htmlToText(s) {
@@ -66,6 +67,91 @@ function bodyDifference(shown, sending) {
     while (j < Math.min(left.length, right.length) && left[j] === right[j]) j++;
     return `${i + 1}行目・${j + 1}文字目が不一致。提示: ${JSON.stringify(a[i] ?? '')} / 送信: ${JSON.stringify(b[i] ?? '')}`;
   }
+}
+
+const deskHash = text => createHash('sha256').update(text).digest('hex');
+const deskLines = text => text.replace(/\r\n?/g, '\n').split('\n').map(line => line.replace(/[ \t　]+$/, ''));
+const deskFields = ['ticketId', 'revision', 'text', 'bodyHash', 'approvedAt'];
+// 見出しは NFKC にそろえてから読む（全角の英数字・コロン・かっこ・空白を半角として扱う）。
+const deskMention = /(?:chat|チャット)[ \t]*id(?:[ \t]*[:=(#][ \t]*|[ \t]+|(?=\d))([a-z0-9_!@.:+-]+)/gi;
+const deskDestination = /宛先|宛て先|あて先|送り先|送信先|送付先|経路|(?:^|[^a-z])to[ \t]*:/i;
+
+// 後にあるほど照合が先まで進んだ理由。
+const deskReasons = {
+  NO_DESK_APPROVAL: '受付に実行中の承認済みカードがありません',
+  DESK_HASH_MISMATCH: '受付のカードとハッシュが一致しません。承認された版を確認してください',
+  DESK_EXPIRED: '受付の承認日時が不正または期限外です。承認日時を確認してください',
+  DESK_BODY_TOO_SHORT: '本文が空です。送る文面を確認してください',
+  DESK_BODY_MISMATCH: '受付の承認カードに、この本文がそのままの形では載っていません。承認されたカードの文面を1字も変えずに送ってください',
+  DESK_NO_RECIPIENT: '承認カードの、この文面の直前の段落に、送り先のチャット（chatID）を明記してください',
+  DESK_RECIPIENT_MISMATCH: '承認カードの、この文面の直前の段落には、別のチャットが書かれています',
+  DESK_ALREADY_CONSUMED: 'この承認で、同じ文面を同じ相手へすでに送っています',
+};
+
+function deskRecipient(lines, start, ids, title, network) {
+  let end = start;
+  while (end > 0 && start - end < 2 && !lines[end - 1].trim()) end--;
+  let first = end;
+  while (first > 0 && end - first < 8 && lines[first - 1].trim()) first--;
+  const header = lines.slice(first, end).map(line => line.normalize('NFKC'));
+  // 文末の句点などは ID に含めない。
+  const found = header.map(line => [...line.matchAll(deskMention)].map(m => m[1].replace(/[.:+-]+$/, '')).filter(Boolean));
+  // 宛先・経路を書いた行に chatID があれば、その行だけを送り先として読む（引用元の chatID を送り先と取り違えない）。
+  const destination = found.filter((list, i) => list.length && deskDestination.test(header[i]));
+  const mentions = (destination.length ? destination : found).flat();
+  if (mentions.length) return mentions.some(id => ids.includes(id)) ? 'OK' : 'DESK_RECIPIENT_MISMATCH';
+  const text = header.join('\n');
+  if (network && text.toLowerCase().includes(network) && [...title].length >= 2 &&
+      ['「」', '『』', '“”', '""'].some(([a, b]) => text.includes(a + title + b))) return 'OK';
+  return 'DESK_NO_RECIPIENT';
+}
+
+export function findDeskApproval({ chatIDs = [], chatTitle, channel, body, approvals, consumed, now = Date.now(), maxAgeHours = 24 }) {
+  // 先頭の ID を消費の ID に使う。呼び出し側は、チャットを一意に指す ID を先頭に渡す。
+  const ids = [...new Set(chatIDs.filter(id => id != null).map(String))];
+  const title = String(chatTitle ?? '').normalize('NFKC').trim();
+  const network = normalizeChannel(channel);
+  // AI 注記の有無は、承認チャットでの照合と同じく無視する。
+  const message = normalizeBody(deskLines(stripAiNote(String(body ?? '')).text).join('\n'));
+  const wanted = message.split('\n');
+  // 長さでは止めない（短い返事も、カードに行としてそのまま載っていて送り先が合えば承認どおり）。
+  const short = !message.trim();
+  const used = new Set(Array.from(consumed ?? [], row => typeof row === 'string' ? row : row?.approvalId));
+  const priority = Object.keys(deskReasons);
+  let code = 'NO_DESK_APPROVAL';
+  function record(reason) {
+    if (priority.indexOf(reason) > priority.indexOf(code)) code = reason;
+  }
+  const nowMs = new Date(now).getTime();
+  // 形の壊れたカードは読み飛ばす（1件の不備で、ほかのカードの照合を止めない）。
+  const cards = (Array.isArray(approvals) ? approvals : [])
+    .filter(card => card && deskFields.every(key => typeof card[key] === 'string'))
+    .map(card => ({ card, at: Date.parse(card.approvedAt) }))
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+  for (const { card: { ticketId, revision, text, bodyHash, approvedAt }, at } of cards) {
+    if (deskHash(text) !== bodyHash) { record('DESK_HASH_MISMATCH'); continue; }
+    const age = nowMs - at;
+    // Date.parse は存在しない月末日を翌月に繰り上げるため、日付部分も確認する。
+    const date = approvedAt.slice(0, 10);
+    if (!Number.isFinite(age) || !/^\d{4}-\d\d-\d\dT/.test(approvedAt) ||
+        new Date(date).toISOString().slice(0, 10) !== date || age < -300000 || age > maxAgeHours * 3600000) {
+      record('DESK_EXPIRED');
+      continue;
+    }
+    if (short) { record('DESK_BODY_TOO_SHORT'); continue; }
+    const lines = deskLines(text);
+    record('DESK_BODY_MISMATCH');
+    for (let i = 0; i <= lines.length - wanted.length; i++) {
+      if (!wanted.every((line, j) => line === lines[i + j])) continue;
+      const recipient = deskRecipient(lines, i, ids, title, network);
+      if (recipient !== 'OK') { record(recipient); continue; }
+      const approvalId = `desk:${ticketId}:${revision}:${deskHash(message).slice(0, 16)}:${ids[0] ?? ''}`;
+      if (used.has(approvalId)) { record('DESK_ALREADY_CONSUMED'); break; }
+      return { ok: true, code: 'OK', source: 'desk', approvalId, ticketId,
+        reasons: ['受付（Telegram）で承認済みのカードに一致'], replyKinds: [] };
+    }
+  }
+  return { ok: false, code, reasons: [deskReasons[code]], replyKinds: [] };
 }
 
 export function findApproval({ chatID, chatTitle, channel, body, approvalMessages = [], consumed = [], now = Date.now(), maxAgeHours = 24,

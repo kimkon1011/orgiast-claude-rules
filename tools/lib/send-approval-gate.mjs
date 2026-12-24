@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { findApproval, htmlToText, isExternalChat } from './send-approval.mjs';
+import { findApproval, findDeskApproval, htmlToText, isExternalChat } from './send-approval.mjs';
 import { isInternalBeeperChat } from './internal-senders.mjs';
 
 export const loadApprovalConfig = () => JSON.parse(fs.readFileSync(new URL('../../config/send-approval-gate.json', import.meta.url), 'utf8'));
@@ -88,7 +88,7 @@ function lockLedger(file, now = Date.now()) {
 
 export async function checkSendApproval({ chatID, text, readChat, readMessages, consumedPath, env = process.env,
   config, permissions, standingPermission, now = Date.now(),
-  isAiChat = isAiChatId, isInternal = isInternalBeeperChat }) {
+  isAiChat = isAiChatId, isInternal = isInternalBeeperChat, deskApprovals }) {
   const mode = approvalMode(env);
   const finish = result => ({ ...result, mode, decision: !result.ok && mode === 'block' ? 'block' : 'pass' });
   const pass = reason => finish({ ok: true, code: 'OK', reasons: [reason], replyKinds: [] });
@@ -111,13 +111,34 @@ export async function checkSendApproval({ chatID, text, readChat, readMessages, 
   let release;
   try { release = lockLedger(consumedPath, now); }
   catch (error) { return finish({ ok: false, code: 'APPROVAL_LEDGER_FAILED', reasons: [error.lockReason || '承認消費台帳が使用中、または開けません'], replyKinds: [] }); }
+  const done = result => ({ ...finish(result), release });
+  const failed = { ok: false, code: 'APPROVAL_READ_FAILED', reasons: ['承認チャットまたは消費台帳の読み込みに失敗しました'], replyKinds: [] };
+  let consumed;
+  try { consumed = readConsumed(consumedPath); }
+  catch { return done(failed); } // 台帳が読めないと受付の承認も再使用を検出できない。
+  let result;
   try {
     const messages = [];
     for (const id of config.approvalChatIDs) messages.push(...approvalMessages(await readMessages(id, config.approvalReadLimit), id));
-    const result = findApproval({ chatID, chatTitle: chat?.title, channel: chat?.network, body: text, approvalMessages: messages,
-      consumed: readConsumed(consumedPath), now, ...config });
-    return { ...finish(result), release };
-  } catch {
-    return { ...finish({ ok: false, code: 'APPROVAL_READ_FAILED', reasons: ['承認チャットまたは消費台帳の読み込みに失敗しました'], replyKinds: [] }), release };
+    result = findApproval({ chatID, chatTitle: chat?.title, channel: chat?.network, body: text, approvalMessages: messages,
+      consumed, now, ...config });
+  } catch { result = failed; }
+  if (result.ok || ['REJECTED', 'EDIT_REQUESTED'].includes(result.code) || !deskApprovals || env.SEND_APPROVAL_DESK === 'off') {
+    return done(result);
   }
+  let desk;
+  try {
+    const { approvals } = await deskApprovals();
+    // 同じチャットを別の ID で指しても消費の ID が変わらないよう、Beeper の固有の ID を先頭にする。
+    desk = findDeskApproval({ chatIDs: [chat?.localChatID, chat?.id, chatID].filter(id => id != null),
+      chatTitle: chat?.title, channel: chat?.network, body: text, approvals, consumed, now });
+  } catch {
+    desk = { code: 'DESK_UNAVAILABLE', reasons: ['受付の承認カードを取得できません。接続と設定を確認してください'] };
+  }
+  if (!desk.ok) return done({ ...result, desk: { code: desk.code }, reasons: [...result.reasons, `[${desk.code}] ${desk.reasons[0]}`] });
+  try {
+    fs.appendFileSync(path.join(path.dirname(consumedPath), 'send-approval-gate.jsonl'),
+      JSON.stringify({ at: new Date(now).toISOString(), code: 'DESK_APPROVAL_USED', ticketId: desk.ticketId, chatID }) + '\n');
+  } catch { /* 監査ログの失敗では止めない */ }
+  return done(desk);
 }

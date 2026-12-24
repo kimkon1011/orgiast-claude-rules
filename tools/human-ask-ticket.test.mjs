@@ -165,12 +165,14 @@ async function withGateway(t, tickets, fn) {
 }
 
 test('13. gateway は違反を403で止め、正しいチケットと挨拶は転送', async t => {
-  const now = new Date(); const tickets = [goodTicket(asks[0], 'photo-gw', { createdAt: now.toISOString(), kimApproval: { at: now.toISOString(), quote: '承認', approvedText: F1 } }, F1, now), goodTicket(asks[1], 'info-gw', { createdAt: now.toISOString(), kimApproval: { at: now.toISOString(), quote: '承認', approvedText: F1 } }, F1, now)];
+  const now = new Date();
+  const approvedText = `${F1}\n[証跡: order-018#human-ask-gateway-test]`;
+  const tickets = [goodTicket(asks[0], 'photo-gw', { createdAt: now.toISOString(), kimApproval: { at: now.toISOString(), quote: '承認', approvedText } }, approvedText, now), goodTicket(asks[1], 'info-gw', { createdAt: now.toISOString(), kimApproval: { at: now.toISOString(), quote: '承認', approvedText } }, approvedText, now)];
   await withGateway(t, tickets, async ({ base, calls, log }) => {
     const headers = { Authorization: 'Bearer secret', 'Content-Type': 'application/json' };
     const blocked = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F1 }) });
     assert.equal(blocked.status, 403); assert.equal(calls.length, 0); assert.match(fs.readFileSync(log, 'utf8'), /"reason":"human-ask"/);
-    const passed = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers: { ...headers, 'X-Human-Ask-Ticket': tickets.map(x => x.id).join(',') }, body: JSON.stringify({ text: F1 }) });
+    const passed = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers: { ...headers, 'X-Human-Ask-Ticket': tickets.map(x => x.id).join(',') }, body: JSON.stringify({ text: approvedText }) });
     assert.equal(passed.status, 200); assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
     assert.equal((await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F6 }) })).status, 200);
   });

@@ -103,6 +103,11 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`UNAVAILABLE_${field}`, CONSISTENCY_ITEM[field] || 3, `${item.account ? `${item.account} ` : ''}${field}`, '照合済み', item.reason, `この席では取得できません: ${item.reason}`, { severity: 'warning' });
   }
   for (const field of input.unsupported || []) {
+    // Windowsタスクが存在しない席でも、予約台帳の読み取り失敗は別途停止する。
+    if (field === 'scheduledSends') {
+      add('UNSUPPORTED_scheduledSends', 2, field, '照合済み', '読み取り未対応', '未確認: scheduledSends（この席にWindowsタスクスケジューラが無い）', { severity:'warning' });
+      continue;
+    }
     const support = CHANNEL_ITEM_SUPPORT[input.channel]?.[field];
     const warning = support === 'optional' || support === 'unsupported';
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});

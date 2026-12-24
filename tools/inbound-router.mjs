@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { categoryCandidates } from './lib/cheap-ai-routing.mjs';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
@@ -146,6 +147,8 @@ export function isGmailNoise(m, config) {
   const from = String(m.from || '').toLowerCase();
   const subject = String(m.subject || '');
   const labels = (m.labels || []).map(x => String(x).toUpperCase());
+  // DRAFT is never a real inbound message — check before selfSenders early return.
+  if (labels.some(x => x === 'DRAFT')) return true;
   const selfSenders = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'];
   if (selfSenders.some(s => from.includes(s))) return false;
   if (isDodaCampaignNoise(m)) return true;
@@ -266,6 +269,9 @@ export function ruleRoute(item, config, state) {
   // Explicit chat assignments override stale thread classifications.
   for (const rule of rules) {
     if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+    if ((rule.chatTitles || []).some(title =>
+      String(title).normalize('NFKC').trim() === String(item.title || '').normalize('NFKC').trim()
+    )) return rule.route;
   }
   const sender = String(item.sender ?? '').toLowerCase();
   const title = String(item.title ?? '').normalize('NFKC').toLowerCase();
@@ -280,7 +286,7 @@ export function ruleRoute(item, config, state) {
   const fullText = `${item.title}\n${item.sender}\n${item.text}`.toLowerCase();
   for (const rule of rules) {
     if (rule.senders?.length || rule.senderDomains?.length || rule.subjects?.length) continue;
-    if (rule.chatIds?.length && !(rule.includes || []).length) continue;
+    if ((rule.chatIds?.length || rule.chatTitles?.length) && !(rule.includes || []).length) continue;
     const haystack = rule.matchBody ? fullText : titleAndSender;
     if (!(rule.includes || []).length || rule.includes.some(v => haystack.includes(String(v).toLowerCase()))) return rule.route;
   }
@@ -383,8 +389,8 @@ export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {}, stateDi
       const file = path.join(dir, `classify-${process.pid}.txt`);
       fs.writeFileSync(file, buildClassifyPrompt(item, config));
       try {
-        for (const provider of ['glm', 'deepseek', 'groq']) {
-          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'inbound-router.mjs' } });
+        for (const { provider, model } of categoryCandidates('classification', { home })) {
+          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--model', model, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'inbound-router.mjs' } });
           if (r.status === 0) return r.stdout;
         }
         throw new Error('llm_failed');

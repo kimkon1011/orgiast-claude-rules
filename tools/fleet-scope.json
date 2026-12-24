@@ -2961,6 +2961,12 @@
       "scope": "fleet",
       "step": "nightly-reload-vscode",
       "reason": "nightly-reload-vscode.ps1 の RC 保護・復帰テスト"
+    },
+    {
+      "path": "tools/local-rules-inventory.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "各PCの設定と定期タスクを読むだけの棚卸し。設定の変更もタスクの登録もしない（各PCの定期実行に配線するときは別の変更で fleet に変える）"
     }
   ]
 }

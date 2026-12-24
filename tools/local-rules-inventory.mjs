@@ -81,7 +81,7 @@ function gitInfo(repo) {
   try {
     if (!stat(join(repo, '.git'))) return unknown;
     const git = (...args) => execFileSync('git', ['-C', repo, '--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
-      { ...spawnOptions, encoding: 'utf8', env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' } });
+      { ...spawnOptions, windowsHide: true, encoding: 'utf8', env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' } });
     const head = git('rev-parse', 'HEAD').trim();
     const branch = git('rev-parse', '--abbrev-ref', 'HEAD').trim();
     const rows = git('status', '--porcelain', '-z', '-uall', '--ignore-submodules=all').split('\0');
@@ -97,7 +97,7 @@ function gitInfo(repo) {
 
 function windowsTasks() {
   if (process.platform !== 'win32') return '';
-  return execFileSync('schtasks', ['/query', '/fo', 'csv', '/v'], spawnOptions);
+  return execFileSync('schtasks', ['/query', '/fo', 'csv', '/v'], { ...spawnOptions, windowsHide: true });
 }
 function decodeTasks(bytes) {
   if (typeof bytes === 'string') return bytes;

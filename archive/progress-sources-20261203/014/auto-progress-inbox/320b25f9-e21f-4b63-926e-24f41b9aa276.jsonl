@@ -1,0 +1,1 @@
+{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: 委譲が終わったら、差分を読み戻し、Windows で `node --test` と `git diff --check（期限: 2026-11-19T09:55:24.478Z）","id":"acda0c80-ddc4-469f-9b1f-ffa6c046a5c8","at":"2026-11-17T09:55:24.548Z","shown":true,"shownAt":"2026-11-17T10:03:36.448Z","shownSession":"320b25f9-e21f-4b63-926e-24f41b9aa276"}

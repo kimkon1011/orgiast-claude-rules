@@ -4,6 +4,8 @@
 //   モデル: deepseek-flash。既定は推論なし、--reasoner で推論あり。
 //   --system "..." でシステムプロンプト。--max <tokens>(既定4000)。
 // 認証: OPENROUTER_API_KEY (env もしくは ~/.claude/openrouter.env)。
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { usageCategory } from './llm-category.mjs';
 import { gatewayParams, usageCostFields } from './provider-routing.mjs';
 import { executorCostUsd } from './llm-fallback.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -33,7 +35,11 @@ if (system) messages.push({ role: 'system', content: system });
 messages.push({ role: 'user', content: prompt });
 
 (async () => {
+  const home = process.env.ORGIAST_HOME || os.homedir();
+  const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+  const meta = usageCategory({ prompt, caller: 'deepseek-ask.mjs' });
   try {
+    await enforceDailyCap({ home, category: meta.category, meta, ledger });
     const r = await fetch(BASE, {
       method: 'POST',
       headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
@@ -46,6 +52,6 @@ messages.push({ role: 'user', content: prompt });
     console.log(text.trim() || '(出力なし)');
     const cost = executorCostUsd({ provider: 'openrouter', model: 'deepseek/deepseek-v4-flash', ...usageCostFields(u), in: u.prompt_tokens, out: u.completion_tokens });
     console.error(`[openrouter:deepseek/deepseek-v4-flash ${useReasoner ? 'reasoner' : 'chat'}] in=${u.prompt_tokens || 0} out=${u.completion_tokens || 0} 概算$${cost.toFixed(5)}`);
-    try { fs.appendFileSync(path.join((process.env.ORGIAST_HOME || os.homedir()), '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), provider: 'openrouter', ...usageCostFields(u), model: 'deepseek/deepseek-v4-flash', in: u.prompt_tokens || 0, out: u.completion_tokens || 0 }) + '\n'); } catch {}
-  } catch (e) { console.error('DeepSeek例外:', e.message); process.exitCode = 1; }
+    try { fs.appendFileSync(ledger, JSON.stringify({ t: new Date().toISOString(), ...meta, provider: 'openrouter', ...usageCostFields(u), model: 'deepseek/deepseek-v4-flash', in: u.prompt_tokens || 0, out: u.completion_tokens || 0 }) + '\n'); } catch {}
+  } catch (e) { console.error('DeepSeek例外:', e.message); process.exitCode = e.exitCode || 1; }
 })();

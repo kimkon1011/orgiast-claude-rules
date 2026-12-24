@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261108072129-edac",
+  "createdAt": "2026-11-08T07:21:29.900Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T07:21:29.900Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "確認 2件 / 進んだ 0 / 進まず 2 / 時間切れ 0 / エラー 0 / 締切で翌晩へ 0 / 3回進捗なしで停止中 0\nしばらく動かしていなかったため期限切れになった作業を、もう一度始める\n使いすぎていないか自動で調べる作業を進めようとしたが、まだ何も終わっていない\n使いすぎていないか調べる自動処理を一度だけ実行して状態を記録する予定だったが、まだ何も終わっていない\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 e003152dcf29cdb00de8）",
+  "status": "seen",
+  "shownSessions": [
+    "77344ff7-cd5e-4616-b0a2-cff9551d3cfd",
+    "7f14e87b-f7d1-40a1-8631-4621c5b02694",
+    "60c6db56-74e2-402e-a6ac-7006ec6254bb",
+    "325264f4-c0e1-44d4-acc8-216f0a57644e",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-15T07:25:33.209Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "7f32ff801a71f53b3629c1e7a492b40b84e0c200b45fc47536d9864854ed43c0",
+    "count": 1,
+    "lastAt": "2026-11-15T07:26:55.894Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T07:26:55.894Z"
+      }
+    }
+  }
+}

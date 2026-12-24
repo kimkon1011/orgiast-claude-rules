@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +18,7 @@ const USAGE = '使い方: node tools/web-search.mjs "<調べたいこと>" [--pr
 export function appendExecutorUsage(row, { homeDir = process.env.ORGIAST_HOME || os.homedir(), usageFile } = {}) {
   const file = usageFile || path.join(homeDir, '.claude', 'executor-usage.jsonl');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+  fs.appendFileSync(file, `${JSON.stringify({ ...usageCategory({ category: 'web_research', caller: 'web-search' }), ...row })}\n`);
 }
 
 export function loadGeminiApiKey({ env = process.env, homeDir = os.homedir() } = {}) {
@@ -337,7 +338,7 @@ export async function search(query, options = {}) {
     deepseek: options.deepseekApiKey ?? loadDeepseekApiKey(keyOptions),
     gsk: options.gskApiKey ?? loadGskApiKey(keyOptions),
   };
-  const providers = options.crawlUrl ? (providerOption === 'auto' ? ['deepseek', 'gsk'] : [providerOption]) : providerOption === 'auto' ? ['gemini', 'groq', 'openrouter', 'deepseek', 'gsk'] : [providerOption];
+  const providers = options.crawlUrl ? (providerOption === 'auto' ? ['deepseek', 'gsk'] : [providerOption]) : providerOption === 'auto' ? ['openrouter', 'deepseek', 'gsk', 'groq', 'gemini'] : [providerOption];
   if (options.crawlUrl && providers.some(provider => !['deepseek', 'gsk'].includes(provider))) throw new Error('--crawl の --provider は auto|deepseek|gsk で指定してください');
   const keyNames = { gemini: 'GEMINI_API_KEY', groq: 'GROQ_API_KEY', openrouter: 'OPENROUTER_API_KEY', deepseek: 'DEEPSEEK_API_KEY', gsk: 'GSK_API_KEY' };
   if (providers.every((provider) => !keys[provider])) {
@@ -355,13 +356,18 @@ export async function search(query, options = {}) {
       const request = requests[provider];
       const result = await request({ query, url: options.crawlUrl, ...options, model, apiKey: keys[provider], fetchImpl: options.fetchImpl ?? globalThis.fetch, spawnImpl: options.spawnImpl ?? spawn });
       const usage = result.raw?.usageMetadata || result.raw?.usage || {};
+      const openRouterUsd = model === 'openai/gpt-oss-120b:online'
+        ? (typeof usage.cost === 'number' && Number.isFinite(usage.cost) && usage.cost >= 0
+          ? usage.cost
+          : ((Number(usage.prompt_tokens) || 0) * 0.15 + (Number(usage.completion_tokens) || 0) * 0.6) / 1e6)
+        : null;
       const row = provider === 'deepseek'
         ? { t: new Date().toISOString(), provider, model, calls: 1, usd: 0.00075, secs: result.elapsedMs / 1000 }
         : provider === 'gemini'
         ? { t: new Date().toISOString(), provider, model, in: usage.promptTokenCount || 0, out: usage.candidatesTokenCount || 0, secs: result.elapsedMs / 1000, grounded: result.raw?.candidates?.[0]?.groundingMetadata != null }
-        : { t: new Date().toISOString(), provider, model, in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, secs: result.elapsedMs / 1000 };
+        : { t: new Date().toISOString(), provider, model, in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, secs: result.elapsedMs / 1000, ...(openRouterUsd == null ? {} : { status: 'ok', usd: openRouterUsd }) };
       try {
-        (options.appendUsage || appendExecutorUsage)(row, { homeDir: options.homeDir, usageFile: options.usageFile });
+        (options.appendUsage || appendExecutorUsage)({ ...usageCategory({ category: 'web_research', caller: 'web-search' }), ...row }, { homeDir: options.homeDir, usageFile: options.usageFile });
       } catch (error) {
         options.stderr?.write(`使用量台帳への追記失敗: ${error.message}\n`);
       }

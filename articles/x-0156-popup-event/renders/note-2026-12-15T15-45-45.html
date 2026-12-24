@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIエージェントでポップアップイベントをゼロから構築</title>
+<style>
+body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; line-height: 1.8; max-width: 720px; margin: 0 auto; padding: 40px 20px; color: #333; }
+h1 { font-size: 1.8em; border-bottom: 3px solid #1a73e8; padding-bottom: 8px; }
+h2 { font-size: 1.4em; margin-top: 2em; padding: 8px 0 4px 12px; border-left: 4px solid #1a73e8; }
+h3 { font-size: 1.15em; margin-top: 1.5em; }
+p { margin: 1em 0; }
+table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f5f7fa; font-weight: 600; }
+code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+pre { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+ul { padding-left: 20px; }
+li { margin: 0.5em 0; }
+strong { color: #1a1a1a; }
+hr { border: none; border-top: 1px solid #e0e0e0; margin: 2em 0; }
+</style>
+</head>
+<body>
+<h1>AIエージェントでポップアップイベントをゼロから構築</h1>
+<section>
+<h2>ポップアップイベント、毎回ゼロから企画してない？</h2>
+<h2>背景</h2>
+<p>ポップアップイベントの企画は、一見簡単そうに見えて<strong>やることが山積み</strong>だ。</p>
+<ul><li>会場を探す（空き物件・カフェ・ギャラリー・屋外スペース）</li>
+<li>グッズを企画・発注する（数量・デザイン・納期）</li>
+<li>チケット販売を設定する（価格・販売期間・ソーシャル要素）</li>
+<li>集客の仕組みを作る（SNS告知・インフルエンサー招待）</li>
+<li>当日の運営フローを決める（スタッフ配置・動線）</li>
+<li>撤収と残務処理を行う</li>
+</ul>
+これらの作業の多くは、<strong>イベントごとに繰り返されるパターン</strong>でありながら、毎回ゼロから企画書を作り、見積を取り、スケジュールを組んでいるケースが多い。
+<p>本記事では、<strong>AIエージェントに具体的なジョブ（グッズ企画・ソーシャルチケット設計・会場探し）を与え、再利用可能なシステムとして構築する方法</strong>を紹介する。</p>
+</section>
+<section>
+<h2>なぜポップアップイベントの企画は非効率なのか</h2>
+<h2>問題の構造</h2>
+<p>ポップアップイベントの企画が非効率になる理由は、<strong>以下の3つに集約される</strong>。</p>
+<h3>1. 知識の属人化</h3>
+<p>イベント企画のノウハウは担当者の頭の中にしかない。「前回あの会場が良かった」「あのグッズ業者は納期が遅い」といった経験知が引き継がれず、担当者が変わるたびにゼロからのスタートになる。</p>
+<h3>2. 判断の遅延</h3>
+<p>会場の空き状況確認、グッズの見積もり依頼、チケット価格の決定 — これらはすべて<strong>人を介した往復</strong>が発生する。メールを送って返事を待ち、その結果を見て次のアクションを起こす、という逐次処理がボトルネックになる。</p>
+<h3>3. 再利用の欠如</h3>
+<p>過去のイベント企画書、チラシデザイン、グッズの図案は<strong>使い回せるのに使われていない</strong>。毎回「新しく作ったほうが早い」という判断で、蓄積された資産が眠ったままになる。</p>
+<h2>典型的なタイムライン</h2>
+<table><thead><tr><th>フェーズ</th><th>所要時間（手作業）</th><th>内訳</th></tr></thead><tbody><tr><td>企画立案</td><td>3〜5日</td><td>コンセプト検討・市場調査</td></tr><tr><td>会場探し</td><td>5〜10日</td><td>空き確認・下見・交渉</td></tr><tr><td>グッズ発注</td><td>7〜14日</td><td>業者選定・見積・発注</td></tr><tr><td>チケット設計</td><td>2〜3日</td><td>価格設定・システム選定</td></tr><tr><td>集客準備</td><td>5〜7日</td><td>SNS告知・プレスリリース</td></tr><tr><td><strong>合計</strong></td><td><strong>22〜39日</strong></td><td>企画から開催まで最低1ヶ月</td></tr></tbody></table>
+このタイムラインでは、<strong>急な案件（来月開催の空き物件を使った即席イベントなど）に対応できない</strong>。
+</section>
+<section>
+<h2>AIエージェントによる3つのジョブ</h2>
+<h2>解決の考え方</h2>
+<p>ポップアップイベントを構成する要素を<strong>AIエージェントが個別に担当するジョブ</strong>として切り出し、それぞれに明確なインプット・アウトプットを与える。これにより、エージェント同士が連携して並行作業が可能になり、<strong>全体の所要時間を1/5以下に圧縮できる</strong>。</p>
+<h2>ジョブ1：グッズ企画エージェント</h2>
+<table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>インプット</td><td>イベントテーマ・予算・ターゲット人数</td></tr><tr><td>アウトプット</td><td>グッズ一覧（品目・数量・単価・納期・業者候補）</td></tr><tr><td>判断基準</td><td>予算内・製造リードタイム・イベントテーマとの整合</td></tr></tbody></table>
+<strong>動作フロー：</strong>
+1. テーマに合ったグッズ候補を生成（Tシャツ・ステッカー・バッグ・缶バッジ等）
+2. 過去の実績から最適な数量を推定
+3. 業者データベースから見積もりを自動取得
+4. 納期がイベント開催日に間に合うかを判定
+5. 予算超過時は優先順位を付けて調整案を提示
+<h2>ジョブ2：ソーシャルチケット設計エージェント</h2>
+<table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>インプット</td><td>イベント種別・想定集客数・価格帯・SNS連携要件</td></tr><tr><td>アウトプット</td><td>チケット販売設計書（価格・枠・SNS連携・販売スケジュール）</td></tr><tr><td>判断基準</td><td>販売目標達成率・SNS拡散効果・在庫リスク</td></tr></tbody></table>
+<strong>動作フロー：</strong>
+1. イベント種別に応じたチケット種別を設計（早割・通常・VIP・グループ）
+2. 各チケットにソーシャル要素を組み込む（友達招待割引・シェアで割引・SNSバッジ）
+3. 販売開始日・期限を設定
+4. 価格感度分析を実行（高すぎず安すぎずの最適価格）
+5. 残券数の自動調整ルールを定義
+<h2>ジョブ3：会場探しエージェント</h2>
+<table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>インプット</td><td>開催日・想定来場者数・予算・エリア・設備要件</td></tr><tr><td>アウトプット</td><td>会場候補ランキング（空き状況・料金・設備・評価）</td></tr><tr><td>判断基準</td><td>予算内・日程合致・設備充足率・アクセス</td></tr></tbody></table>
+<strong>動作フロー：</strong>
+1. 会場DB/APIから空き状況を一括照会
+2. 設備要件（Wi-Fi・電源・音響・照明）とのマッチング
+3. 予算と見積もりの比較
+4. アクセス（駅からの距離・駐車場）を評価
+5. 上位3候補を比較表で出力
+<h2>エージェント連携図</h2>
+<pre><code>企画要件（テーマ・予算・日程）
+        │
+        ├──→ グッズ企画エージェント ──→ グッズ一覧・発注計画
+        │
+        ├──→ ソーシャルチケットエージェント ──→ チケット販売設計
+        │
+        └──→ 会場探しエージェント ──→ 会場候補ランキング
+                        │
+                        連携：予算配分の調整
+                        連携：日程の突合
+                        連携：来場者想定の共有</code></pre>
+</section>
+<section>
+<h2>オージャストでの適用：展示会ブース×ポップアップ</h2>
+<h2>現状の課題</h2>
+<p>株式会社オージャストでは、展示会ブースの制作を主事業としているが、クライアントから<strong>「ブースを活用したポップアップイベント」</strong>の依頼が増えている。</p>
+<table><thead><tr><th>依頼例</th><th>内容</th><th>課題</th></tr></thead><tbody><tr><td>新製品発表POPUP</td><td>ブース内で新製品のお披露目イベント</td><td>グッズ・ノベルティの急な発注</td></tr><tr><td>来場者参加型イベント</td><td>スタンプラリー・SNS連動企画</td><td>チケット・抽選の設計</td></tr><tr><td>期間限定コラボカフェ</td><td>ブースをカフェ仕様に改装</td><td>会場レイアウト変更・備品調達</td></tr></tbody></table>
+<h2>適用シナリオ：ブース内ポップアップイベント</h2>
+<h3>インプット（クライアント要件）</h3>
+<pre><code>イベント名: 新製品「SmartBooth」発表POPUP
+テーマ:     スマートオフィスの未来体験
+期間:      2027年2月1日〜3日（展示会最終日まで）
+想定来場者: 1日あたり200人（3日間で600人）
+予算:      グッズ30万円・備品20万円・その他10万円
+会場:      既存ブース内（30㎡）＋周辺共用部
+SNS連携:   Instagram・X（Twitter）での拡散必須</code></pre>
+<h3>エージェントの出力</h3>
+<strong>グッズ企画エージェント：</strong>
+<table><thead><tr><th>グッズ</th><th>数量</th><th>単価</th><th>納期</th><th>業者候補</th></tr></thead><tbody><tr><td>SmartBoothステッカー</td><td>1,000枚</td><td>30円</td><td>1/20</td><td>ステッカーワン</td></tr><tr><td>オリジナルエコバッグ</td><td>300個</td><td>400円</td><td>1/25</td><td>バッグ工房</td></tr><tr><td>ノベルティボールペン</td><td>500本</td><td>80円</td><td>1/15</td><td>ノベルティズ</td></tr><tr><td>スマホスタンド（試供品）</td><td>200個</td><td>150円</td><td>1/20</td><td>プロモスタンド</td></tr><tr><td><strong>合計</strong></td><td><strong>29万円（予算内）</strong></td></tr></tbody></table>
+<strong>ソーシャルチケット設計エージェント：</strong>
+<table><thead><tr><th>チケット種別</th><th>価格</th><th>枠数</th><th>ソーシャル要素</th></tr></thead><tbody><tr><td>一般（事前）</td><td>無料</td><td>400</td><td>SNSシェアで抽選権</td></tr><tr><td>優先体験</td><td>500円</td><td>100</td><td>友達招待で2人目半額</td></tr><tr><td>VIP</td><td>3,000円</td><td>50</td><td>限定グッズ付き＋SNSバッジ</td></tr><tr><td>ビジネス</td><td>無料（招待制）</td><td>50</td><td>名刺交換で次回優待</td></tr></tbody></table>
+<strong>会場探しエージェント：</strong>
+<p>既存ブース（30㎡）をベースに、周辺共用部（通路・ラウンジ）も活用するレイアウト案を提案。</p>
+<table><thead><tr><th>ゾーン</th><th>面積</th><th>用途</th><th>備品</th></tr></thead><tbody><tr><td>メインブース</td><td>20㎡</td><td>製品展示・デモ</td><td>既存什器活用</td></tr><tr><td>POPUPコーナー</td><td>10㎡</td><td>グッズ販売・体験</td><td>追加テーブル・POP</td></tr><tr><td>ラウンジ連携</td><td>共用部</td><td>SNSフォトスポット</td><td>パネル・照明追加</td></tr></tbody></table>
+<h3>期待効果</h3>
+<table><thead><tr><th>指標</th><th>従来（手作業）</th><th>AIエージェント連携</th><th>削減率</th></tr></thead><tbody><tr><td>企画立案〜準備完了</td><td>22〜39日</td><td>5〜7日</td><td>77〜82%</td></tr><tr><td>グッズ発注の手戻り</td><td>2〜3回（見積差異）</td><td>0〜1回（予算自動調整）</td><td>66〜100%</td></tr><tr><td>チケット設計の検討時間</td><td>2〜3日</td><td>半日</td><td>75〜83%</td></tr><tr><td>会場レイアウト案作成</td><td>1〜2日</td><td>2〜3時間</td><td>84〜87%</td></tr></tbody></table>
+</section>
+<section>
+<h2>今すぐ始める3ステップ</h2>
+<h2>ステップ1：エージェントのジョブ定義を決める</h2>
+<p>まず、あなたのイベント企画に必要な<strong>最小のジョブ</strong>を3つ決める。</p>
+<pre><code>例:
+1. グッズ企画 — 品目・数量・予算・納期
+2. チケット設計 — 価格・枠・ソーシャル要素
+3. 会場選定 — 条件・空き・予算</code></pre>
+<p>各ジョブに「インプット」「アウトプット」「判断基準」を1枚のカードにまとめる。</p>
+<h2>ステップ2：エージェントに具体的な指示を渡す</h2>
+<p>AIエージェント（Claude / GPT / Geminiなど）に、以下のテンプレートで指示を出す。</p>
+<pre><code>【ジョブ名】グッズ企画エージェント
+【インプット】テーマ={テーマ} 予算={予算} 人数={想定来場者}
+【アウトプット】以下のJSON形式で出力してください:
+{
+  "items": [
+    {
+      "name": "グッズ名",
+      "quantity": 数量,
+      "unitPrice": 単価,
+      "leadTime": "納期",
+      "supplier": "業者候補"
+    }
+  ],
+  "totalCost": 合計金額,
+  "withinBudget": true/false,
+  "adjustments": ["予算超過時の調整案"]
+}
+【判断基準】1. 合計が予算内 2. 全品目の納期が開催日より前 3. テーマに合致</code></pre>
+<h2>ステップ3：エージェント間の連携ルールを設定する</h2>
+<p>3つのジョブが独立して動くだけでは全体最適にならない。以下の連携ルールを定義する。</p>
+<table><thead><tr><th>連携ポイント</th><th>内容</th><th>調整方法</th></tr></thead><tbody><tr><td>予算配分</td><td>グッズ・チケット・会場の予算配分</td><td>全体予算を3エージェントに共有し、超過時は優先順位で調整</td></tr><tr><td>日程調整</td><td>グッズ納期・チケット販売開始・会場利用可能日</td><td>開催日から逆算して各マイルストーンを設定</td></tr><tr><td>来場者想定</td><td>チケット販売数がグッズ数量と会場キャパに影響</td><td>想定来場者数を共通パラメータとして同期</td></tr></tbody></table>
+<h2>今すぐできること</h2>
+<p>1. <strong>今日</strong>: 直近のイベント企画を1つ選び、3つのジョブに分解してみる
+2. <strong>今週</strong>: 上記テンプレートを使ってAIエージェントに1つのジョブを実行させる
+3. <strong>今月</strong>: 3つのエージェントを連携させて、1つのポップアップイベントの企画を完結させる</p>
+<p>ポップアップイベントの企画は、<strong>繰り返しパターンの宝庫</strong>だ。AIエージェントに定型部分を任せることで、企画者は<strong>本当に価値を生む部分（コンセプト・体験デザイン・クライアントとの関係構築）</strong>に集中できる。</p>
+</section>
+</body>
+</html>

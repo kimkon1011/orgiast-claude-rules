@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261122080010-b98e",
+  "createdAt": "2026-11-22T08:00:10.293Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T08:00:10.293Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-22T08:00:10.293Z",
+  "kind": "info",
+  "source": "auto-progress-digest",
+  "from": "014DELL",
+  "text": "【進捗まとめ】\nClaude 側の進捗\n・自動登録: はい（止まっている）\n未達\n・自動登録: quota-sweep X-0014(動画生成モデル比較)ループの停滞を、期限切れ後に再確認する。（止まっている）\nまだ判定できていません\n・自動登録: quota-sweep ループ（X-0007）の待機期限後の再開（止まっている）\nまだ判定できていません\n・Reブース料金表 v2 修正結果（止まっている）\n未達\n・自動登録: Base directory for this skill: C:\\Users\\USER\\.claude\\skills\\（止まっている）\n未達\n・トーエネック様（佐藤様）返信の到着確認（進行中）\n未達\n・rescue 053206 gdoc-publish-seisaku の PR 化判定（止まっている）\n未達\n・rescue 081403/082005 PR化（進行中）\n未達\nあなたの返事待ち\n・11/23 0〜6時の夜間起動で、rescue 081403/082005 の PR 化とグリーンエナジー提案書V2を進（このDMに返信してください）\n  → 判断してほしいこと: 承認待ちに答える（急ぎはありません）\n・TOE makky納品回答（kim-PC再依頼の返信）（このDMに返信してください）\n  → 判断してほしいこと: 金岡様へのメールについて「1 送ってよい」か、直してほしい点を1行で返す\n古い待ち 3件（7日以上動きなし） ／ ほか返事待ち 13件（次のまとめでお知らせします）\nあなたが頼んだこと\n完了 0件 / 進行中 128件（止まっている 124件）\n・11/23 0〜6時の夜間起動で、rescue 081403/082005 の PR 化とグリーンエナジー提案書V2を進 ／ 達成 0件 / 未達 0件 ／ nextKim: 承認待ちに答える（急ぎはありません）\n・Codex がルール修正PR（席名ゲート拡張＋手渡し前実測ルール）をテスト通過後に作成・自動マージ → 各PCの onb ／ 達成 0件 / 未達 0件 ／ nextKim: で git commit --amend で空行除去 → force push → CI通過確認 → マージ確認。各PCの onboarding-sync 取込は CI 自動マージ後に定期ジョブ任せ。\n・自動登録: Base directory for this skill ／ 達成を確認 ／ nextKim: Please clarify where the CLI markdown-to-HTML side project code lives or whether you want to start a new project from scratch in this directory. The current working directory () contains Orgjast business files, not the side project.\n・L&B 5-C 反映 ／ 未達 ／ nextKim: 下の URL を開き、seisaku-team@orgiast.jp が**編集者**で入っているか確認（現状 403＝権限不足。閲覧者/コメント可になっていたら編集者へ変更）→ https://docs.google.com/spreadsheets/d/1u1AlJJN98iVpljfmGNaTznif5KAHZYToZHzyxH1rK2k/edit?authuser=kim@orgiast.jp\n・自動登録: はい ／ 未達 ／ nextKim: なし（11/12の定例で、上の最新版をそのまま使えます）\n・無人ジョブのUAC起動停止（Drive自動インストール） ／ 達成 0件 / 未達 0件 ／ nextKim: 「1外してよい 2A」のように1行で返す\n・承認された番号を1社ずつ送信し、送信済みフォルダで読み戻して日時とURLが合っているか確認してから報告する ／ 達成 0件 / 未達 0件 ／ nextKim: ①ケイ低温フーズ: 差し替えた候補日の文面でよければ「ケイ低温 送ってよい」と返信する(最初の候補日11/17まで3日)。②富士工業: 打ち合わせの日時を教える(カレンダーに予定が無いため、日時が分からないとMeet付きの予定と案内メールを作れない)。\n・自動再開の修正が終わったら、テストを確認して PR を作り、全PCに反映して翌日の消費を実測します。受信箱の判定を「ID ／ 達成 0件 / 未達 0件 ／ nextKim: 組織指示14番の差し替え（上の Google ドキュメントの文に置き換える）\n・実装が終わったら、Claude が Windows でテストを再実行し、PR の着地と各PCへの配布を確かめて報告します ／ 達成 0件 / 未達 0件 ／ nextKim: タブバー右端の「Claude Code」タブで Enter を1回押す。その後、このタブを ✕ で閉じる（/clear は使わない）\n・承認をこちらが検出 → 続けて vercel login を起動 ／ 達成 0件 / 未達 0件 ／ nextKim: 開いた GitHub 画面で「Authorize Vercel」をクリック（開いていなければ「開いてない」と返信）\nほか 118件\n自動作業\n完了 0件・止まっている 2件",
+  "status": "seen",
+  "shownSessions": [
+    "1216056a-e689-402a-a687-b903a155b645",
+    "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T07:16:43.631Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "d8ca6c1297767887dc7a1fa0fc27c48dc129190470fa6e006056794e33fcf899",
+    "count": 1,
+    "lastAt": "2026-11-27T07:20:28.352Z",
+    "sessions": {
+      "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T07:20:28.352Z"
+      }
+    }
+  }
+}

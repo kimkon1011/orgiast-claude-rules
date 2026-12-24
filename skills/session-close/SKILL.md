@@ -5,12 +5,14 @@ description: セッションを綺麗に閉じて次に引き継ぐ。「終わ�
 
 > **自動実行が既定（2026-08-30・2026-11-04 kim 厳命）**: 「/session-close しますか？」という確認や「/session-close をして」という依頼文で終えるのは禁止。目的が完了したら、そのターンのうちに Claude がこの手順を最後まで実行し、「このセッション: /session-close は終わっているので、このセッションを閉じてよい」で終える。Stop hook `next-action-gate` が「/session-close をして…」の終わり方を `SESSION-CLOSE-HANDOFF` で差し戻す。実行して失敗した時だけ、コマンドと終了コードを本文に書き `[SESSION-CLOSE-PENDING-OK: <理由>]` を付ける。
 > 自動で閉じないのは、バックグラウンド処理・人の返事・期限待ちが残る時だけ（その時は「まだ閉じない（作業中・YYYY-MM-DD HH:MM まで待つ）」）。
+> PC・人・作業を止める・待たせる・使わない判断は、長期的利益を下げていないか点検し、今すぐ進められる作業を先送りしない。
 
 # セッションを綺麗に閉じて次へ引き継ぐ
 
 ## 1. 成果を3行で要約
 
 - このセッションで何を変えたかを3行で要約する。
+- 出す前の点検（2026-12-02 金さん）: □ 人の手間（確かめて・教えて・送って・探して）が残っていないか。残っていれば自分で片付けてから出す。
 - 長い引用やコード本体は載せない。
 
 ## 2. 未コミット差分の確認
@@ -23,6 +25,11 @@ description: セッションを綺麗に閉じて次に引き継ぐ。「終わ�
 - `node ~/orgiast-claude-rules/tools/session-claims.mjs --release --self <このセッションのid> --reason closed` を実行する。
 - これを忘れると、この目的は最大8時間ほか のセッションから「着手中」に見え続ける（拾えない目的が生まれる）。
 - 出力は無い。失敗しても exit 0 なので、成果報告には書かなくてよい。
+
+## 2.6 予定の書き出し（schedule-autopilot）
+
+- このセッションで分かった日付・時刻のある予定（送信・配信・納期・提出・金さんの承認待ち・電話・支払）を、最終まとめに `【予定】YYYY-MM-DD HH:MM｜件名｜種別:送信/承認/納期/やること｜担当:…｜金さん判断:…｜推奨:…｜文面:URL` で1件1行書く（Stop hook が期限台帳へ記録する）。
+- 済んだ予定は `node ~/orgiast-claude-rules/tools/schedule-autopilot.mjs done --id <ID>`。詳細 rules/schedule-autopilot.md。
 
 ## 3. memory へ永続化
 
@@ -81,6 +88,10 @@ description: セッションを綺麗に閉じて次に引き継ぐ。「終わ�
 ## 4.5 kim-inbox 未回収の引き継ぎ
 
 `node <repo>/tools/kim-inbox.mjs --status` を実行し、open の ask があれば成果報告と next-session.md の「未決」に `kim-inbox 未回収 N件（先頭: <id> <1行目>）` を1行入れる。**クローズは止めない**。台帳が残り、次セッションの SessionStart hook が再提示する。
+
+## 4.6 条件つき次の手（「AしたらB」）の確認（必須）
+
+待ち事項（「Aが決まったらBをする」「返事が来たら〜」）が1つでもあれば、閉じる前に `node <repo>/tools/followup-ledger.mjs add --id <ID> --task <B> --after "<A>" --then "<B>" --detect <方法> --due <期限>` で条件と次の手を台帳に登録する。依存する行の片方だけを閉じない。もう片方の次の手を確認し、確認済みのときだけ `close-session.mjs --ack-dependent`（complete も同じ）で進む。`close-session.mjs` は `wait-check` で未登録を検知すると exit 3 で止まる。
 
 ## 5. 残TODO を列挙
 
@@ -155,7 +166,7 @@ user には `/session-close` と `/clear` の違いも、タブを閉じる操�
 
 - 退避前の最後の送信の末尾は「このセッション: /session-close は終わっているので、このセッションを閉じてよい」で終える。「閉じてよい」単独や「このセッション: 閉じてよい」は禁止（2026-10-01 kim 指示: /session-close をこれからするのか、済んで消してよいのか分からない）。
 
-- 最終応答の「この後の自動進行: <内容>」は台帳（`~/.claude/auto-progress-ledger.jsonl`）に記録され、1日2回の巡回で止まっていれば自動再開＋朝の DM になる（ONBOARDING §1.15）。実際に自動で進まないことは書かず「なし」にする。
+- 最終応答の「この後の自動進行: <内容>」は台帳（`~/.claude/auto-progress-ledger.jsonl`）に記録され、1日2回の巡回で止まっていれば自動再開＋kim-inbox に記録する（ONBOARDING §1.15）。実際に自動で進まないことは書かず「なし」にする。
 - **理由を1行添える**: タブが開いている限りプロセスが会話ログを書き戻し、退避したはずのセッションが一覧に復活する（633KB 復活を実測）。だから 1→2→3 の順で、3 の後にこのタブへ話しかけない。
 - **`--no-launch`・headless・起動スキップ時は2行目を差し替える**（新タブは開かないので「開きました」と書かない）:
   「新しいタブを開いて `/session-start` と入力してください」。起動結果は `[next-session] …` の行を読んで判定する。
@@ -214,3 +225,6 @@ user には `/session-close` と `/clear` の違いも、タブを閉じる操�
 - セッションファイル・Drive のファイルは絶対に削除しない（過去版が必要 / kim 厳命）。
 - memory 書き込み前に必ず既存を検索し、重複を防ぐ。
 - コスト実績を見たい時は `node ~/orgiast-claude-rules/tools/cost-work-loop.mjs`。
+
+公開鍵配布後は next-session.md.lock が併置される。
+平文が無い場合は `node tools/knowledge-lock.mjs open ~/.claude/next-session.md.lock` で読む（契約アカウントは自動、契約外は kim 承認）。

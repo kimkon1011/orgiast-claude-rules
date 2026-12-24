@@ -1,0 +1,17 @@
+{
+  "id": "ki-20261102204216-f035",
+  "createdAt": "2026-11-02T20:42:16.816Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=pretooluse-lane-guard verdict=warn remedy=tools/gate-remedies.md:available,node tools/lane-doctor.mjs --probe:available,tools/codex-do.mjs:available,deepseek.env#DEEPSEEK_API_KEY:missing",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

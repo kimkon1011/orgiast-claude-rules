@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261106185506-6f43",
+  "createdAt": "2026-11-06T18:55:06.208Z",
+  "repeatCount": 4,
+  "lastAt": "2026-11-14T04:00:30.819Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "[DELL / DELL] 🚨 未修復: \\ClaudeDailyDriveBackup（failed、修復試行 2026-11-13T03:01:19.561Z）\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 2ef7eee77d31f15a83a7）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

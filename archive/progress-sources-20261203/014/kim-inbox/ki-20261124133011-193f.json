@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261124133011-193f",
+  "createdAt": "2026-11-24T13:30:11.730Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:1586f62a-f9f5-4b21-aebe-8c131dcf1fe1:PR2612競合解消",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T13:30:01.946Z",
+  "repeatCount": 64,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: nightly-repo ／ セッションの目的: PR2612競合解消 ／ 作業ID: 1586f62a\n自動進行の進捗: PR2612競合解消（止まっている（再開上限））\nClaude の次の手: next-session.md 残TODO 6 のコマンドで Codex 実行\n確認結果: 達成を確認\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "6294819004d1e491453d4ed00fb4131f6a676c4fb559cd09e7c77b46452c7417",
+    "count": 1,
+    "lastAt": "2026-11-26T08:47:35.901Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T08:47:35.901Z"
+      }
+    }
+  }
+}

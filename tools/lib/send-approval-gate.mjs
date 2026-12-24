@@ -1,4 +1,3 @@
-import { isAiRecipient } from './pre-send-reply-check.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -6,6 +5,14 @@ import { findApproval, htmlToText, isExternalChat } from './send-approval.mjs';
 import { isInternalBeeperChat } from './internal-senders.mjs';
 
 export const loadApprovalConfig = () => JSON.parse(fs.readFileSync(new URL('../../config/send-approval-gate.json', import.meta.url), 'utf8'));
+// AI のチャット（config/human-ask-routes.json の aiChats）かどうか。読めない・形が不正なら false（人あてとして扱う）。
+// 判定は pre-send-reply-check.mjs の isAiRecipient と同じ。そちらを import すると beeper-api.mjs との import の循環になるので、設定を直接読む。
+export function isAiChatId(id) {
+  try {
+    const { aiChats } = JSON.parse(fs.readFileSync(new URL('../../config/human-ask-routes.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
+    return Array.isArray(aiChats) && aiChats.every(v => typeof v === 'string' && v.length > 0) && aiChats.includes(id);
+  } catch { return false; }
+}
 const loadPermissions = () => JSON.parse(fs.readFileSync(new URL('../../config/standing-send-permissions.json', import.meta.url), 'utf8')).permissions;
 export const approvalMode = env => ['off', 'warn'].includes(env.SEND_APPROVAL_GATE) ? env.SEND_APPROVAL_GATE : 'block';
 export const consumedFile = (env = process.env) => path.join(env.ORGIAST_HOME || os.homedir(), '.claude', 'logs', 'send-approval-consumed.jsonl');
@@ -81,7 +88,7 @@ function lockLedger(file, now = Date.now()) {
 
 export async function checkSendApproval({ chatID, text, readChat, readMessages, consumedPath, env = process.env,
   config, permissions, standingPermission, now = Date.now(),
-  isAiChat = id => isAiRecipient([id]), isInternal = isInternalBeeperChat }) {
+  isAiChat = isAiChatId, isInternal = isInternalBeeperChat }) {
   const mode = approvalMode(env);
   const finish = result => ({ ...result, mode, decision: !result.ok && mode === 'block' ? 'block' : 'pass' });
   const pass = reason => finish({ ok: true, code: 'OK', reasons: [reason], replyKinds: [] });

@@ -34,6 +34,7 @@ seisaku-team@orgiast.jp の Gmail 本文、案件フォルダの「📨外部連
 第一手段は担当PCの Google Sheets / Drive / Docs コネクタ。書き込めなければ以下の writes/documents を返し、kim-PC の DWD applier に任せる。
 Claude_次回MTGアジェンダ・制作物デザインは全置換（before不要）。確認事項・Claude_提出依頼・制作物一覧は追記専用（before不要）。確認内容・項目名が既存と重複する行は追加しない。確認事項は7列とし、カテゴリ省略時は空欄を入れ、回答列は空欄にする。既存行の変更はClaude_実施計画更新のみ、明示範囲の before が実読値と一致するときだけ適用する。不一致は該当操作だけskipする。valuesの列数は見出しに合わせる。同じ範囲を複数回指定しない。
 許可される target/tab: plan（Claude_次回MTGアジェンダ、Claude_実施計画更新、制作物一覧、制作物デザイン）、confirmation（確認事項）、submission（Claude_提出依頼）。
+全置換・追記も range は終端行まで明記する。2行目から3行分ならアジェンダは A2:G4、制作物デザインは A2:F4。A2:G のような終端行の省略は禁止。Claude_実施計画更新は4列（例 A2:D4）で、同じ寸法の実読済み before がなければ提案から外し未確認と記す。
 新規タブでは create=true、ヘッダーはapplierが設定するのでrangeは2行目以降。既存タブでは create=false。アイテムリストは絶対禁止。
 documents は補足資料の全文を指定（既存Docなら beforeText を実読して添付）。新規Docへのアジェンダリンクは values 内に `{{document:キー}}` と記載すると kim-PC が URL に置換する。
 

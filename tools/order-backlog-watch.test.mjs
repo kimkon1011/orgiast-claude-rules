@@ -21,11 +21,87 @@ function fixture(t, pc, count) {
     write(`latest-order-poll-${pc}.md`, text);
     write(`latest-order-poll-${pc}.modified`, iso(minute));
   };
+  const usage = minute => {
+    write(`usage-${pc}.md`, '使用量');
+    write(`usage-${pc}.modified`, iso(minute));
+  };
   const ack = data => write(`order-pickup-ack-${pc}.json`, JSON.stringify({ done: [], executed: [], launched: [], ...data }));
   const run = (minute = 0, ...args) => runCli(['--fixture-dir', dir, '--pcs', pc, '--now', iso(minute),
     '--summary-file', path.join(dir, 'summary-000.md'), ...args]);
-  return { dir, ids, orders, beat, ack, run, read, write, summary: () => read('summary-000.md') };
+  return { dir, ids, orders, beat, usage, ack, run, read, write, summary: () => read('summary-000.md') };
 }
+
+test('019: 心拍と受領記録が正常でも usage の50時間停止を通知する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(-1);
+  f.ack({ lastDoneAt: iso(-2) });
+  f.usage(-3000);
+  const result = await f.run();
+  const reason = 'Drive上の usage-019.md が3000分前から更新なし（Drive同期停止の疑い）';
+  assert.equal(result.pcs[0].usageAgeMin, 3000);
+  assert.deepEqual(result.pcs[0].reasons, [reason]);
+  assert.equal(result.appended, true);
+  assert.ok(f.summary().includes(reason));
+  const status = f.read('order-backlog-status.md');
+  assert.match(status, /心拍経過 \| usage経過 \| 判定/);
+  assert.match(status, /\| 019 .*\| 1分 \| 3000分 \|/);
+});
+
+test('019: usage は59分で正常、60分ちょうどで通知する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  f.usage(-59);
+  const fresh = await f.run();
+  assert.equal(fresh.pcs[0].alert, false);
+  assert.equal(fresh.appended, false);
+  const stale = await f.run(1);
+  assert.equal(stale.pcs[0].alert, true);
+  assert.equal(stale.appended, true);
+  assert.match(f.summary(), /usage-019\.md が60分前/);
+});
+
+test('019: usage 停止は30分後に抑止、60分後に再通知し、更新後の解消は1回', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  f.usage(-60);
+  assert.equal((await f.run()).appended, true);
+  const first = f.summary();
+  assert.equal((await f.run(30)).appended, false);
+  assert.equal(f.summary(), first);
+  f.beat(60);
+  assert.equal((await f.run(60)).appended, true);
+  assert.match(f.summary().slice(first.length), /usage-019\.md が120分前/);
+  f.usage(61);
+  assert.equal((await f.run(61)).appended, true);
+  assert.equal((await f.run(62)).appended, false);
+  assert.equal(f.summary().match(/解消/g).length, 1);
+});
+
+test('019: usage がない場合も時刻不明の場合も通知せず、表に「なし」と表示する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  for (const unknownTime of [false, true]) {
+    if (unknownTime) f.write('usage-019.md', '使用量');
+    const result = await f.run();
+    assert.equal(result.pcs[0].usageAgeMin, null);
+    assert.equal(result.pcs[0].alert, false);
+    assert.equal(result.appended, false);
+    assert.match(f.read('order-backlog-status.md'), /\| 019 .*\| 0分 \| なし \| 正常 \|/);
+  }
+});
+
+test('019: 未稼働なら古い usage があっても通知しない', async t => {
+  const f = fixture(t, '019', null);
+  f.usage(-3000);
+  const result = await f.run();
+  assert.equal(result.pcs[0].inactive, true);
+  assert.equal(result.pcs[0].alert, false);
+  assert.equal(result.appended, false);
+  assert.ok(f.read('order-backlog-status.md').includes('| 019 | - | - | - | - | - | 未稼働 |'));
+});
 
 test('014: 件数と実行停止をまとめて追記し、先頭5件を古い順に示す', async t => {
   const f = fixture(t, '014', 12);
@@ -36,7 +112,7 @@ test('014: 件数と実行停止をまとめて追記し、先頭5件を古い�
   const result = await f.run();
   assert.equal(result.appended, true);
   assert.deepEqual(result.pcs[0], { pc: '014', measurable: true, inactive: false, pending: 12, oldestPendingId: f.ids[0], oldestPendingMin: 180,
-    lastExecAt: iso(-90), sinceLastExecMin: 90, heartbeatAgeMin: 2, alert: true,
+    lastExecAt: iso(-90), sinceLastExecMin: 90, heartbeatAgeMin: 2, usageAgeMin: null, alert: true,
     reasons: ['未実行12件（上限10件）', '実行記録なし90分で未実行12件'] });
   assert.match(f.summary(), /^既存の記録\n\n## 指示滞留アラート 2026-12-15 12:00 JST/);
   assert.ok(f.summary().includes('先頭: ' + f.ids.slice(0, 5).join(', ') + '\n'));
@@ -139,7 +215,51 @@ test('000: ack がない81件は推定のみで noack を1440分ごとに記録'
   assert.equal((await f.run(1440)).appended, true);
 });
 
-test('014: summary のみのIDは未実行。起動・実行・latest は完了時刻を更新しない', async t => {
+test('004: summary の見出しで再発行の完了を報告した元指示を除外する', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({});
+  f.write('summary-004.md', `前文\n## ${f.ids[0]}／再発行 ${f.ids[0]}-r1 完了\n`);
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 0);
+  assert.equal(row.lastExecAt, null);
+});
+
+test('004: summary 本文で起動しないと述べただけの指示は残す', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({});
+  f.write('summary-004.md', `## 別件の報告\nこの指示は起動しない: ${f.ids[0]}\n`);
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 1);
+  assert.equal(row.oldestPendingId, f.ids[0]);
+});
+
+test('004: done と doneAt の再発行IDから元指示を除外し、類似の末尾は残す', async t => {
+  const f = fixture(t, '004', 4);
+  f.beat(0);
+  const [a, b, c, d] = f.ids;
+  f.ack({ done: [a + '-r1', d + '-r1-extra'], doneAt: {
+    [b + '-to000-r12']: iso(-10), [c + '-reissue']: iso(-5),
+  } });
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 1);
+  assert.equal(row.oldestPendingId, d);
+  assert.equal(row.lastExecAt, null);
+  assert.deepEqual(JSON.parse(f.read('order-backlog-state.json')).pcs['004'].seenDone, [a + '-r1', d + '-r1-extra']);
+});
+
+test('004: doneAt だけの受領記録でも再発行の完了を認識する', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.write('order-pickup-ack-004.json', JSON.stringify({ doneAt: { [f.ids[0] + '-r2']: iso(-5) } }));
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.measurable, true);
+  assert.equal(row.pending, 0);
+  assert.equal(row.lastExecAt, null);
+});
+
+test('014: summary 本文のみのIDは未実行。起動・実行・latest は完了時刻を更新しない', async t => {
   const f = fixture(t, '014', 4);
   f.orders([...f.ids, f.ids[1] + '.extra']);
   f.beat(0);
@@ -174,4 +294,17 @@ test('017: 心拍と order の両方がなければ未稼働で通知しない',
   assert.equal(result.pcs[0].alert, false);
   assert.equal(result.appended, false);
   assert.match(f.read('order-backlog-status.md'), /\| 017 .* 未稼働 \|/);
+});
+
+test('重複対策は状況表とsummaryに1件1行で出し、再計測で二重通知しない', async t => {
+  const f = fixture(t, '000', 0);
+  f.write('order-000.md', '## 指示 20261215-1100-000-unlock-014\n014のロック解除\n## 指示 20261215-1110-000-again\n014のロック解除');
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(-5) });
+  assert.equal((await f.run()).repeats.length, 1);
+  assert.equal((await f.run(1)).appended, false);
+  for (const text of [f.summary(), f.read('order-backlog-status.md')]) {
+    assert.equal(text.match(/同じ対策の繰り返し/g).length, 1);
+    assert.match(text, /1110-000-again.*014.*unlock-request.*2回目/);
+  }
 });

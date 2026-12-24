@@ -4,9 +4,146 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
+import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance, dueRepeatStage3 } from './lib/approval-chat-watch.mjs';
 import { createDecisionEngine, replay, evaluate, main, runOnce, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
+import { memoryScenario, at, message, incidentText } from './fixtures/kaizen-100.mjs';
+import { deadlineRequest, promiseChatIo } from './lib/promise-chat-watch.mjs';
+
+test('task札は実在するタスクだけ合格にし、照合経路が落ちても実体なしを通知する', async () => {
+  const valid = memoryScenario(); valid.setTime('12:00');
+  valid.promiseIo.readTasks = async () => [{ id: 'task:015/fixture', status: 'running' }];
+  const messages = [message('task', '自動で確認します。【実体】task:015/fixture', '11:50')];
+  assert.equal((await valid.chat(messages)).promises.checks[0].ok, true);
+  assert.equal(valid.sends.length, 0);
+  const broken = memoryScenario(); broken.setTime('12:00');
+  broken.promiseIo.readTasks = async () => { throw new Error('inventory offline'); };
+  const result = await broken.chat(messages);
+  assert.equal(result.promises.checks[0].ok, false);
+  assert.match(result.promises.problems[0].error, /タスク照合不可/);
+  assert.equal(broken.sends.length, 1); assert.equal(broken.inbox.length, 1);
+});
+
+test('Beeper失敗も投稿枠を使い、残りを次回へ送る', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  let attempts = 0;
+  s.promiseIo.send = async () => { attempts++; throw new Error('offline'); };
+  await s.chat(['a', 'b'].map(id => message(id, '13時までに準備を', '11:37', true, id)));
+  assert.equal(attempts, 1);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 1);
+  await s.chat([]);
+  assert.equal(attempts, 2);
+});
+
+test('金さんの期限つき依頼は20分待ち、取得ページから消えても代理登録する', async () => {
+  const s = memoryScenario();
+  s.setTime('11:37'); await s.chat([message('request', '13時までに振込できる準備を', '11:37', true)]);
+  s.setTime('11:56'); await s.chat([]); assert.equal(s.rows().length, 0);
+  s.setTime('11:57'); await s.chat([]);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.rows()[0].declarer, '見張り');
+  assert.equal(s.rows()[0].executor, 'ふわ');
+  assert.equal(s.rows()[0].deadline, at('13:00'));
+  assert.equal(s.rows()[0].prePush, at('12:30'));
+  assert.equal(s.sends.length, 1);
+  assert.ok(!s.sends[0].text.includes('\n'));
+  s.setTime('12:00'); await s.chat([]); assert.equal(s.rows().length, 1);
+});
+
+test('同じチャット・同じ期限の行があれば二重登録せず、別チャットなら登録する', async () => {
+  const s = memoryScenario({ ledger: '| P-20261218-1137-01 | 2026-12-18 11:37 | ふわ | | 2026-12-18 13:00 | ふわ | 準備 | 準備完了 | 2026-12-18 12:30 | fixture-chat |' });
+  s.setTime('12:00');
+  await s.chat([message('same', '13時までに準備を', '11:37', true), message('other', '13時までに準備を', '11:37', true, 'other-chat')]);
+  assert.equal(s.rows().length, 2);
+  assert.equal(s.sends.length, 1);
+  assert.equal(s.sends[0].chatID, 'other-chat');
+});
+
+test('ふわの仕組み3文は不合格・期限を代理登録し、同じチャットへ1行出す', async () => {
+  const s = memoryScenario(); s.setTime('12:50');
+  const result = await s.chat([message('incident', incidentText, '12:50')]);
+  assert.deepEqual(result.promises.checks[0].findings.map(row => row.reason), ['no-tag', 'no-tag', 'no-tag']);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.rows()[0].deadline, Date.parse('2026-12-31T12:00:00+09:00'));
+  assert.equal(s.sends.length, 1);
+  assert.match(s.sends[0].text, /実体なし/);
+  assert.equal(s.sends[0].chatID, 'fixture-chat');
+});
+
+test('ふわの実体なし・期限不明は同じチャットとkim-inboxへ1回ずつ出す', async () => {
+  const s = memoryScenario(); s.setTime('12:50');
+  const messages = [message('unknown', '途中の確認は時刻で自動で回ります。', '12:50')];
+  await s.chat(messages); await s.chat(messages);
+  assert.equal(s.rows().length, 0);
+  assert.equal(s.sends.length, 1);
+  assert.equal(s.inbox.length, 1);
+  assert.match(s.inbox[0].text, /実体なし・期限不明/);
+});
+
+test('Beeper失敗時も代理登録を残しinboxへ出す', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  s.promiseIo.send = async () => { throw new Error('offline'); };
+  await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.inbox.length, 1);
+  assert.match(s.inbox[0].text, /元チャットへ送信できません/);
+});
+
+test('maxPostsPerRunを守り、代理登録は先に済ませ、残りの通知を次回へ保持する', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  const messages = ['a', 'b', 'c'].map(id => message(id, '13時までに準備を', '11:37', true, `chat-${id}`));
+  const first = await s.chat(messages);
+  assert.equal(first.posts, 1); assert.equal(s.rows().length, 3);
+  assert.equal(new Set(s.rows().map(row => row.promiseId)).size, 3);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 2);
+  await s.chat([]); await s.chat([]);
+  assert.equal(s.sends.length, 3);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 0);
+});
+
+test('代理登録の通知と従来の承認待ち投稿は同じmaxPostsPerRunを共有する', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  s.state.items.AW = openItem('AW', { firstSeenAt: '2026-12-18T11:00:00+09:00', deadlineAt: '2026-12-18T13:00:00+09:00' });
+  const result = await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(result.posts, 1);
+  assert.equal(s.sends.length, 1);
+  await s.chat([]);
+  assert.equal(s.sends.length, 2);
+});
+
+test('事実の報告・過去の引用・質問は期限つき依頼にしない', () => {
+  for (const text of ['13時までに完了しました', '「13時までに準備を」と依頼した', '13時までに準備できる？', '13時までに準備はしないで', '> 13時までに準備を']) {
+    assert.equal(deadlineRequest(message('negative', text, '11:37', true)), null, text);
+  }
+});
+
+test('dry-runは台帳・Beeper・inboxを書かず、後の本実行で登録する', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  await s.chat([message('request', '13時までに準備を', '11:37', true)], { post: false });
+  assert.equal(s.rows().length, 0); assert.equal(s.sends.length, 0); assert.equal(s.inbox.length, 0);
+  await s.chat([]); assert.equal(s.rows().length, 1);
+});
+
+test('台帳書き込み失敗はinboxへ出し、次回に再試行する', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  const write = s.promiseIo.ledger.write;
+  s.promiseIo.ledger.write = async () => { throw new Error('ledger offline'); };
+  await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(s.inbox.length, 1); assert.equal(s.sends.length, 0);
+  s.promiseIo.ledger.write = write;
+  await s.chat([]); assert.equal(s.rows().length, 1); assert.equal(s.sends.length, 1);
+});
+
+test('実運用用アダプタも注入Driveで台帳とtask-inventoryを読み書きする', async () => {
+  const s = memoryScenario(); let calls = 0;
+  const io = promiseChatIo({ getDrive: async () => { calls++; return s.io; }, send: s.promiseIo.send, inbox: s.promiseIo.inbox });
+  assert.equal(calls, 0);
+  assert.equal(await io.ledger.read(), '');
+  await io.ledger.write('fixture');
+  assert.equal(await io.ledger.read(), 'fixture');
+  assert.deepEqual(await io.readTasks(), []);
+  assert.equal(calls, 1);
+});
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'approval-chat-watch.json')));
@@ -605,3 +742,102 @@ test('isAsk=falseの判断発言も1回だけイベントとoutboxへ差し戻�
   const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
   assert.equal((outbox.match(/【差し戻し・判断元】/gu) || []).length, 1);
 });
+
+	// ─── dueRepeatStage3（期限なし・段階3の純関数）────────────
+	test('dueRepeatStage3: A 期限なし → 2h後 false・24h後 true・3回後48h間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 2000000 }, actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 2h 後 → false（A は 24h 間隔）
+	  assert.equal(dueRepeatStage3(item, base + 2 * 3600000, CONFIG), false);
+	  // 24h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 24 * 3600000, CONFIG), true);
+	  // 3回後（firstEscalateAfter=3 超過）→ 48h 間隔
+	  item.actionCounts.s3 = 3;
+	  item.lastActions.s3 = new Date(base + 3 * 24 * 3600000).toISOString();
+	  // 24h では足りない
+	  assert.equal(dueRepeatStage3(item, base + 3 * 24 * 3600000 + 24 * 3600000, CONFIG), false);
+	  // 48h → true
+	  assert.equal(dueRepeatStage3(item, base + 3 * 24 * 3600000 + 48 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: B 期限なし → 48h間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 300000 }, actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 24h 後 → false（B は 48h 間隔）
+	  assert.equal(dueRepeatStage3(item, base + 24 * 3600000, CONFIG), false);
+	  // 48h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 48 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: value なし → 従来の 2h 間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 1h 後 → false（既定は 2h）
+	  assert.equal(dueRepeatStage3(item, base + 3600000, CONFIG), false);
+	  // 2h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 2 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: 上限に達した → false', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 50000 }, actionCounts: { s3: 2 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // C なので既定の maxNoDeadlineStage3Posts=2 → 上限到達
+	  assert.equal(dueRepeatStage3(item, base + 48 * 3600000, CONFIG), false);
+	  // A は maxPosts=7
+	  const aItem = { value: { oneTimeYen: 2000000 }, actionCounts: { s3: 6 }, lastActions: { s3: new Date(base).toISOString() } };
+	  assert.equal(dueRepeatStage3(aItem, base + 48 * 3600000, CONFIG), true);
+	  aItem.actionCounts.s3 = 7;
+	  assert.equal(dueRepeatStage3(aItem, base + 48 * 3600000, CONFIG), false);
+	});
+
+	// ─── 期限なし A の escalation（kim-inbox + incident）────────
+	test('期限なし A: firstEscalateAfter で kim-inbox・maxPosts で incident', async t => {
+	  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-escalation-no-deadline-'));
+	  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	  const inboxCalls = [];
+	  const item = {
+	    id: 'AW-ESCALATE-A', chatID: 'esc-chat', chatName: 'ふわ', title: '大型改善の承認',
+	    firstSeenAt: '2026-12-18T08:00:00+09:00', deadlineAt: null, status: 'open', stage: 3, maxStage: 3,
+	    value: { oneTimeYen: 2000000 }, registration: 'registered', ledgerRef: '#1',
+	    lastActions: {}, actionCounts: {}, postedAt: '2026-12-18T08:00:00+09:00',
+	  };
+	  const state = seededState([item]);
+	  const decisions = { ...fakeDecisions(), async resolves() { return { match: false }; } };
+	  const base = Date.parse('2026-12-18T14:00:00+09:00'); // 6h 後 → 段階3
+	  const addInbox = async row => { inboxCalls.push(row); };
+	  const args = { state, now: base, config: CONFIG, reports: dir, post: true, deps: { decisions, addInbox } };
+	  // 24h 後（1回目）→ dueRepeat は true。escalation は発火しない（count=1, firstEscalateAfter=3）
+	  await processBatch([], { ...args, now: base + 24 * 3600000 });
+	  assert.equal(inboxCalls.length, 0);
+	  assert.equal(state.incidents.length, 0);
+	  // 48h 後（2回目）→ まだ
+	  await processBatch([], { ...args, now: base + 48 * 3600000 });
+	  assert.equal(inboxCalls.length, 0);
+	  // 72h 後（3回目 count=3）→ kim-inbox 発火
+	  await processBatch([], { ...args, now: base + 72 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.match(inboxCalls[0].text, /【効果大・未決】大型改善の承認/);
+	  assert.equal(inboxCalls[0].dedupeKey, 'approval-chat:AW-ESCALATE-A:escalate');
+	  // 同じ時間で再実行 → 二重に呼ばない
+	  await processBatch([], { ...args, now: base + 72 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  // 120h 後（3 + 48h = 5回目）
+	  await processBatch([], { ...args, now: base + 120 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.equal(state.incidents.length, 0);
+	  // 168h 後（4回目）→ 48h間隔でcount=5
+	  await processBatch([], { ...args, now: base + 168 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.equal(state.incidents.length, 0);
+	  // 216h 後（5回目）→ count=6
+	  await processBatch([], { ...args, now: base + 216 * 3600000 });
+	  assert.equal(state.incidents.length, 0);
+	  // 264h 後（6回目 count=7）→ maxPosts で incident
+	  await processBatch([], { ...args, now: base + 264 * 3600000 });
+	  assert.equal(state.incidents.length, 1);
+	  assert.equal(state.incidents[0].awId, 'AW-ESCALATE-A');
+	  // 再実行 → 二重に push しない
+	  await processBatch([], { ...args, now: base + 264 * 3600000 });
+	  assert.equal(state.incidents.length, 1);
+	  assert.equal(inboxCalls.length, 1);
+	});

@@ -148,14 +148,14 @@ test('afterSendCleanup: 送信済み元下書きだけ削除し404、台帳も�
  const home=temp(t);fs.mkdirSync(path.join(home,'.claude','followup-ledger'),{recursive:true});
  fs.writeFileSync(path.join(home,'.claude','followup-ledger','ledger.json'),JSON.stringify({items:[{id:'r1',draftId:'d1'}]}));
  const calls=[];let deleted=false;const output=[];
- const result=await afterSendCleanup({...base,sentMessageId:'m1',scheduledSends:[{draftId:'d1',where:'recheck.md'}]}, {home,stdout:s=>output.push(s),getDraft:async id=>{calls.push(`get:${id}`);return{status:deleted?404:200,ok:!deleted};},deleteDraft:async id=>{calls.push(`delete:${id}`);deleted=true;return{ok:true,status:204};}});
+ const result=await afterSendCleanup({...base,sentMessageId:'m1',scheduledSends:[{draftId:'d1',where:'recheck.md'}]}, {home,env:{},stdout:s=>output.push(s),getDraft:async id=>{calls.push(`get:${id}`);return{status:deleted?404:200,ok:!deleted};},deleteDraft:async id=>{calls.push(`delete:${id}`);deleted=true;return{ok:true,status:204};}});
  assert.equal(result.ok,true);assert.deepEqual(calls,['get:d1','delete:d1','get:d1']);assert.equal(readSentRegistry(home)[0].draftId,'d1');
  assert.equal(JSON.parse(fs.readFileSync(path.join(home,'.claude','followup-ledger','ledger.json'))).items[0].sendStatus,'送信済み');
  assert.equal(result.scheduledSends[0].status,'送信済み');assert.equal(output.length,1);
 });
 test('後始末403・削除後残存でも送信済み記録を失わない',async t=>{
  const home=temp(t);let deleted=0;
- const result=await afterSendCleanup({...base,sentMessageId:'m1'}, {home,stdout:()=>{},getDraft:async()=>({status:403,ok:false}),deleteDraft:async()=>{deleted++;}});
+ const result=await afterSendCleanup({...base,sentMessageId:'m1'}, {home,env:{},stdout:()=>{},getDraft:async()=>({status:403,ok:false}),deleteDraft:async()=>{deleted++;}});
  assert.equal(result.ok,false);assert.equal(deleted,0);assert.equal(readSentRegistry(home).length,1);
  await assert.rejects(afterSendCleanup(base,{home}),/成功ID/);
 });
@@ -191,11 +191,11 @@ test('読めたタスクスクリプト内の古い資料名は全体を取得�
  }});
  assert.equal(result.failures.length,0);
 });
-test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',async t=>{
+test('収集は全APIを注入し、他PC欠落は警告、Gmail取得失敗は停止',async t=>{
  const home=temp(t), deps={home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}};
  let data=await collectSendConsistency(base,deps);assert.deepEqual(data.unverified,[]);
  data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
- assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
+ assert.ok(data.unavailable.some(u=>u.field==='otherPcState' && u.reason.includes('008')));assert.ok(data.unverified.includes('sentHistory'));
 });
 test('Discord用fetchImplをSheets・Calendarへ渡さず各クライアントの既定fetchを保つ',async t=>{
  const home=temp(t);let sheetsOptions,calendarOptions;
@@ -237,7 +237,7 @@ test('schtasksとreply-queueの一時失敗をそれぞれ1回だけ再試行', 
  const home=temp(t), calls={task:0,queue:0,wait:[]};
  const deps={
   home,
-  execFile:(_file,_args,options)=>{calls.task++;assert.equal(options.timeout,60000);if(calls.task===1)throw Error('busy');return '"task","node worker.mjs"\n';},
+  platform:'win32',execFile:(_file,_args,options)=>{calls.task++;assert.equal(options.timeout,60000);if(calls.task===1)throw Error('busy');return '"task","node worker.mjs"\n';},
   readJsonFile:()=>{calls.queue++;if(calls.queue===1)throw new SyntaxError('writing');return {items:{}};},
   wait:async ms=>calls.wait.push(ms),
   gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}
@@ -246,7 +246,7 @@ test('schtasksとreply-queueの一時失敗をそれぞれ1回だけ再試行', 
  assert.equal(calls.task,2);assert.equal(calls.queue,2);assert.deepEqual(calls.wait,[500]);assert.ok(!data.unverified.includes('scheduledSends'));
 });
 test('Discordだけは未配備のfleet収集器をunsupportedとして明示し、壊れたスナップショットは停止',async t=>{
- const home=temp(t), common={home,taskCsv:'',fetchHistory:async()=>({target:'dm',messages:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}}};
+ const home=temp(t), common={home,env:{},taskCsv:'',fetchHistory:async()=>({target:'dm',messages:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}}};
  let data=await collectSendConsistency({...base,channel:'discord'},common);
  assert.ok(data.unsupported.includes('otherPcState'));assert.ok(!data.unverified.includes('otherPcState'));
  fs.mkdirSync(path.join(home,'.claude'),{recursive:true});fs.writeFileSync(path.join(home,'.claude','send-consistency-fleet.json'),'{broken');
@@ -448,7 +448,7 @@ test('読めるはずのアカウントが失敗したら従来どおりUNVERIFI
  assert.ok(result.findings.some(f=>f.code==='UNVERIFIED_sentHistory'));
 });
 test('gmailでfleetファイルが無い場合はunavailableになりotherPcStateをblockしない',async t=>{
- const home=temp(t),common={home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{}};
+ const home=temp(t),common={home,env:{},taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{}};
  const data=await collectSendConsistency(base,common);
  assert.ok(data.unavailable.some(u=>u.field==='otherPcState'));
  assert.ok(!data.unverified.includes('otherPcState'));
@@ -475,4 +475,80 @@ test('isGmailUnavailable はこのPCの委任状況を反映する',()=>{
  assert.ok(kim===null || kim.reason.includes('calendar-only'));
  assert.ok(cr===null || cr.reason.includes('unsupported'));
  assert.equal(st,null);
+});
+
+test('指示書の宛先だけでは予約としない。送信コマンドは同一ファイルに必要',()=>{
+ const scan = (order, summary, command='node order-poll.mjs order-014.md') => {
+   const scheduledSends = scanScheduled(base,{taskCsv:command,home:os.tmpdir(),readFile:f=>f.endsWith('order-014.md')?order:summary}).rows;
+   return checkSendConsistency({...base,scheduledSends}).findings.some(f=>f.code==='DUP_SCHEDULED');
+ };
+ assert.equal(scan(base.to+' summary-014.md',base.to),false);
+ assert.equal(scan('gmail-draft.mjs --send other summary-014.md',base.to),false);
+ assert.equal(scan('summary-014.md','gmail-draft.mjs --send d1'),true);
+ assert.equal(scan('summary-014.md','gmail-draft.mjs --send other\n'+base.to),true);
+ assert.equal(scan('','','node job.mjs '+base.to),true);
+});
+function gateMocks(t) {
+ return { home:temp(t), env:{}, taskCsv:'', gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),
+   followupRows:async()=>[],calendarEvents:async()=>[],directives:[], pcMap:{'014':{}},
+   fleetSnapshot:{labels:['014'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]} };
+}
+test('schtasks ENOENT は再試行せず警告、予約台帳の失敗は停止',async t=>{
+ let calls=0;
+ const deps={...gateMocks(t),taskCsv:undefined,platform:'win32',execFile:()=>{calls++;throw Object.assign(Error(),{code:'ENOENT'});}};
+ const result=checkSendConsistency(await collectSendConsistency(base,deps));
+ assert.equal(calls,1);
+ assert.equal(result.ok,true);
+ assert.ok(result.findings.some(f=>f.code==='UNSUPPORTED_scheduledSends' && f.severity==='warning'));
+ const failed=await collectSendConsistency(base,{...deps,platform:'linux',readJsonFile:()=>{throw Error('bad queue');}});
+ assert.equal(calls,1);
+ assert.ok(checkSendConsistency(failed).findings.some(f=>f.code==='UNVERIFIED_scheduledSends'));
+});
+test('欠落・古いPCは警告、30分以内の収集済みPCは重複を止める',async t=>{
+ const deps=gateMocks(t);
+ Object.assign(deps.fleetSnapshot,{missing:['008'],stale:['009'],checkedAt:new Date(Date.parse(base.now)-1800000).toISOString()});
+ const result=checkSendConsistency(await collectSendConsistency(base,deps));
+ assert.equal(result.ok,true);
+ assert.ok(result.findings.some(f=>f.code==='UNAVAILABLE_otherPcState' && f.severity==='warning' && /008.*009/.test(f.actual)));
+ deps.fleetSnapshot.scheduledSends.push({draftId:'d1'});
+ assert.ok(checkSendConsistency(await collectSendConsistency(base,deps)).findings.some(f=>f.code==='DUP_SCHEDULED'));
+ deps.fleetSnapshot.checkedAt=new Date(Date.parse(base.now)-1800001).toISOString();
+ const old=checkSendConsistency(await collectSendConsistency(base,deps));
+ assert.equal(old.ok,true);
+ assert.ok(old.findings.some(f=>f.actual.includes('30分')));
+});
+test('自動collectは1回、失敗時も送信済みの照合を継続',async t=>{
+ const deps=gateMocks(t);
+ const file=path.join(deps.home,'.claude','send-consistency-fleet.json');
+ fs.mkdirSync(path.dirname(file),{recursive:true});
+ fs.writeFileSync(file,JSON.stringify({...deps.fleetSnapshot,sentHistory:[{draftId:'d1',at:base.now}]}));
+ let count=0;
+ const data=await collectSendConsistency(base,{...deps,fleetSnapshot:undefined,collectFleet:()=>{count++;throw Error('offline');}});
+ assert.equal(count,1);
+ const codes=checkSendConsistency(data).findings.map(f=>f.code);
+ assert.ok(codes.includes('UNAVAILABLE_otherPcState') && codes.includes('DUP_ALREADY_SENT'));
+});
+test('送信記録の読み戻し後にpublishし、失敗はstdoutに1行のみ警告',async t=>{
+ const home=temp(t),out=[];
+ let stored;
+ const result=await afterSendCleanup({...base,channel:'discord',sentMessageId:'m2'},{home,stdout:s=>out.push(s),publishFleet:()=>{
+   stored=readSentRegistry(home);throw Error('offline\nshare');
+ }});
+ assert.equal(stored[0].messageId,'m2');
+ assert.equal(result.ok,true);
+ assert.equal(out.length,2);
+ assert.match(out[0],/^警告: .*offline share$/);
+});
+test('自動収集は自席の古い予約を復活させず、他席の同じ予約を検出する',async t=>{
+ const {publish,writeJson}=await import('./send-consistency-fleet.mjs');
+ const deps={...gateMocks(t),env:{ORGIAST_PC:'014'},fleetSnapshot:undefined,pcMap:{'014':{},'008':{}}};
+ const queue={items:{d1:{id:'d1',to:base.to,subject:base.subject,state:'queued'}}};
+ writeJson(path.join(deps.home,'.claude','reply-queue','queue.json'),queue);
+ publish({...deps,now:base.now});
+ const local=checkSendConsistency(await collectSendConsistency(base,deps));
+ assert.equal(local.ok,true);
+ assert.ok(local.findings.some(f=>f.code==='UNAVAILABLE_otherPcState' && f.actual.includes('008')));
+ publish({...deps,env:{ORGIAST_PC:'008'},now:base.now});
+ const remote=checkSendConsistency(await collectSendConsistency(base,deps));
+ assert.deepEqual(remote.findings.map(f=>f.code),['DUP_SCHEDULED']);
 });

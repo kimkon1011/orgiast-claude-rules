@@ -1,5 +1,5 @@
 {
-  "accounts": { "000": "kim", "004": "nishi", "019": "nishi", "008": "seisaku", "011": "cr", "018": "cr", "014": "kanau", "999": "genba" },
+  "accounts": { "000": "kim", "004": "nishi", "019": "nishi", "008": "seisaku", "011": "cr", "018": "cr", "014": "kanau", "015": "nishi", "999": "genba" },
   "businesses": [
     { "id": "booth", "name": "展示会ブース", "pc": "014", "fallback": ["000", "019"] },
     { "id": "event", "name": "一般イベント", "pc": "008", "fallback": ["000", "019"] },

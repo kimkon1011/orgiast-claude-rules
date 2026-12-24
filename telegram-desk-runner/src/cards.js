@@ -5,6 +5,37 @@ import { ticket, changeStatus, nextUpdatedAt, FINAL, HUMAN } from './ledger.js';
 import { digest, visible, sensitive } from './text.js';
 import { queue, resolveWait } from './outbox.js';
 
+const handback = ['貼って送って','コピーして送って','ご自身で送って','そちらで送って','手動で送って',
+  '取り下げてよいですか','取り下げてよろしいですか'];
+
+export function findHandbackPhrases(text) {
+  return handback.filter(phrase => text.includes(phrase));
+}
+
+export function markHandback(row, text) {
+  const phrases = findHandbackPhrases(text);
+  if (!phrases.length) return;
+  row.handbackWarning = true;
+  row.handbackPhrases = [...new Set([...(row.handbackPhrases ?? []), ...phrases])];
+}
+
+export function requestHeading(source, now) {
+  const ms = Date.parse(source.sentAt);
+  const stamp = new Date(ms + 9 * 3600_000).toISOString().slice(5,16).replace('-', '/').replace('T', ' ');
+  const minutes = (now - ms) / 60_000;
+  const delay = minutes >= 120 ? '（約' + Math.round(minutes / 60) + '時間後のお返事です）'
+    : minutes > 60 ? '（' + Math.floor(minutes) + '分後のお返事です）' : '';
+  return 'ご依頼（' + stamp + '）' + delay + '：' + source.preview;
+}
+
+export function withHeading(text, heading, name) {
+  if (!heading || text.split('\n', 2).includes(heading)) return text;
+  const title = '【' + name + '】';
+  if (text.startsWith(title)) return [title, heading, text.slice(title.length).replace(/^\n/, '')].filter(Boolean).join('\n');
+  if (text.startsWith(name + '\n')) return name + '\n' + heading + text.slice(name.length);
+  return heading + '\n' + text;
+}
+
 const choices = {
   completion: { yes: '済にする', edit: '直す' },
   approval: { yes: 'はい', edit: '直す', no: 'いいえ' },
@@ -13,7 +44,9 @@ const choices = {
 };
 const waitStatuses = { completion: FINAL, approval: '承認待ち', stopped: '停止中', human: HUMAN };
 const invalid = 'このボタンは無効です';
-const actions = new Set(['send', 'pay', 'delete', 'contract', 'permission']);
+const actionNames = {
+  send: '送信', pay: '支払い', delete: '削除', contract: '契約', permission: '権限変更',
+};
 
 function revision(row) {
   return digest(JSON.stringify([row.task, row.doneWhen, row.dueAt, row.caseName]));
@@ -41,11 +74,12 @@ export function waitForReply(tx, row, kind, text, action) {
 }
 
 export function askApproval(tx, row, { action, body } = {}) {
-  if (!actions.has(action)) throw new Error('許可されていない操作です');
+  if (typeof action !== 'string' || !Object.hasOwn(actionNames, action)) throw new Error('許可されていない操作です');
   if (typeof body !== 'string' || !body.trim() || sensitive(body)) {
     throw new Error('承認本文が空か認証情報を含みます');
   }
   tx.remove('decisions', row.id);
+  markHandback(row, body);
   record(row, 'ai', 'approval-asked', body);
   tx.put('rows', row.id, row);
   changeStatus(tx, row.id, '承認待ち');
@@ -58,7 +92,7 @@ export function currentCard(tx, job) {
     if (wait?.nonce !== job.wait) return false;
     if (wait.kind === 'completion') {
       const row = ticket(tx, job.ticketId);
-      if (row.status !== FINAL || job.report !== evidenceHash(row) || completionCard(row).text !== wait.text) return false;
+      if (row.status !== FINAL || job.report !== evidenceHash(row) || !matchesCompletion(row, wait.text)) return false;
     }
     // 分割の途中も必ず、承認依頼を作成した時の全文から送信する。
     if (!job.notice) {
@@ -72,6 +106,15 @@ export function currentCard(tx, job) {
   if (job.report !== evidenceHash(row) || row.status !== FINAL) return false;
   job.card = completionCard(row);
   return true;
+}
+
+export function pendingApproval(tx, chatId, id) {
+  const wait = tx.get('waits', id);
+  if (wait?.kind !== 'approval' || wait.chatId !== chatId || !wait.ready || !wait.messageIds.length
+      || !tx.get('sharedTopics', chatId)?.threadId || !tx.get('leases', id)) return;
+  const row = tx.get('rows', id);
+  if (row?.chatId === chatId && row.status === '承認待ち' && revision(row) === wait.revision
+      && digest(wait.text) === wait.bodyHash) return wait;
 }
 
 export function pressApproval(tx, event) {
@@ -88,7 +131,7 @@ export function pressApproval(tx, event) {
   if (kind === 'completion') {
     if (revision(row) !== wait.revision || digest(wait.text) !== bodyHash || event.displayHash !== wait.lastHash
         || row.lastJobResult !== evidenceHash(row) || row.evidenceKind !== '実物照合済み'
-        || completionCard(row).text !== wait.text) return invalid;
+        || !matchesCompletion(row, wait.text)) return invalid;
     const done = choice === 'yes';
     record(row, 'owner', done ? 'done' : 'fix', choices[kind][choice], event.receivedAt);
     if (!done) recordIncident(tx,row,'手直し','直す',Date.parse(event.receivedAt) || Date.now());
@@ -118,6 +161,11 @@ export function pressApproval(tx, event) {
       tx.put('leases', id, lease);
       status = '作業中';
       result = '承認しました';
+      if (action !== 'send') {
+        const text = 'ここで止まっています：承認は受け付けましたが、この窓口は'
+          + actionNames[action] + 'を実行できません。実行はされていません。担当のPCの Claude Code に指示が必要です。';
+        queue(tx, { type: 'message', chatId: row.chatId, ticketId: id, card: { text } });
+      }
     } else tx.remove('leases', id);
   } else if (choice === 'yes') {
     status = kind === 'human' ? '確認受領' : '依頼中';
@@ -131,7 +179,7 @@ export function pressApproval(tx, event) {
   }
   tx.put('rows', id, row);
   changeStatus(tx, id, status, choices[kind][choice]);
-  resolveWait(tx, id, result);
+  resolveWait(tx, id, '【' + (row.topicName || row.caseName) + '】' + result);
   return result;
 }
 
@@ -162,13 +210,25 @@ export function evidenceHash(row) {
   return digest(JSON.stringify(fields));
 }
 
+const completionHint = '\n返事や質問への答えは、このメッセージに「返信」して書いてください（番号は不要です）';
+
+function matchesCompletion(row, text) {
+  const body = completionBody(row);
+  // 返信案内を付ける前に発行したカードも、当時の全文と一致すれば有効。
+  return text === body + completionHint || text === body;
+}
+
 export function completionCard(row) {
+  return { text: completionBody(row) + completionHint };
+}
+
+function completionBody(row) {
   if (row.status !== FINAL || row.evidenceKind !== '実物照合済み'
       || !row.evidence?.trim() || row.lastJobResult !== evidenceHash(row)) {
     throw new Error('検証済みの証拠が必要です');
   }
   if (sensitive(row.evidence, { allowPath: true })) throw new Error('認証情報は表示できません');
-  return { text: ['できました', row.evidence, row.resultNote, row.emergency && (row.emergencyOwner + "の代わりに" + row.runPc + "で作業しました"), row.alternate && alternateNote, row.rulesWarning && '決まりの写しが古いか、一部欠けたまま作業しました', '依頼：' + row.caseName].filter(Boolean).join('\n') };
+  return ['できました', row.evidence, row.resultNote, row.emergency && (row.emergencyOwner + "の代わりに" + row.runPc + "で作業しました"), row.alternate && alternateNote, row.rulesWarning && '決まりの写しが古いか、一部欠けたまま作業しました', '依頼：' + row.caseName].filter(Boolean).join('\n');
 }
 
 export function humanCard(row) {
@@ -177,7 +237,15 @@ export function humanCard(row) {
     + (row.attachments?.length && row.resultNote ? '\n' + row.resultNote : '') };
 }
 
-export function stoppedCard(row) {
-  return { text: '止まった\n' + row.task
-    + (row.statusReason === '心拍切れ' ? '\n応答が途切れたため、再割り当てを待っています。' : '\n作業を続けられませんでした。') };
+export function stoppedCard(row, topic = false) {
+  const stopped = row.history?.findLast(h => h.who === 'system' && h.kind === 'stopped');
+  const reason = stopped?.text ?? row.statusReason;
+  const next = stopped?.sendInterrupted
+    ? '二重送信を避けるため自動では再送しません。『再開する』を押すと送信済みかを確かめてから進めます'
+    : (stopped?.noFix ? '原因を直せないまま同じ理由で2回止まったので、繰り返すのをやめました。'
+      : stopped?.retryLimit ? '自動の再開を2回しても直らなかったので止めました。' : '')
+      + (row.statusReason === '利用待機' ? 'ログインし直してから' : '')
+      + (topic ? '「未決」の「再開する」を押すか、このトピックに指示を書いてください' : '「再開する」を押すと作業を続けます');
+  return { text: (topic ? 'ここで止まりました：' : '止まった\n') + (row.topicName || row.caseName)
+    + '\n理由：' + reason + '\n次の手：' + next };
 }

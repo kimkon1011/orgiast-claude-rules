@@ -111,6 +111,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-24T04:45:42.737Z",
       "expiresAt": "2026-12-25T04:45:42.737Z"
+    },
+    {
+      "id": "prompt-20261224-132036-6310",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜指示ID 20261224-1350-000-fablemax-018：ブース営\n- 元PC: 018\n- セッションID: ec9f5249-d834-4a85-88b3-00b749216291\n- cwd: C:\\Users\\kimko\\gb-reports\\order-018-20261224-1350-000-fablemax-018\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: PROGRESS.mdに開始記録後、codex-spec-pipeline-check.mdの内容を読み取り、Codex（codex-do.mjs）で実装を実行する。完了後テストを実行し、結果をsummary-018に記録する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n指示ID: 20261224-1350-000-fablemax-018（親セッション pid 26000 から `claude -p --model claude-fable-5-2 --effort max` で起動された MAX 監督セッション。金さんが MAX を指定） 作業フォルダ: C:\\Users\\kimko\\gb-reports\\order-018-20261224-1350-000-fablemax-018 期限: 2026-12-24 21:30 JST（Fable 利用期限。以降 Fable を使わない。21:15 までに summary の最終記録を終える） 依頼者: 金功勇さん（2026-12-24 11:30 Telegram「各パソコンのClaude codeに今日の16時までにFable5.2のMAXで行う作業はじっさいに実行されているのかな。…直ぐにじっこうする」）。16:00 の期限は既に過ぎている（親セッションの起動が 18:48）。遅れの理由は親が summary に書く。あなたは成果を仕上げることに集中する。 役割: Fable は監督（調査・設計・判断・レビュー）だけ。実装は Codex（`node C:\\Users\\kimko\\.claude\\nightly-repo\\tools\\codex-do.mjs --prompt-file <指示ファイル> --cwd <対象> --origin unattended --timeout 1800`）、文章の下書き・分類・要約は `node C:\\Users\\kimko\\.claude\\nightly-repo\\tools\\llm-ask.mjs --provider kimi|gemini|groq`。サブエージェント（Agent ツール）に Fable を指定しない。 禁止: 社外送信・支払い・申込・申請・削除・契約・権限変更・settings.json の変更・2026-12-25 16:00 JST より後に Fable を使う予約やジョブの作成・タスクスケジューラへの登録。kim-inbox に既定で積まない（既に ki-20261224023842-141e に はい・いいえ 3問が積んである。重複起票しない）。 背景（親セッションが実物で確認済み）: - 元指示 20261224-0640-000-burn-014-booth-profit（014 担当、再発行 20261224-0640-000-burn-014-booth-profit-to018-r1 で 018 が代行。期限 21:30）。本文は C:\\Users\\kimko\\gb-reports\\order-018-20261224-0640-000-burn-014-booth-profit-to018-r1\\prompt.txt。 - 前セッション c51b74d2（11:03〜11:42 に途中終了）の作業フォルダ C:\\Users\\kimko\\gb-reports\\order-018-20261224-0640-000-burn-014-booth-profit-to018-r1 に次がある: STATUS.md、summary-block-1.md、summary-block-2.md（summary-018 に記録済みの途中経過）、kim-inbox-ask.md、codex-spec-pipeline-check.md（Codex への実装仕様）、codex-run1…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-24T13:20:36.313Z",
+      "expiresAt": "2026-12-25T13:20:36.313Z"
     }
   ]
 }

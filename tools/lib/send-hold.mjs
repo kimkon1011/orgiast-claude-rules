@@ -7,7 +7,17 @@ import { isAiRecipient } from './pre-send-reply-check.mjs';
 import { classifyMessage, matchBeeperInternalChat, loadInternalSenders } from './send-parties.mjs';
 import { redactAll } from './redact.mjs';
 
-export const homeDir = () => process.env.ORGIAST_HOME || os.homedir();
+let testHome;
+export function homeDir(normalHome) {
+  if (process.env.NODE_TEST_CONTEXT !== undefined && !process.env.ORGIAST_HOME) {
+    if (!testHome) {
+      testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'send-hold-test-'));
+      process.once('exit', () => fs.rmSync(testHome, { recursive:true, force:true }));
+    }
+    return testHome;
+  }
+  return normalHome ? normalHome() : process.env.ORGIAST_HOME || os.homedir();
+}
 export const pcName = () => process.env.COMPUTERNAME || os.hostname();
 export const directory = (home = homeDir()) => path.join(home, '.claude', 'send-hold');
 export const hash = text => createHash('sha256').update(text).digest('hex');

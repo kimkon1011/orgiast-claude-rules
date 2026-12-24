@@ -2,6 +2,7 @@ import { spawn, execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { digest } from '../src/text.js';
+import { wantsMax } from './effort.mjs';
 
 // 承認済みの一覧を順不同で固定する。変更時は仕様と試験を照合してから更新する。
 const toolDigest = 'd7ab812f5785b8786cc3da67adb4adbacfa8fae8c339a96601c6c5de266bea20';
@@ -52,12 +53,23 @@ export function unavailable(output) {
 
 export function createEngine({ command = process.platform === 'win32' ? 'claude.exe' : 'claude',
   engine = 'claude', disallowedTools, prefixArgs = [], env = process.env } = {}) {
-  const args = [...prefixArgs, ...(engine === 'codex'
+  const baseArgs = [...prefixArgs, ...(engine === 'codex'
     ? ['exec','--skip-git-repo-check','--ephemeral','--ignore-user-config','--sandbox','workspace-write','-']
     : claudeArgs(disallowedTools))];
   const childEnv = cleanEnvironment(env);
-  return function execute({ cwd, prompt, signal, timeoutMs = 45 * 60_000 }) {
+  return function execute({ cwd, prompt, signal, effort, timeoutMs = 45 * 60_000 }) {
     signal.throwIfAborted();
+    if (engine === 'claude') {
+      const marker = '\n## 依頼票\n';
+      const index = prompt.lastIndexOf(marker);
+      if (effort == null && index >= 0 && wantsMax({ task: prompt.slice(index + marker.length) })) {
+        effort = 'max';
+      }
+      if (effort === 'max') prompt = 'この依頼は最大出力（MAX）指定で起動した。調査と検証を省かない。result.json の note の先頭に「最大出力（MAX）で作業しました」と書く。他のPC・AIへ指示を配る場合は effort: max を明記する。\n' + prompt;
+    }
+    const args = engine === 'claude' && effort
+      ? baseArgs.toSpliced(baseArgs.indexOf('--disallowedTools', prefixArgs.length), 0, '--effort', effort)
+      : baseArgs;
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, {
         cwd, env: childEnv, windowsHide: true, shell: false, detached: process.platform !== 'win32',
@@ -77,7 +89,8 @@ export function createEngine({ command = process.platform === 'win32' ? 'claude.
         signal.removeEventListener('abort', stop);
         if (signal.aborted) return reject(signal.reason);
         if (failed && !child.pid) return reject(Object.assign(new Error('起動失敗'), { launchFailed:true }));
-        if (timedOut || failed) return reject(new Error('起動失敗または時間切れ'));
+        if (timedOut) return reject(Object.assign(new Error('起動失敗または時間切れ'), { code: 'TIMEOUT', tail }));
+        if (failed) return reject(new Error('起動失敗または時間切れ'));
         resolve({ code, tail });
       });
       child.stdin.on('error', () => {}); // 起動直後の終了で発生する EPIPE は close で処理する。

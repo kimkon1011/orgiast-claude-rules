@@ -34,7 +34,7 @@ function save(tx, row) {
   }
   const normalized = normalizeRow({ ...row, updatedAt: nextUpdatedAt(tx) });
   if (normalized.missingRequired) throw new Error(normalized.missingRequiredLabel);
-  for (const key of ['attachments','business','tier','usage','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate']) {
+  for (const key of ['requestSource','lastMessageId','handbackWarning','handbackPhrases','attachments','business','tier','usage','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate','followupOf']) {
     if (Object.hasOwn(row,key)) normalized[key] = row[key];
   }
   tx.put('rows', normalized.id, normalized);
@@ -47,18 +47,23 @@ function deadline(row, classification, receivedAt) {
   if (raw) {
     row.dueAt = parseDueAt(raw, receivedAt);
     notes.push('期限の原文「' + raw + '」');
+    for (const at of classification.otherDeadlines ?? []) notes.push('ほかの期限：' + at);
   }
   if ((classification.needsReview || (raw && !row.dueAt)) && !row.note?.includes('要確認')) notes.push('要確認');
   row.note = notes.join('\n');
   return row;
 }
 
-export function createTicket(tx, { text, chatId, classification, receivedAt, caseId, topicName, ownerPc }) {
+export function createTicket(tx, { text, chatId, classification, receivedAt, caseId, topicName, ownerPc, followupOf }) {
   if (!text?.trim() || !chatId) throw new Error('原文と送信先が必要です');
   const id = randomUUID();
   const requestedAt = receivedAt ?? new Date().toISOString();
   const b = business(classification.business);
   const initial = { business:b.id, ownerPc:ownerPc || b.pc, runPc:null, emergency:null, id, caseId: caseId ?? id, topicName, history: [] };
+  if (followupOf) {
+    initial.followupOf = followupOf;
+    initial.business = classification.business;
+  }
   if (Object.hasOwn(classification,'tier')) initial.tier = tierOf(classification.tier);
   record(initial, 'owner', 'request', text, requestedAt);
   return save(tx, deadline({
@@ -90,7 +95,9 @@ export function reopenTicket(tx, row) {
   row.business ??= business().id;
   row.ownerPc ||= business(row.business).pc;
   row.runPc = row.emergency = row.emergencyOwner = null;
-  resolveWait(tx, id, '追記を受け取りました。前の確認は取り消しました');
+  const send = tx.get('waits', id)?.action === 'send';
+  resolveWait(tx, id, '【' + row.caseName + '】追記を受け取りました。前の確認'
+    + (send ? '（送信の承認）' : '') + 'は取り消し、作り直します');
   tx.remove('decisions', id);
   tx.remove('leases', id);
   return save(tx, { ...row, status: '依頼中', statusReason: '',

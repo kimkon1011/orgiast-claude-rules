@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { OSAKA_ASSIGNMENT_RULE } from './lib/absolute-rules.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const BASE_NOTICE = 'ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。\nルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。\n';
@@ -62,6 +63,8 @@ export function stripBoardNotes(text) {
 }
 
 // 移行済みの節には触れず、ボードの決定を配布用の表示にだけ追記する。
+const locationBlock = '78474250038e5179';
+const oldLocationLine = /^- 大阪のカフェ、大阪事務所、東邦鋼業は同じ場所.*$/m;
 const gb230Block = '89fa9b8aa50b7067';
 const groboSource = 'rules/grobo-direct-work.md';
 const begin = '<!-- BEGIN: ふわ優先・GB-230追記 -->';
@@ -95,6 +98,10 @@ function restoreRuleSource(relative, repo, { includeSupplement }) {
   const body = entry.blocks.map(id => {
     if (!blocks.has(id)) throw new Error(`Missing canonical block ${id}`);
     const block = stripBoardNotes(blocks.get(id));
+    // 移行済みの本文は保存し、復元した絶対ルールの現行規定だけを更新する。
+    if (id === locationBlock) {
+      return block.replace(oldLocationLine, '- ' + OSAKA_ASSIGNMENT_RULE);
+    }
     return id === gb230Block && supplement ? block + '\n' + supplement.trimEnd() : block;
   }).join('\n\n') + '\n';
   return relative === groboSource ? body + supplement : body;
@@ -144,7 +151,9 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   if (pc !== undefined && !/^\d{3}$/.test(pc)) throw new Error('Invalid PC number');
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
   const supplement = boardSupplement(repo);
-  const entryNotice = relative => entryPoints.includes(relative.replaceAll('\\', '/')) ? supplement : '';
+  const original = masterText.split(`<!-- rule-block:${locationBlock} -->`)[1]?.split('<!-- end-rule-block -->')[0].match(oldLocationLine)?.[0];
+  const assignment = original ? OSAKA_ASSIGNMENT_RULE + '\n' : '';
+  const entryNotice = relative => entryPoints.includes(relative.replaceAll('\\', '/')) ? supplement + assignment : '';
   const changed = [], pending = [], distributed = [], kept = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
@@ -166,20 +175,28 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     if (normalized === notice.replace(/\r\n/g, '\n')) continue;
     // Only upgrade an exact, previously generated notice. Local additions still need coverage.
     const upgrade = base === RULES_NOTICE && normalized.trimEnd() === BASE_NOTICE.trimEnd();
-    // 旧案内・管理ブロックには追加だけを行い、前後の個別指示はそのまま残す。
+    // 旧案内と管理ブロックだけを更新し、前後の個別指示はそのまま残す。
     if (extra && !upgrade) {
       const eol = text.includes('\r\n') ? '\r\n' : '\n';
-      const addition = extra.replaceAll('\n', eol);
-      if (text.includes(addition)) continue;
+      const previous = supplement.replaceAll('\n', eol);
+      const hasPrevious = previous && text.includes(previous);
       const pointer = '<!-- END: オージャスト共通ルール -->';
       const absolute = '<!-- END: 絶対ルール -->';
-      const at = text.includes('<!-- BEGIN: 絶対ルール') && text.includes('GB-230')
-        ? text.indexOf(absolute)
-        : text.includes('<!-- BEGIN: オージャスト共通ルール') ? text.indexOf(pointer) : -1;
-      if (!text.includes(begin) && (at >= 0 || text.replace(/\r\n/g, '\n').trim() === RULES_NOTICE.trim())) {
-        const pos = at >= 0 ? at : text.length;
+      const start = text.indexOf('<!-- BEGIN: 絶対ルール');
+      const stop = start >= 0 ? text.indexOf(absolute, start) : -1;
+      const at = stop >= 0 && text.includes('GB-230')
+        ? stop : text.includes('<!-- BEGIN: オージャスト共通ルール') ? text.indexOf(pointer) : -1;
+      if (hasPrevious || (!text.includes(begin) && (at >= 0 || normalized.trim() === RULES_NOTICE.trim()))) {
+        const pos = hasPrevious ? text.indexOf(previous) + previous.length : at >= 0 ? at : text.length;
         const before = text.slice(0, pos);
-        const updated = before + (before.endsWith('\n') ? '' : eol) + addition + text.slice(pos);
+        const replaceOld = original && stop >= 0 && text.slice(start, stop).includes(original);
+        const addRule = !replaceOld && !text.includes(OSAKA_ASSIGNMENT_RULE);
+        const addition = (hasPrevious ? '' : previous) + (addRule ? assignment.replaceAll('\n', eol) : '');
+        let updated = addition ? before + (before.endsWith('\n') ? '' : eol) + addition + text.slice(pos) : text;
+        if (replaceOld) {
+          updated = updated.slice(0, start) + updated.slice(start).replace(original, '- ' + OSAKA_ASSIGNMENT_RULE);
+        }
+        if (updated === text) continue;
         if (!preview) {
           archiveFile(file, path.join(home, '.claude/backups/rules-canon', sha256(bytes), relative));
           if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before update: ${relative}`);

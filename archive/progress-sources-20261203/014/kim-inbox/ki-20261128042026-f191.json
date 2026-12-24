@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261128042026-f191",
+  "createdAt": "2026-11-28T04:20:26.092Z",
+  "sessionId": "b48b0bb9-f7a0-493c-a85c-18674c2059d1",
+  "dedupeKey": "b48b0bb9-f7a0-493c-a85c-18674c2059d1",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T04:20:26.092Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜待機中\n理由: OAuth認証の更新が必要で、セッションが有効でない\n確認事項: OAuth認証の更新",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T04:47:04.525Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "2ae01c5d21ae0842dd8308f5b0e62aaa4e1e5115f19c4baf64f5d777cb5603c4",
+    "count": 1,
+    "lastAt": "2026-12-01T04:47:35.648Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T04:47:35.648Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261128223018-8ddd",
+  "createdAt": "2026-11-28T22:30:18.009Z",
+  "progressAt": "2026-12-02T17:30:01.861Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:a3578890-97ec-406a-803e-b9d3765a7a70:014 stuck-dialog 修正投入",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T22:30:02.334Z",
+  "repeatCount": 30,
+  "lastAt": "2026-12-02T17:30:01.861Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: USER ／ セッションの目的: 014 stuck-dialog 修正投入 ／ 作業ID: a3578890\n自動進行の進捗: 014 stuck-dialog 修正投入（止まっている（再開上限））\nClaude の次の手: 11/30 0:00 JST 以降に C:/Users/USER/gb-offload-tmp/hourly-1129-04/stuck-dialog-fix.md を codex-do に渡し、Windows で node --test tools/stuck-dialog-watch.test.mjs を通して PR\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "532bf2d09018410323033b9cc67c7b28c900565ba7eb51fb775bfeff06895828",
+    "count": 1,
+    "lastAt": "2026-12-01T04:47:35.648Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T04:47:35.648Z"
+      }
+    }
+  }
+}

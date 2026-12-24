@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261202183911-907f",
+  "createdAt": "2026-12-02T18:39:11.494Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:39:11.494Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 作業用014 の依頼台帳ツール（followup-ledger）がシートに書けない原因は、中継サーバー orgiast-memoryserve（https://orgiast-memoryserve.vercel.app/api/gws）の許可リストです。シートの値の書き込み3種類（values:batchUpdate・append・values への PUT）が 403 で拒否されています（2026-12-03 03:36 JST に実測。読み取りは 200）。014 側の診断を強化する PR #3128 (https://github.com/kimkon1011/orgiast-claude-rules/pull/3128) は自動マージ待ちです。\n判断してほしいこと: 中継サーバーの許可リストに、ledger シート（1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U）への値の書き込み3種類を追加して、本番に反映してよいか。反映後は、014 から sync してシートを読み戻すところまで AI が行います。追加しなければ、014 の台帳書き込みは止まったままです（他PCや手書きで代わりに入れる運用が続きます）。\n注意: 無人の委譲先（Codex の下で動いた claude -p）が、反映を待っていると出力していました。本番に反映済みかはまだ確かめていません。12/03 03:36 時点の実測では 403 のままで、反映されていませんでした。\n返事の例: 「反映してよい」／「待って」\nPR: https://github.com/kimkon1011/orgiast-claude-rules/pull/3128\n",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

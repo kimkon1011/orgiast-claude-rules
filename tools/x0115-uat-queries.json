@@ -1,0 +1,154 @@
+{
+  "meta": {
+    "title": "X-0115 UAT Query Set for Booth Proposal LLM-as-a-Judge Evaluation",
+    "version": "2026-12-19",
+    "description": "UAT queries for evaluating booth proposal quality with LLM-as-a-Judge. Split into training (for improvement) and test (for generalization/overfitting detection)."
+  },
+  "training": [
+    {
+      "id": "uat-001",
+      "label": "標準3m×3m小間",
+      "request": "3m×3m小間の展示会ブース。パネル壁面4枚（1800×2400mm）、LED照明4台、カウンター什器1台（1200mm）、カーペットタイル（グレー）30枚、デジタルサイネージ43インチ1台、設営費・撤去費込み。消防法対応（防炎素材使用）。予算80万円以内。",
+      "expected": {
+        "categories": ["panel", "lighting", "floor", "signage", "furniture", "option"],
+        "min_items": 10,
+        "fire_rated": true,
+        "max_budget": 800000
+      }
+    },
+    {
+      "id": "uat-002",
+      "label": "簡易ブース最小構成",
+      "request": "2m×2m小間。パネル壁3枚（900×1800mm）、折りたたみテーブル1台。設営費込み。予算15万円。",
+      "expected": {
+        "categories": ["panel", "furniture", "option"],
+        "min_items": 4,
+        "fire_rated": false,
+        "max_budget": 150000
+      }
+    },
+    {
+      "id": "uat-003",
+      "label": "アイランドブース大規模",
+      "request": "6m×6mアイランド小間。アルミパネル壁面8枚（1800×2400mm）、アルミトラス天井構造、LEDライン照明12本、カウンター什器2台（1800mm）、デジタルサイネージ55インチ2台、バーカウンター1台、カーペットタイル100枚、分電盤30A。設営・撤去・運送込み。消防法対応（防炎素材）。予算250万円。",
+      "expected": {
+        "categories": ["panel", "frame", "lighting", "floor", "signage", "furniture", "electric", "option"],
+        "min_items": 20,
+        "fire_rated": true,
+        "max_budget": 2500000
+      }
+    },
+    {
+      "id": "uat-004",
+      "label": "照明重視ブース",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、LEDスポットライト6台、LEDライン照明4本（1200mm）、調光コントローラー1台。カーペットタイル（ブラック）20枚。設営費込み。予算60万円。",
+      "expected": {
+        "categories": ["panel", "lighting", "floor", "option"],
+        "min_items": 8,
+        "fire_rated": false,
+        "max_budget": 600000
+      }
+    },
+    {
+      "id": "uat-005",
+      "label": "サイネージ・サイン重視",
+      "request": "3m×3m小間。パネル壁4枚（900×1800mm）、デジタルサイネージ55インチ1台、スタンド看板900×1800mm1基、アクリル切り文字（100mm）10文字、のぼり3枚。カーペットタイル（ホワイト）20枚。設営費込み。予算70万円。",
+      "expected": {
+        "categories": ["panel", "signage", "floor", "option"],
+        "min_items": 8,
+        "fire_rated": false,
+        "max_budget": 700000
+      }
+    },
+    {
+      "id": "uat-006",
+      "label": "什器・収納重視",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、パーティションシェルフ1800×1800mm2台、折りたたみラック1台、カウンター什器1200mm1台、スツール4脚。カーペットタイル（グレー）30枚。設営費込み。予算50万円。",
+      "expected": {
+        "categories": ["panel", "furniture", "floor", "option"],
+        "min_items": 8,
+        "fire_rated": false,
+        "max_budget": 500000
+      }
+    },
+    {
+      "id": "uat-007",
+      "label": "最小コスト優先",
+      "request": "2m×2m小間。パネル壁3枚（900×1800mm）、折りたたみテーブル1台、スツール2脚。カーペットタイル（グレー）10枚。設営費込み。予算20万円。",
+      "expected": {
+        "categories": ["panel", "furniture", "floor", "option"],
+        "min_items": 5,
+        "fire_rated": false,
+        "max_budget": 200000
+      }
+    },
+    {
+      "id": "uat-008",
+      "label": "フル装備ブース",
+      "request": "3m×6m小間。パネル壁8枚（1800×2400mm）、LEDダウンライト8台、カウンター什器1800mm2台、バーカウンター1台、デジタルサイネージ43インチ2台、カーペットタイル（ウッド調）60枚、分電盤30A。設営・撤去・運送込み。消防法対応（防炎素材）。予算150万円。",
+      "expected": {
+        "categories": ["panel", "lighting", "furniture", "signage", "floor", "electric", "option"],
+        "min_items": 15,
+        "fire_rated": true,
+        "max_budget": 1500000
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "uat-t01",
+      "label": "曲面パネル・ガラスケース",
+      "request": "3m×3m小間。曲面コーナーパネルR300 2枚、ガラスショーケースパネル1枚、LEDスポットライト4台、カウンター什器1200mm1台。カーペットタイル（ブラック）25枚。設営・撤去込み。予算70万円。",
+      "expected": {
+        "categories": ["panel", "lighting", "furniture", "floor", "option"],
+        "min_items": 8,
+        "fire_rated": false,
+        "max_budget": 700000
+      }
+    },
+    {
+      "id": "uat-t02",
+      "label": "タッチパネル・電源多め",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、タッチパネルモニター24インチ1台、分電盤15A1台、延長コード10m2本、タップ4個。カーペットタイル（グレー）20枚。設営費込み。予算45万円。",
+      "expected": {
+        "categories": ["panel", "signage", "electric", "floor", "option"],
+        "min_items": 7,
+        "fire_rated": false,
+        "max_budget": 450000
+      }
+    },
+    {
+      "id": "uat-t03",
+      "label": "高級什器・木目調",
+      "request": "3m×3m小間。木目調化粧パネル1800×2400mm 4枚、カウンター什器1800mm1台、バーカウンター1台、ハイチェア4脚。LEDダウンライト4台。カーペットタイル（ウッド調）30枚。設営・撤去・デザイン設計込み。消防法対応。予算120万円。",
+      "expected": {
+        "categories": ["panel", "furniture", "lighting", "floor", "option"],
+        "min_items": 10,
+        "fire_rated": true,
+        "max_budget": 1200000
+      }
+    },
+    {
+      "id": "uat-t04",
+      "label": "屋外イベントブース",
+      "request": "4m×4m小間。アルミフレーム30mm角で骨組み、布張りパネル（防炎）6枚（1800×2400mm）、LEDライン照明600mm 8本、バナーフラッグ4枚、のぼり6枚。カーペットタイル（グレー）40枚。設営・撤去・運送込み。消防法対応必須。予算100万円。",
+      "expected": {
+        "categories": ["panel", "frame", "lighting", "signage", "floor", "option"],
+        "min_items": 12,
+        "fire_rated": true,
+        "max_budget": 1000000
+      }
+    },
+    {
+      "id": "uat-t05",
+      "label": "トラス構造・バトン照明",
+      "request": "3m×3m小間。アルミパネル4枚（1800×2400mm）、アルミトラス300mm×2400mm 4本で天井構造、バトンライト4本、LEDスポットライト4台。カーペットタイル（グレー）20枚。設営費込み。予算80万円。",
+      "expected": {
+        "categories": ["panel", "frame", "lighting", "floor", "option"],
+        "min_items": 10,
+        "fire_rated": false,
+        "max_budget": 800000
+      }
+    }
+  ]
+}

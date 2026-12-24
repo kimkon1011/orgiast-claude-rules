@@ -1,0 +1,48 @@
+{
+  "id": "ki-20261112151914-c31c",
+  "createdAt": "2026-11-12T15:19:14.682Z",
+  "kind": "ask",
+  "source": "stalled-resume",
+  "from": "DELL",
+  "text": "作業用014 の毎日のバックアップ（ClaudeDailyDriveBackup）が、パソコン版ドライブ未ログインのため止まっています（インストールと起動は済み、期限ジョブ2本は 11/12 18:04 の実行で正常＝0x0）。\nkim がやること（作業用014 で1回だけ）: 画面右下タスクトレイ（時計の左の「^」）の「Google ドライブ」アイコン →「ブラウザでログイン」→ seisaku-team@orgiast.jp を選び「ログイン」→「許可」。終わったら「ドライブ ログインした」と返信。\n手順書（kim@orgiast.jp で開く）: https://docs.google.com/document/d/11CzXfnaSua9mtTnrSlPqJnsw1R5FeRg2grYIH194I2g/edit?authuser=kim@orgiast.jp\n",
+  "status": "open",
+  "shownSessions": [
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977",
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b",
+    "abd8ca85-0279-431a-80ae-e954a8954cf3",
+    "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee",
+    "ad213437-05c1-4bf0-97f2-37058dd6f734",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 7,
+  "lastShownAt": "2026-11-28T00:47:04.256Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "5a5068c9bae89fc83f14f9ecbb1b021efcde9d5563d1eadc7e375325cf699a04",
+    "count": 4,
+    "lastAt": "2026-11-24T01:45:20.741Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:45:35.234Z"
+      },
+      "16930ded-ed55-4f8a-82af-73e4eb92d93b": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T10:01:37.845Z"
+      },
+      "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:38:22.980Z"
+      },
+      "ad213437-05c1-4bf0-97f2-37058dd6f734": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T01:45:20.741Z"
+      }
+    }
+  }
+}

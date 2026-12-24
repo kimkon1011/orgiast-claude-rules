@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261108075032-336b",
+  "createdAt": "2026-11-08T07:50:32.857Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T07:50:32.857Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "確認 1件 / 進んだ 0 / 進まず 1 / 時間切れ 0 / エラー 0 / 締切で翌晩へ 0 / 3回進捗なしで停止中 0\n時間切れで止まっていた作業をもう一度始めます\n014｜【11/02/12:00まで】使用量を調べる作業を1回行います（進展がありません）\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 bfae13761879bf16d0df）",
+  "status": "seen",
+  "shownSessions": [
+    "87bcd0ab-c87b-4647-b85e-ff2a3edfdff0",
+    "0baa21ec-e1e5-41d6-8055-d801ec1c1e59",
+    "a8f5b6eb-a67c-471c-b362-c5b9abff49ea",
+    "67e1d787-2554-4617-b92c-f3a7cfca3028",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-15T07:25:33.209Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "2fb28e6ed6c888ac0172f87fe1bd7ba5887cd3a4788e79d04ae2a8ff4f696f1f",
+    "count": 1,
+    "lastAt": "2026-11-15T07:26:55.894Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T07:26:55.894Z"
+      }
+    }
+  }
+}

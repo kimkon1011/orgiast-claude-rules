@@ -1,0 +1,122 @@
+[
+  {
+    "path": "C:\\Users\\user\\.claude\\kim-inbox",
+    "files": 3929,
+    "latest": "2026-12-02T19:01:14.587135+00:00",
+    "bytes": 4413565
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\followup-ledger",
+    "files": 17,
+    "latest": "2026-12-02T19:01:10.920348+00:00",
+    "bytes": 858746
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\deadline-watch",
+    "files": 32,
+    "latest": "2026-12-02T17:49:01.996297+00:00",
+    "bytes": 1720723
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\fleet-inbox",
+    "files": 472,
+    "latest": "2026-12-02T18:56:05.296699+00:00",
+    "bytes": 1572430
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\decisions",
+    "files": 8,
+    "latest": "2026-12-02T18:58:20.499013+00:00",
+    "bytes": 27902
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\PROMPT-gate-ledger-fix.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.212594+00:00",
+    "bytes": 4154
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\config\\followup-ledger.json",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.448835+00:00",
+    "bytes": 1199
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\config\\kim-decision-ledger.json",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.458934+00:00",
+    "bytes": 5118
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\decisions\\DEC-0005-deadline-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.497015+00:00",
+    "bytes": 2842
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\decisions\\kim-decision-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.499013+00:00",
+    "bytes": 3788
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\docs\\cloud-ledger-spec.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.756254+00:00",
+    "bytes": 18013
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\docs\\discord-channel-ledger-spec.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.772340+00:00",
+    "bytes": 1777
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\docs\\discord-webhook-ledger-spec.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.773340+00:00",
+    "bytes": 685
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\docs\\feedback-monitoring-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.788430+00:00",
+    "bytes": 15657
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\docs\\unsent-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:20.998703+00:00",
+    "bytes": 2770
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\protocols\\LEARNING-LEDGER.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:21.950512+00:00",
+    "bytes": 2521
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\rules\\ai-unified-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:22.083754+00:00",
+    "bytes": 5882
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\rules\\followup-ledger.md",
+    "files": 1,
+    "latest": "2026-12-02T18:58:22.086753+00:00",
+    "bytes": 8715
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\tools\\claude-account-ledger.json",
+    "files": 1,
+    "latest": "2026-12-02T18:58:23.087244+00:00",
+    "bytes": 1891
+  },
+  {
+    "path": "C:\\Users\\user\\.claude\\worktrees\\rules-single-canon-0346\\tools\\fixtures\\deadline\\ledger.json",
+    "files": 1,
+    "latest": "2026-12-02T18:58:23.744967+00:00",
+    "bytes": 1686
+  }
+]

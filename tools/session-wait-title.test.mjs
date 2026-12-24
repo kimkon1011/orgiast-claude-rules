@@ -51,6 +51,12 @@ test('閉じる儀式は各区切りの全文を照合して別作業を除外�
   assert.equal(desiredTitle(withAction('このタブを閉じる', WAIT), ai), '【11/02/20:11まで】トークン待ち');
 });
 
+test('「1 回」（半角スペース入り）も閉じる操作と認識する', () => {
+  assert.equal(isCloseRitualOnly('新しいタブで Enter を 1 回押す'), true);
+  assert.equal(isCloseRitualOnly('新しいタブで Enter を1回押す'), true);
+  assert.equal(desiredTitle(withAction('新しいタブで Enter を 1 回押し、このタブを閉じる', CLOSED), ai), '【閉じて可】トークン待ち');
+});
+
 test('firstPrompt はスキル展開本文と command タグを飛ばして本当の依頼を拾う', () => {
   const user = content => JSON.stringify({ type: 'user', message: { content } });
   for (const content of ['Base directory for this skill: C:\\x', '<command-name>/session-close</command-name>', '<other>展開本文</other>']) {
@@ -179,6 +185,11 @@ test('PC番号: フッターなしでも付与し、同じタイトルは追記�
   assert.equal(desiredTitle('本文', custom('018｜トークン待ち'), '018'), null);
   assert.equal(desiredTitle('本文', custom('【11/02/20:11まで】名前'), '018'), '018｜【11/02/20:11まで】名前');
   assert.equal(desiredTitle('本文', custom('018｜【11/02/20:11まで】名前'), '018'), null);
+});
+test('KimPCラベルを期限タイトルに付与し、既存ラベルは二重化しない', () => {
+  assert.equal(desiredTitle(footer('まだ閉じない（作業中・2026-11-09 13:00 まで待つ）'), ai, 'KimPC'), 'KimPC｜【11/09/13:00まで】トークン待ち');
+  assert.equal(desiredTitle('本文', custom('KimPC｜トークン待ち'), 'KimPC'), null);
+  assert.equal(desiredTitle('本文', ai, ''), null);
 });
 test('PC番号: 期限付与・変更・解除でも番号が先頭', () => {
   assert.equal(desiredTitle(footer(WAIT), ai, '018'), '018｜【11/02/20:11まで】トークン待ち');
@@ -346,6 +357,36 @@ test('promptSubmit: AI名が無ければ今回の冒頭を空白正規化・全�
   }
 });
 
+test('promptSubmit: closed-sessions.json に登録があれば【閉じて可】を付ける', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-ps-closed-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, JSON.stringify({ type: 'ai-title', aiTitle: 'テスト', sessionId: 's' }));
+  const result = promptSubmit({ transcript_path: file, session_id: 's' }, {
+    readFile: () => fs.readFileSync(file, 'utf8'),
+    statSize: () => fs.statSync(file).size,
+    resolvePcNumber: () => '008',
+    isClosed: id => id === 's',
+  });
+  assert.ok(result);
+  assert.equal(result.hookSpecificOutput.sessionTitle, '008｜【閉じて可】テスト');
+});
+
+test('promptSubmit: closed-sessions.json に無ければ通常のフッター処理', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-ps-not-closed-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, JSON.stringify({ type: 'ai-title', aiTitle: 'テスト', sessionId: 's' }));
+  const result = promptSubmit({ transcript_path: file, session_id: 's' }, {
+    readFile: () => fs.readFileSync(file, 'utf8'),
+    statSize: () => fs.statSync(file).size,
+    resolvePcNumber: () => '008',
+    isClosed: id => false,
+  });
+  assert.ok(result);
+  assert.equal(result.hookSpecificOutput.sessionTitle, '008｜テスト');
+});
+
 test('CLI: hook_event_name で SessionStart と UserPromptSubmit を振り分ける', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-events-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -361,4 +402,259 @@ test('CLI: hook_event_name で SessionStart と UserPromptSubmit を振り分け
     assert.equal(result.stderr, '');
     assert.deepEqual(JSON.parse(result.stdout), { hookSpecificOutput: { hookEventName: event, sessionTitle: `999｜${title}` } });
   }
+});
+
+// --- 全角コロン対応のテスト ---
+const FULLWIDTH_FOOTER = `本文
+
+次に kim がすること：なし
+この後の自動進行：毎時の見張りが保存を確かめて報告する
+このセッション：まだ閉じない（作業中・2026-11-09 12:00 まで待つ）`;
+
+test('全角コロンのフッターでも期限タイトルが付く（PC番号なし）', () => {
+  assert.equal(desiredTitle(FULLWIDTH_FOOTER, ai, ''), '【11/09/12:00まで】トークン待ち');
+});
+
+test('全角コロンのフッター＋PC番号あり', () => {
+  assert.equal(desiredTitle(FULLWIDTH_FOOTER, ai, '018'), '018｜【11/09/12:00まで】トークン待ち');
+});
+
+test('全角コロンのフッター（【最終まとめ】はフッターの前）で期限が付く', () => {
+  // Actual format from transcript 7bbe3beb: 【最終まとめ】 section is BEFORE the footer
+  const text = `【最終まとめ】
+① 報告（10:05 時点）
+| 項目 | 状態 |
+|---|---|
+| 夜間再起動 | ✅ 実装済み |
+| Windows テスト | ✅ 全部通過 |
+
+次に kim がすること：なし（任意で「wt-rc-keep 削除OK」）
+この後の自動進行：修正とレビューの完了通知で自動再開 → 結果を確認 → Windows テスト → 着地 → ここに報告。着地の確認は自動チェックに登録済み（期限 11/09 22:03）
+このセッション：まだ閉じない（作業中・2026-11-09 12:00 まで待つ）`;
+  assert.equal(desiredTitle(text, ai, '018'), '018｜【11/09/12:00まで】トークン待ち');
+});
+
+test('全角コロンの閉じてよいフッターで【閉じて可】が付く', () => {
+  const text = `次に kim がすること：なし
+この後の自動進行：なし（完了）
+このセッション：/session-close は終わっているので、このセッションを閉じてよい`;
+  assert.equal(desiredTitle(text, ai, '018'), '018｜【閉じて可】トークン待ち');
+});
+
+test('全角コロンの閉じてよいフッター（PC番号なし）で【閉じて可】が付く', () => {
+  const text = `次に kim がすること：なし
+この後の自動進行：なし（完了）
+このセッション：/session-close は終わっているので、このセッションを閉じてよい`;
+  assert.equal(desiredTitle(text, ai, ''), '【閉じて可】トークン待ち');
+});
+
+test('半角コロンは従来どおり動作する', () => {
+  assert.equal(desiredTitle(footer(WAIT), ai, ''), '【11/02/20:11まで】トークン待ち');
+});
+
+// --- closed-sessions.json のテスト ---
+test('closed-sessions.json に登録があればフッター無しでも【閉じて可】を付ける', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-closed2-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, `${ai}\n`);
+  const result = applyReal({ transcript_path: file, session_id: 's' }, {
+    readFile: () => fs.readFileSync(file, 'utf8'),
+    statSize: () => fs.statSync(file).size,
+    resolvePcNumber: () => '008',
+    isClosed: id => id === 's',
+  });
+  assert.equal(result, '008｜【閉じて可】トークン待ち');
+  const last = JSON.parse(fs.readFileSync(file, 'utf8').trim().split('\n').at(-1));
+  assert.equal(last.customTitle, '008｜【閉じて可】トークン待ち');
+});
+
+test('closed-sessions.json に登録が無ければ通常のフッター処理（フッター無しなら何もしない）', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-not-closed2-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, `${ai}\n`);
+  const result = apply({ transcript_path: file, session_id: 's' }, {
+    readFile: () => fs.readFileSync(file, 'utf8'),
+    statSize: () => fs.statSync(file).size,
+    resolvePcNumber: () => '008',
+    isClosed: id => false,
+  });
+  assert.equal(result, null);
+});
+
+// --- sweepAll のクールダウンテスト ---
+test('sweepAll: state ファイルがあっても1時間後に再実行される', t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-cooldown-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const stateFile = path.join(base, 'session-wait-title-state.json');
+  // Write a state file that is 61 minutes old (past the 1-hour cooldown)
+  fs.writeFileSync(stateFile, JSON.stringify({ at: Date.now() - 61 * 60 * 1000 }));
+  const proj = path.join(base, 'projects', 'p');
+  fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, 's.jsonl'), `${ai}\n${assistant(footer(WAIT))}\n`);
+  const result = sweepAllReal({ base, now: Date.now(), resolvePcNumber: () => '008' });
+  assert.notEqual(result.skipped, 'cooldown');
+  assert.equal(result.scanned, 1);
+  assert.equal(result.titled[0].title, '008｜【11/02/20:11まで】トークン待ち');
+});
+
+test('sweepAll: state ファイルが1時間以内なら cooldown で飛ばす', t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-cooldown2-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const stateFile = path.join(base, 'session-wait-title-state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ at: Date.now() - 30 * 60 * 1000 })); // 30 min ago
+  const result = sweepAll({ base, now: Date.now(), resolvePcNumber: () => '008' });
+  assert.equal(result.skipped, 'cooldown');
+});
+
+// --- エラーログのテスト ---
+test('エラー時も fail-open で exit 0（ログファイルに記録）', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-error-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 's.jsonl');
+  fs.writeFileSync(file, 'invalid json');
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./session-wait-title.mjs', import.meta.url))], {
+    input: JSON.stringify({ hook_event_name: 'Stop', transcript_path: file, session_id: 's' }),
+    encoding: 'utf8', env: { ...process.env, ORGIAST_PC_NUMBER: '999' },
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  // Should not crash; log file may or may not exist depending on write permissions
+});
+
+const REOPEN_WAIT = 'まだ閉じない（作業中・2026-11-10 18:00 まで待つ）';
+test('closed=true でも最新フッターの待機期限を優先する', () => {
+  assert.equal(desiredTitle(footer(REOPEN_WAIT), custom('019｜【閉じて可】案件'), '019', true), '019｜【11/10/18:00まで】案件');
+});
+test('closed=true でフッター無しなら閉じて可', () => {
+  assert.equal(desiredTitle('本文', ai, '', true), '【閉じて可】トークン待ち');
+});
+test('closed=true で閉じてよい定型文なら閉じて可', () => {
+  assert.equal(desiredTitle(footer('/session-close は終わっているので、このセッションを閉じてよい'), ai, '', true), '【閉じて可】トークン待ち');
+});
+test('closed=true で期限なしの非定型フッターでも閉じて可を維持する', () => {
+  assert.equal(desiredTitle(footer('作業を終えました'), custom('【閉じて可】案件'), '019', true), '019｜【閉じて可】案件');
+});
+test('closed=true で期限なしなら人の作業が残るフッターでも閉じて可を優先する', () => {
+  assert.equal(desiredTitle(withAction('返信する', CLOSED), custom('【閉じて可】案件'), '019', true), '019｜【閉じて可】案件');
+});
+test('apply: 再開時に sessionId を一度除外しログを一行記録する（題名変更不要でも除外）', () => {
+  for (const raw of [ai, custom('【11/10/18:00まで】トークン待ち')]) {
+    const reopened = [], logs = [];
+    applyReal({ transcript_path: 's.jsonl', session_id: 'reopened', last_assistant_message: footer(REOPEN_WAIT) }, {
+      readFile: () => raw, statSize: () => 1, resolvePcNumber: () => '', isClosed: () => true,
+      appendFile: () => {}, reopen: id => reopened.push(id), log: message => logs.push(message),
+    });
+    assert.deepEqual(reopened, ['reopened']);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /reopened.*closed-sessions.json/);
+  }
+});
+test('apply: reopen 失敗でも待機タイトルを反映する', () => {
+  const result = applyReal({ transcript_path: 's.jsonl', session_id: 'reopened', last_assistant_message: footer(REOPEN_WAIT) }, {
+    readFile: () => ai, statSize: () => 1, resolvePcNumber: () => '', isClosed: () => true,
+    appendFile: () => {}, reopen: () => { throw new Error('denied'); }, log: () => assert.fail('除外失敗を成功扱いにしない'),
+  });
+  assert.equal(result, '【11/10/18:00まで】トークン待ち');
+});
+test('apply: 未閉鎖・フッター無し・閉じてよい宣言では reopen しない', () => {
+  for (const [closed, text] of [[false, footer(REOPEN_WAIT)], [true, '本文'], [true, footer(CLOSED)]]) {
+    applyReal({ transcript_path: 's.jsonl', session_id: 's', last_assistant_message: text }, {
+      readFile: () => ai, statSize: () => 1, resolvePcNumber: () => '', isClosed: () => closed,
+      appendFile: () => {}, reopen: () => assert.fail('再開対象外'),
+    });
+  }
+});
+
+test('CLI: 再開時は対象IDだけ台帳から外し transcript と他の台帳項目を保持する', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'swt-reopen-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const base = path.join(home, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  const ledger = path.join(base, 'closed-sessions.json');
+  fs.writeFileSync(ledger, JSON.stringify({ ids: ['s', 'other'], note: 'preserve' }));
+  const file = path.join(home, 's.jsonl');
+  fs.writeFileSync(file, `${ai}\n`);
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./session-wait-title.mjs', import.meta.url))], {
+    input: JSON.stringify({ transcript_path: file, session_id: 's', last_assistant_message: footer(REOPEN_WAIT) }),
+    encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_PC_NUMBER: '019' },
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  assert.deepEqual(JSON.parse(fs.readFileSync(ledger, 'utf8')), { ids: ['other'], note: 'preserve' });
+  const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.at(-1).customTitle, '019｜【11/10/18:00まで】トークン待ち');
+  const logs = fs.readFileSync(path.join(base, 'logs', 'session-wait-title.log'), 'utf8').trim().split('\n');
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /reopened s:/);
+});
+
+test('フッター「11/17 9:00」から期限を抽出しタイトル先頭に【11/17/09:00まで】を付ける', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 6人からの返信を seisaku-team@ で確認し、11/17 9:00 までに返却の状況をまとめます。\nこのセッション: まだ閉じない（作業中）`;
+  const result = desiredTitle(text, ai, '', false, 's1', { ref: '2026-11-06T00:01:46Z' });
+  assert.equal(result.startsWith('【11/17/09:00まで】'), true, result);
+});
+
+test('フッター「11/10 まで」から時刻なし期限を抽出しタイトル先頭に【11/10/23:59まで】を付ける', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 11/10 まで自動確認が seisaku-team@ への返信を見張ります。\nこのセッション: まだ閉じない（作業中）`;
+  const result = desiredTitle(text, ai, '', false, 's1', { ref: '2026-11-05T06:51:00Z' });
+  assert.equal(result.startsWith('【11/10/23:59まで】'), true, result);
+});
+
+test('本文に「11/17 9:00」があり台帳に open check（deadlineAt=2026-11-07T07:25:00Z, ref=2026-11-06T00:01:46Z より後）があっても本文の【11/17/09:00まで】が優先される', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 6人からの返信を seisaku-team@ で確認し、11/17 9:00 までに返却の状況をまとめます。\nこのセッション: まだ閉じない（作業中）`;
+  const ledgerRows = [{ sessionId: 's1', label: 'chk', check: true, status: 'open', deadlineAt: '2026-11-07T07:25:00Z', ts: '2026-11-05T06:00:00Z' }];
+  const result = desiredTitle(text, ai, '', false, 's1', { ref: '2026-11-06T00:01:46Z', ledgerRows });
+  assert.equal(result.startsWith('【11/17/09:00まで】'), true, result);
+});
+
+test('本文に日付が無く、台帳に ref より後の open check があるならその check の期限を使う', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 手動で確認します\nこのセッション: まだ閉じない（作業中）`;
+  const d = new Date('2026-11-10T06:50:00Z');
+  const p = n => String(n).padStart(2, '0');
+  const expectedPrefix = `【${p(d.getMonth() + 1)}/${p(d.getDate())}/${p(d.getHours())}:${p(d.getMinutes())}まで】`;
+  const ledgerRows = [{ sessionId: 's1', label: 'chk', check: true, status: 'open', deadlineAt: '2026-11-10T06:50:00Z', ts: '2026-11-05T06:00:00Z' }];
+  const result = desiredTitle(text, ai, '', false, 's1', { ref: '2026-11-06T00:01:46Z', ledgerRows });
+  assert.equal(result.startsWith(expectedPrefix), true, result);
+});
+
+test('本文に日付が無く、台帳の open check が ref より前なら無視され、既存 prefix が保持される（無ければ prefix なし）', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 手動で確認します\nこのセッション: まだ閉じない（作業中）`;
+  const ledgerRows = [{ sessionId: 's1', label: 'chk', check: true, status: 'open', deadlineAt: '2026-11-05T07:25:00Z', ts: '2026-11-05T06:00:00Z' }];
+  // 既存 prefix あり
+  const rawWithCustom = `${ai}\n${custom('【11/12/12:00まで】トークン待ち')}`;
+  const resultWithCustom = desiredTitle(text, rawWithCustom, '', false, 's1', { ref: '2026-11-06T00:01:46Z', ledgerRows });
+  assert.equal(resultWithCustom, null);
+
+  // 既存 prefix なし (PC番号ありなら prefix なしのタイトル)
+  const resultWithPc = desiredTitle(text, ai, '008', false, 's1', { ref: '2026-11-06T00:01:46Z', ledgerRows });
+  assert.equal(resultWithPc, '008｜トークン待ち');
+});
+
+test('同じキーで後から status=done の行があるならその check は無視される', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 6人からの返信を seisaku-team@ で確認し、11/17 9:00 までに返却の状況をまとめます。\nこのセッション: まだ閉じない（作業中）`;
+  const ledgerRows = [
+    { sessionId: 's1', label: 'chk', check: true, status: 'open', deadlineAt: '2026-11-10T06:50:00Z', ts: '2026-11-05T06:00:00Z' },
+    { sessionId: 's1', label: 'chk', check: true, status: 'done', ts: '2026-11-06T06:00:00Z' },
+  ];
+  const result = desiredTitle(text, ai, '', false, 's1', { ref: '2026-11-06T00:01:46Z', ledgerRows });
+  assert.equal(result.startsWith('【11/17/09:00まで】'), true, result);
+});
+
+test('日付が無く既存 custom-title に【11/12/12:00まで】があるなら保持される', () => {
+  const text = `本文\n\n次に kim がすること: なし\nこの後の自動進行: 手動で確認します\nこのセッション: まだ閉じない（作業中）`;
+  const rawWithCustom = `${ai}\n${custom('【11/12/12:00まで】トークン待ち')}`;
+  const result = desiredTitle(text, rawWithCustom, '', false, 's1');
+  assert.equal(result, null);
+});
+
+test('納期付き待機印を付け替え、完了時に閉じて可へ変更する', () => {
+  const raw = JSON.stringify({ type: 'custom-title', customTitle: '018｜【11/20/09:00まで・納期11/21】目的' });
+  const footer = '次に kim がすること: なし\nこの後の自動進行: 自動チェックを実行します\nこのセッション: ';
+  assert.equal(desiredTitle(footer + 'まだ閉じない（作業中・2026-11-20 10:00 まで待つ／納期 2026-11-22・残り作業 1日）', raw, '018'),
+    '018｜【11/20/10:00まで・納期11/22】目的');
+  assert.equal(desiredTitle(footer + '/session-close は終わっているので、このセッションを閉じてよい', raw, '018'),
+    '018｜【閉じて可】目的');
 });

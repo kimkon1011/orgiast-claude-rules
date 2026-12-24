@@ -1,0 +1,158 @@
+{
+  "stats": {
+    "inputRows": 22,
+    "excludedRows": 2,
+    "keptRows": 20,
+    "mergedRows": 20,
+    "droppedEmptyPage": 0,
+    "minImpressions": 10
+  },
+  "results": [
+    {
+      "query": "展示会ブース 制作",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://orgiast.jp/service/booth-construction",
+      "position": 11.2,
+      "clicks": 45,
+      "impressions": 3200,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://orgiast.jp/service/booth-construction",
+          "clicks": 45,
+          "impressions": 3200,
+          "position": 11.2,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://orgiast.jp/service/booth-construction（平均順位 11.2・表示 3200）を直し、即答500字以内＋内部リンク追加を勧める。"
+    },
+    {
+      "query": "イベント ブース デザイン",
+      "verdict": "NEW_OK",
+      "label": "NEW_OK",
+      "bestPage": null,
+      "position": null,
+      "clicks": null,
+      "impressions": null,
+      "matchedRows": 0,
+      "minImpressions": 10,
+      "pages": [],
+      "internalLinkCandidates": [],
+      "advice": "一致行が無いため新規記事（NEW）可。"
+    },
+    {
+      "query": "ブース レンタル",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://rebooth.co.jp/rental",
+      "position": 18.1,
+      "clicks": 33,
+      "impressions": 4100,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://rebooth.co.jp/rental",
+          "clicks": 33,
+          "impressions": 4100,
+          "position": 18.1,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://rebooth.co.jp/rental（平均順位 18.1・表示 4100）を直し、即答500字以内＋内部リンク追加を勧める。"
+    },
+    {
+      "query": "Reブース",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://rebooth.co.jp/pricing",
+      "position": 9.8,
+      "clicks": 12,
+      "impressions": 890,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://rebooth.co.jp/pricing",
+          "clicks": 12,
+          "impressions": 890,
+          "position": 9.8,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://rebooth.co.jp/pricing（平均順位 9.8・表示 890）を直し、即答500字以内＋内部リンク追加を勧める。"
+    },
+    {
+      "query": "展示会 出展",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://orgiast.jp/blog/exhibition-guide",
+      "position": 22.3,
+      "clicks": 8,
+      "impressions": 1800,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://orgiast.jp/blog/exhibition-guide",
+          "clicks": 8,
+          "impressions": 1800,
+          "position": 22.3,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://orgiast.jp/blog/exhibition-guide（平均順位 22.3・表示 1800）を直し、即答500字以内＋内部リンク追加を勧める。"
+    },
+    {
+      "query": "ブース 設計 施工",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://orgiast.jp/service/booth-construction",
+      "position": 12.8,
+      "clicks": 22,
+      "impressions": 1650,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://orgiast.jp/service/booth-construction",
+          "clicks": 22,
+          "impressions": 1650,
+          "position": 12.8,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://orgiast.jp/service/booth-construction（平均順位 12.8・表示 1650）を直し、即答500字以内＋内部リンク追加を勧める。"
+    },
+    {
+      "query": "ブース制作 会社 おすすめ",
+      "verdict": "REWRITE",
+      "label": "REWRITE",
+      "bestPage": "https://orgiast.jp/service/booth-construction",
+      "position": 8.4,
+      "clicks": 52,
+      "impressions": 2800,
+      "matchedRows": 1,
+      "minImpressions": 10,
+      "pages": [
+        {
+          "page": "https://orgiast.jp/service/booth-construction",
+          "clicks": 52,
+          "impressions": 2800,
+          "position": 8.4,
+          "queryCount": 1
+        }
+      ],
+      "internalLinkCandidates": [],
+      "advice": "既存 https://orgiast.jp/service/booth-construction（平均順位 8.4・表示 2800）を直し、即答500字以内＋内部リンク追加を勧める。"
+    }
+  ]
+}

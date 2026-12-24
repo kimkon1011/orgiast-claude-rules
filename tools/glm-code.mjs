@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 監督の Claude が気づかず GLM に切り替わる事故を防ぐため、Z.ai 用環境変数は spawn する子プロセスだけに注入し、グローバル設定には書かない。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,7 +105,7 @@ if (instruction) {
         try {
           const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
           fs.mkdirSync(path.dirname(ledger), { recursive: true });
-          const usage = { t: new Date().toISOString(), provider: 'glm', model, in: Math.ceil(prompt.length / 4), out: Math.ceil(outputChars / 4), secs: Number(secs.toFixed(3)) };
+          const usage = { t: new Date().toISOString(), ...usageCategory({ prompt, caller: 'glm-code.mjs' }), provider: 'glm', model, in: Math.ceil(prompt.length / 4), out: Math.ceil(outputChars / 4), secs: Number(secs.toFixed(3)) };
           fs.appendFileSync(ledger, `${JSON.stringify(usage)}\n`, 'utf8');
         } catch {}
         process.exitCode = status ?? 1;

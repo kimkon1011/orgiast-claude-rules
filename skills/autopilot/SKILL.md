@@ -7,6 +7,8 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 
 目的を1つ受け取り、次の1施策を実行・検証・記録する。kim は Discord で継続・停止・目的変更を判断する。`<repo>` はこの skill の配布元 orgiast-claude-rules の絶対パス。`~/orgiast-claude-rules` または `~/Downloads/orgiast-claude-rules` にある `tools/autopilot-tick.mjs` を確認して解決する。
 
+判断時は、PC・人・作業を止める・待たせる・使わない方向が長期的利益を下げていないか点検し、今すぐ進められる利益最大の方を選ぶ。
+
 応答冒頭で `**[本セッションの目的]** autopilot: <目的>` を宣言する。コマンドの exit 0 は成功判定に使わず、stdout の JSON の `error` / `verdict` / `status` を読む。error があれば実装・次回予約をせず理由を報告する。
 
 ## start
@@ -35,7 +37,7 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 
 `pre` は未開始（not_started）・完了（done）時に `~/.claude/next-actions.md` の「推奨アクション」を上から確認する。`tools/llm-ask.mjs` の安価なモデルに候補ごとに1回 Yes/No を問い、Claude だけで完結できる候補を開始する。電話・物理作業・ピック作業などは除外。直近の done/stopped の目的は state の履歴に保持し、連続選択しない。候補なし・判定不能なら開始も通知もしない。停止・一時停止は自動補充しない。補充時も当日の回数・時間、累計回数と既存の上限を引き継ぐ。
 
-kim への DM は「完了」「見張り開始」「見張りの結果」「判断待ち」「異常停止（上限・runner_error・noop 連続）」と、補充時の「次の目的」1通だけ。すべて3行以内とし、途中経過・日次ダイジェストは送らず log.jsonl / run.log に残す。通知は tick の既存 notify-kim 経路に任せ、別途重複送信しない。
+kim-inbox への記録は「完了」「見張り開始」「見張りの結果」「判断待ち」「異常停止（上限・runner_error・noop 連続）」と、補充時の「次の目的」だけ。すべて3行以内とし、途中経過・日次ダイジェストは送らず log.jsonl / run.log に残す。通知は tick の既存 kim-inbox 経路に任せ、別途重複送信しない。
 
 **Discord への文言は、システムを知らない高校生でもわかる簡単な日本語**にする。専門用語・英語の内部コード（daily_iter_cap, runner_error, noop, P1, PR, iter など）・コマンド・ID を本文に出さない。1文は短く、最大3〜4行。PC名は末尾に「（<hostname>）」で小さく付ける程度は可。目的文の中の `[P1タスク]` のような角括弧タグは通知時に除去する。
 
@@ -63,6 +65,8 @@ VSCode / CLI の `/loop` は画面を開いたままにし、PC をスリープ�
 次に kim がすること: <判断待ちなら判断内容。なければ「なし」>
 この後の自動進行: <次の1施策と予定、または停止理由>
 このセッション: <継続／停止／完了>
+
+- 出す前の点検（2026-12-02 金さん）: □ 人の手間（確かめて・教えて・送って・探して）が残っていないか。残っていれば自分で片付けてから出す。
 
 ## 制作アプリの本番反映と GitHub 同期
 

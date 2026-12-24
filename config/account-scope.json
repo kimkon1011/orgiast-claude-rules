@@ -1,0 +1,9 @@
+{
+  "requestedBy": "佐藤優奈 2026-12-03",
+  "restricted": {
+    "seisaku-team@orgiast.jp": {
+      "allowedCategories": ["event-sales", "event-production"]
+    }
+  },
+  "nonEventFallbackOrder": ["000", "019", "999"]
+}

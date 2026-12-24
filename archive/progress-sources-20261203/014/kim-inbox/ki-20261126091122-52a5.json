@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261126091122-52a5",
+  "createdAt": "2026-11-26T09:11:22.163Z",
+  "sessionId": "b5585b3a-5e9e-48eb-a226-f3a8a3e777f7",
+  "dedupeKey": "lost-prompt:b5585b3a-5e9e-48eb-a226-f3a8a3e777f7",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T09:11:22.163Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-26T09:11:22.163Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (b5585b3a-5e9e-48eb-a226-f3a8a3e777f7)\n1件: ﻿014のClaude Codeへの依頼です。メールの送信・下書き作成（Gmail下書きの保存）は禁止です。読み取りと本文作成だけをして、このフォルダに REP",
+  "status": "seen",
+  "shownSessions": [
+    "0c78df0b-9379-4885-b9af-dbef3d71de73"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T09:24:17.733Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

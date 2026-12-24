@@ -2,6 +2,7 @@
 // Historical tl;dv -> Google Docs. Only tl;dv and Drive; no LLM or deletion.
 import os from 'node:os';
 import path from 'node:path';
+import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -9,13 +10,14 @@ import { isEntry } from './is-entry.mjs';
 export const CUTOFF = '2026-11-05T07:20:00Z';
 export const FOLDER_ID = '1-X9Q3tD2BaGONEbYDn6LShgLpeO2rMJX';
 export const IMPERSONATE = 'seisaku-team@orgiast.jp';
+export const STATE_FILE = path.join(os.homedir(), '.claude', 'logs', 'tldv-drive-sync-state.json');
 const TLDV_BASE = 'https://pasta.tldv.io';
 const DRIVE_BASE = 'https://www.googleapis.com/drive/v3/files';
 const DOC_MIME = 'application/vnd.google-apps.document';
 const AUTH_URL = 'file:///C:/Users/uers/Downloads/orgiast-claude-rules/tools/lib/drive-auth.mjs';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-class BackfillError extends Error {
+export class BackfillError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 // Never surface upstream bodies/errors: they may contain credentials or meeting text.
@@ -24,9 +26,10 @@ export function safeReason(error) {
 }
 
 export function parseArgs(argv) {
-  const options = { limit: Infinity, dryRun: false };
+  const options = { limit: Infinity, dryRun: false, all: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dry-run') options.dryRun = true;
+    else if (argv[i] === '--all') options.all = true;
     else if (argv[i] === '--limit') {
       const value = argv[++i];
       if (!/^\d+$/.test(value || '') || !Number.isSafeInteger(Number(value)) || Number(value) < 1) {
@@ -57,8 +60,14 @@ export async function requestJson(url, init = {}, {
     }
     if (response.ok) {
       if (response.status === 204) return null;
-      try { return await response.json(); }
-      catch { throw new BackfillError(`${label}-invalid-json`); }
+      const text = await response.text();
+      try { return JSON.parse(text); }
+      catch (parseError) {
+        // 60KB 超の文字起こしで response.json() が chunked transfer により失敗することがある。
+        // text() で生テキストを読んでからパースし、不可なら長さと先頭を添えて報告する。
+        const preview = text.slice(0, 200).replace(/[\x00-\x1f\x7f-\x9f]/g, '?');
+        throw new BackfillError(`${label}-invalid-json:${text.length}:${preview.slice(0, 80)}`);
+      }
     }
     const status = response.status;
     const retryAfter = response.headers?.get('retry-after');
@@ -158,6 +167,37 @@ export function createClient({ apiKey, getToken, fetchImpl = fetch, driveFetch =
       }
       return [...meetings.values()];
     },
+    /** --all mode: iterate pages newest-first, skip meetings not yet ended, stop when 50 consecutive existing are found. */
+    async listMeetingsAll({ findExisting, skipConsecutive = 50 } = {}) {
+      const targets = [];
+      let consecutiveExisting = 0;
+      const now = Date.now();
+      const minAge = 60 * 60 * 1000;
+      let pages = 1;
+      for (let page = 1; page <= pages; page++) {
+        const result = await tldv(`/meetings?page=${page}&limit=100`);
+        if (!Array.isArray(result.results) || !Number.isInteger(result.pages) || result.pages < 0 ||
+            (result.pages === 0 && result.results.length) || (result.page != null && result.page !== page)) {
+          throw new BackfillError('tldv-invalid-pagination');
+        }
+        pages = result.pages;
+        for (const meeting of result.results) {
+          if (typeof meeting.id !== 'string' || !meeting.id || !Number.isFinite(Date.parse(meeting.happenedAt))) {
+            throw new BackfillError('tldv-invalid-meeting');
+          }
+          // Skip meetings that haven't ended 60+ minutes ago
+          const endedAt = Date.parse(meeting.happenedAt) + (typeof meeting.duration === 'number' && Number.isFinite(meeting.duration) && meeting.duration >= 0 ? meeting.duration * 1000 : 0);
+          if (endedAt > now - minAge) continue;
+          if (findExisting) {
+            const existing = await findExisting(meeting.id);
+            if (existing) { consecutiveExisting++; if (consecutiveExisting >= skipConsecutive) return targets; continue; }
+          }
+          consecutiveExisting = 0;
+          targets.push(meeting);
+        }
+      }
+      return targets;
+    },
     transcript: id => tldv(`/meetings/${encodeURIComponent(id)}/transcript`),
     notes: id => tldv(`/meetings/${encodeURIComponent(id)}/notes`),
     findExisting,
@@ -175,12 +215,41 @@ export function createClient({ apiKey, getToken, fetchImpl = fetch, driveFetch =
   };
 }
 
-export async function runBackfill({ client, limit = Infinity, dryRun = false, out = console.log }) {
-  const all = await client.listMeetings();
-  const targets = all.filter(meeting => Date.parse(meeting.happenedAt) < Date.parse(CUTOFF))
-    .sort((a, b) => Date.parse(a.happenedAt) - Date.parse(b.happenedAt) || a.id.localeCompare(b.id)).slice(0, limit);
+/** 状態台帳を読み込む。無ければ空オブジェクト。 */
+export function readState() {
+  try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); }
+  catch { return {}; }
+}
+/** 状態台帳を atomically に書き込む */
+function writeState(state) {
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  const tmp = STATE_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state));
+  fs.renameSync(tmp, STATE_FILE);
+}
+
+// 失敗理由はコロンを含むキー（stage:code 形式）。transcript-empty 等のスキップ理由はコロンを含まない。
+export function exitCodeFor(summary) {
+  if (summary.failed === 0) return 0;
+  const failureReasons = Object.keys(summary.reasons).filter(r => r.includes(':'));
+  const all403 = failureReasons.every(r => r.endsWith('http-403'));
+  return all403 ? 0 : 1;
+}
+
+export async function runBackfill({ client, limit = Infinity, dryRun = false, all = false, out = console.log, stateFile = STATE_FILE } = {}) {
+  let targets;
+  if (all) {
+    targets = await client.listMeetingsAll({ findExisting: client.findExisting });
+    targets = targets.slice(0, limit);
+  } else {
+    const allMeetings = await client.listMeetings();
+    targets = allMeetings.filter(meeting => Date.parse(meeting.happenedAt) < Date.parse(CUTOFF))
+      .sort((a, b) => Date.parse(a.happenedAt) - Date.parse(b.happenedAt) || a.id.localeCompare(b.id)).slice(0, limit);
+  }
   const summary = { created: 0, existing: 0, empty: 0, failed: 0, planned: 0, reasons: {}, files: [] };
-  out(`取得 ${all.length} / 対象 ${targets.length}${dryRun ? '（dry-run）' : ''}`);
+  const state = stateFile ? readState(stateFile) : {};
+  const now = new Date().toISOString();
+  out(`取得 / 対象 ${targets.length}${dryRun ? '（dry-run）' : ''}${all ? '（--all）' : ''}`);
   let cursor = 0, completed = 0;
   const reason = code => { summary.reasons[code] = (summary.reasons[code] || 0) + 1; };
   async function worker() {
@@ -188,10 +257,18 @@ export async function runBackfill({ client, limit = Infinity, dryRun = false, ou
       const meeting = targets[cursor++];
       let stage = 'existing';
       try {
-        if (await client.findExisting(meeting.id)) { summary.existing++; continue; }
+        if (await client.findExisting(meeting.id)) {
+          summary.existing++;
+          state[meeting.id] = { status: 'existing', at: now };
+          continue;
+        }
         stage = 'transcript';
         const transcript = transcriptText(await client.transcript(meeting.id));
-        if (!transcript) { summary.empty++; reason('transcript-empty'); continue; }
+        if (!transcript) {
+          summary.empty++; reason('transcript-empty');
+          state[meeting.id] = { status: 'empty', at: now };
+          continue;
+        }
         stage = 'notes';
         const notes = notesText(await client.notes(meeting.id));
         stage = 'create';
@@ -201,8 +278,13 @@ export async function runBackfill({ client, limit = Infinity, dryRun = false, ou
           const file = await client.createDocument(meeting, content);
           summary.created++;
           summary.files.push({ meetingId: meeting.id, ...file });
+          state[meeting.id] = { status: 'created', at: now };
         }
-      } catch (error) { summary.failed++; reason(`${stage}:${safeReason(error)}`); }
+      } catch (error) {
+        summary.failed++; reason(`${stage}:${safeReason(error)}`);
+        const is403 = safeReason(error).endsWith('-http-403');
+        state[meeting.id] = { status: is403 ? 'forbidden' : 'failed', at: now };
+      }
       finally {
         completed++;
         if (completed % 10 === 0) out(`進捗 ${completed}/${targets.length} 作成 ${summary.created} / 既存 ${summary.existing} / 空 ${summary.empty} / 失敗 ${summary.failed}`);
@@ -211,6 +293,7 @@ export async function runBackfill({ client, limit = Infinity, dryRun = false, ou
   }
   // Each worker issues only one HTTP request at a time, including retry lookups.
   await Promise.all([worker(), worker()]);
+  if (!dryRun && stateFile) writeState(state);
   if (dryRun) out(`dry-run 作成予定 ${summary.planned}`);
   for (const [code, count] of Object.entries(summary.reasons).sort()) out(`スキップ理由 ${code}: ${count}`);
   out(`作成 ${summary.created} / 既存スキップ ${summary.existing} / 空スキップ ${summary.empty} / 失敗 ${summary.failed}`);
@@ -231,7 +314,8 @@ export async function main(argv = process.argv.slice(2)) {
     } catch { throw new BackfillError('drive-auth-module-unavailable'); }
     const client = createClient({ apiKey, getToken: auth.getDriveToken, driveFetch: proxy.gwsFetch });
     const summary = await runBackfill({ client, ...options });
-    return summary.failed ? 1 : 0;
+    // 終了コードを判定（403 のみの失敗は 0、それ以外は 1）
+    return exitCodeFor(summary);
   } catch (error) { console.error(`tldv-drive-backfill: ${safeReason(error)}`); return 1; }
 }
 

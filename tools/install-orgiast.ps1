@@ -523,7 +523,7 @@ if ($runHiddenLoaded) { try {
   if ((Test-Path $nb) -and (Test-Path $nightlyBatch)) {
     $act = New-HiddenScheduledTaskAction -Execute 'powershell.exe' -ChildArgument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $nb, '-Target', 'tools\nightly-batch.ps1')
     $trg = New-ScheduledTaskTrigger -Daily -At 3:00am -RandomDelay (New-TimeSpan -Minutes 2)
-    $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 5)
+    $set = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 5)
     Register-ScheduledTask -TaskName 'OrgiastNightlyBatch' -Action $act -Trigger $trg -Settings $set -Force -ErrorAction Stop | Out-Null
     OK "定時起動 登録完了(毎日03:00 OrgiastNightlyBatch・夜間バッチ半額実行)"
   } else { Warn "nightly-batch.ps1 未取得=定時起動スキップ(他機能は動作)" }
@@ -586,6 +586,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "register-daytrip-detect-task.ps1 exit $LASTEXITCODE" }
   }
 } catch { Warn ("daytrip-detect registration failed: " + $_.Exception.Message) }
+
+try {
+  $meetRecorderInstaller = Join-Path $REPO 'tools\register-meet-recorder-invite-task.ps1'
+  if (Test-Path -LiteralPath $meetRecorderInstaller) {
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $meetRecorderInstaller -Ensure
+    if ($LASTEXITCODE -ne 0) { throw "register-meet-recorder-invite-task.ps1 exit $LASTEXITCODE" }
+  }
+} catch { Warn ("meet-recorder-invite registration failed: " + $_.Exception.Message) }
 
 # --- フリート管制エージェントの定時起動(15分ごと) ---
 Step "フリート管制エージェントを登録 (15分ごと)"
@@ -691,6 +699,9 @@ if (Have npm) {
   # Gemini(任意・MCPが--allow-npxで自動取得): 120秒でタイムアウト
   NpmInstallTO '@google/gemini-cli' 120
   if (Have gemini) { OK "Gemini CLI 導入完了" } else { OK "Gemini CLIのグローバル導入はスキップ(GeminiはMCP経由=npxで自動取得されるので問題ありません)" }
+  # Qwen CLI(deepseek レーンのコード生成に必要): 600秒でタイムアウト
+  NpmInstallTO '@qwen-code/qwen-code' 600
+  if (Have qwen) { OK "Qwen CLI 導入完了" } else { Warn "Qwen CLI が時間内に入りませんでした(deepseek レーンは手動導入まで利用不可)。後で `npm i -g @qwen-code/qwen-code` で導入可" }
   # このあとの codex login 用に npm グローバルbin を現セッションPATHへ
   if ((Test-Path $npmBin) -and ($env:Path -notlike "*$npmBin*")) { $env:Path += ";$npmBin" }
 } else { Warn "npm が見つからないためCLI導入をスキップ(PC再起動後にコマンドを再実行してください)" }

@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261122033011-e3de",
+  "createdAt": "2026-11-22T03:30:11.659Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:652a8b79-4cfb-4a88-bbbe-1835e805c077:rescue 081403/082005 PR化",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T03:30:01.928Z",
+  "repeatCount": 82,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: nightly-repo ／ セッションの目的: rescue 081403/082005 PR化 ／ 作業ID: 652a8b79\n自動進行の進捗: rescue 081403/082005 PR化（止まっている（再開上限））\nClaude の次の手: rescue 20261122-081403（PR #2560 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2560)と重複確認）と 082005 を Codex で PR 化し Windows で node --test 再実行\n確認結果: 達成を確認\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "14e74b8c6c3a0304a7f3ad5bd791f1e8816425c5069d9b607d9ae31c83a61946",
+    "count": 1,
+    "lastAt": "2026-11-24T02:40:06.553Z",
+    "sessions": {
+      "7de061cd-731f-498a-986f-fa57a1af8780": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T02:40:06.553Z"
+      }
+    }
+  }
+}

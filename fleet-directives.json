@@ -90,6 +90,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-24T02:00:01.140Z",
       "expiresAt": "2026-12-25T02:00:01.140Z"
+    },
+    {
+      "id": "run-20261224-025603-8909",
+      "kind": "run",
+      "targets": "011,014,018",
+      "why": "Telegram窓口の作業役を 011・014・018 に入れる設定（PR 4519）を今日取り込む。依頼: kim 2026-12-24",
+      "task": "sync-now",
+      "createdBy": "000-desk-runner-rollout",
+      "createdAt": "2026-12-24T02:56:03.941Z",
+      "expiresAt": "2026-12-25T02:56:03.941Z"
     }
   ]
 }

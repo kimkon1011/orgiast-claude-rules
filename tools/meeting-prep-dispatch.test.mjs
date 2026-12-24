@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { resolveProvider } from './cheap-code.mjs';
 import { dayBounds, isMeeting, excludeCalendar, matchCase, routeCase, chooseTransport, eventKey, planJobs,
-  createGoogle, loadEvents, loadCases, loadCasesWithRetry, parseCases, loadMailUpdates, loadMeetEvents, inspectFleet, ensureCalendar, upsertPreparation, workspaceUrl, validateWrite, applySheetWrite, applyResult, parseAnswer, collectAnswers, dispatchJobs as actualDispatchJobs, renderPrompt, isKanpeMeeting, ensureKanpe, ensureKanpeAfterCaseLoad,
+  createGoogle, loadEvents, loadCases, loadCasesWithRetry, parseCases, loadMailUpdates, loadMeetEvents, inspectFleet, ensureCalendar, upsertPreparation, workspaceUrl, validateWrite, applySheetWrite, applyResult, parseAnswer, collectAnswers, dispatchJobs as actualDispatchJobs, renderPrompt, isKanpeMeeting, renderKanpeMemo, ensureKanpe, ensureKanpeAfterCaseLoad,
   chooseExecution, collectRun, saveRunReport, runHeadless, localWorkerArgs, localWorkerEnv, loadLocalContext, loadCaseMail, filterResultUrls, buildLocalInput, dryRunPlanningState, LOCAL_JOB_TIMEOUT_MS } from './meeting-prep-dispatch.mjs';
 import { appendCueUrlToDescription } from './meet-cue-scheduler.mjs';
 // A routing regression must fail the test, never start a real local LLM worker.
@@ -53,7 +53,8 @@ test('案件未特定・複数候補でもカンペメモを作り、iCalUID重�
   assert.equal(unknown.length, 1); assert.match(inserted[0], /- 備考: 案件未特定/);
   const tied = [{ ...c, id: 'C1', name: 'デージーA' }, { ...c, id: 'C2', name: 'デージーB' }];
   await ensureKanpe({ events: [event({ iCalUID: 'two', summary: '顧客株式会社 打合せ', attendees: [{ email: 'guest@example.com' }] })], cases: tied, dates: [date], google, setupDoc, appendUrl, getToken: async () => 't', inquiryLookup: async () => [] });
-  assert.match(inserted[1], /- 備考: 案件候補が複数/);
+  assert.match(inserted[1], /- 備考: 案件候補が複数のため未確定/);
+  assert.doesNotMatch(inserted[1], /デージー[AB]|C1|C2/);
 });
 test('既存カンペ行とメモがあればDoc作成・PATCH・追記をしない', async () => {
   let setup = 0, patch = 0, write = 0;
@@ -976,4 +977,58 @@ test('書込直前の再読込でbeforeが変わっていた場合もskip', asyn
 test('apply-dryとliveの併用は認証・実行前に拒否する', async () => {
   const { main } = await import('./meeting-prep-dispatch.mjs');
   await assert.rejects(main(['--apply-dry', 'batch', '--live']), /併用不可/);
+});
+
+test('事前メモには該当会社のやり取りだけを整形して残す', () => {
+  const args = { event: event(), match: { case: { ...c, client: '顧客株式会社 田中様' } } };
+  const excluded = [{ source: 'calendar:kim', title: '顧客株式会社 カレンダー' },
+    { title: '通知: 顧客株式会社 自動送信' }, { title: '別会社のお知らせ' }];
+  assert.match(renderKanpeMemo({ ...args, inquiry: excluded }).text, /該当なし/);
+  const { text } = renderKanpeMemo({ ...args, inquiry: [...excluded,
+    { title: '件名', excerpt: '<b>顧\u034f客株式会社</b>&nbsp;お見積もり&#8203;\u200d' },
+    { title: '顧客株式会社からのご相談' }] });
+  assert.match(text, /お見積もり/);
+  assert.match(text, /ご相談/);
+  assert.doesNotMatch(text, /カレンダー|自動送信|別会社|<b>|&nbsp;|&#|\u034f|\u200d/);
+});
+
+test('準備処理はkimの写し、state、新規作成の順に使い、主催者の説明だけに追記する', async () => {
+  const organizer = 'seisaku-team@orgiast.jp';
+  const base = event({ calendarId: 'kim@orgiast.jp', organizer: { email: organizer }, hangoutLink: 'https://meet.google.com/abc-defg-hij' });
+  const key = 'abc-defg-hij_2026-11-03T01:00:00.000Z';
+  for (const id of ['kimDoc', 'stateDoc', 'createdDoc']) {
+    const original = { ...base, calendarId: organizer, description: '主催者の説明' };
+    const copies = [original, { ...base, description: id === 'kimDoc' ? '📝カンペ（社内用）: https://docs.google.com/document/d/kimDoc/edit' : '' }];
+    const patches = [];
+    let created = 0;
+    const [result] = await ensureKanpe({
+      events: [base], dates: [date], schedulerState: id === 'createdDoc' ? {} : { [key]: { docId: 'stateDoc' } },
+      fetchCopies: async () => copies, getToken: async ({ impersonate }) => { assert.equal(impersonate, organizer); return 't'; },
+      fetchImpl: async (url, opts) => { patches.push({ url, opts }); return { ok: true }; },
+      setupDoc: async ({ start, end }) => {
+        created++;
+        assert.equal(start, base.start.dateTime);
+        assert.equal(end, base.end.dateTime);
+        return { docId: id, staffUrl: `https://docs.google.com/document/d/${id}/edit` };
+      },
+      google: { request: async () => ({ body: { content: [] } }) }, inquiryLookup: async () => [],
+    });
+    assert.equal(created, Number(id === 'createdDoc'));
+    assert.equal(result.docUrl, `https://docs.google.com/document/d/${id}/edit`);
+    assert.equal(patches.length, 1);
+    assert.match(patches[0].url, /seisaku-team%40orgiast.jp\/events\/event1\?sendUpdates=none/);
+    assert.equal(patches[0].opts.method, 'PATCH');
+    assert.deepEqual(JSON.parse(patches[0].opts.body), { description: '主催者の説明\n📝カンペ（社内用）: ' + result.docUrl });
+  }
+});
+
+test('カンペは終日を飛ばし、個別の失敗を記録して次の予定を処理する', async () => {
+  const results = await ensureKanpe({
+    events: [event({ start: { date } }), event(), event({ id: 'next', iCalUID: 'next',
+      description: '📝カンペ（社内用）: https://docs.google.com/document/d/existing/edit' })],
+    dates: [date], setupDoc: async () => { throw Error('作成失敗'); },
+    google: { request: async () => ({ body: { content: [] } }) }, inquiryLookup: async () => [],
+  });
+  assert.deepEqual(results.map(r => [r.eventId, r.action]), [['event1', 'error'], ['next', 'memoAdded']]);
+  assert.equal(results[0].error, '作成失敗');
 });

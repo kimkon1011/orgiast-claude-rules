@@ -33,7 +33,7 @@ import {
   parseJevResponse,
   parseSimulateTranscript,
   runDecisionRound,
-  formatJstSessionDate,
+  formatJstSessionDate, formatJstTime,
   sanitizeCardData,
   resolveBotDisplayName,
   matchesSeatHostname,
@@ -45,100 +45,39 @@ import {
   setupCueDocument,
   insertCueToDocument,
   getDocsToken,
-  findHeaderInsertIndex,
+  readCueDocument, setDocStatusLine,
 } from './lib/meet-cue-doc.mjs';
 
 import {
-  startMeetBot,
+  startMeetBot, verifyBotLogin,
   checkPlaywrightAvailable,
   checkProfileLoggedIn,
-  isProfileSignedIn,
-  REQUIRED_GOOGLE_COOKIES,
 } from './lib/meet-cue-browser.mjs';
 
 const execFileAsync = promisify(execFile);
 const homeDir = () => process.env.ORGIAST_HOME || os.homedir();
 const meetCueBaseDir = (home = homeDir()) => path.join(home, '.claude', 'meet-cue');
 
-export function copyProfileFromChrome(profileName, { home = homeDir(), localAppData = process.env.LOCALAPPDATA, isCookiesLocked } = {}) {
-  const userDataDir = path.join(localAppData || path.join(os.homedir(), 'AppData', 'Local'), 'Google', 'Chrome', 'User Data');
-  const srcProfileDir = path.join(userDataDir, profileName);
-  const destDir = path.join(home, '.claude', 'browser-profiles', 'meet-bot-seisaku');
-
-  if (!fs.existsSync(srcProfileDir)) {
-    return { ok: false, reason: 'profile_not_found', code: 1 };
+export function describeJoinFailure(reason) {
+  switch (reason) {
+    case 'signin_required': return 'ログイン切れ（Bot用ブラウザの再ログインが必要）';
+    case 'join_denied': return '会議側が参加を拒否（ログイン失効の可能性あり）';
+    case 'verification_failed': return 'ログイン状態を確認できません';
+    case 'lobby_timeout': return '入室の許可待ちで時間切れ';
+    case 'join_button_not_found': return '参加ボタンが見つかりません';
+    case 'join_confirmation_timeout': return '入室の確認で時間切れ';
+    case 'profile_copy_failed': return 'Bot用ブラウザのプロファイル複製に失敗';
+    case 'left_meeting_page': return '会議ページから移動';
+    default: return 'その他の入室エラー';
   }
+}
 
-  // Check Cookies file lock
-  const cookiesFiles = [
-    path.join(srcProfileDir, 'Network', 'Cookies'),
-    path.join(srcProfileDir, 'Cookies'),
-  ];
-  let cookiesLocked = false;
-
-  if (typeof isCookiesLocked === 'boolean') {
-    cookiesLocked = isCookiesLocked;
-  } else {
-    for (const cFile of cookiesFiles) {
-      if (fs.existsSync(cFile)) {
-        try {
-          const fd = fs.openSync(cFile, 'r+');
-          fs.closeSync(fd);
-        } catch (err) {
-          if (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV') {
-            cookiesLocked = true;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  if (cookiesLocked) {
-    console.error(`[meet-cue login] Chrome が起動中のため Cookies がロックされています (${profileName})`);
-    return { ok: false, reason: 'chrome_running', code: 75 };
-  }
-
-  try {
-    fs.mkdirSync(destDir, { recursive: true });
-
-    const copyRecursiveSync = (src, dest) => {
-      const stats = fs.statSync(src);
-      const name = path.basename(src);
-
-      if (/cache/i.test(name) || name === 'Code Cache' || name === 'GPUCache' || name === 'Service Worker' || name === 'CacheStorage') {
-        return;
-      }
-
-      if (stats.isDirectory()) {
-        fs.mkdirSync(dest, { recursive: true });
-        for (const child of fs.readdirSync(src)) {
-          copyRecursiveSync(path.join(src, child), path.join(dest, child));
-        }
-      } else {
-        fs.copyFileSync(src, dest);
-      }
-    };
-
-    copyRecursiveSync(srcProfileDir, path.join(destDir, profileName));
-
-    const loginInfo = {
-      ok: true,
-      account: 'seisaku-team@orgiast.jp',
-      profile: profileName,
-      profileDir: path.join(destDir, profileName),
-      at: new Date().toISOString(),
-    };
-    const loginFile = path.join(home, '.claude', 'meet-cue', 'bot-login.json');
-    fs.mkdirSync(path.dirname(loginFile), { recursive: true });
-    fs.writeFileSync(loginFile, JSON.stringify(loginInfo, null, 2), 'utf8');
-
-    console.log(`[meet-cue login] Chrome プロファイル "${profileName}" の複製に成功しました。`);
-    return { ok: true, code: 0, loginInfo };
-  } catch (err) {
-    console.error(`[meet-cue login] 複製エラー: ${err.message}`);
-    return { ok: false, reason: err.message, code: 1 };
-  }
+export async function verifyAndRecordLogin({ home = homeDir(), verify = verifyBotLogin, now = new Date(), deps } = {}) {
+  const { ok, reason } = await verify({ home, deps });
+  const data = { ok, account: 'seisaku-team@orgiast.jp', reason: reason ?? null, at: now.toISOString() };
+  fs.mkdirSync(meetCueBaseDir(home), { recursive: true });
+  fs.writeFileSync(path.join(meetCueBaseDir(home), 'bot-login.json'), JSON.stringify(data, null, 2));
+  return data;
 }
 
 export function generateSessionId() {
@@ -222,8 +161,9 @@ ${brief}`;
   return [...STANDARD_CARDS];
 }
 
-export async function generateHelpCue({ brief = '', captionsText = '' } = {}) {
+export async function generateHelpCue({ brief = '', captionsText = '', execImpl = execFileAsync } = {}) {
   const prompt = `お客様とのGoogle Meet打合せ中に助け舟が必要です。直近の字幕と打合せ概要を踏まえ、今社員が発言すべき適切なセリフと根拠をJSONオブジェクトで1点出力してください。
+直近の字幕の発言に具体的に触れる。事前メモの該当項目があれば使う。
 数字・実績・社名は brief に書かれているものだけを使う。無ければ data は空文字。推測で数字を作らない。
 
 フォーマット:
@@ -242,16 +182,16 @@ ${captionsText}`;
   fs.writeFileSync(promptFile, prompt, 'utf8');
 
   try {
-    const { stdout } = await execFileAsync(process.execPath, [
+    const { stdout } = await execImpl(process.execPath, [
       getLlmAskPath(), '--category', 'general',
-      '--provider', 'groq',
+      '--provider', 'groq', '--prefer-provider',
       '--prompt-file', promptFile,
-    ], { timeout: 8000, windowsHide: true });
+    ], { timeout: 20000, windowsHide: true });
 
     const jsonMatch = stdout.match(/\{\s*"say"[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
-      if (parsed.say) {
+      if (typeof parsed.say === 'string' && parsed.say.trim()) {
         const cue = {
           say: parsed.say,
           data: parsed.data || '',
@@ -261,26 +201,22 @@ ${captionsText}`;
       }
     }
   } catch {
-    /* fallback ignore */
+    return null;
   } finally {
     fs.rmSync(promptFile, { force: true });
   }
 
-  return {
-    say: 'ご質問ありがとうございます。詳細につきましては、社内確認の上本日中に追ってご回答させていただきます。',
-    data: '',
-    material_url: '',
-  };
+  return null;
 }
 
-export async function main(argv = process.argv.slice(2)) {
+export async function main(argv = process.argv.slice(2), deps = {}) {
   const command = argv[0];
 
   if (command === 'doctor') {
     const playwrightInfo = await checkPlaywrightAvailable();
-    const profileDir = path.join(os.homedir(), '.claude', 'browser-profiles', 'meet-bot-seisaku');
+    const profileDir = path.join(homeDir(), '.claude', 'browser-profiles', 'meet-bot-seisaku');
     const profileDiag = await checkProfileLoggedIn(profileDir);
-    const signInDiag = await isProfileSignedIn(profileDir);
+    const signInDiag = await (deps.verifyBotLogin ?? verifyBotLogin)({ home: homeDir(), deps });
 
     let jevDoctor = { ok: false };
     try {
@@ -329,10 +265,11 @@ export async function main(argv = process.argv.slice(2)) {
     } else if (profileDiag.summary === 'no_cookie_files') {
       issues.push('profile_no_cookies');
       guidance.push('meet-cue login を実行して Google アカウントでログインしてください。');
-    } else if (!signInDiag.signedIn) {
-      issues.push('profile_not_signed_in');
-      const missing = signInDiag.missingCookies.join(', ');
-      guidance.push(`プロファイルに Google セッション cookie が不足しています（不足: ${missing}）。meet-cue login を実行して再ログインしてください。`);
+    } else if (!signInDiag.ok) {
+      issues.push(signInDiag.reason);
+      guidance.push(signInDiag.reason === 'verification_failed'
+        ? 'ブラウザでのログイン確認に失敗しました。meet-cue verify-login で再確認してください。'
+        : 'meet-cue login で Bot 用ブラウザに再ログインしてください。');
     }
 
     if (!jevDoctor.ok) {
@@ -368,13 +305,13 @@ export async function main(argv = process.argv.slice(2)) {
           mtime: f.mtime,
         })),
         summary: profileDiag.summary,
-        signedIn: signInDiag.signedIn,
-        foundCookies: signInDiag.foundCookies,
-        missingCookies: signInDiag.missingCookies,
+        signedIn: signInDiag.ok,
+        reason: signInDiag.reason,
       },
       botLogin: botLoginInfo ? {
         account: botLoginInfo.account,
-        profile: botLoginInfo.profile,
+        ok: botLoginInfo.ok,
+        reason: botLoginInfo.reason,
         at: botLoginInfo.at,
       } : null,
       seat: {
@@ -394,53 +331,32 @@ export async function main(argv = process.argv.slice(2)) {
     return report;
   }
 
-  if (command === 'login') {
-    const { values } = parseArgs({
-      args: argv.slice(1),
-      allowPositionals: true,
-      options: {
-        'from-chrome-profile': { type: 'string' },
-      },
-    });
-
-    if (values['from-chrome-profile']) {
-      const profileName = values['from-chrome-profile'];
-      const res = copyProfileFromChrome(profileName);
-      if (!res.ok) {
-        if (isEntry(import.meta.url)) process.exit(res.code || 1);
-        return res;
+  if (command === 'login' || command === 'verify-login') {
+    const home = deps.home ?? homeDir();
+    if (command === 'login') {
+      if (argv.some(arg => arg === '--from-chrome-profile' || arg.startsWith('--from-chrome-profile='))) {
+        console.error('Chrome の複製ではログインを引き継げません。meet-cue login で直接ログインしてください。');
+        return { ok: false, reason: 'profile_copy_unsupported', code: 2 };
       }
-      return { ok: true, result: res };
+      const profileDir = path.join(home, '.claude', 'browser-profiles', 'meet-bot-seisaku');
+      const { chromium, executablePath } = await (deps.checkPlaywrightAvailable ?? checkPlaywrightAvailable)();
+      if (!chromium) return { ok: false, code: 1, reason: 'browser_unavailable' };
+      fs.mkdirSync(profileDir, { recursive: true });
+      const result = await (deps.runHumanLogin ?? runHumanLogin)({
+        chromium: {
+          launchPersistentContext: (dir, options) => chromium.launchPersistentContext(dir, {
+            ...options, args: ['--profile-directory=Default'],
+          }),
+        },
+        profileDir, url: 'https://accounts.google.com/ServiceLogin?continue=https://meet.google.com/',
+        requiredCookies: ['SID', '__Secure-1PSID'], cookieDomain: '.google.com',
+        deps: { log: console.log, executablePath },
+      });
+      if (result.code && !result.closedByUser) return { ok: false, code: result.code };
     }
-
-    const profileDir = path.join(os.homedir(), '.claude', 'browser-profiles', 'meet-bot-seisaku');
-    console.log(`[meet-cue] プロファイル "${profileDir}" でログイン用ブラウザを起動します...`);
-
-    const { available, chromium } = await checkPlaywrightAvailable();
-    if (!available || !chromium) {
-      console.error('Error: Chrome / Playwright が利用できません。');
-      process.exit(1);
-    }
-
-    fs.mkdirSync(profileDir, { recursive: true });
-
-    const result = await runHumanLogin({
-      chromium,
-      profileDir,
-      url: 'https://accounts.google.com/ServiceLogin?continue=https://meet.google.com/',
-      requiredCookies: ['SID', 'HSID', 'SSID'],
-      cookieDomain: '.google.com',
-      deps: { log: (m) => console.log(m) },
-    });
-
-    if (result.code === 0) {
-      console.log('[meet-cue] ログイン処理を完了しました。');
-      return { ok: true, result };
-    } else {
-      console.error(`[meet-cue] ログイン処理失敗 (code: ${result.code})`);
-      if (isEntry(import.meta.url)) process.exit(result.code);
-      return { ok: false, result };
-    }
+    const data = await verifyAndRecordLogin({ home, verify: deps.verifyBotLogin, deps });
+    console.log(JSON.stringify(data));
+    return { ...data, code: data.ok ? 0 : 3 };
   }
 
   if (command === 'say') {
@@ -487,7 +403,6 @@ export async function main(argv = process.argv.slice(2)) {
       docId: sessionData.docId,
       cue,
       isKim: true,
-      insertIndex: sessionData.headerInsertIndex || 1,
     });
 
     console.log(`[meet-cue say] 差し込み完了 (${result.timestampStr}): 【kimより】${sayText}`);
@@ -567,13 +482,7 @@ export async function main(argv = process.argv.slice(2)) {
         now: simulatedTime,
         askJev: (opts) => askJev({ ...opts, label: 'meet-cue-simulate' }),
         generateHelpCue,
-        insertCue: docInfo ? async (cueToPresent) => {
-          await insertCueToDocument({
-            docId: docInfo.docId,
-            cue: cueToPresent,
-            insertIndex: docInfo.headerInsertIndex,
-          });
-        } : null,
+        insertCue: docInfo ? cue => insertCueToDocument({ docId: docInfo.docId, cue }) : async () => {},
         label: 'meet-cue-simulate',
         log: (decision, cueToPresent) => {
           console.log(`\n>>> カンペ発動 [${decision.phase}] -> ${cueToPresent.title || '助け舟'}`);
@@ -626,9 +535,10 @@ export async function main(argv = process.argv.slice(2)) {
     if (!/^\d{8}-\d{6}-[a-f0-9]{4}$/.test(sessionId)) {
       throw new Error('無効な --session-id です。');
     }
-    const sessionDir = path.join(meetCueBaseDir(), sessionId);
+    const home = deps.home ?? homeDir();
+    const sessionDir = path.join(meetCueBaseDir(home), sessionId);
     fs.mkdirSync(sessionDir, { recursive: true });
-    saveLatestSessionId(sessionId);
+    saveLatestSessionId(sessionId, home);
 
     console.log(`[meet-cue start] セッション開始: ${sessionId}`);
 
@@ -661,6 +571,16 @@ export async function main(argv = process.argv.slice(2)) {
       logBot(`終了処理を開始します（理由: ${reason}）`);
       saveSessionState();
     };
+    const clock = () => formatJstTime().slice(0, 5);
+    let statusWrite = Promise.resolve();
+    const updateStatus = text => {
+      const docId = docInfo?.docId || values['doc-id'];
+      if (!docId) return;
+      statusWrite = statusWrite.then(() => (deps.setDocStatusLine ?? setDocStatusLine)({ docId, text }))
+        .catch(error => logBot(`同席状況の更新失敗: ${error.message}`));
+      return statusWrite;
+    };
+    const failedStatus = stage => updateStatus(`AI同席: 入室できていません（段階: ${stage}／${clock()}）。事前メモはこのまま使えます`);
     let brief;
     let docInfo;
     let cards;
@@ -673,15 +593,17 @@ export async function main(argv = process.argv.slice(2)) {
       // 1. Setup or reuse Cue Doc
       if (values['doc-id']) {
         const docId = values['doc-id'];
-        const headerInsertIndex = await findHeaderInsertIndex({ docId });
+        try {
+          const { memoText } = await (deps.readCueDocument ?? readCueDocument)({ docId });
+          if (memoText) brief = memoText + '\n' + brief.replace(memoText, '');
+        } catch (error) { logBot(`事前メモ取得失敗: ${error.message}`); }
         docInfo = {
           docId,
           docName: values.title || '打合せ',
           staffUrl: `https://docs.google.com/document/d/${docId}/edit?authuser=${encodeURIComponent(values.staff)}`,
           kimUrl: `https://docs.google.com/document/d/${docId}/edit?authuser=kim@orgiast.jp`,
-          headerInsertIndex,
         };
-        console.log(`[meet-cue start] 既存 Doc ID を使用: ${docId} (headerInsertIndex: ${headerInsertIndex})`);
+        console.log(`[meet-cue start] 既存 Doc ID を使用: ${docId}`);
       } else {
         console.log(`[meet-cue start] カンペ Doc を作成中...`);
         docInfo = await setupCueDocument({
@@ -701,7 +623,7 @@ export async function main(argv = process.argv.slice(2)) {
         cards = JSON.parse(fs.readFileSync(values['cards-file'], 'utf8'));
       } else if (brief) {
         console.log('[meet-cue start] 事前情報からカンペカードを生成中...');
-        cards = await generateCardsFromBrief(brief);
+        cards = await (deps.generateCardsFromBrief ?? generateCardsFromBrief)(brief, home);
       }
 
       fs.writeFileSync(path.join(sessionDir, 'cards.json'), JSON.stringify(cards, null, 2));
@@ -711,10 +633,10 @@ export async function main(argv = process.argv.slice(2)) {
         docName: docInfo.docName,
         staffUrl: docInfo.staffUrl,
         kimUrl: docInfo.kimUrl,
-        headerInsertIndex: docInfo.headerInsertIndex,
       });
       saveSessionState();
     } catch (err) {
+      await failedStatus('事前準備に失敗');
       recordEnd(`準備の例外: ${err.message}`);
       throw err;
     }
@@ -750,8 +672,8 @@ export async function main(argv = process.argv.slice(2)) {
 
     let bot;
     try {
-      bot = await startMeetBot({
-        url: values.url,
+      bot = await (deps.startMeetBot ?? startMeetBot)({
+        url: values.url, home,
         testAudio,
         mode: values.mode || 'profile',
         maxMinutes: parseInt(values['max-minutes'] || '120', 10),
@@ -760,6 +682,7 @@ export async function main(argv = process.argv.slice(2)) {
         botDisplayName,
         getCaptionLineCount: () => assembler.finalizedLines.length,
         onJoinState: (joinState) => {
+          if (joinState === 'in_call') updateStatus(`AI同席: 入室済み（${clock()}）・字幕確認中`);
           sessionState.joinState = joinState;
           saveSessionState();
         },
@@ -768,6 +691,7 @@ export async function main(argv = process.argv.slice(2)) {
           saveSessionState();
         },
         onCaptionsOn: (captionsOn) => {
+          updateStatus(`AI同席: 入室済み（${clock()}）・${captionsOn ? '字幕オン' : '字幕オンを確認できません'}`);
           sessionState.captionsOn = captionsOn;
           saveSessionState();
         },
@@ -784,14 +708,14 @@ export async function main(argv = process.argv.slice(2)) {
       const reason = err.reason || err.message || 'unknown';
       console.error(`[meet-cue start] Meet 参加エラー (${reason}):`, err.message);
 
-      transcriptStream.end();
-      cuesStream.end();
+      await Promise.all([finished(transcriptStream.end()), finished(cuesStream.end())]);
+      await failedStatus(describeJoinFailure(reason));
       sessionState.joinError = reason;
       recordEnd(`参加失敗: ${err.message || reason}`);
 
       // 1-day rate limit notification
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const notifFile = path.join(meetCueBaseDir(), 'join-error-notifications.json');
+      const todayStr = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      const notifFile = path.join(meetCueBaseDir(home), 'join-error-notifications.json');
       let notifState = {};
       try {
         if (fs.existsSync(notifFile)) {
@@ -807,9 +731,10 @@ export async function main(argv = process.argv.slice(2)) {
         } catch { /* ignore */ }
 
         try {
-          await addItem(homeDir(), {
+          await (deps.addItem ?? addItem)(home, {
             kind: 'info',
-            text: `【Meetカンペ】${values.title || '打合せ'} に Bot が入れませんでした（${reason}）。Bot 用ブラウザの seisaku-team ログインが必要です`,
+            ...(reason === 'signin_required' && { dedupeKey: `meet-cue-signin-${todayStr}` }),
+            text: `【Meetカンペ】${values.title || '打合せ'} に Bot が入れませんでした（${describeJoinFailure(reason)}）`,
             source: 'meet-cue',
           });
         } catch (e) {
@@ -859,7 +784,7 @@ export async function main(argv = process.argv.slice(2)) {
 
       // Add to kim-inbox
       try {
-        await addItem(homeDir(), {
+        await addItem(home, {
           kind: 'info',
           text: `【Meetカンペ完了】\n打合せ: ${values.title || '打合せ'}\n社員: ${values.staff}\n字幕行数: ${assembler.finalizedLines.length} / カンペ数: ${tracker.history.length}\nDoc (kim用): ${docInfo.kimUrl}`,
           source: 'meet-cue',
@@ -908,13 +833,7 @@ export async function main(argv = process.argv.slice(2)) {
               now,
               askJev: (opts) => askJev({ ...opts, label: 'meet-cue-loop' }),
               generateHelpCue,
-              insertCue: async (cueToPresent) => {
-                await insertCueToDocument({
-                  docId: docInfo.docId,
-                  cue: cueToPresent,
-                  insertIndex: docInfo.headerInsertIndex,
-                });
-              },
+              insertCue: cue => insertCueToDocument({ docId: docInfo.docId, cue }),
               label: 'meet-cue-loop',
               onCue: async ({ timestamp, action, cue }) => {
                 if (!isTerminating) cuesStream.write(JSON.stringify({ timestamp, action, cue }) + '\n');
@@ -928,7 +847,8 @@ export async function main(argv = process.argv.slice(2)) {
             continue;
           }
           const { action, reason } = result.decision;
-          const outcome = result.presented ? result.cue.title || '助け舟' : '表示なし';
+          const outcome = result.presented ? result.cue.title || '助け舟'
+            : result.duplicate ? 'duplicate' : result.insertError || result.reason || '表示なし';
           logBot(`${calledAt} Jev 結果: ${action} / ${outcome}${reason ? ` (${reason})` : ''}`);
         }
       }
@@ -941,12 +861,12 @@ export async function main(argv = process.argv.slice(2)) {
     return { ok: true, sessionId };
   }
 
-  console.error('無効なサブコマンドです。使い方: start, say, simulate, login, doctor');
+  console.error('無効なサブコマンドです。使い方: start, say, simulate, login, verify-login, doctor');
   process.exit(2);
 }
 
 if (isEntry(import.meta.url)) {
-  main().catch(err => {
+  main().then(result => { process.exitCode = result?.code ?? 0; }).catch(err => {
     console.error('meet-cue 致命的エラー:', err);
     process.exit(1);
   });

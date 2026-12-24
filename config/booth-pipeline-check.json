@@ -1,0 +1,22 @@
+{
+  "gmailExcludeRecipients": ["saiyo@", "hospital@", "web23@", "info@toho-kogyo.com"],
+  "gmailPersonalRecipients": ["satou@", "shirakawa.e@", "assing@", "coordinate@"],
+  "gmailExcludeSenders": [
+    "newsletter", "mailmag", "magazine", "bizreach", "ipros", "synergy",
+    "skypce", "prdaily", "pro-fukugyo", "elw.co", "hr-team", "atpress",
+    "coupang", "biz-manager", "8card", "ureru", "mailer-daemon", "postmaster",
+    "ocn.ad", "lingtong", "tw-xic", "valtes"
+  ],
+  "gmailExcludeSubjectRegex": [
+    "^(招待|承諾|辞退|仮承諾|更新された招待状?)(\\s*-\\s*更新)?\\s*[:：]",
+    "^(Invitation|Updated invitation|Accepted|Declined|Tentatively Accepted)\\s*:"
+  ],
+  "beeperExcludeBodyPatterns": [
+    "認証コード", "認証番号", "確認コード", "ワンタイムパスワード", "パスワード：", "パスワード:",
+    "【パスワード】", "本人認証", "ご利用確認", "不審な場合は", "着信あり", "留守電を設定", "クーポン",
+    "キャンペーン", "配信", "一斉送信", "Unsupported LINE message", "お届け予定", "Group voice call"
+  ],
+  "beeperExcludeSenderPatterns": [
+    "Yahoo", "LINE", "楽天", "三井住友", "PayPay", "Uber", "配信専用", "gmessagesbot"
+  ]
+}

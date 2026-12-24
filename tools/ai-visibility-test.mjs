@@ -4,8 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
-const REPO = 'C:/Users/kimko/.claude/auto-session-repo';
+const toolsDir = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.dirname(toolsDir);
 const PROMPTS_CSV = path.join(REPO, 'ai-visibility', 'prompts-100.csv');
 const DEFAULT_OUT = path.join(REPO, 'ai-visibility', 'results-20261108.csv');
 
@@ -22,13 +25,13 @@ function extractUrls(text) {
 
 async function queryLlm(prompt) {
   return new Promise((resolve) => {
-    const proc = spawn('node', [
+    const proc = spawn(process.execPath, [
       path.join(REPO, 'tools/llm-ask.mjs'),
       '--provider', 'openrouter',
       '--per-provider-timeout-ms', '20000',
       '--max', '1024',
       prompt,
-    ], { cwd: REPO, timeout: 30000 });
+    ], { cwd: REPO, timeout: 30000, windowsHide: true });
     let out = '';
     proc.stdout.on('data', d => { out += d; });
     proc.stderr.on('data', () => {});
@@ -170,4 +173,7 @@ async function main() {
   console.log(`\nResults saved: ${DEFAULT_OUT}`);
 }
 
-main().catch(e => { console.error('Fatal:', e.message); process.exit(1); });
+// node --test discovers *-test.mjs as an entry point. Never run paid measurements there.
+if (!process.env.NODE_TEST_CONTEXT && isEntry(import.meta.url)) {
+  main().catch(e => { console.error('Fatal:', e.message); process.exit(1); });
+}

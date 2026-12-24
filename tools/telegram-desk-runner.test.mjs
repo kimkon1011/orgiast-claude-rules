@@ -86,7 +86,8 @@ test('鍵ファイルなし・項目なしは値を出さず1行ずつ記録', a
 });
 
 test('公開設定は対象PCだけ', () => {
-  assert.deepEqual(settings, { pcs: ['008'] });
+  assert.deepEqual(settings, { pcs: ['008', '011', '014', '018'] });
+  assert.equal(settings.pcs.includes('000'), false);
 });
 
 test('窓口のURLが未配布または不正なら値を記録せず正常終了', async t => {

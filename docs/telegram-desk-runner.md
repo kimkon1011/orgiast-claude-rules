@@ -1,8 +1,8 @@
 # Telegram窓口の作業役
 
-金さんの2026年12月22日の依頼により、段階1では `config/telegram-desk-runner.json` の `pcs` にある 008 で実行する。000 は専用の起動役を使うため常に対象外。番号なしの既存タスクには触れない。
+作業役は `config/telegram-desk-runner.json` の `pcs` にある 008・011・014・018 で実行する。2026年12月24日の依頼で 011・014・018 を追加した。004・019・999 は対象外。000 は専用の起動役を使うため常に対象外。番号なしの既存タスクには触れない。
 
-Windows の setup converge が `tools/register-telegram-desk-runner.ps1 -Ensure` で `OrgiastTelegramDeskRunner008` を登録する。5分ごとに `tools/telegram-desk-runner-start.mjs` を非表示で起動し、常駐中は重ねて起動しない。Node.js 24.2 以上（または 22.18 以上の 22 系）と claude.exe が必要。
+Windows の setup converge が `tools/register-telegram-desk-runner.ps1 -Ensure` で `OrgiastTelegramDeskRunner<3桁のPC番号>` を登録する。5分ごとに `tools/telegram-desk-runner-start.mjs` を非表示で起動し、常駐中は重ねて起動しない。Node.js 24.2 以上（または 22.18 以上の 22 系）と claude.exe が必要。
 
 起動役はリポジトリの `telegram-desk-runner/VERSION.json` に従い、配布ファイルを `~/.claude/telegram-desk-runner/app/` にコピーして照合し、そこで `runner/run.mjs` を実行する。状態は `app/.desk-runner/` に残る。
 

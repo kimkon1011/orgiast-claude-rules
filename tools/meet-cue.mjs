@@ -106,7 +106,8 @@ async function askLlm({ prompt, parse, budgetMs, attemptMs, execImpl }) {
   const promptFile = path.join(os.tmpdir(), `meet-cue-prompt-${randomUUID()}.txt`);
   try {
     fs.writeFileSync(promptFile, prompt, { mode: 0o600 });
-    for (const provider of ['groq', 'mistral', 'deepseek']) {
+    // 2026-12-25実測で mistral は2.9秒で事前メモに沿い、groq は3.8秒でメモに触れず、deepseek は10秒。
+    for (const provider of ['mistral', 'groq', 'deepseek']) {
       const timeout = Math.min(attemptMs, deadline - Date.now());
       if (timeout <= 0) break;
       try {
@@ -129,11 +130,14 @@ async function askLlm({ prompt, parse, budgetMs, attemptMs, execImpl }) {
   }
 }
 
+const BRIEF_PRIORITY_RULE = '事前メモを最優先する。説明は最初の依頼時の古い文章のことがあるので、事前メモと食い違う・触れていない内容は使わない。振り返りの打合せなら、終わった催しをこれからの予定や提案として話さない。社内向けの注意書きはセリフにしない。';
+
 export async function generateCardsFromBrief(brief = '', home = homeDir(), execImpl = execFileAsync) {
   if (!brief.trim()) return [...STANDARD_CARDS];
 
   const prompt = `打合せ事前情報から、面談中に役立つカンペカード（5〜10枚）をJSON配列で作成してください。
 数字・実績・社名は brief に書かれているものだけを使う。無ければ data は空文字。推測で数字を作らない。
+${BRIEF_PRIORITY_RULE}
 
 フォーマット:
 [
@@ -179,6 +183,7 @@ export async function generateHelpCue({ brief = '', captionsText = '', execImpl 
   const prompt = `お客様とのGoogle Meet打合せ中に助け舟が必要です。直近の字幕と打合せ概要を踏まえ、今社員が発言すべき適切なセリフと根拠をJSONオブジェクトで1点出力してください。
 直近の字幕の発言に具体的に触れる。事前メモの該当項目があれば使う。
 数字・実績・社名は brief に書かれているものだけを使う。無ければ data は空文字。推測で数字を作らない。
+${BRIEF_PRIORITY_RULE}
 
 フォーマット:
 {

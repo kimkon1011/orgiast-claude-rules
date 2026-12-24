@@ -1058,8 +1058,11 @@ test('実行失敗・解析不能なら次のAIを試し、残り時間を上限
   let now = 0;
   t.mock.method(Date, 'now', () => now);
   const calls = [];
+  const prompts = [];
+  const expectedRule = '推測で数字を作らない。\n事前メモを最優先する。説明は最初の依頼時の古い文章のことがあるので、事前メモと食い違う・触れていない内容は使わない。振り返りの打合せなら、終わった催しをこれからの予定や提案として話さない。社内向けの注意書きはセリフにしない。';
   const responses = [null, '{"say":}', '{"say":"確認します"}', null, '[{"id":"custom","say":"確認します"}]'];
   const execImpl = async (_, args, { timeout }) => {
+    if (!calls.length) prompts.push(fs.readFileSync(args.at(-1), 'utf8'));
     calls.push([args[args.indexOf('--provider') + 1], timeout, args.at(-1)]);
     now += timeout;
     const stdout = responses.shift();
@@ -1067,14 +1070,16 @@ test('実行失敗・解析不能なら次のAIを試し、残り時間を上限
     return { stdout: stdout ?? '解析不能' };
   };
   assert.equal((await generateHelpCue({ execImpl })).say, '確認します');
+  assert.ok(prompts[0].includes(expectedRule));
   const file = calls[0][2];
-  assert.deepEqual(calls, [['groq', 9000, file], ['mistral', 9000, file], ['deepseek', 2000, file]]);
+  assert.deepEqual(calls, [['mistral', 9000, file], ['groq', 9000, file], ['deepseek', 2000, file]]);
   assert.equal(fs.existsSync(file), false);
 
   calls.length = 0;
   const cards = await generateCardsFromBrief('メモ', undefined, execImpl);
+  assert.ok(prompts[1].includes(expectedRule));
   assert.equal(cards[0].id, 'custom');
-  assert.deepEqual(calls.map(call => call.slice(0, 2)), [['groq', 30000], ['mistral', 30000]]);
+  assert.deepEqual(calls.map(call => call.slice(0, 2)), [['mistral', 30000], ['groq', 30000]]);
 
   calls.length = 0;
   assert.deepEqual(await generateCardsFromBrief('メモ', undefined, execImpl), STANDARD_CARDS);
@@ -1092,7 +1097,7 @@ test('助け舟は全滅時に null を返し、失敗ログに字幕を含め�
     captured = { args, opts, prompt: fs.readFileSync(args.at(-1), 'utf8') };
     throw Object.assign(Error(captionsText), { killed: true, stderr: captionsText });
   } }), null);
-  assert.deepEqual(providers, ['groq', 'mistral', 'deepseek']);
+  assert.deepEqual(providers, ['mistral', 'groq', 'deepseek']);
   assert.deepEqual(logs.mock.calls.map(c => c.arguments), providers.map(p => [`${p}: 時間切れ`]));
   assert.equal(fs.existsSync(captured.args.at(-1)), false);
   assert.equal(captured.opts.timeout, 9000);

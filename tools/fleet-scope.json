@@ -2688,6 +2688,12 @@
       "reason": "手間・整合性チェックの全PC共通設定"
     },
     {
+      "path": "config/send-context-llm.json",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の文脈判定の共通設定"
+    },
+    {
       "path": "config/send-directives.json",
       "scope": "fleet",
       "step": "task:fleet-mail",

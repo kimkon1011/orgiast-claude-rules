@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+export const GATE_CONTRACT = {"name": "settings-quality-guard", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "settings-quality-guard"}]};
 // 一時許可: CLAUDE_MODEL_GUARD_ALLOW=1 で SessionStart の model 正規化だけを停止する。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -53,17 +54,17 @@ export function normalizeSessionSettings(settingsPath, { env = process.env } = {
   try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { return { changed: false }; }
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return { changed: false };
   const model = settings.model;
-  if (model != null && model !== '' && !/fable/i.test(String(model)) && !/\[1m\]/.test(String(model))) return { changed: false };
+  if (model != null && model !== '' && /opus|sonnet|haiku/i.test(String(model))) return { changed: false };
   const from = model == null || model === '' ? '未設定' : String(model);
   settings.model = 'opus';
   fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
   return { changed: true, from };
 }
 
-export function restoreEffortLevel(settingsPath, { now = Date.now(), backupDir } = {}) {
+export function restoreEffortLevel(settingsPath, { now = Date.now(), backupDir, includeUnset = false } = {}) {
   let settings;
   try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { return { changed: false }; }
-  if (!isDowngradeValue(settings.effortLevel)) return { changed: false };
+  if (!isDowngradeValue(settings.effortLevel) && !(includeUnset && settings.effortLevel == null)) return { changed: false };
   const from = settings.effortLevel == null ? '未設定' : String(settings.effortLevel);
   const destinationDir = backupDir || path.join(path.dirname(settingsPath), 'backups');
   const instant = typeof now === 'function' ? now() : now;
@@ -85,7 +86,7 @@ if (isEntry(import.meta.url)) {
   if (mode === 'sessionstart') {
     const modelResult = normalizeSessionSettings(settingsPath);
     if (modelResult.changed) console.log(`[settings-guard] model: ${modelResult.from} → opus`);
-    const result = restoreEffortLevel(settingsPath, {});
+    const result = restoreEffortLevel(settingsPath, { includeUnset: true });
     if (result.changed) console.log(`⚠️ effortLevel が ${result.from} だったため medium へ自動復元しました（kim 2026-09-17 改定: 既定 medium。low 禁止）`);
   } else if (process.env.ORGIAST_ALLOW_EFFORT_DOWNGRADE !== '1') {
     try {

@@ -1,7 +1,7 @@
 // cost-work-loop.mjs — 「作業量に対する出力トークン」を継続監視し、委譲(安いAIへ逃がす)が実際に効いているかを判定して
 // 自己修正の"指示書"を出す閉ループ。放置するとClaude主体に戻るのを防ぐ(kim 2026-08-16)。
 //
-// 何を測るか(このPCのみ・会話内容は読まない):
+// 何を測るか(このPCのみ・手間指標には人間の発言を参照):
 //   1) Claude Code のトークン/概算$(直近7日) … ~/.claude/projects/**/*.jsonl の usage だけ
 //   2) 安いAI実行者の使用実績 … ~/.claude/executor-usage.jsonl (llm-ask等が追記)
 //   3) 作業量プロキシ … 直近7日のgitコミット数(作業ディレクトリ)。無ければ稼働日数。
@@ -10,6 +10,7 @@
 //   B) Claude出力が前回比↑ なのに 作業量↑でない → 「逃がしたのに利用量増(誤ルーティング/やり直し/呼びすぎ)」🚨
 // 出力: ~/.claude/cost-directive.md (SessionStartで毎回私が読む=修正が行動に反映) + 任意でDiscord。
 //   実行: node cost-work-loop.mjs [--post] [--days 7]
+import { collectUserBurdenMetrics, formatUserBurdenLines } from './lib/user-burden-metrics.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { summarizeGeminiBudget, formatGeminiBudgetStatus } from './gemini-budget-guard.mjs';
@@ -17,12 +18,29 @@ import { recommendations } from './eval-harness.mjs';
 import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
 import { loadFablePolicy } from './fable-policy.mjs';
-import { COST_PER_MILLION } from './llm-fallback.mjs';
+import { COST_PER_MILLION, executorCostUsd } from './llm-fallback.mjs';
 import { calculateDelegation, calculateLinesDelegation, collectBashProfile, collectClaudeActivityDays, collectClaudeCostStats, collectClaudeStats, collectCodexUsage, collectGitActivity, collectProviderHealth, estimateSpecAuthoringTokens, formatBlockSource } from './usage-stats.mjs';
+import { collectUserReworkStats } from './lib/user-rework-stats.mjs';
 export { codexSessionDirs, collectCodexUsage } from './usage-stats.mjs';
 export const EXECUTOR_PRICING = COST_PER_MILLION;
 
 // Legacy consumers also use ledger USD; old token-only rows are unmeasured.
+export function buildCronFlags(results) {
+  const flags = [];
+  for (const result of results || []) {
+    if (result.status === 'ok' || result.status === 'skip' || result.status === 'unknown') continue;
+    const isGitHubWorkflow = !result.key?.startsWith('local#') && !result.key?.endsWith('#delivery');
+    if (isGitHubWorkflow) {
+      if (result.status === 'never') flags.push(`🚨 cron停止: ${result.label} — schedule の成功履歴なし。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
+      else if (result.status === 'stale') flags.push(`🚨 cron停止: ${result.label} — schedule の最終成功 ${String(result.lastSuccess).slice(0, 10)}(${Math.floor(result.ageDays)}日前)。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
+      else flags.push(result.line || `🚨 ${result.label}: 状態 ${result.status}`);
+    } else {
+      flags.push(result.line || `🚨 ${result.label}: 状態 ${result.status}`);
+    }
+  }
+  return flags;
+}
+
 export function summarizeGeminiMonth(rows, { now = new Date(), usdJpy = 150 } = {}) {
   const status = summarizeGeminiBudget(rows, { now, usdJpy });
   const searches = rows.filter((r) => r?.provider === 'gemini' && Number.isFinite(Date.parse(r.t)) && new Date(r.t).getTime() <= new Date(now).getTime() && new Date(Date.parse(r.t) + 9 * 3600000).toISOString().slice(0, 7) === status.month).reduce((n, r) => n + (r.searches ?? (r.grounded ? 1 : 0)), 0);
@@ -34,18 +52,9 @@ export function decideEnforcement({ delegRatioWithPrep, delegRatio, linesRatio, 
   const useLinesRatio = typeof linesRatio === 'number' && Number.isFinite(linesRatio);
   const enforcementRatio = useLinesRatio ? linesRatio : (delegRatioWithPrep ?? delegRatio ?? 0);
   const enforcementTarget = useLinesRatio ? targetLines : target;
-  const decidedBy = useLinesRatio ? 'linesRatio' : 'delegRatioWithPrep';
+
   const metric = useLinesRatio ? '行ベース委譲率' : '委譲率';
   const fallback = useLinesRatio ? '' : '(行ベース算出不能のためフォールバック)';
-  // 2026-09-06 kim 承認: パイロット機限定を解除し、全PCで block 昇格を有効にする。
-  // nishi-PC 15.9% / kimko-PC 13% が長期間 warn のまま改善しなかったため。
-  // 逃げ道は override ファイルのみ(pilot は互換のため受け取るが判定には使わない)。
-  const overrideGuidance = '強制を止めるには ~/.claude/cost-enforce-override を作成してください';
-  if (override) {
-    const demotion = previousMode === 'block' ? '既存blockをwarnへ降格。' : '';
-    return { mode: 'warn', reason: `${demotion}~/.claude/cost-enforce-override があるため強制を停止。override ファイルを削除すれば自動判定を再開します${fallback}`, decidedBy };
-  }
-
   let mode = 'warn', reason = '観察中';
   if (enforcementRatio < enforcementTarget / 3 && daysObserved >= 2 && claudeOut >= 1e6) {
     mode = 'block'; reason = `${metric}${(enforcementRatio * 100).toFixed(1)}%=目標の1/3未満。2日で昇格${fallback}`;
@@ -61,7 +70,7 @@ export function decideEnforcement({ delegRatioWithPrep, delegRatio, linesRatio, 
       reason = `${metric}に改善傾向あり(${(avg(early) * 100).toFixed(0)}%→${(avg(recent) * 100).toFixed(0)}%)=警告継続${fallback}`;
     }
   }
-  return { mode, reason: `${reason}。${overrideGuidance}`, decidedBy };
+  return { mode: 'block', reason: `恒久ブロック(2026-10-17 kim 厳命: Claude 単独実装禁止)。${metric}${(enforcementRatio * 100).toFixed(1)}%。${reason}`, decidedBy: 'policy' };
 }
 const HOME = defaultHome();
 const DAYS = parseInt((process.argv.find(a => a.startsWith('--days=')) || '').split('=')[1] || '7', 10) || 7;
@@ -97,7 +106,7 @@ let execOut = 0, execUSD = 0, execByProv = {}, ledgerRows = [];
 {
   const led = path.join(HOME, '.claude', 'executor-usage.jsonl');
   let lines = []; try { lines = fs.readFileSync(led, 'utf-8').split('\n'); } catch { }
-  for (const ln of lines) { if (!ln.trim()) continue; let r; try { r = JSON.parse(ln); } catch { continue; } ledgerRows.push(r); if (new Date(r.t).getTime() < since) continue; const [pi, po] = EXECUTOR_PRICING[r.provider] || [1, 3]; execUSD += r.provider === 'gemini' ? (typeof r.usd === 'number' && Number.isFinite(r.usd) ? r.usd : 0) : ((r.in || 0) * pi + (r.out || 0) * po) / 1e6; execOut += (r.out || 0); execByProv[r.provider] = (execByProv[r.provider] || 0) + 1; }
+  for (const ln of lines) { if (!ln.trim()) continue; let r; try { r = JSON.parse(ln); } catch { continue; } ledgerRows.push(r); if (new Date(r.t).getTime() < since) continue; const [pi, po] = EXECUTOR_PRICING[r.provider] || [1, 3]; execUSD += r.provider === 'gemini' ? (typeof r.usd === 'number' && Number.isFinite(r.usd) ? r.usd : 0) : (executorCostUsd(r) ?? ((r.in || 0) * pi + (r.out || 0) * po) / 1e6); execOut += (r.out || 0); execByProv[r.provider] = (execByProv[r.provider] || 0) + 1; }
 }
 // ---- 4) 作業量プロキシ(gitコミット) ----
 let work = 0, workKind = 'commits';
@@ -122,7 +131,7 @@ let geminiBudgetStatus = null;
 try { geminiBudgetStatus = JSON.parse(fs.readFileSync(path.join(HOME, '.claude', 'gemini-budget-status.json'), 'utf8')); } catch {}
 // 日次ループのたびにschedule実績を更新する。gh未導入・認証失敗・cron停止でも本体は継続する。
 spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'cron-liveness-check.mjs')], { windowsHide: true,
-  env: { ...process.env, ORGIAST_HOME: HOME }, stdio: 'ignore',
+  env: { ...process.env, ORGIAST_HOME: HOME }, stdio: 'ignore', timeout: 30000,
 });
 const cronLivenessFile = path.join(HOME, '.claude', 'cron-liveness.json');
 let cronLiveness = null;
@@ -131,10 +140,7 @@ const cronCheckedAt = Date.parse(cronLiveness?.t || '');
 if (!Number.isFinite(cronCheckedAt) || Date.now() - cronCheckedAt >= 2 * 864e5) {
   flags.push('⚠️ cron生存点検が未実行(node tools/cron-liveness-check.mjs)');
 } else {
-  for (const result of cronLiveness?.results || []) {
-    if (result.status === 'never') flags.push(`🚨 cron停止: ${result.label} — schedule の成功履歴なし。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
-    if (result.status === 'stale') flags.push(`🚨 cron停止: ${result.label} — schedule の最終成功 ${String(result.lastSuccess).slice(0, 10)}(${Math.floor(result.ageDays)}日前)。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
-  }
+  flags.push(...buildCronFlags(cronLiveness?.results || []));
 }
 const TARGET_DELEG = 0.50;
 const TARGET_LINES = 0.50;
@@ -182,6 +188,7 @@ const blockSourceLine = formatBlockSource(claudeStats.blocks);
 const headlessJobsLine = Object.entries(claudeStats.headlessJobs || {}).sort((a, b) => b[1] - a[1]).map(([name, out]) => `${name} ${(out / 1000).toFixed(0)}k`).join(' / ') || '内訳なし';
 const health = collectProviderHealth({ home: HOME, days: DAYS });
 const healthLines = Object.entries(health.providers).sort((a, b) => b[1].calls - a[1].calls).map(([name, value]) => `- ${value.cooldown ? '🔒' : value.failRate >= 0.2 ? '⚠️' : '✅'} ${name}: ${value.calls} calls / fail ${value.fail} (${(value.failRate * 100).toFixed(1)}%) / 429 ${value.http429} / 413 ${value.http413} / 平均 ${value.averageSeconds.toFixed(1)}秒 / failover救済 ${value.rescuedByFailover}${value.cooldown ? ` / cooldown ${value.cooldown.reason}` : ''}`);
+healthLines.push(`- 未ルーティング: ${health.unrouted.calls}件（プロバイダのfail%集計対象外）`);
 // 定額レーン(codex / codex-astra / glm)の cooldown と 24h の usage-limit 到達回数(仕様C2b)。
 let astraLimit24h = 0;
 const laneHealthLines = (() => {
@@ -208,7 +215,7 @@ const laneHealthLines = (() => {
 function runJsonTool(name) { try { const result = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), name), '--json'], { windowsHide: true, env: { ...process.env, ORGIAST_HOME: HOME }, encoding: 'utf8', timeout: 30000 }); return result.status === 0 ? JSON.parse(result.stdout) : null; } catch { return null; } }
 const planUsage = runJsonTool('claude-plan-usage.mjs');
 const budgetStatus = runJsonTool('budget-status.mjs');
-const planLine = planUsage?.available ? `Claudeプラン上限: 5h ${planUsage.fiveHour.utilization.toFixed(1)}% / 7日 ${planUsage.sevenDay.utilization.toFixed(1)}%${planUsage.sevenDay.utilization >= 80 ? ' ⚠️ 上限超過→従量課金の手前。監督の応答回数を減らし、実装/調査を Codex・OpenRouter へ' : ''}` : `Claudeプラン上限: 計測不能(${planUsage?.reason || '実行失敗'})`;
+const planLine = planUsage?.available ? `Claudeプラン上限: 5h ${planUsage.fiveHour.utilization.toFixed(1)}% / 7日 ${planUsage.sevenDay.utilization.toFixed(1)}%${planUsage.sevenDay.utilization >= 80 ? ' ⚠️ 上限超過→従量課金の手前。実装/量産は Codex・OpenRouter へ（user への確認・調査は削らない）' : ''}` : `Claudeプラン上限: 計測不能(${planUsage?.reason || '実行失敗'})`;
 const budgetLines = budgetStatus ? [`月次予算: 固定 ¥${Math.round(budgetStatus.fixedJpy).toLocaleString('ja-JP')} / 変動MTD ¥${Math.round(budgetStatus.variableKnownJpy).toLocaleString('ja-JP')} / 合計 ¥${Math.round(budgetStatus.totalKnownJpy).toLocaleString('ja-JP')} / ¥${budgetStatus.monthlyBudgetJpy.toLocaleString('ja-JP')} の ${budgetStatus.budgetUsedPct.toFixed(1)}%`, `日割りペース: 月末 ¥${Math.round(budgetStatus.projectedJpy).toLocaleString('ja-JP')} (${budgetStatus.budgetPacePct.toFixed(1)}%)${budgetStatus.unfilled.length ? ` / 未記入: ${budgetStatus.unfilled.join(', ')}` : ''}`] : ['月次予算: 計測不能(budget-status 実行失敗)'];
 const linesDelegationLine = linesRatio === null
   ? '計測不能(Codex/Claudeともに実装行なし)'
@@ -227,14 +234,21 @@ const pricingBriefLine = (() => {
 const delegationHealthSummary = (() => {
   try { return fs.readFileSync(path.join(HOME, '.claude', 'delegation-health.md'), 'utf8').trim(); } catch { return ''; }
 })();
+const userReworkStats = collectUserReworkStats({ home: HOME, days: DAYS });
+let burdenLines;
+try { burdenLines = formatUserBurdenLines(collectUserBurdenMetrics({ home: HOME, days: DAYS }), DAYS).join('\n'); }
+catch { burdenLines = '- user の手間: 計測不能'; }
 const md = `<!-- COST-DIRECTIVE-START -->
+## 👤 user の手間（最優先の指標・直近${DAYS}日 / このPC）
+${burdenLines}
+- 👤 user 手戻り: **今セッション ${userReworkStats.currentSessionCount}回 / 直近${DAYS}日 ${userReworkStats.sevenDayCount}回** ← トークンより優先して下げる指標
 ## 📊 Claude Code out ${(claudeOut / 1000).toFixed(0)}k tok / 委譲率(Claude以外へ) ${(nonClaudeDelegRatio * 100).toFixed(1)}% (直近${DAYS}日 / このPC)
 - Claude Code利用: **out ${(claudeOut / 1000).toFixed(0)}k tok** ${arrow} (${claudeModelLine}) ※定額シート課金＝請求$は発生しない
 - (参考: list価格換算 $${claudeUSD.toFixed(1)} — 実請求ではない)
 - 安いAI実行者: **台帳計測分 $${execUSD.toFixed(2)}**（従量課金）— ${execLine}
 ${formatGeminiBudgetStatus(geminiBudgetStatus, { unmeasuredCalls: geminiMonth.unmeasuredCalls })}
 - Codex(定額枠・実装の主経路): **out ${codexOut.toLocaleString('ja-JP')} tok** / ${codexSessions}セッション ※従量課金なし
-- Codex 内訳: astra ${codexUsage.byModel['gpt-6-astra']?.sessions || 0}セッション/${((codexUsage.byModel['gpt-6-astra']?.outputTokens || 0) / 1000).toFixed(1)}k tok ／ sol ${codexUsage.byModel['gpt-5.6-sol']?.sessions || 0}セッション/${((codexUsage.byModel['gpt-5.6-sol']?.outputTokens || 0) / 1000).toFixed(1)}k tok ／ astra 上限到達(24h) ${astraLimit24h}回
+- Codex 内訳: ${Object.entries(codexUsage.byModel).map(([model, usage]) => `${model} ${usage.sessions}セッション/${(usage.outputTokens / 1000).toFixed(1)}k tok`).join(' ／ ') || '計測なし'} ／ astra 上限到達(24h) ${astraLimit24h}回
 - 作業量(${workKind}): ${work} / **作業あたり 出力 ${(outPerWork / 1000).toFixed(0)}k tok**
 - 委譲率(Claude以外へ): **${(nonClaudeDelegRatio * 100).toFixed(1)}%**
 - Claude内の格下げ(節約): **${(delegation.claudeDowngradeRatio * 100).toFixed(1)}%** (Sonnet/Haiku)

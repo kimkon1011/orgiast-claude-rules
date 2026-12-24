@@ -1,0 +1,43 @@
+{
+  "id": "ki-20261116175857-2945",
+  "createdAt": "2026-11-16T17:58:57.372Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【承認待ち・本番反映】aujust-sales-automation PR #219（LINE案件紐付けbackfill＋Discord取込API）は Vercel チェック SUCCESS・mergeState CLEAN・未マージ（自動マージ未設定）。\nマージ＝本番デプロイになるため無人の深夜セッションでは実行せず保留。\n承認なら「PR219 マージ可」と返答。マージ後に次の順で進める: 本番デプロイ確認 → scripts/line-case-link-backfill.ts を dry-run → 実実行 → Actions db-verify で紐付け件数を読み戻し → discord-capture.yml 作成。\nURL: https://github.com/kimkon1011/aujust-sales-automation/pull/219\n",
+  "status": "open",
+  "shownSessions": [
+    "7e95505f-497d-41cc-8b40-2691c7194736",
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82",
+    "ad213437-05c1-4bf0-97f2-37058dd6f734",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "7de061cd-731f-498a-986f-fa57a1af8780",
+    "15a1379c-1cc6-496d-85e4-20f334985199"
+  ],
+  "shownCount": 7,
+  "lastShownAt": "2026-11-27T13:24:23.605Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "85b11c1271397da30f458252cbc67d401176d7e6aad9a0a963f4015ca2ef84ae",
+    "count": 3,
+    "lastAt": "2026-11-20T11:36:57.314Z",
+    "sessions": {
+      "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82": {
+        "day": "2026-11-18",
+        "at": "2026-11-18T04:45:08.354Z"
+      },
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:27:34.916Z"
+      },
+      "7de061cd-731f-498a-986f-fa57a1af8780": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:36:57.314Z"
+      }
+    }
+  }
+}

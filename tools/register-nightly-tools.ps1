@@ -1,9 +1,11 @@
 param(
   [switch]$DryRun,
-  [switch]$Remove
+  [switch]$Remove,
+  [switch]$HealthOnly
 )
 
 $ErrorActionPreference = 'Stop'
+if ($HealthOnly -and $Remove) { throw 'HealthOnly cannot be combined with Remove' }
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 function J([string]$Text) {
@@ -22,16 +24,24 @@ $wscript = Join-Path $env:WINDIR 'System32\wscript.exe'
 $specs = @(
   [pscustomobject]@{ TaskName = 'OrgiastMorningBatch'; ScriptName = 'open-work.mjs'; ScriptArgs = @() },
   [pscustomobject]@{ TaskName = 'OrgiastMorningBatch'; ScriptName = 'next-actions.mjs'; ScriptArgs = @() },
-  [pscustomobject]@{ TaskName = 'OrgiastMorningBatch'; ScriptName = 'nightly-health.mjs'; ScriptArgs = @() },
-  [pscustomobject]@{ TaskName = 'OrgiastMorningBatch'; ScriptName = 'nightly-health-remediate.mjs'; ScriptArgs = @() },
   [pscustomobject]@{ TaskName = 'OrgiastNightlyBatch'; ScriptName = 'ai-news-triage.mjs'; ScriptArgs = @('--confidence', 'high,medium', '--limit', '8') },
   [pscustomobject]@{ TaskName = 'OrgiastNightlyBatch'; ScriptName = 'pricing-brief.mjs'; ScriptArgs = @('--limit', '8') },
-  [pscustomobject]@{ TaskName = 'OrgiastNightlyBatch'; ScriptName = 'drive-hub-mirror.mjs'; ScriptArgs = @() }
+  [pscustomobject]@{ TaskName = 'OrgiastNightlyBatch'; ScriptName = 'drive-hub-mirror.mjs'; ScriptArgs = @() },
+  [pscustomobject]@{ TaskName = 'OrgiastNightlyBatch'; ScriptName = 'expense-leak-check.mjs'; ScriptArgs = @('--weekly') }
 )
+
+# Targeted repair avoids adding unrelated nightly actions on older installations.
+if ($HealthOnly) { $specs = @($specs | Where-Object { $_.TaskName -eq 'OrgiastMorningBatch' }) }
 
 . (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
 # The tasks must run from the synced repo, not from the tree this script sits in.
-$repo = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @($specs | ForEach-Object { Join-Path 'tools' $_.ScriptName })
+$repo = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths (@($specs | ForEach-Object { Join-Path 'tools' $_.ScriptName }) + @('tools\nightly-health.mjs'))
+
+# Deadline jobs have their own schedules and kim-seat guard.
+if (-not $HealthOnly) {
+  & (Join-Path $PSScriptRoot 'register-deadline-watch-tasks.ps1') -Ensure -DryRun:$DryRun -Unregister:$Remove
+  if (-not $?) { throw 'deadline-watch registration failed' }
+}
 
 # Resolve every prerequisite before changing either task.
 $taskNames = @($specs | ForEach-Object { $_.TaskName } | Select-Object -Unique)
@@ -40,8 +50,22 @@ foreach ($taskName in $taskNames) {
   $tasks[$taskName] = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 }
 
+# OrgiastMorningBatch hosts open-work + next-actions. If it vanishes, the old
+# path reported "target task missing" and exited without recreating it, so
+# next-actions.md stopped updating with nobody noticing.
+if ($null -eq $tasks['OrgiastMorningBatch'] -and -not $Remove) {
+  if ($DryRun) {
+    Write-Host '[DRY] create OrgiastMorningBatch via register-morning-batch-task.ps1'
+  } else {
+    & (Join-Path $PSScriptRoot 'register-morning-batch-task.ps1')
+    if (-not $?) { throw 'failed to create OrgiastMorningBatch' }
+    $tasks['OrgiastMorningBatch'] = Get-ScheduledTask -TaskName 'OrgiastMorningBatch' -ErrorAction Stop
+    Write-Host (J 'ok:\u4f5c\u6210 OrgiastMorningBatch')
+  }
+}
+
 $presentTaskCount = @($tasks.Values | Where-Object { $null -ne $_ }).Count
-if ($presentTaskCount -eq 0) {
+if ($presentTaskCount -eq 0 -and -not ($DryRun -and -not $Remove)) {
   Write-Host (J 'skip:\u5bfe\u8c61\u30bf\u30b9\u30af\u306a\u3057')
   Write-Host (J 'ok:\u8ffd\u52a00\u4ef6/\u66f4\u65b00\u4ef6/\u30b9\u30ad\u30c3\u30d70\u4ef6')
   exit 0
@@ -50,6 +74,8 @@ if ($presentTaskCount -eq 0) {
 $errors = @()
 foreach ($taskName in $taskNames) {
   if ($null -eq $tasks[$taskName]) {
+    # DryRun can still lack MorningBatch until a real run creates it.
+    if ($DryRun -and $taskName -eq 'OrgiastMorningBatch' -and -not $Remove) { continue }
     $errors += ((J '\u5bfe\u8c61\u30bf\u30b9\u30af\u304c\u3042\u308a\u307e\u305b\u3093') + ": $taskName")
   }
 }
@@ -68,6 +94,10 @@ foreach ($spec in $specs) {
   }
 }
 
+if (-not (Test-Path -LiteralPath (Join-Path $repo 'tools\nightly-health.mjs') -PathType Leaf)) {
+  $errors += 'nightly-health.mjs is missing'
+}
+
 if ($errors.Count -gt 0) {
   foreach ($problem in $errors) { Write-Host ((J '\u30a8\u30e9\u30fc:') + $problem) }
   exit 1
@@ -79,8 +109,80 @@ $updateCount = 0
 $skipCount = 0
 $removeCount = 0
 
+# Health needs its own budget: the morning task's PT15M covers all actions.
+# open-work reads nightly-batch logs, not .nightly-health-last.json, so it stays.
+# Register and verify the replacement BEFORE removing the old morning action.
+if (-not $Remove -and $null -ne $tasks['OrgiastMorningBatch']) {
+  $morning = $tasks['OrgiastMorningBatch']
+  $healthPath = Join-Path $repo 'tools\nightly-health.mjs'
+  $healthArguments = @('//nologo', (Quote-TaskArgument $runHidden), (Quote-TaskArgument $node), (Quote-TaskArgument $healthPath)) -join ' '
+  $healthPattern = '(?i)(^|[\\/" ])nightly-health\.mjs(?=[" ]|$)'
+  $healthKept = @($morning.Actions | Where-Object { [string]$_.Arguments -notmatch $healthPattern })
+  if ($healthKept.Count -eq 0) { throw 'refusing to remove the last morning action' }
+  if ($DryRun) {
+    Write-Host '[DRY] OrgiastNightlyHealth daily 07:10 PT30M; remove health from OrgiastMorningBatch'
+  } else {
+    $healthAction = New-ScheduledTaskAction -Execute $wscript -Argument $healthArguments -WorkingDirectory $repo
+    $healthTrigger = New-ScheduledTaskTrigger -Daily -At '07:10'
+    # This is a detached CIM copy; the morning task retains its original limit.
+    $healthSettings = [Microsoft.Management.Infrastructure.CimInstance]::new($morning.Settings)
+    $healthSettings.ExecutionTimeLimit = 'PT30M'
+    Register-ScheduledTask -TaskName 'OrgiastNightlyHealth' -Action $healthAction -Trigger $healthTrigger -Principal $morning.Principal -Settings $healthSettings -Description 'Collect nightly health (daily 07:10, independent 30-minute budget)' -Force -ErrorAction Stop | Out-Null
+    $health = Get-ScheduledTask -TaskName 'OrgiastNightlyHealth' -ErrorAction Stop
+    if (@($health.Actions).Count -ne 1 -or
+        $health.Actions[0].Execute -ine $wscript -or
+        $health.Actions[0].Arguments -ne $healthArguments -or
+        $health.Actions[0].WorkingDirectory -ne $repo -or
+        $health.Settings.ExecutionTimeLimit -ne 'PT30M' -or
+        $health.Settings.MultipleInstances -ne $morning.Settings.MultipleInstances -or
+        $health.Principal.UserId -ne $morning.Principal.UserId -or
+        $health.Principal.LogonType -ne $morning.Principal.LogonType -or
+        $health.Principal.RunLevel -ne $morning.Principal.RunLevel -or
+        @($health.Triggers).Count -ne 1 -or
+        $health.Triggers[0].StartBoundary -notmatch 'T07:10:00' -or
+        $health.Triggers[0].DaysInterval -ne 1) {
+      throw 'OrgiastNightlyHealth read-back failed; morning health action retained'
+    }
+    if ($healthKept.Count -ne @($morning.Actions).Count) {
+      Set-ScheduledTask -TaskName 'OrgiastMorningBatch' -Action $healthKept -ErrorAction Stop | Out-Null
+    }
+    $tasks['OrgiastMorningBatch'] = Get-ScheduledTask -TaskName 'OrgiastMorningBatch' -ErrorAction Stop
+    if (@($tasks['OrgiastMorningBatch'].Actions | Where-Object { [string]$_.Arguments -match $healthPattern }).Count) {
+      throw 'legacy health action remains in OrgiastMorningBatch'
+    }
+    Write-Host 'ok: OrgiastNightlyHealth daily 07:10 PT30M; morning health action removed'
+  }
+}
+
+# Converge old installations: remediation now has its own 90-minute task.
+$legacyPattern = '(?i)(^|[\\/" ])nightly-health-remediate\.mjs(?=[" ]|$)'
+$morning = $tasks['OrgiastMorningBatch']
+$kept = @()
+if ($null -ne $morning) {
+  $kept = @($morning.Actions | Where-Object { [string]$_.Arguments -notmatch $legacyPattern })
+}
+if ($null -ne $morning -and -not $HealthOnly -and $kept.Count -ne @($morning.Actions).Count) {
+  if ($kept.Count -eq 0) { throw 'refusing to remove the last morning action' }
+  if (-not $DryRun) {
+    Set-ScheduledTask -TaskName 'OrgiastMorningBatch' -Action $kept -ErrorAction Stop | Out-Null
+    $tasks['OrgiastMorningBatch'] = Get-ScheduledTask -TaskName 'OrgiastMorningBatch' -ErrorAction Stop
+    if (@($tasks['OrgiastMorningBatch'].Actions | Where-Object { [string]$_.Arguments -match $legacyPattern }).Count) {
+      throw 'legacy remediation action remains after removal'
+    }
+  }
+  $updateCount++
+}
+
 foreach ($spec in $specs) {
   $task = $tasks[$spec.TaskName]
+  if ($null -eq $task) {
+    if ($DryRun -and $spec.TaskName -eq 'OrgiastMorningBatch' -and -not $Remove) {
+      Write-Host (((J '\u8ffd\u52a0') + ':{0} / {1} (after create)') -f $spec.TaskName, $spec.ScriptName)
+      $addCount++
+      continue
+    }
+    throw ((J '\u5bfe\u8c61\u30bf\u30b9\u30af\u304c\u3042\u308a\u307e\u305b\u3093') + ": $($spec.TaskName)")
+  }
   $scriptPath = Join-Path $repo (Join-Path 'tools' $spec.ScriptName)
   $argumentParts = @('//nologo', (Quote-TaskArgument $runHidden), (Quote-TaskArgument $node), (Quote-TaskArgument $scriptPath))
   $argumentParts += @($spec.ScriptArgs | ForEach-Object { Quote-TaskArgument $_ })

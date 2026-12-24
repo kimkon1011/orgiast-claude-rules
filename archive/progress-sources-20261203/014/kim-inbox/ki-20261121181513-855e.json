@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261121181513-855e",
+  "createdAt": "2026-11-21T18:15:13.970Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T18:15:13.970Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 公開リポジトリ orgiast-claude-rules の自動退避ブランチ rescue/auto-session-20261121-153014（コミット 1968c8bb）に、お客様の会社名（三共精機株式会社様）と商談成果（有効商談数が前回比約35%増など）を含む事例記事の下書き17ファイル（outputs/X-0054/）が載っています。main には入っていません。\n判断してほしいこと: このブランチを GitHub から削除してよいか。削除は取り消せないため承認制です。\n返事の例: 「削除してよい」→ git push origin --delete rescue/auto-session-20261121-153014 を実行し、ブランチが無くなったことを読み戻して報告します。「残す」→ 何もしません。\n",
+  "status": "answered",
+  "shownSessions": [
+    "7de061cd-731f-498a-986f-fa57a1af8780"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T07:29:52.873Z",
+  "answeredAt": "2026-11-24T17:32:03.475Z",
+  "answer": "﻿秘密値流出の削除判断は ki-20261124155017-f965（緊急・朝一・6件まとめ）に集約。個別 ask は回収（削除は未実行・kim 承認待ち継続）。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "13b742f3a4a151947854795731bfb5d68457ee378dd67f798b8746f2cc1bdcde",
+    "count": 1,
+    "lastAt": "2026-11-24T07:30:26.169Z",
+    "sessions": {
+      "7de061cd-731f-498a-986f-fa57a1af8780": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T07:30:26.169Z"
+      }
+    }
+  }
+}

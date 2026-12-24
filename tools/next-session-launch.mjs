@@ -1,11 +1,45 @@
 #!/usr/bin/env node
+import { checkSessionConcurrency, sessionConcurrencyLog } from './lib/session-concurrency.mjs';
+import { automationModel } from './lib/automation-model.mjs';
+import { countWindowsClaudeProcesses } from './lib/windows-process.mjs';
+import { readHandoff, handoffLockEnabled } from './lib/handoff-store.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { armToFile } from './session-relaunch.mjs';
 import { alternateCheapProvider, autoSessionExecutor, buildCheapCodeArgs, buildClaudeHeadlessArgs, claudeFallbackEnabled, recordFallbackToClaude, recordSkippedNoExecutor } from './auto-session-executor.mjs';
+
+function fallbackSanitizeClaudeSupervisorEnv(parentEnv = process.env) {
+  const clean = {};
+  for (const [key, value] of Object.entries(parentEnv || {})) {
+    const upper = String(key || '').toUpperCase();
+    const retained = upper === 'CLAUDE_CODE_GIT_BASH_PATH' || upper === 'CLAUDE_CLI'
+      || upper === 'CLAUDE_CLI_PATH' || upper === 'CLAUDE_BIN';
+    const inherited = upper.startsWith('ANTHROPIC_') || upper === 'CLAUDE_CONFIG_DIR';
+    const leaked = !retained && (upper === 'CLAUDECODE' || upper.startsWith('CLAUDE_CODE_')
+      || upper.startsWith('CLAUDE_AGENT_SDK_') || upper === 'CLAUDE_PID'
+      || upper.startsWith('CLAUDE_PREVIEW_') || upper.startsWith('MCP_'));
+    if (inherited || !leaked) clean[key] = value;
+  }
+  return clean;
+}
+
+export async function loadClaudeExeHelpers(importModule = (specifier) => import(specifier), warn = console.error) {
+  try {
+    const helpers = await importModule('./claude-exe.mjs');
+    if (typeof helpers.findClaudeInVersionedDir !== 'function' || typeof helpers.sanitizeClaudeSupervisorEnv !== 'function') {
+      throw new Error('必要な export がありません');
+    }
+    return helpers;
+  } catch (error) {
+    warn(`[next-session-launch] claude-exe.mjs を読み込めないため実体探索だけスキップします: ${String(error?.message || error).split(/\r?\n/)[0]}`);
+    return { findClaudeInVersionedDir: () => null, sanitizeClaudeSupervisorEnv: fallbackSanitizeClaudeSupervisorEnv };
+  }
+}
+
+const { findClaudeInVersionedDir, sanitizeClaudeSupervisorEnv } = await loadClaudeExeHelpers();
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -92,13 +126,15 @@ export function resolveClaudeBinary(io) {
     if (exists(candidate)) return candidate;
   }
 
+  // デスクトップ版は <版>\<ハッシュ>\claude.exe に置かれる。版直下だけ見ていると
+  // 実体を取り逃がし、PATH の claude.cmd を掴んで shell 無し spawn が ENOENT になる。
   const installedDir = path.join(homedir, 'AppData', 'Roaming', 'Claude', 'claude-code');
   try {
-    const version = pickNewestVersionDir(readdir(installedDir));
-    if (version) {
-      const binary = path.join(installedDir, version, 'claude.exe');
-      if (exists(binary)) return binary;
-    }
+    const found = findClaudeInVersionedDir(installedDir, {
+      listDir: (dir) => { try { return readdir(dir); } catch { return []; } },
+      exists,
+    });
+    if (found) return found;
   } catch { /* インストール版が無い機体では黙って次へ */ }
 
   const extensionsDir = path.join(homedir, '.vscode', 'extensions');
@@ -128,16 +164,69 @@ export function resolveWt(io) {
   }
 }
 
-export function resolveVscodeCli(io) {
-  const { env, exists } = io;
+// reg query <key> /s の出力から、DisplayName が VS Code のブロックの InstallLocation を取り出す。
+export function parseUninstallInstallLocations(text) {
+  const found = [];
+  let name = '';
+  let location = '';
+  const flush = () => {
+    if (/^Microsoft Visual Studio Code/i.test(name) && location) found.push(location);
+    name = ''; location = '';
+  };
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    if (/^HKEY_/i.test(raw)) { flush(); continue; }
+    const m = raw.match(/^\s+(DisplayName|InstallLocation)\s+REG_(?:EXPAND_)?SZ\s+(.*?)\s*$/i);
+    if (!m) continue;
+    if (m[1].toLowerCase() === 'displayname') name = m[2]; else location = m[2];
+  }
+  flush();
+  return found;
+}
+
+const UNINSTALL_KEYS = [
+  'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+];
+
+function defaultRegQuery(key) {
+  if (process.platform !== 'win32') return '';
+  try {
+    return execFileSync('reg.exe', ['query', key, '/s'], { encoding: 'utf8', timeout: 8000, windowsHide: true, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch { return ''; }
+}
+
+// code.cmd の探索候補（優先順・重複なし）。見つからなかった時に「何を探したか」を報告できるよう、列挙だけを分離。
+export function vscodeCliCandidates(io) {
+  const { env } = io;
   const homedir = typeof io.homedir === 'function' ? io.homedir() : io.homedir;
-  const candidates = [
+  const regQuery = io.regQuery ?? defaultRegQuery;
+  const list = [
     env.VSCODE_CLI_PATH,
     path.join(homedir, 'AppData', 'Local', 'Programs', 'Microsoft VS Code', 'bin', 'code.cmd'),
     'C:\\Program Files\\Microsoft VS Code\\bin\\code.cmd',
     'C:\\Program Files (x86)\\Microsoft VS Code\\bin\\code.cmd',
   ];
-  return candidates.find((candidate) => candidate && exists(candidate)) ?? '';
+  // PATH 上の code.cmd
+  for (const dir of String(env.PATH ?? env.Path ?? '').split(';')) if (dir.trim()) list.push(path.win32.join(dir.trim().replace(/^"|"$/g, ''), 'code.cmd'));
+  // 実行中(VS Code 内ターミナル等)/既知の Code.exe の隣の bin\code.cmd
+  for (const exe of [env.VSCODE_GIT_ASKPASS_NODE, env.VSCODE_EXE, env.VSCODE_CWD_EXE]) {
+    if (exe && /code(?: - insiders)?\.exe$/i.test(exe)) list.push(path.win32.join(path.win32.dirname(exe), 'bin', 'code.cmd'));
+  }
+  // アンインストール情報の InstallLocation
+  for (const key of UNINSTALL_KEYS) {
+    try { for (const loc of parseUninstallInstallLocations(regQuery(key))) list.push(path.win32.join(loc, 'bin', 'code.cmd')); } catch { /* 取れなければ次へ */ }
+  }
+  // 他ドライブの一般的な場所
+  for (const drive of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+    for (const dir of ['Microsoft VS Code', 'Program Files\\Microsoft VS Code', 'Programs\\Microsoft VS Code', 'Apps\\Microsoft VS Code']) list.push(`${drive}:\\${dir}\\bin\\code.cmd`);
+  }
+  return [...new Set(list.filter(Boolean))];
+}
+
+export function resolveVscodeCli(io) {
+  const { exists } = io;
+  return vscodeCliCandidates(io).find((candidate) => exists(candidate)) ?? '';
 }
 
 export function buildVscodeUri(prompt) {
@@ -267,6 +356,9 @@ export function buildHeadlessPrompt(prompt) {
 
 export async function runHeadlessNextSession({ env, hostname, home, cwd, prompt, executable, spawnImpl = spawn, timeoutMs = HEADLESS_TIMEOUT_MS, appendLog = null, now = () => new Date() }) {
   const choice = autoSessionExecutor(env, hostname, home);
+  // 監督セッションの env は hook を効かせたまま、デスクトップ由来の漏れだけ外す。
+  // CLAUDE_CONFIG_DIR はアカウント切替のため childEnv() が意図的に設定しており、浄化でも残る。
+  const childBaseEnv = sanitizeClaudeSupervisorEnv(env);
   const fullPrompt = buildHeadlessPrompt(prompt);
   const promptFile = path.join(os.tmpdir(), `orgiast-next-session-${process.pid}-${Date.now()}.txt`);
   let cheapProvider = choice.provider;
@@ -282,7 +374,7 @@ export async function runHeadlessNextSession({ env, hostname, home, cwd, prompt,
         ? buildCheapCodeArgs({ repoRoot: REPO_ROOT, provider: cheapProvider, promptFile, cwd })
         : buildClaudeHeadlessArgs({ repoCwd: cwd, historyCwd: cwd }), {
         cwd,
-        env: { ...env, CLAUDE_HEADLESS: '1', ORGIAST_HEADLESS_JOB: cheap ? `next-session-launch:cheap-code:${cheapProvider}` : 'next-session-launch:fallback-claude' },
+        env: { ...childBaseEnv, CLAUDE_HEADLESS: '1', ORGIAST_HEADLESS_JOB: cheap ? `next-session-launch:cheap-code:${cheapProvider}` : 'next-session-launch:fallback-claude' },
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });
@@ -314,7 +406,7 @@ export async function runHeadlessNextSession({ env, hostname, home, cwd, prompt,
           resolve({ ...retried, firstExecutor: `cheap-code:${choice.provider}`, fallbackToClaude: true });
           return;
         }
-        recordSkippedNoExecutor({ home, reason, provider: cheapProvider });
+        recordSkippedNoExecutor({ home, reason, provider: cheapProvider, stderr });
         resolve({ executor: `cheap-code:${cheapProvider}`, exitCode: code, status: 'failure', stdout, stderr, fallbackToClaude: false, skippedNoExecutor: true });
         return;
       }
@@ -325,6 +417,11 @@ export async function runHeadlessNextSession({ env, hostname, home, cwd, prompt,
   const result = await launch(false);
   try { fs.rmSync(promptFile, { force: true }); } catch {}
   const line = `${now().toISOString()} executor=${result.executor} exit=${result.exitCode} status=${result.status} fallback=${result.fallbackToClaude} cwd=${cwd}`;
+  appendNextSessionLog(home, line, appendLog);
+  return result;
+}
+
+function appendNextSessionLog(home, line, appendLog) {
   if (appendLog) appendLog(line);
   else {
     try {
@@ -332,14 +429,13 @@ export async function runHeadlessNextSession({ env, hostname, home, cwd, prompt,
       fs.appendFileSync(path.join(home, '.claude', 'logs', 'next-session-launch.log'), `${line}\n`, 'utf8');
     } catch {}
   }
-  return result;
 }
 
 
 // 親セッションの環境変数をそのまま渡すと、新しいセッションが「今のセッションの子」として
 // 起動してしまう(CLAUDE_CODE_SESSION_ID / CLAUDECODE / CLAUDE_CODE_MESSAGING_SOCKET を継承し、
 // VSCode 拡張の IPC に相乗りする)。CLAUDE* は原則すべて落とし、必要なものだけ残す。
-export const KEPT_CLAUDE_ENV = new Set(['CLAUDE_CLI_PATH', 'CLAUDE_CONFIG_DIR']);
+export const KEPT_CLAUDE_ENV = new Set(['CLAUDE_CLI_PATH', 'CLAUDE_CONFIG_DIR', 'CLAUDE_MAX_CONCURRENT_SESSIONS']);
 
 export function sanitizeEnv(env) {
   const clean = {};
@@ -443,7 +539,19 @@ export function hasUnsentVscodeTab({ state, now, promptConsumed, windowMs = 6 * 
   return promptConsumed === false;
 }
 
-export function shouldLaunch({ state, now, env, force, pendingTab }) {
+// 2026-11-04 kim-PC: 並行セッションの hook 爆発で PC が操作不能になった最中にも新しいタブを開き続け、
+// VSCode が応答せず「Another instance of Code is running but not responding」が4回出た。
+// 自動起動は claude が 5 本以上なら止める（オーナー指定。ORGIAST_NEXT_SESSION_MAX_CLAUDE で上書き）。
+export const DEFAULT_MAX_CLAUDE_PROCESSES = 5;
+
+export function countClaudeProcesses(exec = execFileSync) {
+  if (process.platform !== 'win32' && exec === execFileSync) return null;
+  try {
+    return countWindowsClaudeProcesses(exec);
+  } catch { return null; }
+}
+
+export function shouldLaunch({ state, now, env, force, pendingTab, claudeProcesses = null }) {
   if (state.enabled === false) {
     return { ok: false, reason: '設定で無効化されています (~/.claude/next-session-launch.json の enabled:false)' };
   }
@@ -456,6 +564,10 @@ export function shouldLaunch({ state, now, env, force, pendingTab }) {
   const lastLaunch = Date.parse(state.lastLaunchAt);
   if (!force && !Number.isNaN(lastLaunch) && now - lastLaunch < 120_000) {
     return { ok: false, reason: '120秒以内に起動済みなので二重起動を防ぎます' };
+  }
+  const maxClaude = Number(env.ORGIAST_NEXT_SESSION_MAX_CLAUDE) || DEFAULT_MAX_CLAUDE_PROCESSES;
+  if (!force && Number.isFinite(claudeProcesses) && claudeProcesses >= maxClaude) {
+    return { ok: false, reason: `claude.exe が ${claudeProcesses} 個動いていて PC が過負荷になるため起動しません（上限 ${maxClaude}、ORGIAST_NEXT_SESSION_MAX_CLAUDE で変更可）` };
   }
   if (!force && pendingTab === true) {
     return { ok: false, reason: '前回開いた VSCode タブがまだ未送信です。タブバー右端のタブ（タブ名 Claude Code）で Enter を押すと始まります。新しく開き直すには --force-launch' };
@@ -504,6 +616,7 @@ export async function launchNextSession(argv = [], io = {}) {
   const writeFile = io.writeFile ?? fs.promises.writeFile;
   const rename = io.rename ?? fs.promises.rename;
   const spawnProcess = io.spawn ?? spawn;
+  const countClaude = io.countClaudeProcesses ?? countClaudeProcesses;
   const wait = io.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const log = io.log ?? console.log;
   const arm = io.armToFile ?? armToFile;
@@ -517,9 +630,6 @@ export async function launchNextSession(argv = [], io = {}) {
     const claudeConfigPath = path.join(home, '.claude.json');
     const handoffPath = path.join(claudeDir, 'next-session.md');
     const currentPath = path.join(claudeDir, 'current-session.json');
-    const readText = async (file) => {
-      try { return await readFile(file, 'utf8'); } catch { return ''; }
-    };
     const readJson = async (file, fallback) => {
       try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; }
     };
@@ -608,13 +718,18 @@ export async function launchNextSession(argv = [], io = {}) {
     }
     const launchEnv = { ...childEnv({ env, configDir, source: configDirSource }), ORGIAST_HEADLESS_JOB: 'next-session-launch' };
     const pendingTab = hasUnsentVscodeTab({ state, now, promptConsumed });
-    const decision = shouldLaunch({ state, now, env, force: flags.force, pendingTab: route === 'inline' || route === 'headless' ? false : pendingTab });
+    const claudeProcesses = countClaude();
+    if (flags.dryRun) log(`[next-session] claude.exe が ${claudeProcesses ?? '不明'} 個（Claude Code CLI、上限 ${Number(env.ORGIAST_NEXT_SESSION_MAX_CLAUDE) || DEFAULT_MAX_CLAUDE_PROCESSES}）`);
+    const decision = shouldLaunch({ state, now, env, force: flags.force, pendingTab: route === 'inline' || route === 'headless' ? false : pendingTab, claudeProcesses });
     if (!decision.ok) {
       log(`[next-session] スキップ: ${decision.reason}`);
       return 0;
     }
 
-    const handoffText = await readText(handoffPath);
+    const handoffText = await readHandoff(handoffPath, { ...io.knowledgeDeps, home, env, readFile }).catch(error => {
+      if (error.code === 'ENOENT' || !handoffLockEnabled(io.knowledgeDeps)) return '';
+      throw error;
+    });
     const handoffCwd = parseHandoffCwd(handoffText);
     const handoffModel = parseHandoffModel(handoffText);
     const current = await readJson(currentPath, {});
@@ -685,6 +800,16 @@ export async function launchNextSession(argv = [], io = {}) {
       await rename(tmpPath, statePath);
       log(`[next-session] headless で次セッションの開始処理を実行しました: executor=${result.executor} status=${result.status}${result.fallbackToClaude ? ' (cheap-code失敗のためclaudeへ落下・台帳記録済み)' : ''}`);
       return 0;
+    }
+
+    if (!flags.dryRun) {
+      const capacity = (io.checkSessionConcurrency ?? checkSessionConcurrency)({ ...io.concurrencyOptions, env });
+      if (!capacity.ok) {
+        const detail = sessionConcurrencyLog(capacity);
+        appendNextSessionLog(home, `${new Date().toISOString()} route=${route} ${detail}`, io.appendHeadlessLog);
+        log(`[next-session] ${detail}`);
+        return 0;
+      }
     }
 
     if (route === 'vscode-ext') {
@@ -810,7 +935,7 @@ export async function launchNextSession(argv = [], io = {}) {
     }
 
     const wt = resolveWt({ env, readdir, homedir: home, flagWt: flags.wt });
-    const plan = planLaunch({ claudeBin, cwd, prompt: `[headless:next-session-launch] ${flags.prompt}`, wt, model: handoffModel });
+    const plan = planLaunch({ claudeBin, cwd, prompt: `[headless:next-session-launch] ${flags.prompt}`, wt, model: automationModel(handoffModel) });
     if (flags.dryRun) {
       log(JSON.stringify({ ...plan, account, configDir, configDirSource }));
       return 0;

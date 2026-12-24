@@ -1,0 +1,62 @@
+# Memory Index
+
+- [project-pr219-vercel-prod-blocked-1119](project-pr219-vercel-prod-blocked-1119.md) — PR #219 は OPEN・CONFLICTING・本番未デプロイ。マージ承認 ki-20261116185849-e5b4 待ち（2026-11-20）
+- [sales-app-db-read-via-actions-branch](sales-app-db-read-via-actions-branch.md) — 営業DBは鍵なしでも作業ブランチで db-verify を dispatch して読める（Vercelログイン不要・11/15）
+- [usage-drain-auto-resume-giant-sessions](usage-drain-auto-resume-giant-sessions.md) — 使用量急減の主因は自動再開が巨大セッションを2時間おきに --resume（消費の59%・11/12〜）
+
+- [progress-auto-report-root-cause](progress-auto-report-root-cause.md) — 進捗自動報告が実装されない原因3点（ターン中・有人のみ／表示は次プロンプト頼み／dispatcher移行未検証）と対策方針（2026-11-12）
+
+- [lane-repair-check-duplicate-before-delegate](lane-repair-check-duplicate-before-delegate.md) — 🛑レーン修復は全並行セッションに出る。Codex委譲前に同修正のbranch/PRを確認（2026-11-06 gemini で重複）
+- [solve-gate-deadlocks-in-place](solve-gate-deadlocks-in-place.md) — ゲートが全ツール＋自身の解除手段まで塞いだら回避せず機構をその場で直す（2026-11-05 lane-repair-gate deadlock・PR #1549）
+- [booth-proposal-must-use-knowledge-equipment-height](booth-proposal-must-use-knowledge-equipment-height.md) — ブース提案は着手前に蓄積知識・保有機材・出展要項の高さを必ず読み反映し、生成パース高さを目視検証（GridBeyondで未反映・高さ6m）
+- [booth-proposal-output-pdf-not-html-artifact](booth-proposal-output-pdf-not-html-artifact.md) — 提案書はPDF/Googleスライドで納品。html-to-pdf未配布の席はheadless ChromeでPDF化（三共精機でHTML止まりを指摘された）。送る前は全ページを画像にして1枚ずつ目視（件数・テキストだけは検証でない・11/15訂正）
+- [codex-do-origin-unattended-is-for-unattended-only](codex-do-origin-unattended-is-for-unattended-only.md) — 対話セッションで codex-do に --origin unattended を付けない（無人枠8/8を使い弱い代替モデルに回る）。起動直後に executor=codex を確認（11/15）
+
+- [intra-turn-progress-reminder-hook-exists](intra-turn-progress-reminder-hook-exists.md) — ターン中進捗の強制 hook は実装済み（PR #1614）、再実装せずパラメータ調整で対応
+- [case-folder-seisaku-team-readonly](case-folder-seisaku-team-readonly.md) — 案件フォルダは seisaku-team@ 閲覧のみで実施計画書に書けない。kim@ が「案件」フォルダに編集者付与で解決（2026-11-06）
+- [intra-turn-progress-updates](intra-turn-progress-updates.md) — 長時間ターンでは user が尋ねる前に2〜3ツール呼び出しごとに1行の進捗を自動で出す
+- [no-manual-credential-before-fleet](no-manual-credential-before-fleet.md) — キー不在時に user に paste 依頼する前にフリート/keyserve 経路を試し切る
+- [login-friction-handle-on-claude-side](login-friction-handle-on-claude-side.md) — CLI認証のワンタイムコード手入力は不便、今後はClaude側で極力完結
+- [clasp-vercel-login-launch-browser-claude-side](clasp-vercel-login-launch-browser-claude-side.md) — clasp/vercelログインはClaude側で背景起動→ブラウザ自動オープン→kimはクリックのみ（代行不可の断定は誤り・2026-11-15実証）
+- [project-setup-verify-ng-are-sandbox-path-false-positives](project-setup-verify-ng-are-sandbox-path-false-positives.md) — setup.mjs検証のcmd:*/auth:codex NGはツールshellのPATH欠落による偽陽性
+- [no-manual-credential-before-fleet](no-manual-credential-before-fleet.md) — キー不在時にuserへpaste依頼する前に、必ずフリート/keyserve/配布経路を試し切る（GridBeyondで違反）
+- [remote-control-at-startup-scope-and-repo](remote-control-at-startup-scope-and-repo.md) — remoteControlAtStartupは対話限定(-p対象外)／ルール正本はnightly-repo(worktreeで編集)
+- [gemini-model-name-single-source](gemini-model-name-single-source.md) — tools/ に gemini-X.Y-flash を直書きすると整合テストで CI 落ち。既定定数から組み立てる（PR #1615）
+- [lnb-task-sheet-and-copy-share](lnb-task-sheet-and-copy-share.md) — L&B様タスク表・添削スライドの所在／案件立ち上げコピーは kim@ のみ共有で反映待ち（2026-11-09）
+- [lnb-share-default-viewers](lnb-share-default-viewers.md) — L&B様共有は saikusa@/miyazaki@/kobayashi@lnb-co.net（閲覧・記入用は編集）。11/20 は seisaku-team から share_file 成功、403時のみ kim@画面
+- [lnb-saikusa-overview-deck](lnb-saikusa-overview-deck.md) — L&B七種社長向け全体像11ページPDF（Drive 1nkP4c…）・社外は開けないのでLINEに直接添付
+- [booth-perse-dual-provider-no-fallback](booth-perse-dual-provider-no-fallback.md) — パースは毎回ChatGPTとGeminiで1案ずつ・失敗時は切替えずその場で直す（kim 2026-11-06）
+- [hamakawa-line-kct-server](hamakawa-line-kct-server.md) — 濱川さんLINEは作業用014から読めない・KCTサーバー構成と返信方針（2026-11-07）
+- [case-resume-check-newer-handover-doc](case-resume-check-newer-handover-doc.md) — 担当席は fleet-mail だけでなく Drive の新しい引継書で判断（270621SIN で3日停止）
+- [toe-mosaic-makky-director](toe-mosaic-makky-director.md) — TOE納品状況は外注makkyにグループDMで聞く／014のDiscordはログアウト中→kim-PCへ投稿依頼
+- [gmail-send-from-014-blockers](gmail-send-from-014-blockers.md) — 014から社外メール送信: gws中継POST 403→Gmailコネクタ／内部Cc過剰ブロックはPR #1785／差替後は全文再表示で承認
+- [sent-pdf-broken-images-check](sent-pdf-broken-images-check.md) — 提案書PDFは送信前に画像数を数え全ページ目視（新興機械でパース空白のまま送付・11/9）
+- [shinko-perse-satou-discord](shinko-perse-satou-discord.md) — 新興機械の佐藤さん=satou@（営業）。社内DMは discord-dm.mjs、読み戻しはBot REST
+- [customer-reply-not-blocked-by-internal-check](customer-reply-not-blocked-by-internal-check.md) — お客様への返信を外注の回答待ちで止めない。確定分で即日返す（TOE 2日放置・11/12）
+- [send-context-check-gws500-inject-history](send-context-check-gws500-inject-history.md) — gws 500時はコネクタで読んだスレッドをsend-context-checkに注入／澤山さんDMは「澤山　貴俊」
+- [quatre-apology-handed-to-globo](quatre-apology-handed-to-globo.md) — キャトルグラースお詫びメールは未送信のままグロボに引き継ぎ済み・014では送らない（11/16）
+- [kim-silence-1h-push-notify](kim-silence-1h-push-notify.md) — 承認待ちで1時間返事なし→PushNotificationで都度通知（Discord DMは禁止）
+- [unattended-uac-prompts-sources](unattended-uac-prompts-sources.md) — UAC確認画面が溜まった3起動元（バックアップ/Node更新/無人LLM）とPR #1888の対策・調べ方
+- [shinko-booth-perse-completed](shinko-booth-perse-completed.md) — 新興機械270621SIN MF-TOKYO 2027 ブースパース生成完了（11/9済み、11/10検証確認）
+- [kim-inbox-brief-format-pr2087](kim-inbox-brief-format-pr2087.md) — 受信箱が読めない原因（140字切り＋ゲートの原文一致）と PR #2087 の新形式・Drive リンクゲートは同じ行に URL
+- [approval-request-must-include-deliverable-urls](approval-request-must-include-deliverable-urls.md) — 承認依頼には成果物の実物Drive URLを同じ行に（探させない・全PC適用・2026-11-15）
+- [014-unattended-jobs-deadline-seat-and-drive-backup](014-unattended-jobs-deadline-seat-and-drive-backup.md) — 期限ジョブは鍵ある席のみ(PR #1939)・Driveバックアップはパソコン版ドライブ導入で復旧・受信箱ゲートは見出し単独行+原文
+- [reboot-transport-cost-jitbox-sheet](reboot-transport-cost-jitbox-sheet.md) — Reブース地方会場の運搬費は「ヤマト運賃表 」(末尾空白)13行目×台数×往復（福岡36,000/台・11/18）
+- [外注さんに「ボーナス」と言わない](no-bonus-word-to-contractors.md) — kim 2026-11-15 決定
+- [designer-fee-read-all-tabs-first](designer-fee-read-all-tabs-first.md) — 料金見直しは管理表の全タブ（シート2=現行ルール）と支払い記録まで読んでから（11/17見落とし）
+- [gridbeyond-proposal-sent-1118](gridbeyond-proposal-sent-1118.md) — GridBeyond提案書+お詫びを11/18 14:12 JSTに送信済み（B金額・v9パース）。次は8章→4章デザイン方向
+- [proposal-price-reconcile-before-send](proposal-price-reconcile-before-send.md) — 承認文面・PDF実物・積算正本の金額を送信前に3点照合（GridBeyondで旧v2積算のまま送る寸前）
+- [gdoc-publish-kim-calendar-only-use-drive-markdown](gdoc-publish-kim-calendar-only-use-drive-markdown.md) — 014でgdoc-publish失敗時はDrive MCPにtext/markdownで作成＋share_fileでkim付与（11/18）
+- [gmail-draft-relay-size-and-quote-secretary-url](gmail-draft-relay-size-and-quote-secretary-url.md) — 014の添付メール: 2.7MB PNGは中継で失敗→JPEG化／コネクタ返信の引用に秘書URL→gmail-draft --thread-idで引用なし（11/19）
+- [delete-approval-reply-example-wording](delete-approval-reply-example-wording.md) — 削除許可の返事例は「削除して」に（「削除可」はゲートが承認と認めず聞き直しになる・11/19）
+- [send-approval-lost-on-session-restart](send-approval-lost-on-session-restart.md) — 「送ってよい」は同じセッション内でしか送信ゲートに効かない。中断再開は読み戻し→全文再掲→再承認（NTN 11/19）
+- [design-deck-story-and-design-1119](design-deck-story-and-design-1119.md) — 企画書品質ノウハウは design-deck §0＋story-and-design.md に追記する（PR #2384・11/19）
+- [greenenergy-2027spring-proposal-v1](greenenergy-2027spring-proposal-v1.md) — GE様2027春Reブース提案 v3完成(Drive 1Dcw4ZUG…・17p・セミナー通路側/JITW分析/理由ページ)・4MB超はG:同期でアップ・小間寸法は要項(12月)待ち・014は案件フォルダ403→Drive MCPのsha256ファイル参照で上げる（11/20）
+- [finesteel-minutes-and-materials-index-1119](finesteel-minutes-and-materials-index-1119.md) — ファインスティール様の議事録まとめDoc・資料一覧Sheetの所在と議事録の探し方（11/19）
+- [rebooth-designer-fee-v5-final-1120](rebooth-designer-fee-v5-final-1120.md) — Reブースデザイナー料金表v5確定値（SS15k+30k・受注も+8,000/9㎡・オプション10,000/点）／Sheets MCPは+始まり文字が#ERROR（11/20）
+- [proposal-three-evidence-and-rationale](proposal-three-evidence-and-rationale.md) — 提案書は毎回「過去打合せ(最終振り返り)・お客様の今・業界」を根拠に案ごとの裏付けを書く（全アカウント・11/20）
+- [finesteel-tokyo-estimate-fixed-by-email-agreement](finesteel-tokyo-estimate-fixed-by-email-agreement.md) — ファインスティール東京見積は小泉様とメール最終合意済み・小間表記ずれ等で作り直しを提案しない（11/20 kim）
+- [shared-memory-stale-check-git-log-first](shared-memory-stale-check-git-log-first.md) — 共有memoryは11/13停止。他PC由来の仕組みはgit logで確認・Beeper中継は000KimPCホスト名（11/24）
+- [finesteel-tokyo-claude-app-handoff-doc](finesteel-tokyo-claude-app-handoff-doc.md) — ファインスティール東京はClaudeアプリと並行。引き継ぎDoc 1875DhNC…を進捗ごとに更新（11/24）
+- [gmail-connector-down-use-gmail-search-tool](gmail-connector-down-use-gmail-search-tool.md) — Gmailコネクタ不可時は gmail-search.mjs / gmail-attachment.mjs で seisaku-team を読める・FS名古屋最終見積¥500,500（11/26）
+- [satou-confirm-dm-candidate-slots-and-human-only](satou-confirm-dm-candidate-slots-and-human-only.md) — 佐藤さんへの送信確認DMは候補日時を satou@込みで取り直す／[HUMAN-ONLY]は外した本文で send-context-check（11/27）

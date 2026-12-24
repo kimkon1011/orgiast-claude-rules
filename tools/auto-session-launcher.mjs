@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createDirtyWorktreeGuard } from './dirty-worktree-guard.mjs';
+import { syncEol } from './nightly-eol.mjs';
 import { isEntry } from './is-entry.mjs';
 
 // ツールの設置先（人の作業ツリー）を更新対象にしない。明示指定だけ ORGIAST_REPO で受け付ける。
@@ -94,8 +95,7 @@ async function cleanupStaleFallbackTrees({ sharedRepo, pinnedTree, now, run, rea
     const parsed = parseFallbackStamp(entry.slice(prefix.length));
     if (!parsed || parsed.getTime() >= cutoff) continue;
     try {
-      if (!allowUpdate(path.join(dir, entry))) continue;
-      await run('git', ['worktree', 'remove', path.join(dir, entry)], {
+      await run('git', ['worktree', 'remove', '--force', path.join(dir, entry)], {
         cwd: sharedRepo,
         stdio: ['inherit', 'inherit', 'pipe'],
       });
@@ -186,6 +186,7 @@ export async function main(argv, io = {}) {
   const stamp = () => `[${localIso(now())}]`;
   bootLog(`${stamp()} start argv=${JSON.stringify(argv)} pinnedTree=${pinnedTree}`);
   const allowUpdate = io.allowUpdate ?? createDirtyWorktreeGuard({
+    syncEolOnly: dir => dir === sharedRepo ? syncEol(dir) : 0,
     log: (message) => { log(message); bootLog(`${stamp()} ${message}`); },
   });
   if (!process.env.ORGIAST_REPO && !exists(path.join(sharedRepo, '.git'))) {

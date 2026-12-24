@@ -1,0 +1,18 @@
+{
+  "id": "ki-20261102204302-edcc",
+  "createdAt": "2026-11-02T20:43:02.684Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=next-action-gate verdict=deny remedy=tools/gate-remedies.md:available",
+  "status": "merged",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "mergedInto": "ki-20261104024213-eb0b"
+}

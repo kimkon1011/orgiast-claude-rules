@@ -1,10 +1,14 @@
 #!/usr/bin/env node
+import { wslInstalled } from './lib/wsl-present.mjs';
+import { registryDistros } from './lib/wsl-list.mjs';
+import { isReadonlyCommand } from './readonly-command.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { normalizeExecutorStatus } from './executor-status.mjs';
 import { extractInlineProgram, isExcludedInlineProgramCommand } from './inline-program.mjs';
 export { extractInlineProgram } from './inline-program.mjs';
 
@@ -52,8 +56,16 @@ function cachedFile(home, file, kind, st, parse) {
   state.misses++; state.dirty = true;
   return result;
 }
+function isUncPath(candidate) {
+  return candidate.startsWith('\\\\') || candidate.startsWith('//');
+}
 function saveCache(home) {
-  const state = cacheState(home); if (!state.dirty) return;
+  const state = cacheState(home);
+  // UNC パス（\\\\wsl.localhost\\ など）のキーだけを I/O なしで削除（ed81c161 の全消去を限定）
+  // ローカルの .codex/sessions/ パスは保持し、既存の retention / existsSync 判定に委ねる
+  for (const f of Object.keys(state.files)) { if (isUncPath(f)) { delete state.files[f]; state.dirty = true; } }
+  for (const d of Object.keys(state.dirs)) { if (isUncPath(d)) { delete state.dirs[d]; state.dirty = true; } }
+  if (!state.dirty) return;
   const retentionCutoff = Date.now() - 30 * DAY;
   for (const file of Object.keys(state.files)) { try { if (state.files[file]?.mtimeMs < retentionCutoff || !fs.existsSync(file)) delete state.files[file]; } catch { delete state.files[file]; } }
   try { fs.mkdirSync(path.dirname(state.file), { recursive: true }); fs.writeFileSync(state.file, JSON.stringify({ version: CACHE_VERSION, files: state.files, dirs: state.dirs })); state.dirty = false; } catch {}
@@ -75,12 +87,8 @@ function cachedWalk(home, root) {
   visit(root); state.walks.set(root, out); return out;
 }
 function bulkStat(files) {
-  if (files.length < 64) return files.map((file) => { try { const st = fs.statSync(file); return { size: st.size, mtimeMs: st.mtimeMs }; } catch { return null; } });
-  const program = "import fs from 'node:fs/promises';let s='';for await(const c of process.stdin)s+=c;const f=JSON.parse(s);const r=await Promise.all(f.map(async p=>{try{const x=await fs.stat(p);return [x.size,x.mtimeMs]}catch{return null}}));process.stdout.write(JSON.stringify(r));";
-  try {
-    const run = spawnSync(process.execPath, ['--input-type=module', '-e', program], { windowsHide: true, input: JSON.stringify(files), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-    if (run.status === 0) return JSON.parse(run.stdout).map((x) => x && ({ size: x[0], mtimeMs: x[1] }));
-  } catch {}
+  // Windows では大量 stat 用の Node 子プロセスが終了待ちで固まることがある。
+  // projects 全件でも同期 stat は十分速く、子プロセス起動やフォールバックも不要。
   return files.map((file) => { try { const st = fs.statSync(file); return { size: st.size, mtimeMs: st.mtimeMs }; } catch { return null; } });
 }
 function parseClaudeFile(file) {
@@ -136,16 +144,17 @@ export function collectClaudeActivityDays({ home = process.env.ORGIAST_HOME || o
   for (const { st } of claudeFiles(home, cutoff)) if (st.mtimeMs >= cutoff) active.add(new Date(st.mtimeMs).toDateString());
   saveCache(home); return active.size;
 }
-export function collectClaudeStats({ home = process.env.ORGIAST_HOME || os.homedir(), days = 7, now = Date.now() } = {}) {
+export function collectClaudeStats({ home = process.env.ORGIAST_HOME || os.homedir(), days = 7, now = Date.now(), monthKey = null } = {}) {
+  const months = {};
   const cutoff = now - days * DAY, sessions = [], byModel = {}, blocks = { thinking: 0, text: 0, tool_use: 0, unattributed: 0, tools: {} }; let authoredLines = 0;
   for (const { file, st, parsed } of claudeFiles(home, cutoff)) {
     if (st.mtimeMs < cutoff) continue;
     let outputTokens = 0, sideOutput = 0, mainOutput = 0, claudeOutput = 0; const messages = new Map();
     for (const row of parsed.records) {
-      if (row.ts < cutoff) continue; authoredLines += row.authoredLines || 0;
+      if (row.ts < cutoff || (monthKey && row.ts > now)) continue; authoredLines += row.authoredLines || 0;
       if (row.out === undefined) continue;
       const message = messages.get(row.msgId) || { out: 0, tier: row.tier, side: row.side, text: 0, tool_use: 0, tools: {} };
-      if ((row.out || 0) >= message.out) { message.out = row.out || 0; message.tier = row.tier; message.side = row.side; }
+      if ((row.out || 0) >= message.out) { message.out = row.out || 0; message.tier = row.tier; message.side = row.side; message.ts = row.ts; }
       message.text += row.blocks?.text || 0; message.tool_use += row.blocks?.tool_use || 0;
       for (const [name, amount] of Object.entries(row.blocks?.tools || {})) message.tools[name] = (message.tools[name] || 0) + amount;
       messages.set(row.msgId, message);
@@ -157,7 +166,10 @@ export function collectClaudeStats({ home = process.env.ORGIAST_HOME || os.homed
       // headless ジョブの内訳用: Claude 課金 tier(opus/sonnet/haiku/default)の出力だけを分離する。
       // cheap-code 経由(zai/deepseek)の無人ジョブも同じ projects に transcript を残すため、
       // tier 無視で足すと「全部 cheap-code に寄せた健全状態」まで headlessClaudeOut>0 になり誤報になる。
-      if (message.tier !== 'nonclaude') claudeOutput += out;
+      if (message.tier !== 'nonclaude') {
+        claudeOutput += out;
+        if (monthKey && message.ts) { const key = monthKey(message.ts); const entry = months[key] ||= { outputTokens: 0, calls: 0 }; entry.outputTokens += out; entry.calls++; }
+      }
       blocks.thinking += Math.max(0, out - visibleEst); blocks.text += message.text * scale; blocks.tool_use += message.tool_use * scale;
       for (const [name, amount] of Object.entries(message.tools)) blocks.tools[name] = (blocks.tools[name] || 0) + amount * scale;
     }
@@ -167,7 +179,7 @@ export function collectClaudeStats({ home = process.env.ORGIAST_HOME || os.homed
   const total = sessions.reduce((s, x) => s + x.outputTokens, 0), main = sessions.reduce((s, x) => s + x.mainOutput, 0), sub = sessions.reduce((s, x) => s + x.subOutput, 0);
   const headless = sessions.filter((x) => x.headless), headlessClaudeOut = headless.reduce((s, x) => s + x.claudeOutput, 0), headlessJobs = {};
   for (const session of headless) headlessJobs[session.job] = (headlessJobs[session.job] || 0) + session.outputTokens;
-  saveCache(home); return { sessions, totals: { outputTokens: total, main, sub }, byModel, blocks, authoredLines, headlessClaudeOut, headlessJobs };
+  saveCache(home); return { sessions, totals: { outputTokens: total, main, sub }, byModel, blocks, authoredLines, headlessClaudeOut, headlessJobs, ...(monthKey ? { months } : {}) };
 }
 export function classifyBashCommand(command) {
   command = String(command || '');
@@ -176,6 +188,7 @@ export function classifyBashCommand(command) {
   if (extractInlineProgram(command)) return 'inline-program';
   if (heredoc.test(command) || /(?:^|\s)(?:>|>>)(?![>&])\s*[^\s;&|]+/.test(command)) return 'spec-authoring';
   if (/^\s*git(?:\s|$)/i.test(command)) return 'git';
+  if (isReadonlyCommand(command)) return 'read-only';
   if (/^\s*(?:cat|head|tail|sed\s+-n|grep|ls|wc|find)(?:\s|$)/i.test(command) && !/(?:^|[^<])>{1,2}/.test(command)) return 'read-only';
   return 'other';
 }
@@ -183,6 +196,7 @@ export function isReadOnlyToolUse(name, input = {}) {
   if (['Read', 'Grep', 'Glob'].includes(name)) return true;
   if (!['Bash', 'PowerShell'].includes(name)) return false;
   const command = String(input?.command || '');
+  if (isReadonlyCommand(command)) return true;
   if (/(?:^|[^<])>{1,2}|\brm\s|\bmv\s|\bcp\s|\bmkdir\s|\binstall\b|\bpush\b|\bdeploy\b|\bcodex\b|\bnpm\s|\bgit\s+commit\b|\bgit\s+push\b|\bclasp\b/i.test(command)) return false;
   const allowed = /^(?:cat|head|tail|sed|grep|rg|ls|find|wc|stat|jq|awk|cut|sort|uniq|echo|which|type)(?:\s|$)|^node\s+--test(?:\s|$)|^git\s+(?:status|log|diff|show|rev-parse|branch)(?:\s|$)/i;
   const segments = command.split(/&&|\|\||;|\|(?!\|)/).map((x) => x.trim()).filter(Boolean);
@@ -252,7 +266,10 @@ export function collectLedger({ home = process.env.ORGIAST_HOME || os.homedir(),
 }
 export function codexSessionDirs(home = process.env.ORGIAST_HOME || os.homedir()) {
   if (process.env.CODEX_SESSIONS_DIRS !== undefined) return process.env.CODEX_SESSIONS_DIRS.split(path.delimiter).filter(Boolean);
+  if (process.env.CODEX_HOME) return [path.join(process.env.CODEX_HOME, 'sessions')];
   const dirs = [path.join(home, '.codex', 'sessions')];
+  // Native WSL runs commonly use root, even when reporting uses USERPROFILE.
+  if (process.platform === 'linux' && /^\/mnt\/[a-z]\/Users\//i.test(home)) dirs.push(path.join(os.homedir(), '.codex', 'sessions'));
   const addUsers = (root) => {
     let users = []; try { users = fs.readdirSync(root, { withFileTypes: true }); } catch { return; }
     for (const user of users) if (user.isDirectory()) dirs.push(path.join(root, user.name, '.codex', 'sessions'));
@@ -260,14 +277,19 @@ export function codexSessionDirs(home = process.env.ORGIAST_HOME || os.homedir()
   // `//wsl.localhost/` itself cannot be enumerated, so ask wsl.exe for distro names.
   if (process.platform === 'win32') {
     let distros = [];
-    try { distros = execSync('wsl.exe -l -q', { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).toString('utf16le').split(/\r?\n/).map((s) => s.trim()).filter(Boolean); } catch {}
-    for (const distro of distros) { addUsers(`//wsl.localhost/${distro}/home`); addUsers(`//wsl$/${distro}/home`); }
+    try { if (wslInstalled()) distros = registryDistros() || []; } catch {}
+    for (const distro of distros) {
+      // Use one UNC alias per distro so the same session is never counted twice.
+      const root = `//wsl.localhost/${distro}`;
+      dirs.push(`${root}/root/.codex/sessions`);
+      addUsers(`${root}/home`);
+    }
   }
   if (process.platform === 'linux') addUsers('/home');
   return [...new Set(dirs)];
 }
 function parseCodexUsage(raw) {
-  const patches = countPatchLines(raw), byModel = {};
+  const patches = countPatchLines(raw), byModel = {}, events = [];
   let model = 'unknown', last = null;
   for (const line of raw.split(/\r?\n/)) {
     let row; try { row = JSON.parse(line); } catch { continue; }
@@ -278,22 +300,31 @@ function parseCodexUsage(raw) {
     const total = Number(match[1]);
     const usage = byModel[model] ||= { sessions: 1, outputTokens: 0 };
     // token_count はセッション累積値。重複イベントを加算せず、モデル切替時も増分だけ割り当てる。
-    usage.outputTokens += Math.max(0, total - (last ?? 0));
+    const delta = Math.max(0, total - (last ?? 0));
+    usage.outputTokens += delta;
+    const ts = Date.parse(row.timestamp || '');
+    if (Number.isFinite(ts)) events.push({ ts, outputTokens: delta });
     last = total;
   }
-  return { last, byModel, added: patches.added, deleted: patches.deleted };
+  return { last, byModel, events, added: patches.added, deleted: patches.deleted };
 }
-export function collectCodexUsage({ home = process.env.ORGIAST_HOME || os.homedir(), days = 7, now = Date.now(), includePatchLines = false } = {}) {
+export function collectCodexUsage({ home = process.env.ORGIAST_HOME || os.homedir(), days = 7, now = Date.now(), includePatchLines = false, monthKey = null } = {}) {
+  const months = {};
   const cutoff = now - days * DAY; let outputTokens = 0, sessions = 0, added = 0, deleted = 0, patchFiles = 0;
   const files = [], byModel = {};
   for (const dir of codexSessionDirs(home)) files.push(...cachedWalk(home, dir));
   const uniqueFiles = [...new Set(files)], stats = bulkStat(uniqueFiles);
   for (let i = 0; i < uniqueFiles.length; i++) {
     const file = uniqueFiles[i], st = stats[i]; if (!st || st.mtimeMs < cutoff) continue;
-    const parsed = cachedFile(home, file, 'codex', st, () => {
+    const parsed = cachedFile(home, file, monthKey ? 'codex-monthly-v1' : 'codex', st, () => {
       try { return parseCodexUsage(fs.readFileSync(file, 'utf8')); } catch { return null; }
     });
     if (!parsed) continue;
+    if (monthKey) for (const event of parsed.events || []) {
+      if (event.ts < cutoff || event.ts > now || !event.outputTokens) continue;
+      const key = monthKey(event.ts); const entry = months[key] ||= { outputTokens: 0, calls: 0 };
+      entry.outputTokens += event.outputTokens; entry.calls++;
+    }
     if (includePatchLines) { added += parsed.added; deleted += parsed.deleted; patchFiles++; }
     if (parsed.last !== null) { outputTokens += parsed.last; sessions++; }
     for (const [slug, usage] of Object.entries(parsed.byModel)) {
@@ -301,7 +332,7 @@ export function collectCodexUsage({ home = process.env.ORGIAST_HOME || os.homedi
       total.sessions += usage.sessions; total.outputTokens += usage.outputTokens;
     }
   }
-  saveCache(home); return includePatchLines ? { outputTokens, sessions, byModel, added, deleted, patchFiles } : { outputTokens, sessions, byModel };
+  saveCache(home); return { outputTokens, sessions, byModel, ...(includePatchLines ? { added, deleted, patchFiles } : {}), ...(monthKey ? { months } : {}) };
 }
 export const collectCodexOutput = collectCodexUsage;
 export function countPatchLines(text) {
@@ -374,12 +405,29 @@ export function countAuthoredLines(value) {
   const text = typeof value === 'string' ? value : '';
   return text.length ? text.split(/\r?\n/).length : 0;
 }
+const NON_CODE_EXTS = new Set(['.md', '.txt']);
+function isNonCodePath(p) {
+  if (!p || typeof p !== 'string') return false;
+  const dot = p.lastIndexOf('.');
+  if (dot < 0) return false;
+  return NON_CODE_EXTS.has(p.slice(dot).toLowerCase());
+}
 function authoredLinesFromToolUse(block) {
   if (block?.type !== 'tool_use') return 0;
   const input = block.input || {};
-  if (block.name === 'Edit') return countAuthoredLines(input.new_string);
-  if (block.name === 'MultiEdit') return (Array.isArray(input.edits) ? input.edits : []).reduce((sum, edit) => sum + countAuthoredLines(edit?.new_string), 0);
-  if (block.name === 'Write') return countAuthoredLines(input.content);
+  const filePath = input.path || input.file_path || '';
+  if (block.name === 'Edit') {
+    if (isNonCodePath(filePath)) return 0;
+    return countAuthoredLines(input.new_string);
+  }
+  if (block.name === 'MultiEdit') {
+    if (isNonCodePath(filePath)) return 0;
+    return (Array.isArray(input.edits) ? input.edits : []).reduce((sum, edit) => sum + countAuthoredLines(edit?.new_string), 0);
+  }
+  if (block.name === 'Write') {
+    if (isNonCodePath(filePath)) return 0;
+    return countAuthoredLines(input.content);
+  }
   if (block.name === 'NotebookEdit') return countAuthoredLines(input.new_source);
   if (block.name === 'Bash' || block.name === 'PowerShell') return extractInlineProgram(input.command)?.lines || 0;
   return 0;
@@ -402,12 +450,20 @@ export function calculateDelegation({ codexOut = 0, execOut = 0, byModel = {}, s
 
 export function collectProviderHealth({ home = process.env.ORGIAST_HOME || os.homedir(), days = 7, now = Date.now() } = {}) {
   const cutoff = now - days * DAY, providers = {}; let raw = '';
+  const unrouted = { calls: 0, reasons: {} };
   try { raw = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8'); } catch {}
   for (const line of raw.split(/\r?\n/)) {
     let row; try { row = JSON.parse(line); } catch { continue; }
     if (Date.parse(row.t || '') < cutoff) continue;
+    const normalized = normalizeExecutorStatus(row);
+    if (normalized === 'unrouted') {
+      unrouted.calls++;
+      const reason = String(row.status || 'no-cheap-executor');
+      unrouted.reasons[reason] = (unrouted.reasons[reason] || 0) + 1;
+      continue;
+    }
     const name = String(row.provider || 'unknown'), p = providers[name] ||= { calls: 0, fail: 0, failRate: 0, http429: 0, http413: 0, averageSeconds: 0, rescuedByFailover: 0, _seconds: 0 };
-    p.calls++; const ok = row.ok !== false && (row.status == null || row.status === 'ok'); if (!ok) p.fail++;
+    p.calls++; const ok = normalized === 'ok'; if (!ok) p.fail++;
     const status = String(row.status ?? ''); if (status === '429' || /(?:http[_ ]?|HTTP)429/i.test(status)) p.http429++; if (status === '413' || /(?:http[_ ]?|HTTP)413/i.test(status)) p.http413++;
     p._seconds += Number(row.secs ?? row.seconds ?? (Number(row.ms) / 1000)) || 0;
     if (ok && row.failover === true) p.rescuedByFailover++;
@@ -415,7 +471,7 @@ export function collectProviderHealth({ home = process.env.ORGIAST_HOME || os.ho
   let cooldowns = {}; try { cooldowns = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'provider-cooldown.json'), 'utf8')); } catch {}
   for (const [name, p] of Object.entries(providers)) { p.failRate = p.calls ? p.fail / p.calls : 0; p.averageSeconds = p.calls ? p._seconds / p.calls : 0; delete p._seconds; const state = cooldowns?.[name]; p.cooldown = Number(state?.until) > now ? { until: state.until, reason: state.reason || '' } : null; }
   for (const [name, state] of Object.entries(cooldowns || {})) if (Number(state?.until) > now && !providers[name]) providers[name] = { calls: 0, fail: 0, failRate: 0, http429: 0, http413: 0, averageSeconds: 0, rescuedByFailover: 0, cooldown: { until: state.until, reason: state.reason || '' } };
-  return { days, providers };
+  return { days, providers, unrouted };
 }
 /**
  * Estimate spec-authoring output tokens by apportioning Bash/PowerShell tool-use
@@ -465,7 +521,13 @@ if (isEntry(import.meta.url)) {
   else if (sub === 'blocks') result = claude.blocks;
   else if (sub === 'bash') result = collectBashProfile({ home, days });
   else if (sub === 'ledger') result = collectLedger({ home, days });
-  else if (sub === 'deleg') { const ledger = collectLedger({ home, days }), codex = collectCodexUsage({ home, days }); result = { ...calculateDelegation({ codexOut: codex.outputTokens, execOut: ledger.totals.outputTokens, byModel: claude.byModel }), headlessClaudeOut: claude.headlessClaudeOut, headlessJobs: claude.headlessJobs }; }
+  else if (sub === 'deleg') {
+    const ledger = collectLedger({ home, days }), codex = collectCodexUsage({ home, days });
+    // cost-work-loop と同じ入力で算出する。specAuthoringOut を渡さないと delegRatioWithPrep が
+    // delegRatio と同値になり、「委譲の準備(仕様書執筆)」という最大の漏れ口が調査から見えなくなる。
+    const specAuthoringOut = estimateSpecAuthoringTokens({ blocks: claude.blocks, profile: collectBashProfile({ home, days }) });
+    result = { ...calculateDelegation({ codexOut: codex.outputTokens, execOut: ledger.totals.outputTokens, byModel: claude.byModel, specAuthoringOut }), headlessClaudeOut: claude.headlessClaudeOut, headlessJobs: claude.headlessJobs };
+  }
   else if (sub === 'health') result = collectProviderHealth({ home, days });
   else if (sub === 'turns') result = collectTurnStats({ home, days });
   else { console.error('usage: node tools/usage-stats.mjs <sessions|blocks|bash|ledger|deleg|health|turns> [--days 7] [--json]'); process.exitCode = 2; }

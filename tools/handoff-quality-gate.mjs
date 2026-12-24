@@ -1,60 +1,18 @@
+export const GATE_CONTRACT = {"name": "handoff-quality-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "handoff-quality-gate"}]};
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { latestAssistantText as readLatestAssistantText, readAssistantText } from './lib/assistant-text.mjs';
+export { handoffDetectionText, hasHandoff } from './handoff-detection.mjs';
+import { hasHandoff } from './handoff-detection.mjs';
 
 // 2026-09-06: 78 block 中71件は、実際には user への依頼がない完了報告だった。
 // 「user の操作は0回」のような否定文を手渡し扱いしないため、依頼は文単位で判定する。
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const home = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || process.cwd().match(/^(\/mnt\/[a-z]\/Users\/[^/]+)/i)?.[1] || os.homedir();
-const handoffPatterns = [
-  /環境変数.*(?:設定|追加|登録).*(?:してください|お願い)/,
-  /Vercel.*(?:Dashboard|設定|環境変数).*(?:開いて|クリック|追加|設定|登録)/,
-  /Supabase Dashboard.*(?:SQL|Connect|実行|開いて)/,
-  /(?:Settings|Console|Dashboard).*(?:クリック|タブ|開いて)/,
-  /(?:コピー|貼り付け|paste).*(?:ください|お願い)/,
-  /(?:以下の手順|次の手順|手順は|手順を).*(?:実行|お試し|お願い|してください)/,
-  /あなた(?:の方|側|が).*(?:設定|実行|操作|登録|追加)/,
-  /こちらの操作が必要|ユーザー側の操作/,
-];
-const numbered = /1\.\s*\S+[\s\S]*?\n[\s\S]*?2\.\s*\S+[\s\S]*?\n[\s\S]*?3\.\s*\S+/;
-const imperative = /(してください|お願いします|お願いいたします|お願い致します|クリックして|開いてください|入力してください|貼り付けてください|選択してください|コピーして|押してください|ログインしてください)/;
-const metaMention = /(gate|hook|検出器|正規表現|ルール|block理由|誤検知)/i;
-const negatedHandoff = /(?:手作業(?:は|が)?\s*(?:ゼロ|0\s*回|無し|なし|ありません|不要)|手渡し(?:は)?\s*(?:なし|無し|ありません|発生しません)|user\s*の操作(?:は)?\s*(?:0|ゼロ|なし)|kim\s*の操作\s*[:：]\s*なし)/gi;
-const broadUserHandoff = /user[^。.!！?？\n]*(?:操作|側で|に依頼)/i;
-
-function sentences(text) {
-  return String(text).split(/(?<=[。.!！?？])|\r?\n/).map((part) => part.trim()).filter(Boolean);
-}
-
-export function handoffDetectionText(text) {
-  const lines = String(text).split(/\r?\n/);
-  const visible = [];
-  let inFence = false;
-  for (const line of lines) {
-    const startsInFence = inFence;
-    const fences = (line.match(/```/g) || []).length;
-    if (fences % 2) inFence = !inFence;
-    if (startsInFence || fences || /^\s*>/.test(line)) visible.push('');
-    else visible.push(line.replace(/`[^`]*`/g, ''));
-  }
-  return visible.map((line, index) => {
-    const nearby = visible.slice(Math.max(0, index - 1), index + 2).join('\n');
-    return metaMention.test(nearby) ? '' : line.replace(negatedHandoff, '');
-  }).join('\n');
-}
-export function hasHandoff(text) {
-  const detectionText = handoffDetectionText(text);
-  const parts = sentences(detectionText);
-  // 応答全体をまたぐ `.*` は完了報告中の別々の語を誤結合する。広い user 表現も
-  // 同じ文に命令形がある場合だけ依頼とみなす。
-  if (parts.some((part) => imperative.test(part) && handoffPatterns.some((pattern) => pattern.test(part)))) return true;
-  if (parts.some((part) => broadUserHandoff.test(part) && imperative.test(part))) return true;
-  return numbered.test(detectionText) && imperative.test(detectionText);
-}
 export function allRoutes(catalog) { return [...new Set(Object.values(catalog).flat())]; }
 export function matchRoutes(text, catalog) {
   const lower = text.toLowerCase(); const occupied = []; const matched = [];
@@ -105,8 +63,16 @@ export function usesDeprecatedHandoffTag(text) {
   }
   return false;
 }
-export function evaluateHandoff(text, { catalog, enforcement = {} } = {}) {
+import { findUnbackedExternalHandoff } from './handoff-action-evidence.mjs';
+
+export function evaluateHandoff(text, { catalog, enforcement = {}, transcriptRaw } = {}) {
   if (!hasHandoff(text)) return { decision: 'pass', reason: '手渡しなし', routesMatched: [] };
+  if (transcriptRaw) {
+    const violation = findUnbackedExternalHandoff(text, transcriptRaw);
+    if (violation) {
+      return { decision: 'block', reason: violation.reason, code: violation.code, routesMatched: [] };
+    }
+  }
   if (usesDeprecatedHandoffTag(text)) return { decision: 'block', reason: 'このタグは廃止。`[手渡し判定]` を書いてください。', routesMatched: [] };
   const marker = text.search(/\[手渡し判定\]/);
   if (marker < 0) return { decision: 'block', reason: '`[手渡し判定]` ブロックがありません。', routesMatched: [] };
@@ -131,6 +97,7 @@ export function latestAssistantText(transcript) {
 }
 export function runGate(input) {
   const text = input?.assistant_text || latestAssistantText(input?.transcript_path);
+  const transcriptRaw = input?.transcript_raw || (input?.transcript_path && fs.existsSync(input.transcript_path) ? fs.readFileSync(input.transcript_path, 'utf8') : '');
   // stop_hook_active はブロック後の再実行なので、ここで例外を投げると応答を出せなくなる。
   // カタログが読めない配布不備でも、判定を諦めて通す側に倒す。
   let catalog = null;
@@ -141,11 +108,11 @@ export function runGate(input) {
   let enforcement = {}; try { enforcement = JSON.parse(fs.readFileSync(path.join(home(), '.claude', 'rule-enforcement.json'), 'utf8')); } catch {}
   if (input?.stop_hook_active) {
     if (!text) return { decision: 'pass', reason: 'stop_hook_active', routesMatched: [], text };
-    const evaluated = evaluateHandoff(text, { catalog, enforcement });
+    const evaluated = evaluateHandoff(text, { catalog, enforcement, transcriptRaw });
     // 無限ループを防ぐため decision は pass に固定する。判定結果は recheck に残して可視化する。
     return { ...evaluated, decision: 'pass', reason: 'stop_hook_active', recheck: evaluated.decision, text };
   }
-  return { ...evaluateHandoff(text, { catalog, enforcement }), text };
+  return { ...evaluateHandoff(text, { catalog, enforcement, transcriptRaw }), text };
 }
 function recordSkip({ sessionId = '', reason, reasonCode = '', rawHead = '' }) {
   const skips = path.join(home(), '.claude', 'handoff-gate-skips.jsonl');

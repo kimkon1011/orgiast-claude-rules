@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
+// rules-canon.mjs は syncRepository の後で動的 import する（repo更新後に新しい版を使うため）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
-import { parseEnvText, readEnvValue } from './env-kv.mjs';
+import { parseEnvText, readEnvValue, upsertEnvValue } from './env-kv.mjs';
 import { repairEnvBom } from './env-repair.mjs';
 import { isEntry } from './is-entry.mjs';
 import { buildKeyserveAlert, shouldAlert } from './keyserve-alert.mjs';
-import { keyserveAuthHeaders, keyservePcId } from './keyserve-auth.mjs';
+import { keyserveAuthHeaders, requireKeyservePcId, isEnrollToken } from './keyserve-auth.mjs';
 import { installSharedMemories } from './memory-share.mjs';
+import { installKnowledge } from './knowledge-pack.mjs';
+import { resolveConvergenceRepo } from './fleet-convergence.mjs';
 import { gitBlobSha } from './version-drift.mjs';
+import { isKimOperated } from './lib/kim-operated.mjs';
+import { dedupePreferences } from './claude-md-dedupe.mjs';
 
 const args = process.argv.slice(2);
 const force = args.includes('--force');
 const dryRun = args.includes('--dry-run');
 const keysOnly = args.includes('--keys-only');
+const rulesOnly = args.includes('--rules-only');
 const targetArg = args.find((x) => x.startsWith('--target='));
 const home = process.env.ORGIAST_HOME || os.homedir();
 const target = targetArg ? targetArg.slice(9) : path.join(home, '.claude', 'CLAUDE.md');
@@ -27,20 +33,31 @@ const repoStatePath = path.join(home, '.claude', '.repo-sync-state.json');
 const fallbackStatePath = path.join(home, '.claude', 'onboarding-sync-fallback.json');
 const keysStatePath = path.join(home, '.claude', '.keys-sync-state.json');
 const legacyKeysStatePath = path.join(home, '.claude', 'onboarding-sync-keys.json');
-const repoPath = path.join(home, 'orgiast-claude-rules');
+const repoPath = process.env.ORGIAST_REPO || path.join(home, 'orgiast-claude-rules');
 const logPath = path.join(home, '.claude', 'hooks', 'onboarding-sync.log');
 const rawUrl = process.env.ORGIAST_ONBOARDING_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/ONBOARDING.md';
 const keyserveUrl = process.env.ORGIAST_KEYSERVE_URL || 'https://orgiast-keyserve.vercel.app/api/keys';
 const beginPrefix = '<!-- BEGIN: オージャスト共通ルール';
 const endMarker = '<!-- END: オージャスト共通ルール -->';
-const indexLead = '全文は ~/.claude/orgiast-onboarding.md（および https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/ONBOARDING.md ）。このファイルは自動ロードされない。判断に迷ったら Read ツールで該当節を読むこと';
+const indexLead = '全文は ~/.claude/orgiast-onboarding.md。自動ロードされないため、判断に迷ったら Read ツールで該当節を読むこと';
 export const PRESERVE_LOCAL_KEYS = new Set(['REPORTER_LABEL', 'REPORTER_HOST']);
 export const KEYS_GUARD_MS = 20 * 60 * 60 * 1000;
 export const KEYS_ALERT_STALE_MS = 48 * 60 * 60 * 1000;
 
 export function executionPlan(argv = []) {
   const onlyKeys = argv.includes('--keys-only');
-  return { syncRepository: !onlyKeys, provisionKeys: true, syncRules: !onlyKeys };
+  const onlyRules = argv.includes('--rules-only');
+  return {
+    syncRepository: !onlyKeys && !onlyRules,
+    provisionKeys: !onlyRules,
+    syncRules: !onlyKeys,
+  };
+}
+
+export function readHead(tgtRepo) {
+  try {
+    return execFileSync('git', ['-C', tgtRepo, 'rev-parse', 'HEAD'], { windowsHide: true, encoding: 'utf8', timeout: 60000 }).trim();
+  } catch { return ''; }
 }
 
 export function shouldRunKeys(previous, now = new Date(), forced = false) {
@@ -62,6 +79,28 @@ export function missingDeclaredKeys(files, exists) {
   return Object.keys(files)
     .filter((name) => /^[A-Za-z0-9._-]+$/.test(name) && !name.includes('..') && !exists(name))
     .sort();
+}
+
+// keyserve の配布ファイルのうち、~/.claude 以外の場所でツールが読むものを追記マージで写す。
+// 既存の他キー（例: GEMINI_CLI_TRUST_WORKSPACE）は残す。値はログに出さない。
+export const KEY_FILE_MIRRORS = Object.freeze({ 'gemini.env': ['.gemini', '.env'] });
+export function mirrorKeyFiles(home, files, log = () => {}) {
+  const mirrored = [];
+  for (const [name, rel] of Object.entries(KEY_FILE_MIRRORS)) {
+    const contents = files && typeof files[name] === 'string' ? files[name].replace(/^\uFEFF/, '') : '';
+    if (!contents.trim()) continue;
+    try {
+      const destination = path.join(home, ...rel);
+      const existing = fs.existsSync(destination) ? fs.readFileSync(destination, 'utf8') : '';
+      const updated = existing ? mergeEnvFile(existing, contents) : contents;
+      if (updated === existing) continue;
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.writeFileSync(destination, updated, { encoding: 'utf8', mode: 0o600 });
+      mirrored.push(rel.join("/"));
+      log(`mirrored: ${name} -> ~/${rel.join("/")}`);
+    } catch (e) { log(`key mirror failed (${name}): ${e.message}`); }
+  }
+  return mirrored;
 }
 
 export function mergeEnvFile(existingText, incomingText, preserveKeys = PRESERVE_LOCAL_KEYS) {
@@ -105,6 +144,12 @@ function log(message) {
 }
 function state() { try { return JSON.parse(fs.readFileSync(statePath, 'utf8')); } catch { return null; } }
 function repoState() { try { return JSON.parse(fs.readFileSync(repoStatePath, 'utf8')); } catch { return null; } }
+export function shouldRunRepositorySync(previous, now = new Date()) {
+  const last = previous?.last ? new Date(previous.last) : null;
+  if (!last || !Number.isFinite(last.getTime())) return true;
+  const localDay = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  return localDay(last) !== localDay(now);
+}
 function keysState() {
   for (const file of [keysStatePath, legacyKeysStatePath]) {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
@@ -168,6 +213,25 @@ function copyTreeExcluding(source, destination, excluded, hashes, relative = '')
     }
   }
   return copied;
+}
+export const DEFAULT_DISTRIBUTION = { dirs: ['tools', 'rules-extracted', 'skills', 'agents', 'packages', 'protocols'], files: [] };
+// 配布定義: ダウンロードした最新 zip → ローカル repo → 組み込み既定の順で読む（壊れていれば次へ）。
+export function loadDistribution(...roots) {
+  for (const root of roots) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(root, 'tools', 'distribution-manifest.json'), 'utf8'));
+      const ok = (list) => Array.isArray(list) && list.every((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x));
+      if (parsed?.version === 1 && ok(parsed.dirs) && parsed.dirs.length && ok(parsed.files ?? [])) return { dirs: parsed.dirs, files: parsed.files ?? [] };
+    } catch {}
+  }
+  return DEFAULT_DISTRIBUTION;
+}
+function copyFileExcluding(source, destination, excluded, hashes, rel) {
+  if (excluded.has(rel)) return false;
+  const same = fs.existsSync(destination) && fs.readFileSync(source).equals(fs.readFileSync(destination));
+  if (!same) { fs.mkdirSync(path.dirname(destination), { recursive: true }); fs.copyFileSync(source, destination); }
+  hashes[rel] = sha256File(destination);
+  return !same;
 }
 function extractZip(buffer, destination) {
   const eocd = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
@@ -275,7 +339,36 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
   let oldDistribution = new Set();
   let untrackedOutput = new Set();
   const historyBlobCache = new Map();
+  const matchesMainHistory = (rel, current) => {
+    // HEAD との差ではなく main の過去版との一致で、zip が以前書いた配布物かを判定する。
+    // git の失敗や浅い履歴では一致扱いにせず、安全側で人の作業として保護する。
+    try {
+      const commits = String(git(
+        ['-C', targetRepo, 'rev-list', '-n', '50', 'origin/main', '--', rel],
+        { encoding: 'utf8', timeout: 60000 },
+      )).trim().split(/\s+/).filter(Boolean);
+      const content = fs.readFileSync(current);
+      const localShas = new Set([gitBlobSha(content)]);
+      if (!content.includes(0)) localShas.add(gitBlobSha(Buffer.from(content.toString('binary').replaceAll('\r\n', '\n'), 'binary')));
+      for (const commit of commits) {
+        const key = `${commit}\0${rel}`;
+        let blob = historyBlobCache.get(key);
+        if (blob === undefined) {
+          blob = String(git(['-C', targetRepo, 'rev-parse', `${commit}:${rel}`], { encoding: 'utf8', timeout: 60000 })).trim();
+          historyBlobCache.set(key, blob);
+        }
+        if (localShas.has(blob)) return true;
+      }
+    } catch {}
+    return false;
+  };
   if (hasGit) {
+    // .git はあるが remote が未設定の写しでも、正本から origin/main を取得して
+    // matchesMainHistory が過去版を照合できるようにする。失敗は無視（保護側に倒す）。
+    try {
+      git(['-C', targetRepo, 'fetch', 'https://github.com/kimkon1011/orgiast-claude-rules.git', '+main:refs/remotes/origin/main'],
+          { stdio: 'pipe', timeout: 60000 });
+    } catch { /* non-fatal: matchesMainHistory が origin/main 不在で保護側に倒す */ }
     try {
       // pull 失敗時だけ作業中ファイルを列挙し、zip がローカル作業を消さないよう個別に除外する。
       const status = git(['-C', targetRepo, 'status', '--porcelain=v1', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 60000 });
@@ -287,30 +380,11 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
       for (const rel of changed) {
         const current = path.join(targetRepo, ...rel.split('/'));
         if (previous?.files?.[rel] && fs.existsSync(current) && sha256File(current) === previous.files[rel]) selfOutput.add(rel);
-        else if (untracked.has(rel) || !fs.existsSync(current)) excluded.add(rel);
+        else if (!fs.existsSync(current)) excluded.add(rel);
         else {
-          // HEAD との差ではなく main の過去版との一致で、zip が以前書いた配布物かを判定する。
-          // git の失敗や浅い履歴では一致扱いにせず、安全側で人の作業として保護する。
-          let matchesHistory = false;
-          try {
-            const commits = String(git(
-              ['-C', targetRepo, 'rev-list', '-n', '50', 'origin/main', '--', rel],
-              { encoding: 'utf8', timeout: 60000 },
-            )).trim().split(/\s+/).filter(Boolean);
-            const content = fs.readFileSync(current);
-            const localShas = new Set([gitBlobSha(content)]);
-            if (!content.includes(0)) localShas.add(gitBlobSha(Buffer.from(content.toString('binary').replaceAll('\r\n', '\n'), 'binary')));
-            for (const commit of commits) {
-              const key = `${commit}\0${rel}`;
-              let blob = historyBlobCache.get(key);
-              if (blob === undefined) {
-                blob = String(git(['-C', targetRepo, 'rev-parse', `${commit}:${rel}`], { encoding: 'utf8', timeout: 60000 })).trim();
-                historyBlobCache.set(key, blob);
-              }
-              if (localShas.has(blob)) { matchesHistory = true; break; }
-            }
-          } catch {}
-          if (matchesHistory) oldDistribution.add(rel);
+          // 未追跡でも main 過去版と一致すれば git から復元可能で、人の独自作業ではない。
+          // 保護すると hashes に載らず永久凍結するため、追跡済みと同じ履歴照合で更新する。
+          if (matchesMainHistory(rel, current)) oldDistribution.add(rel);
           else excluded.add(rel);
         }
       }
@@ -326,9 +400,15 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
     archive = await getZipRoot();
     let changed = false;
     const hashes = {};
-    for (const name of ['tools', 'rules-extracted', 'skills']) {
+    // 配布対象は tools/distribution-manifest.json が単一定義（packages 等の漏れをテストで検出する）。
+    const distribution = loadDistribution(archive.root, targetRepo);
+    for (const name of distribution.dirs) {
       const source = path.join(archive.root, name);
       if (fs.existsSync(source)) changed = copyTreeExcluding(source, path.join(targetRepo, name), excluded, hashes, name) || changed;
+    }
+    for (const name of distribution.files) {
+      const source = path.join(archive.root, name);
+      if (fs.existsSync(source) && fs.statSync(source).isFile()) changed = copyFileExcluding(source, path.join(targetRepo, name), excluded, hashes, name) || changed;
     }
     saveFallbackState(stateFile, hashes, options.now || new Date());
     const names = [...excluded].filter((rel) => !untrackedOutput.has(rel)).sort();
@@ -373,11 +453,76 @@ export function deploySkills(sourceRepo, targetHome, options = {}) {
     return [...updated];
   } catch (e) { if (options.onError) options.onError(e); return []; }
 }
+export function deployAgents(sourceRepo, targetHome, options = {}) {
+  const updated = [];
+  try {
+    const iso = (options.now || new Date()).toISOString();
+    const stamp = `${iso.slice(0, 10).replace(/-/g, '')}-${iso.slice(11, 19).replace(/:/g, '')}`;
+    const targetDir = path.join(targetHome, '.claude', 'agents');
+    for (const name of ['Explore.md']) {
+      const from = path.join(sourceRepo, 'agents', name);
+      if (!fs.existsSync(from)) continue;
+      const to = path.join(targetDir, name);
+      const content = fs.readFileSync(from);
+      const exists = fs.existsSync(to);
+      if (exists && content.equals(fs.readFileSync(to))) continue;
+      fs.mkdirSync(targetDir, { recursive: true });
+      const pending = `${to}.tmp.${crypto.randomUUID()}`;
+      try {
+        fs.writeFileSync(pending, content, { flag: 'wx' });
+        if (exists) {
+          const backup = `${to}.bak.${stamp}`;
+          try {
+            fs.copyFileSync(to, backup, fs.constants.COPYFILE_EXCL);
+          } catch (error) {
+            if (error.code !== 'EEXIST') throw error;
+            fs.copyFileSync(to, `${backup}.${crypto.randomUUID()}`, fs.constants.COPYFILE_EXCL);
+          }
+        }
+        fs.renameSync(pending, to);
+      } finally {
+        fs.rmSync(pending, { force: true });
+      }
+      updated.push(name);
+    }
+    if (updated.length && !options.quiet) console.log(`[onboarding-sync] agents updated: ${updated.join(', ')}`);
+    return updated;
+  } catch (e) { if (options.onError) options.onError(e); return updated; }
+}
+// syncRepository が用意し、main の finally（CLAUDE.md 更新後）で実行する hook 登録。
+let deferredHookRegistration = null;
+/** result を if/else 外で保持し、excluded ログが ReferenceError にならないようにする（回帰用に export）。 */
+export async function applyRepositoryUpdate(repoPath, {
+  update = updateRepositoryFiles,
+  head = readHead,
+  existsSync = fs.existsSync,
+  log: logFn = log,
+} = {}) {
+  let changed = false;
+  let result;
+  if (existsSync(path.join(repoPath, '.git'))) {
+    const before = head(repoPath);
+    result = await update(repoPath);
+    const after = head(repoPath);
+    if (before && after) {
+      changed = result.ok && (result.method === 'zip' ? result.changed : before !== after);
+    } else {
+      changed = result.ok && result.changed !== false;
+    }
+  } else {
+    result = await update(repoPath);
+    changed = result.ok && result.changed;
+  }
+  if (result?.excluded?.length) logFn("protected human changes: " + result.excluded.length + "件 " + result.excluded.slice(0, 10).join(", ") + (result.excluded.length > 10 ? " ...他" + (result.excluded.length - 10) + "件" : ""));
+  return { changed, result };
+}
 async function syncRepository(now) {
   try {
     if (!fs.existsSync(repoPath)) return;
     const previous = repoState();
-    if (!force && previous?.last && now - new Date(previous.last) < 24 * 60 * 60 * 1000) return;
+    // 経過24時間だと、前日の実行が03:29、当日のSessionStartが03:04のように少し早まるだけで
+    // その日を丸ごと無言スキップする。ローカル日付ごとの1回にして日次ジョブの時刻揺れを許容する。
+    if (!force && !shouldRunRepositorySync(previous, now)) return;
     if (dryRun) { console.log(`[dry-run] リポ日次更新対象: ${repoPath} (書き込み・取得なし)`); return; }
     saveRepoState(now);
     // バックアップはリポ外(~/.claude/repo-backups)に置く: リポ内だと git status を汚し、毎日積み上がる
@@ -393,32 +538,29 @@ async function syncRepository(now) {
     // 取得の失敗(未追跡ファイル衝突/ネット断/認証切れ)で skill 配布と hook 登録まで巻き添えにしない。
     // ここを1つの try に入れていたため、pull が1回失敗した PC は配布が静かに止まっていた(実測 2026-08-19)。
     try {
-    if (fs.existsSync(path.join(repoPath, '.git'))) {
-      const before = execFileSync('git', ['-C', repoPath, 'rev-parse', 'HEAD'], { windowsHide: true, encoding: 'utf8', timeout: 60000 }).trim();
-      const result = await updateRepositoryFiles(repoPath);
-      const after = execFileSync('git', ['-C', repoPath, 'rev-parse', 'HEAD'], { windowsHide: true, encoding: 'utf8', timeout: 60000 }).trim();
-      changed = result.ok && (result.method === 'zip' ? result.changed : before !== after);
-    } else {
-      const result = await updateRepositoryFiles(repoPath);
-      changed = result.ok && result.changed;
-    }
+      ({ changed } = await applyRepositoryUpdate(repoPath));
     } catch (e) { console.log(`[onboarding-sync] リポ取得に失敗（skill配布とhook登録は続行）: ${e.message.split('\n')[0]}`); log(`repo fetch failed(continue): ${e.message}`); }
     if (changed) { console.log('[onboarding-sync] updated repository tools/rules/skills'); log('updated repository tools/rules/skills'); }
     const skills = deploySkills(repoPath, home, { now, onError: (e) => log(`skill deployment failed: ${e.message}`) });
     if (skills.length) log(`skills updated: ${skills.join(', ')}`);
+    const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
+    if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = await installSharedMemories({ home, emit: (line) => log(line) });
-      log(`memory-share install: installed=${memory.installed} skipped=${memory.skipped} unchanged=${memory.unchanged} indexed=${memory.indexed}`);
+      const memory = await installSharedMemories({ home, repoRoot: repoPath, emit: (line) => log(line) });
+      log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。
-    try {
-      const registrar = path.join(repoPath, 'tools', 'setup.mjs');
-      if (fs.existsSync(registrar)) {
-        const out = execFileSync(process.execPath, [registrar, '--converge', '--home', home], { windowsHide: true, encoding: 'utf8', timeout: 60000, env: { ...process.env, ORGIAST_HOME: home, ORGIAST_REPO: repoPath } }).trim();
+    // ただし実行は CLAUDE.md 更新の後（main 末尾の finally）。converge は 2〜3 分かかるため、ここで同期実行すると
+    // CLAUDE.md が書かれる前に検証（clean-install の setup --verify / 次セッション）が走り rules:claude-md が NG になる
+    // （2026-10-18 CI 実測。main では converge が即失敗していたため偶然通っていた）。
+    const registrar = path.join(repoPath, 'tools', 'setup.mjs');
+    if (fs.existsSync(registrar)) {
+      deferredHookRegistration = () => {
+        const out = execFileSync(process.execPath, [registrar, '--converge', '--home', home], { windowsHide: true, encoding: 'utf8', timeout: 180000, env: { ...process.env, ORGIAST_HOME: home } }).trim();
         // skip がログに届かないと hook 未登録の無言 skip が復活するため、追加と同様に転送する。
-        if (out.includes('追加') || out.includes('[skip]')) { console.log(`[onboarding-sync] ${out.trim()}`); log(out.replace(/\s+/g, ' ')); }
-      }
-    } catch (e) { log(`hook registration failed: ${e.message}`); }
+        if (out.includes('追加') || out.includes('[skip]') || /\bNG\b|失敗/.test(out)) { console.log(`[onboarding-sync] ${out.trim()}`); log(out.replace(/\s+/g, ' ')); }
+      };
+    }
   } catch (e) { log(`repo sync failed: ${e.message}`); }
 }
 function saveKeysState(now) {
@@ -461,19 +603,29 @@ async function alertKeyserveFailure(previous, now, status) {
     saveKeysAlertState(previous, now);
   } catch {}
 }
-async function provisionKeys(now, options = {}) {
+export async function provisionKeys(now, options = {}) {
   if (dryRun) return;
   const previous = keysState();
-  if (!shouldRunKeys(previous, now, force)) {
+  const attemptFile = path.join(home, '.claude', '.key-enroll-attempt.json');
+  let lastAttempt; try { lastAttempt = JSON.parse(fs.readFileSync(attemptFile, 'utf8')).at; } catch {}
+  const primary = readEnvValue(path.join(home, '.claude', 'keyserve.env'), 'ORGIAST_KEYSERVE_SECRET');
+  if (!primary && !options.force && !force && Date.parse(lastAttempt) > now.getTime() - 86400000) return;
+  if (!shouldRunKeys(previous, now, options.force || force)) {
     if (keySyncIsStale(previous, now)) await alertKeyserveFailure(previous, now);
     return;
+  }
+  if (!primary) {
+    fs.mkdirSync(path.dirname(attemptFile), { recursive: true });
+    fs.writeFileSync(attemptFile, JSON.stringify({ at: now.toISOString() }), { mode: 0o600 });
   }
   let secret = process.env.ORGIAST_KEYSERVE_SECRET || '';
   if (!secret) secret = readEnvValue(path.join(home, '.claude', 'keyserve.env'), 'ORGIAST_KEYSERVE_SECRET');
   const enrollPath = path.join(home, '.claude', 'enroll.env');
   const keyserveEnvPath = path.join(home, '.claude', 'keyserve.env');
   const previousSecretPath = path.join(home, '.claude', 'keyserve-prev.env');
-  const enrollToken = !secret ? readEnvValue(enrollPath, 'ORGIAST_ENROLL_TOKEN') : '';
+  const misplacedEnroll = isEnrollToken(secret);
+  if (misplacedEnroll) console.error('[onboarding-sync] enroll トークンは enroll.env の ORGIAST_ENROLL_TOKEN に置いてください。今回は enroll 経路で処理します。');
+  const enrollToken = misplacedEnroll ? secret : (!secret ? readEnvValue(enrollPath, 'ORGIAST_ENROLL_TOKEN') : '');
   if (enrollToken) secret = enrollToken;
   let enrollHttpStatus = null;
   const saveEnrollResult = (result) => {
@@ -485,19 +637,21 @@ async function provisionKeys(now, options = {}) {
     if (secret) log('legacy secret を使用中（keyserve.env 未受領）');
   }
   if (!secret) {
-    await alertKeyserveFailure(previous, now);
+    if (!options.quiet) await alertKeyserveFailure(previous, now);
     return;
   }
   try {
-    const pcId = keyservePcId(home);
+    const enrollPc = enrollToken ? readEnvValue(enrollPath, 'ORGIAST_KEYSERVE_PC') : '';
+    const pcId = requireKeyservePcId(home, { ...process.env,
+      ORGIAST_KEYSERVE_PC: process.env.ORGIAST_KEYSERVE_PC || enrollPc });
     const requestKeys = (requestSecret) => fetch(keyserveUrl, {
       method: 'POST',
       headers: { ...keyserveAuthHeaders(requestSecret, Date.now(), pcId), ...(enrollToken ? { 'x-orgiast-enroll': enrollToken } : {}) },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(options.timeoutMs || 15000),
     });
     let response = await requestKeys(secret);
     enrollHttpStatus = response.status;
-    if (response.status === 401 && fs.existsSync(previousSecretPath)) {
+    if (!enrollToken && !options.singleAttempt && response.status === 401 && fs.existsSync(previousSecretPath)) {
       const previousSecret = readEnvValue(previousSecretPath, 'ORGIAST_KEYSERVE_SECRET');
       if (previousSecret) {
         response = await requestKeys(previousSecret);
@@ -543,7 +697,7 @@ async function provisionKeys(now, options = {}) {
           if (name === 'keyserve.env') {
             const oldSecret = readEnvValue(destination, 'ORGIAST_KEYSERVE_SECRET');
             const newSecret = parseEnvText(cleanedContents).ORGIAST_KEYSERVE_SECRET || '';
-            if (oldSecret && newSecret && oldSecret !== newSecret) {
+            if (oldSecret && !isEnrollToken(oldSecret) && newSecret && oldSecret !== newSecret) {
               fs.writeFileSync(previousSecretPath, `ORGIAST_KEYSERVE_SECRET=${oldSecret}\n`, { encoding: 'utf8', mode: 0o600 });
               fs.chmodSync(previousSecretPath, 0o600);
             }
@@ -560,12 +714,19 @@ async function provisionKeys(now, options = {}) {
         log(`provisioned: ${name}`);
       } catch (e) { enrollWriteFailed = true; log(`key write failed (${name}): ${e.message}`); }
     }
+    mirrorKeyFiles(home, payload.files, log);
     const missing = missingDeclaredKeys(payload.files, (name) => fs.existsSync(path.join(home, '.claude', name)));
     if (missing.length) console.error(`[onboarding-sync] 未取得の鍵: ${missing.join(', ')}`);
     else saveKeysState(now);
     repairEnvBom({ home });
     const primaryWritten = [...provisioned, ...refreshed].includes('keyserve.env')
       && Boolean(readEnvValue(path.join(home, '.claude', 'keyserve.env'), 'ORGIAST_KEYSERVE_SECRET'));
+    if (enrollToken && primaryWritten && !missing.length && !enrollWriteFailed) {
+      // Keep the successful identity after enroll.env is removed, even if the server
+      // returns only the secret or cost-reporter.env has a different label.
+      const primaryText = fs.readFileSync(keyserveEnvPath, 'utf8');
+      fs.writeFileSync(keyserveEnvPath, upsertEnvValue(primaryText, 'ORGIAST_KEYSERVE_PC', pcId), { mode: 0o600 });
+    }
     if (primaryWritten && !missing.length && !enrollWriteFailed) {
       try { fs.unlinkSync(enrollPath); } catch {}
     }
@@ -573,6 +734,10 @@ async function provisionKeys(now, options = {}) {
     if (!options.quiet && provisioned.length) console.log(`[onboarding-sync] provisioned: ${provisioned.join(', ')}`);
     if (!options.quiet && refreshed.length) console.log(`[onboarding-sync] refreshed: ${refreshed.join(', ')}`);
   } catch (e) {
+    if (e.code === 'KEYSERVE_PC_UNRESOLVED') {
+      console.error(`[onboarding-sync] ${e.message}`);
+      e.enrollKind = 'pc-id';
+    }
     saveEnrollResult({ status: e.status ?? enrollHttpStatus, kind: e.enrollKind ?? (e instanceof SyntaxError || e.message === 'invalid response' ? 'invalid-response' : 'network') });
     log(`key provisioning failed: ${enrollToken ? 'enroll request failed (see .enroll-result.json)' : e.message}`);
     if (!options.quiet) await alertKeyserveFailure(previous, now, e.status);
@@ -582,29 +747,235 @@ function save(hash, now) {
   if (dryRun) return;
   try { fs.mkdirSync(path.dirname(statePath), { recursive: true }); fs.writeFileSync(statePath, `${JSON.stringify({ lastCheck: now.toISOString(), hash }, null, 2)}\n`, 'utf8'); } catch {}
 }
+// Only optional navigation (headings/previews) consumes this budget. Mandatory
+// rules are distributed in full and have a separate size guard in the tests.
+export const INDEX_BUDGET_BYTES = 8000;
+export const INDEX_PROTECTED = [
+  /副作用・影響は報告で終わらせず、その場で直す/,
+  /effortLevel.*medium/,
+  /planIncluded.*監督.*全用途禁止/,
+  /setup --converge.*allow/,
+];
+
+export function isMandatoryIndexLine(line) {
+  return /^\*{0,2}\s*(?:🔴|🛑|⚙️|🔁)/u.test(line)
+    || INDEX_PROTECTED.some(pattern => pattern.test(line));
+}
+
+export function measureIndexBytes(index) {
+  const totalBytes = Buffer.byteLength(index);
+  const optionalBytes = Buffer.byteLength(index.split('\n').filter(line => !isMandatoryIndexLine(line)).join('\n'));
+  // Charge separators removed with mandatory lines to the mandatory allocation,
+  // so the two allocations sum exactly to the distributed UTF-8 size.
+  return { optionalBytes, mandatoryBytes: totalBytes - optionalBytes, totalBytes };
+}
+
+const indexRuleStart = /^\*{0,2}\s*(?:🔴|🛑|⚙️|🔁)/u;
+const numberedIndexHeading = /^\*\*(\d+(?:\.\d+)+)\s+.+\*\*$/;
+const stripIndexDate = line => line.replace(/（(?:kim\s+)?\d{4}-\d{2}-\d{2}[^）]*）/g, '');
+
+function indexPreview(line) {
+  const clean = stripIndexDate(line);
+  for (const match of clean.matchAll(/。(?:\*\*)?/gu)) {
+    const sentence = clean.slice(0, match.index + match[0].length);
+    if (hasBalancedIndexMarkup(sentence)) return sentence;
+  }
+  if (!/[、，,:：]$/u.test(clean) && hasBalancedIndexMarkup(clean)) return clean;
+  return null;
+}
+
+function hasBalancedIndexMarkup(line) {
+  return (line.match(/\*\*/g) ?? []).length % 2 === 0
+    && (line.match(/`/g) ?? []).length % 2 === 0;
+}
+
 export function makeIndex(body) {
-  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  let fence = null;
+  const lines = body.replace(/\r\n/g, '\n').split('\n').filter(line => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      return false;
+    }
+    if (!marker) return true;
+    fence = marker[1];
+    return false;
+  });
   const kept = [indexLead];
+  const conclusions = new Map();
+  let previousNonempty = '';
+  let currentSection;
+  let embeddedRuleBlock = false;
+  const includedSubheadings = new Set();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (/^<!-- BEGIN: /.test(line)) embeddedRuleBlock = true;
+    if (embeddedRuleBlock) {
+      if (/^<!-- END: /.test(line)) embeddedRuleBlock = false;
+      continue;
+    }
+    const subheading = line.match(numberedIndexHeading);
+    if (subheading && indexRuleStart.test(previousNonempty) && subheading[1] !== currentSection) {
+      const title = stripIndexDate(line);
+      if (!includedSubheadings.has(title)) {
+        includedSubheadings.add(title);
+        kept.push(title);
+      }
+    }
+    if (line.trim()) previousNonempty = line;
     if (/^#{1,3}(?:\s|$)/.test(line)) {
-      kept.push(line);
-      for (let j = i + 1; j < lines.length && !/^#{1,3}(?:\s|$)/.test(lines[j]); j++) {
+      currentSection = line.match(/^###\s+(\d+(?:\.\d+)+)(?=\s|$)/)?.[1];
+      const broadOnboardingHeading = /^# オージャスト Claude Code 共通ルール/.test(line) || /^##(?:\s|$)/.test(line);
+      if (!broadOnboardingHeading) kept.push(stripIndexDate(line));
+      for (let j = i + 1; /^###\s/.test(line) && j < lines.length; j++) {
         const candidate = lines[j].trim();
         if (!candidate) continue;
-        const end = candidate.indexOf('。');
-        kept.push(end >= 0 ? candidate.slice(0, end + 1) : candidate);
+        if (candidate.startsWith('<!--') || numberedIndexHeading.test(candidate)) continue;
+        if (candidate.startsWith('#') || indexRuleStart.test(candidate)) break;
+        const mandatory = isMandatoryIndexLine(candidate);
+        const conclusion = mandatory ? candidate : indexPreview(candidate);
+        if (!conclusion) continue;
+        if (!mandatory && !/\*\*|`|\[|\]/.test(conclusion)) conclusions.set(kept.length, [...conclusion]);
+        kept.push(conclusion);
         break;
       }
     }
     // 絶対ルール・上限規定の行は全文のまま残す。原文は `**🛑 上限…` のように強調記号が先に来るので
     // 先頭の `*` を許容する(ここを `**🔴` だけにすると 🛑/⚙️/🔁 の4行が索引から落ちる)。
-    if (/^\*{0,2}\s*(?:🔴|🛑|⚙️|🔁)/u.test(line) && kept.at(-1) !== line) kept.push(line);
+    // 通常は行末の由来を全文へ委ねる。判断軸は ONBOARDING と配布先で同じ一文を参照する要件のため原文を保つ。
+    if (indexRuleStart.test(line) && kept.at(-1) !== line) {
+      kept.push(line.includes('判断軸はオージャストの長期的利益の最大化')
+        ? line
+        : line.replace(/（(?:kim\s+)?\d{4}-\d{2}-\d{2}[^）]*）(?=。?\*\*$)/u, ''));
+    }
   }
-  return kept.join('\n');
+  const original = kept.join('\n');
+  if (measureIndexBytes(original).optionalBytes <= INDEX_BUDGET_BYTES || !conclusions.size) return original;
+  // 文書内の位置ではなく結論の長さ順に、必要な件数だけ短縮する。
+  for (const [i, chars] of [...conclusions].sort((a, b) => b[1].length - a[1].length)) {
+    const comma = chars.indexOf('、');
+    const shortened = chars.slice(0, comma >= 0 ? comma : 20).join('') + '…';
+    if (Buffer.byteLength(shortened) >= Buffer.byteLength(kept[i])) continue;
+    kept[i] = shortened;
+    const result = kept.join('\n');
+    if (measureIndexBytes(result).optionalBytes <= INDEX_BUDGET_BYTES) return result;
+  }
+  // 読点までの短縮だけでは、新しい規約が数件入ると予算を超える。
+  // 見出し・絶対ルールを維持したまま通常の結論だけをさらに短縮する。
+  for (const [i, chars] of [...conclusions].sort((a, b) => b[1].length - a[1].length)) {
+    const shortened = chars.slice(0, 12).join('') + '…';
+    if (Buffer.byteLength(shortened) >= Buffer.byteLength(kept[i])) continue;
+    kept[i] = shortened;
+    const result = kept.join('\n');
+    if (measureIndexBytes(result).optionalBytes <= INDEX_BUDGET_BYTES) return result;
+  }
+  // Preserve the existing all-or-nothing fallback for optional navigation that
+  // cannot fit (e.g. an oversized heading). Mandatory size never affects it.
+  return original;
 }
+export async function syncMission({ repoDir = repoPath, targetHome = home, isDryRun = dryRun } = {}) {
+  const missionSource = path.join(repoDir, 'docs', 'mission.md');
+  const missionTarget = path.join(targetHome, '.claude', 'orgiast-mission.md');
+  let content = null;
+  if (fs.existsSync(missionSource)) {
+    try { content = fs.readFileSync(missionSource, 'utf8'); } catch {}
+  }
+  if (!content) {
+    try {
+      const response = await fetch('https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/docs/mission.md', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      if (response.ok) content = await response.text();
+    } catch {}
+  }
+  if (!content) return false;
+  const current = fs.existsSync(missionTarget) ? fs.readFileSync(missionTarget, 'utf8') : null;
+  if (current === content) return false;
+  if (!isDryRun) {
+    fs.mkdirSync(path.dirname(missionTarget), { recursive: true });
+    fs.writeFileSync(missionTarget, content, 'utf8');
+  }
+  return true;
+}
+
+// 2026-11-26 kim 厳命: 絶対ルール節（ONBOARDING §1 の「### 🛑 絶対ルール」）を全AIの指示ファイルの**最上部**へ置く。
+// 共通ルールブロックは PC 固有の記述の下にあるため、別ブロックとしてファイル先頭に固定する。
+export const ABSOLUTE_BEGIN = '<!-- BEGIN: 絶対ルール (自動同期・編集しても上書きされる) -->';
+export const ABSOLUTE_END = '<!-- END: 絶対ルール -->';
+export function extractAbsoluteRules(body) {
+  const lines = String(body || '').replace(/\r/g, '').split('\n');
+  const start = lines.findIndex(l => /^#{2,3} 🛑 絶対ルール/.test(l));
+  if (start < 0) return '';
+  let embeddedRuleBlock = false;
+  let end = -1;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^<!-- BEGIN: /.test(lines[i])) embeddedRuleBlock = true;
+    if (!embeddedRuleBlock && /^#{1,3} /.test(lines[i])) { end = i; break; }
+    if (/^<!-- END: /.test(lines[i])) embeddedRuleBlock = false;
+  }
+  if (end < 0) end = lines.length;
+  // 索引向けの1行要約（「全文はCLAUDE.md最上部」）は最上部ブロック自身には要らないので除く。
+  return lines.slice(start, end).filter(l => !/全文はCLAUDE\.md最上部/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^#{2,3} /, '# ').trim();
+}
+
+// 共通ルールブロックに ONBOARDING 全文を入れて CLAUDE.md を肥大化させない上限。
+// 2026-11-27 実害: SessionStart の ps1 が索引ではなく全文を書き、019 で約42KB→336KBになった。
+export const COMMON_INDEX_MAX_BYTES = 80 * 1024;
+export const CLAUDE_GROWTH_MAX_BYTES = 100 * 1024;
+export function applyOnboardingDocuments(currentClaude, onboardingBody, todayLabel) {
+  const absoluteRules = extractAbsoluteRules(onboardingBody);
+  const index = makeIndex(onboardingBody);
+  const indexBytes = Buffer.byteLength(index);
+  if (indexBytes > COMMON_INDEX_MAX_BYTES) {
+    throw new Error('onboarding index too large (' + indexBytes + ' bytes); refusing to write the full ONBOARDING into CLAUDE.md');
+  }
+  const built = build(currentClaude ?? '', index, todayLabel);
+  const updated = placeAbsoluteBlock(built.updated, absoluteRules);
+  if (absoluteRules && !updated.includes('<!-- BEGIN: 絶対ルール') ) {
+    throw new Error('absolute rules were extracted but not placed at the top of CLAUDE.md');
+  }
+  if (absoluteRules && !updated.includes(absoluteRules.slice(0, Math.min(80, absoluteRules.length)))) {
+    throw new Error('absolute rules text missing from the updated CLAUDE.md');
+  }
+  const before = Buffer.byteLength(String(currentClaude ?? ''));
+  const after = Buffer.byteLength(updated);
+  if (currentClaude && after - before > CLAUDE_GROWTH_MAX_BYTES) {
+    throw new Error('CLAUDE.md would grow by ' + (after - before) + ' bytes; aborting to prevent full-ONBOARDING bloat');
+  }
+  return { updated, absoluteRules, index, action: built.action };
+}
+
+export function placeAbsoluteBlock(current, rules) {
+  let text = String(current ?? '');
+  const b = text.indexOf(ABSOLUTE_BEGIN), e = b >= 0 ? text.indexOf(ABSOLUTE_END, b) : -1;
+  if (b >= 0 && e >= 0) text = text.slice(0, b) + text.slice(e + ABSOLUTE_END.length).replace(/^\r?\n+/, '');
+  text = text.replace(/^\uFEFF/, '').replace(/^\s+/, '');
+  if (!rules) return text;
+  return `${ABSOLUTE_BEGIN}\n${rules}\n${ABSOLUTE_END}\n\n${text}`;
+}
+// Codex(AGENTS.md)・Gemini CLI(GEMINI.md) を使う PC（設定フォルダがある PC）にも同じ絶対ルールを最上部へ。
+export const AGENT_INSTRUCTION_MIRRORS = Object.freeze([['.codex', 'AGENTS.md'], ['.gemini', 'GEMINI.md']]);
+export function mirrorAbsoluteRules(targetHome, rules, { preview = false, log = () => {} } = {}) {
+  const changed = [];
+  if (!rules) return changed;
+  for (const [dir, file] of AGENT_INSTRUCTION_MIRRORS) {
+    const folder = path.join(targetHome, dir);
+    if (!fs.existsSync(folder)) continue;
+    const file_ = path.join(folder, file);
+    const current = fs.existsSync(file_) ? fs.readFileSync(file_, 'utf8') : '';
+    const updated = placeAbsoluteBlock(current, rules);
+    if (updated === current) continue;
+    changed.push(file_);
+    if (preview) continue;
+    if (current) fs.copyFileSync(file_, `${file_}.bak-absolute-rules`);
+    fs.writeFileSync(file_, updated, 'utf8');
+    log(`absolute rules -> ${file_}`);
+  }
+  return changed;
+}
+
 export function build(current, body, label) {
-  const block = `${beginPrefix} (自動同期 ${label}) -->\n${body}\n${endMarker}`;
+  const followup = fs.readFileSync(new URL('./claude-md-followup.md', import.meta.url), 'utf8').trim();
+  current = dedupePreferences(current, body);
+  const block = `${beginPrefix} (自動同期 ${label}) -->\n- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md\n${body}\n${followup}\n- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る\n- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。\n${endMarker}`;
   if (current === null) return { updated: block, action: '新規作成' };
   // 行全体が開始マーカー形式そのものである場合だけ対象にする(部分一致は自己言及文書に誤爆する)。
   // ラベル部分の形式は縛らない: 日付形式を固定すると、別形式で導入されたPCで置換に失敗し
@@ -623,9 +994,82 @@ export function build(current, body, label) {
   return { updated: `${current.replace(/[\r\n]+$/, '')}\n\n${block}`, action: 'マーカーなし/不完全のため末尾へ追記' };
 }
 
+// Separate daily guard: a failed download is retried next session, not hidden by repo state.
+export async function syncKnowledge({ targetHome = home, forced = force, preview = dryRun,
+  receiver = args.includes('--knowledge-receiver'), now = new Date(), install = installKnowledge,
+  emit = console.log } = {}) {
+  if (preview) { emit('[dry-run] knowledge-pack: no download/write'); return; }
+  const stateFile = path.join(targetHome, '.claude', '.knowledge-sync-state.json');
+  let previous;
+  try { previous = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
+  if (!forced && previous?.last && fs.existsSync(path.join(targetHome, '.claude', 'knowledge', 'production-sales', '00_INDEX.md')) && now - new Date(previous.last) < 24 * 60 * 60 * 1000) return;
+  try {
+    const result = await install({ home: targetHome, ...(receiver ? { source: false } : {}), emit });
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    fs.writeFileSync(stateFile, JSON.stringify({ last: now.toISOString() }) + '\n');
+    return result;
+  } catch (e) {
+    const message = `[onboarding-sync] knowledge-pack failed: ${oneLine(e)}`;
+    emit(message); log(message);
+    // Session hooks remain usable; the standalone verification route fails visibly.
+    if (args.includes('--knowledge-only')) throw e;
+  }
+}
+
+export function runSeatInvitations({ targetHome = home, targetRepo = repoPath, preview = dryRun,
+  onlyKeys = keysOnly, exec = execFileSync, emit = console.log } = {}) {
+  if (preview || onlyKeys || !isKimOperated(targetHome)) return false;
+  const seatRepo = resolveConvergenceRepo({ home: targetHome, repo: targetRepo });
+  const inviteTool = path.join(seatRepo || targetRepo, 'tools/gh-accept-invites.mjs');
+  if (!fs.existsSync(inviteTool)) return false;
+  emit(exec(process.execPath, [inviteTool, '--daily'], {
+    windowsHide: true, timeout: 60000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ORGIAST_HOME: targetHome },
+  }).trim());
+  return true;
+}
+
 async function main() { try {
   const now = new Date();
+  if (args.includes('--knowledge-only')) { await syncKnowledge({ now }); return; }
   const plan = executionPlan(args);
+  const canonicalRepo = process.env.ORGIAST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
+    if (plan.syncRepository) await syncRepository(now);
+    if (plan.provisionKeys) await provisionKeys(now);
+    const sourcesFile = args.find(x => x.startsWith('--sources-file='))?.slice(15);
+    const pc = args.find(x => x.startsWith('--pc='))?.slice(5);
+    const only = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : undefined;
+    const { convergeRuleNotices } = await import(pathToFileURL(path.join(canonicalRepo, 'tools', 'rules-canon.mjs')).href + `?t=${Date.now()}`);
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun, only, pc })));
+    return;
+  }
+  if (rulesOnly) {
+    const fetched = await fetchOnboarding();
+    if (!fetched) return;
+    const { bytes: bodyBytes, source } = fetched;
+    if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
+    const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
+    const body = bodyBytes.toString('utf8');
+    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    const result = applyOnboardingDocuments(current, body, now.toISOString().slice(0, 10));
+    const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
+      fs.writeFileSync(rulesPath, bodyBytes);
+      if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
+      fs.writeFileSync(target, result.updated, 'utf8');
+      try { mirrorAbsoluteRules(home, result.absoluteRules, { log }); } catch (e) { log('absolute rules mirror failed: ' + e.message); }
+      save(hash, now);
+      console.log('[onboarding-sync] updated CLAUDE.md (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+      log('updated (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+    }
+    return;
+  }
+  // 既存の全PC SessionStart 経路。同期の間引き・失敗より前に日次招待承諾を実行する。
+  try { runSeatInvitations(); }
+  catch { log('招待: 日次確認を完了できません。node tools/gh-accept-invites.mjs で再試行'); }
   if (keysOnly) {
     await provisionKeys(now, { quiet: true });
     return;
@@ -641,8 +1085,10 @@ async function main() { try {
       else { fs.mkdirSync(path.dirname(rulesPath), { recursive: true }); fs.renameSync(oldRulesPath, rulesPath); }
     } catch {}
   }
+  try { await syncMission(); } catch (e) { log(`mission sync failed: ${oneLine(e)}`); }
   if (plan.syncRepository) await syncRepository(now);
   if (plan.provisionKeys) await provisionKeys(now);
+  await syncKnowledge({ now });
   const oldState = state();
   // 間引きは「分」で持つ。20時間だと、片方のPCがルールへ書いた結論がもう片方へ最大20時間届かず、
   // その間 repo 側(tools/rules/skills)の更新ログだけ出るので**同期は成功したように見える**
@@ -662,7 +1108,9 @@ async function main() { try {
   const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
   const body = bodyBytes.toString('utf8');
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
-  const result = build(current, makeIndex(body), now.toISOString().slice(0, 10));
+  const result = applyOnboardingDocuments(current ?? '', body, now.toISOString().slice(0, 10));
+  const absoluteRules = result.absoluteRules;
+  try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
   const rulesCurrent = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath) : null;
   if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) { save(hash, now); return; }
   if (dryRun) {
@@ -679,6 +1127,21 @@ async function main() { try {
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);
   }
-} catch (e) { log(`unexpected error: ${e.message}`); } }
+} catch (e) { log(`unexpected error: ${e.message}`); console.error(e.message); process.exitCode = 1; }
+finally {
+  // hook 登録（setup --converge）は CLAUDE.md を書き終えてから。早期 return した場合も必ず実行する。
+  if (deferredHookRegistration && !rulesOnly) {
+    try { deferredHookRegistration(); } catch (e) { log(`hook registration failed: ${e.message}`); }
+    deferredHookRegistration = null;
+  }
+  if (!dryRun && !keysOnly && !rulesOnly) {
+    try {
+      const syncRepo = resolveConvergenceRepo({ home, repo: repoPath });
+      const report = path.join(syncRepo || repoPath, 'tools/fleet-convergence-report.mjs');
+      if (fs.existsSync(report)) execFileSync(process.execPath, [report], { windowsHide: true, timeout: 90000,
+        stdio: 'pipe', env: { ...process.env, ORGIAST_HOME: home, ORGIAST_REPO: syncRepo || '' } });
+    } catch { log('convergence report failed (transport or receipt unavailable)'); }
+  }
+} }
 
 if (isEntry(import.meta.url)) await main();

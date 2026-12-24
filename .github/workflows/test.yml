@@ -11,19 +11,27 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: test
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: full Node suite (contracts, acquisition, readonly corpus and rollout included)
+        run: node --test
       - name: selftest-guards (Windows)
         run: node tools/selftest-guards.mjs
-      - name: reported symptom gates and distribution read-back
-        run: node --test "tools/reported-symptom*.test.mjs" tools/state-claim-evidence.test.mjs tools/external-state-claim-gate.test.mjs tools/no-undistributed-imports.test.mjs
 
       # 単価カタログ → docs/compute-cost-pilot.md のドリフト検出。
       # 生成物を手で直すとカタログと食い違い、置換試算が実態とずれる。
@@ -47,15 +55,16 @@ jobs:
   test-posix:
     name: test-posix
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: full Node suite (contracts, acquisition, readonly corpus and rollout included)
+        run: node --test
       - name: selftest-guards (Linux/macOS 相当)
         run: node tools/selftest-guards.mjs
-      - name: reported symptom gates and distribution read-back
-        run: node --test "tools/reported-symptom*.test.mjs" tools/state-claim-evidence.test.mjs tools/external-state-claim-gate.test.mjs tools/no-undistributed-imports.test.mjs
 
       # 単価カタログ → docs/compute-cost-pilot.md のドリフト検出。
       # 生成物を手で直すとカタログと食い違い、置換試算が実態とずれる。

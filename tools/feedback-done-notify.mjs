@@ -9,14 +9,40 @@ import { isEntry } from './is-entry.mjs';
 const DEFAULT_LIMIT = 20;
 
 function clean(value) { return String(value ?? '').trim(); }
+function normalizeSubmitter(value) { return String(value ?? '').normalize('NFKC').trim().toLowerCase(); }
+
+function loadSubmitterAliases() {
+  const aliases = new Map();
+  try {
+    const config = JSON.parse(fs.readFileSync(new URL('../config/feedback-submitter-aliases.json', import.meta.url), 'utf8'));
+    if (!config?.aliases || typeof config.aliases !== 'object' || Array.isArray(config.aliases)) throw new Error('aliases はオブジェクトで指定してください');
+    for (const [key, entry] of Object.entries(config.aliases)) {
+      const alias = normalizeSubmitter(key);
+      if (!alias || !/^\d+$/.test(entry?.id) || typeof entry.id !== 'string' || aliases.has(alias)) throw new Error('別名または Discord ID が不正です');
+      aliases.set(alias, { id: entry.id, label: clean(entry.name) || entry.id });
+    }
+    return aliases;
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn(`feedback-done-notify: 提出者別名表の読み込みに失敗 (${error.message})`);
+    return new Map();
+  }
+}
+
+function noRecipientReason(ledgerItem, issue) {
+  if (clean(ledgerItem?.title || issue?.title).startsWith('[install-verify]')) return 'install-verify';
+  const submitter = normalizeSubmitter(ledgerItem?.submitter);
+  if (!clean(ledgerItem?.submitter_discord_id) && (!submitter || submitter === '不明')) return 'unknown-submitter';
+  return '';
+}
+
 function readItems(file) {
   try { const value = JSON.parse(fs.readFileSync(file, 'utf8')); return Array.isArray(value?.items) ? value.items : []; } catch { return []; }
 }
 
-export function pickRecipient(ledgerItem, members) {
+export function pickRecipient(ledgerItem, members, aliases = loadSubmitterAliases()) {
   const direct = clean(ledgerItem?.submitter_discord_id);
   if (direct) return { id: direct, label: clean(ledgerItem?.submitter_discord_label) || direct };
-  return matchMember(ledgerItem?.submitter, members);
+  return aliases.get(normalizeSubmitter(ledgerItem?.submitter)) || matchMember(ledgerItem?.submitter, members);
 }
 
 export function buildDonePayload(ledgerItem, issue, overrides = {}) {
@@ -27,7 +53,7 @@ export function buildDonePayload(ledgerItem, issue, overrides = {}) {
     title: clean(ledgerItem?.title || issue?.title),
     summary: clean(overrides.summary) || `対応が完了しました（GitHub Issue #${number} クローズ）`,
     url: clean(overrides.url) || clean(issue?.url) || clean(ledgerItem?.url),
-    notify_kim: true,
+    notify_kim: overrides.notify_kim !== false,
   };
 }
 
@@ -52,7 +78,7 @@ export function selectPending(ledgerItems, notified, issues, limit = DEFAULT_LIM
 
 export function formatUndeliverable(items) {
   if (!Array.isArray(items) || items.length === 0) return '';
-  return items.map(({ ledgerItem, issue } = {}) => `・[${clean(ledgerItem?.app_name) || '不明'}] ${clean(ledgerItem?.title) || '（無題）'} … 提出者「${clean(ledgerItem?.submitter) || '不明'}」を Discord で特定できず未返信 / ${clean(issue?.url) || clean(ledgerItem?.url)}`).join('\n');
+  return items.filter(({ ledgerItem, issue } = {}) => !noRecipientReason(ledgerItem, issue)).map(({ ledgerItem, issue } = {}) => `・[${clean(ledgerItem?.app_name) || '不明'}] ${clean(ledgerItem?.title) || '（無題）'} … 提出者「${clean(ledgerItem?.submitter) || '不明'}」を Discord で特定できず未返信 / ${clean(issue?.url) || clean(ledgerItem?.url)}`).join('\n');
 }
 
 export function relayEndpoint(base, endpoint) {
@@ -70,6 +96,8 @@ function parseArgs(args) {
   const parsedLimit = Number.parseInt(valueAfter('--limit'), 10);
   return {
     dry: args.includes('--dry'),
+    recipientOnly: args.includes('--recipient-only'),
+    stateHome: valueAfter('--state-home'),
     limit: Number.isInteger(parsedLimit) && parsedLimit > 0 ? parsedLimit : DEFAULT_LIMIT,
     messageId: valueAfter('--message-id'), summary: valueAfter('--summary'), url: valueAfter('--url'),
   };
@@ -100,8 +128,9 @@ export async function main(args = process.argv.slice(2), { home = os.homedir(), 
   if (args.includes('--message-id') && !options.messageId) { console.error('feedback-done-notify: --message-id には値を指定してください'); return 1; }
   const config = loadRelayConfig(home);
   if (!config.url || !config.secret) { console.log('feedback-done-notify: 中継が未設定なのでスキップ'); return 0; }
-  const ledgerFile = path.join(home, '.claude', 'feedback-issue-ledger.json');
-  const notifiedFile = path.join(home, '.claude', 'feedback-done-notified.json');
+  const stateHome = options.stateHome || home;
+  const ledgerFile = path.join(stateHome, '.claude', 'feedback-issue-ledger.json');
+  const notifiedFile = path.join(stateHome, '.claude', 'feedback-done-notified.json');
   const ledgerItems = readItems(ledgerFile);
   if (!ledgerItems.length) return 0;
   const notified = readItems(notifiedFile);
@@ -122,11 +151,12 @@ export async function main(args = process.argv.slice(2), { home = os.homedir(), 
     candidates = selectPending(ledgerItems, notified, issues, options.limit);
   }
 
+  const aliases = loadSubmitterAliases();
   const membersByQuery = new Map();
   const loadMembers = async (query) => {
     if (membersByQuery.has(query)) return membersByQuery.get(query);
     let members;
-    try { members = await getDiscordMembers({ query, home, fetchImpl }); }
+    try { members = await getDiscordMembers({ query, home, fetchImpl, persistCache: stateHome === home }); }
     catch (error) { console.warn(`feedback-done-notify: Discord 名簿の取得に失敗 (${error.message})`); members = []; }
     membersByQuery.set(query, members || []);
     return members || [];
@@ -136,11 +166,17 @@ export async function main(args = process.argv.slice(2), { home = os.homedir(), 
   const doneUrl = relayEndpoint(config.url, '/api/feedback-done');
   for (const candidate of candidates) {
     const { ledgerItem, issue } = candidate;
-    let recipient = pickRecipient(ledgerItem, []);
-    if (!recipient) recipient = pickRecipient(ledgerItem, await loadMembers(ledgerItem?.submitter));
+    const reason = noRecipientReason(ledgerItem, issue);
+    if (reason) {
+      if (!options.dry) appendNotified(notifiedFile, { message_id: ledgerItem.message_id, skipped: 'no-recipient', reason, notified_at: new Date().toISOString() });
+      console.log(`feedback-done-notify: 宛先不要のためスキップ message_id=${ledgerItem.message_id} (${reason})`);
+      continue;
+    }
+    let recipient = pickRecipient(ledgerItem, [], aliases);
+    if (!recipient) recipient = pickRecipient(ledgerItem, await loadMembers(ledgerItem?.submitter), aliases);
     if (!recipient) { undeliverable.push(candidate); console.log(`feedback-done-notify: 未達 message_id=${ledgerItem.message_id}`); continue; }
-    const payload = buildDonePayload(ledgerItem, issue, { submitter_discord_id: recipient.id, summary: options.summary, url: options.url });
-    if (options.dry) { console.log(`feedback-done-notify: dry message_id=${ledgerItem.message_id} recipient=${recipient.id} url=${payload.url}`); continue; }
+    const payload = buildDonePayload(ledgerItem, issue, { submitter_discord_id: recipient.id, summary: options.summary, url: options.url, notify_kim: !options.recipientOnly });
+    if (options.dry) { console.log(`feedback-done-notify: dry message_id=${ledgerItem.message_id} payload=${JSON.stringify(payload)}`); continue; }
     if (readItems(notifiedFile).some((item) => String(item?.message_id) === String(ledgerItem.message_id))) {
       console.log(`feedback-done-notify: 通知済みのためスキップ message_id=${ledgerItem.message_id}`);
       continue;
@@ -154,12 +190,12 @@ export async function main(args = process.argv.slice(2), { home = os.homedir(), 
         continue;
       }
       consecutiveServerFailures = 0;
-      appendNotified(notifiedFile, { message_id: ledgerItem.message_id, submitter_discord_id: recipient.id, notified_at: new Date().toISOString(), url: payload.url });
+      appendNotified(notifiedFile, { message_id: ledgerItem.message_id, submitter_discord_id: recipient.id, notified_at: new Date().toISOString(), url: payload.url, dm_message_id: response.data?.dm_message_id, kim_delivered: response.data?.kim_delivered, owner_delivered: response.data?.owner_delivered });
       console.log(`feedback-done-notify: 通知済み message_id=${ledgerItem.message_id}`);
     } catch (error) { consecutiveServerFailures = 0; console.warn(`feedback-done-notify: 送信失敗 message_id=${ledgerItem.message_id} (${error.message})`); }
   }
   const body = formatUndeliverable(undeliverable);
-  if (body && !options.dry) {
+  if (body && !options.dry && !options.recipientOnly) {
     try {
       const response = await postJson(relayEndpoint(config.url, '/api/notify'), config.secret, { title: '完了報告の未達リスト', body, url: '' }, fetchImpl);
       if (!response.ok) console.warn(`feedback-done-notify: 未達リスト通知失敗 (HTTP ${response.status})`);

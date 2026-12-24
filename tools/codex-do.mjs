@@ -190,12 +190,20 @@ export function parseCodexOutput(output) {
 
 // 実機の auth.json を覗く側。CODEX_DO_WSL_PROBE と同じ流儀で CODEX_DO_AUTH_MODE
 // (chatgpt|apikey|unknown) から注入できるようにし、実機 WSL の無い CI では probe しない。
-// 読めない・判定できない場合は null を返し、呼び出し側は従来どおり sol/astra を試す(安全側)。
+// WSL 不在の PC ではネイティブ起動に落ちるため Windows 側 auth.json をフォールバックとして
+// 読む。2026-12-23 実測: WSL 不在の HP で auto_neon が ChatGPT アカウントのネイティブ codex
+// に 400 で拒否された（probe が null を返し続けていた）。
 export function probeChatGptAuth({ forceNative = false, env = process.env, spawnImpl = spawnSync, readFileImpl, homeDir, platform = process.platform } = {}) {
   const override = env.CODEX_DO_AUTH_MODE;
   if (override === 'chatgpt') return true;
   if (override === 'apikey') return false;
   if (override === 'unknown') return null;
+  const read = readFileImpl || fs.readFileSync;
+  const home = homeDir || os.homedir();
+  const readNativeAuth = () => {
+    try { return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8')); }
+    catch { return null; }
+  };
   try {
     if (platform === 'win32' && !forceNative) {
       // launchCodex の WSL 起動確認と同じ WSL_PROBE_TIMEOUT_MS を使う。短い固定値だと
@@ -204,18 +212,22 @@ export function probeChatGptAuth({ forceNative = false, env = process.env, spawn
       // 3000ms 固定にしていた版は初回だけ間に合わず誤フォールバックした)。
       // WSL2 のディストリのみ auth.json 読み取り対象とする（WSL1 は bubblewrap 非対応で
       // codex 自体が動かないため、auth.json を読んでも意味がない）。
+      // WSL 側の探査が失敗した場合は Windows 側 auth.json をフォールバックとして読む
+      // （WSL 不在の PC ではネイティブ起動に落ちるため、Windows 側が実効アカウント）。
       const listed = spawnImpl('wsl', ['-l', '-v'], { windowsHide: true, encoding: 'utf16le', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (listed.status !== 0) return null;
+      if (listed.status !== 0) return readNativeAuth();
       const parsed = parseWslDistros(listed.stdout);
       const distro = parsed.wsl2.find((x) => x.toLowerCase() === 'ubuntu') || parsed.wsl2[0];
-      if (!distro) return null;
+      if (!distro) return readNativeAuth();
       const probe = spawnImpl('wsl', ['-d', distro, '--', 'bash', '-lc', 'cat "$HOME/.codex/auth.json" 2>/dev/null'], { windowsHide: true, encoding: 'utf8', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (probe.status !== 0) return null;
-      return detectChatGptAuth(probe.stdout);
+      if (probe.status !== 0) return readNativeAuth();
+      const wslResult = detectChatGptAuth(probe.stdout);
+      // WSL 側が true（ChatGPT 確定）ならそれでよい。false/null のときは Windows 側 auth.json を
+      // 優先する（WSL 側の API キー認証より、Windows ネイティブの実効アカウントが正本）。
+      if (wslResult === true) return true;
+      return readNativeAuth() ?? wslResult;
     }
-    const read = readFileImpl || fs.readFileSync;
-    const home = homeDir || os.homedir();
-    return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8'));
+    return readNativeAuth();
   } catch { return null; }
 }
 

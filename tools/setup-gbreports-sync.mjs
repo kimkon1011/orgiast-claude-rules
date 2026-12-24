@@ -11,6 +11,14 @@ const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
 const sha = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 const legacy = task => task.Actions.some(action => /sync-reports-to-drive\.mjs/i.test(action.Arguments || ''));
 
+export function parseTimeLimitMinutes(value) {
+  if (value == null || value === '') return null;
+  const m = /^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(String(value));
+  if (!m) return null;
+  if (m[1] === undefined && m[2] === undefined && m[3] === undefined) return null; // 'PT' alone
+  return (parseFloat(m[1] || 0) * 60) + (parseFloat(m[2] || 0)) + (parseFloat(m[3] || 0) / 60);
+}
+
 export function convergeGbReportsSync({ home = process.env.ORGIAST_HOME || os.homedir(), repoRoot = ownRepo,
   dryRun = false, runner = execFileSync, platform = process.platform, hostname = os.hostname(),
   env = process.env, now = new Date() } = {}) {
@@ -53,7 +61,7 @@ export function convergeGbReportsSync({ home = process.env.ORGIAST_HOME || os.ho
       }
       result.detail.files.push(file);
     }
-    const raw = ps('ConvertTo-Json -InputObject @(Get-ScheduledTask | ForEach-Object { [pscustomobject]@{ TaskName=$_.TaskName; TaskPath=$_.TaskPath; State=[string]$_.State; Enabled=$_.Settings.Enabled; Actions=@($_.Actions | Select-Object Execute,Arguments,WorkingDirectory) } }) -Depth 5 -Compress');
+    const raw = ps('ConvertTo-Json -InputObject @(Get-ScheduledTask | ForEach-Object { [pscustomobject]@{ TaskName=$_.TaskName; TaskPath=$_.TaskPath; State=[string]$_.State; Enabled=$_.Settings.Enabled; ExecutionTimeLimit=[string]$_.Settings.ExecutionTimeLimit; Actions=@($_.Actions | Select-Object Execute,Arguments,WorkingDirectory) } }) -Depth 5 -Compress');
     const tasks = JSON.parse(String(raw).replace(/^\uFEFF/, '').trim());
     if (!Array.isArray(tasks)) throw new Error('Invalid scheduled task inventory');
     for (const task of tasks) {
@@ -73,8 +81,23 @@ export function convergeGbReportsSync({ home = process.env.ORGIAST_HOME || os.ho
         result.repaired = true;
       } else (result.detail.wouldDisableTasks ??= []).push(name);
     }
+    // Time limit check: extend common task if under 30 min
+    if (common) {
+      const minutes = parseTimeLimitMinutes(common.ExecutionTimeLimit);
+      if (minutes !== null && minutes > 0 && minutes < 30) {
+        if (dryRun) {
+          result.detail.wouldExtendTimeLimit = { task: common.TaskName, from: common.ExecutionTimeLimit, to: 'PT30M' };
+        } else {
+          const name = quote(common.TaskName);
+          const tpath = quote(common.TaskPath);
+          ps(`$t=Get-ScheduledTask -TaskName ${name} -TaskPath ${tpath}; $t.Settings.ExecutionTimeLimit='PT30M'; Set-ScheduledTask -TaskName ${name} -TaskPath ${tpath} -Settings $t.Settings | Out-Null; if ((Get-ScheduledTask -TaskName ${name} -TaskPath ${tpath}).Settings.ExecutionTimeLimit -ne 'PT30M') { throw 'ExecutionTimeLimit read-back failed' }`);
+          result.detail.extendedTimeLimit = { task: common.TaskName, from: common.ExecutionTimeLimit, to: 'PT30M' };
+          result.repaired = true;
+        }
+      }
+    }
     // buildBeacon serializes reason (120 chars), not detail. Keep hashes and counts first.
-    result.reason = `sync=${sha(sources[0].bytes)} copy=${sha(sources[1].bytes)} changed=${result.detail.files.filter(f => f.action !== 'unchanged').length} disabled=${result.detail.disabledTasks.length}${dryRun ? ' dry-run' : ''}`;
+    result.reason = `sync=${sha(sources[0].bytes)} copy=${sha(sources[1].bytes)} changed=${result.detail.files.filter(f => f.action !== 'unchanged').length} disabled=${result.detail.disabledTasks.length} limit=${result.detail.extendedTimeLimit ? 'PT30M(extended)' : (common?.ExecutionTimeLimit || 'none')}${dryRun ? ' dry-run' : ''}`;
     return { ...result, status: 'OK' };
   } catch (error) {
     return { ...result, status: 'NG', reason: error.message };

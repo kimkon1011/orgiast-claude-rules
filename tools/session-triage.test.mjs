@@ -184,7 +184,7 @@ test('末尾の巨大prompt_snapshotより前にあるassistant応答を拡張�
 async function triageFixture(t, transcript = [
   { type: 'user', message: { role: 'user', content: '資料を作成する' } },
   { type: 'assistant', message: { role: 'assistant', content: '残TODOを確認する' } },
-]) {
+], copies = 1) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'session-triage-contract-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const script = path.join(root, 'session-triage.mjs');
@@ -207,12 +207,16 @@ async function triageFixture(t, transcript = [
     `${fixtureTranscript.map((event) => JSON.stringify(event)).join('\n')}\n`,
     'utf8',
   );
+  for (let i = 1; i < copies; i++) {
+    await fs.copyFile(path.join(project, `${id}.jsonl`), path.join(project, `${id.slice(0, -1)}${i}.jsonl`));
+  }
   const callsPath = path.join(root, 'calls.jsonl');
   await fs.writeFile(path.join(root, 'llm-ask.mjs'), `
 import { appendFile } from 'node:fs/promises';
 const args = process.argv.slice(2);
 const provider = args[args.indexOf('--provider') + 1];
 await appendFile(process.env.TRIAGE_TEST_CALLS, JSON.stringify(provider) + '\\n', 'utf8');
+if (provider === 'capped') process.exit(75);
 if (provider === 'broken' || provider === process.env.TRIAGE_TEST_BROKEN) console.log('応答形式が壊れています');
 else if (provider === 'unknown') console.log('{"verdict":"不明","confidence":0,"next":""}');
 else console.log('{"verdict":"未完了","confidence":85,"next":"残作業を確認する"}');
@@ -436,4 +440,14 @@ console.log('{"verdict":"未完了","confidence":85,"next":"残作業を確認�
   assert.ok(calls.length > 0, '対話の有るセッションではLLMが呼ばれること');
   assert.equal(parsed.summary.llm.success, 1);
   assert.equal(parsed.summary.llm.failure, 0);
+});
+
+test('先頭の exit 75 で次のproviderと残りのセッションの呼び出しを止める', async t => {
+  const run = await triageFixture(t, undefined, 3);
+  const result = await run('capped,good');
+  const reason = 'rate_capped: 安いAIの上限で今回は判定を省略';
+  assert.deepEqual(result.calls, ['capped']);
+  assert.deepEqual(result.summary.llm.providerNotes, [reason]);
+  assert.equal(result.summary.llm.failure, 3);
+  assert.deepEqual(result.sessions.map(s => s.llm.error), [reason, reason, reason]);
 });

@@ -1,0 +1,4 @@
+[
+  { "id": "m1", "title": "対策B 大型改善", "value": { "oneTimeYen": 5000000 } },
+  { "id": "m2", "title": "対策C 小規模改善", "value": { "oneTimeYen": 50000 } }
+]

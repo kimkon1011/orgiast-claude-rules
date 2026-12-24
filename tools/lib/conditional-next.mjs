@@ -3,7 +3,7 @@
 // 新規ファイルにした理由: followup-ledger.mjs は2000行超で、判定ロジックを単体テストするため分離。
 // 評価は LLM を使わない（正規表現・件数・状態の機械判定のみ）。
 
-export const DETECT_KINDS = Object.freeze(['message_match', 'calendar_event', 'gmail_thread', 'ledger_complete', 'manual_evidence']);
+export const DETECT_KINDS = Object.freeze(['message_match', 'calendar_event', 'gmail_thread', 'ledger_complete', 'manual_evidence', 'route_ok']);
 export const COND_STATES = Object.freeze(['待機中', '条件成立→起動待ち', '起動済み', '期限切れ', '曖昧で差戻し', '完了']);
 export const OPEN_STATES = Object.freeze(['待機中', '条件成立→起動待ち']);
 
@@ -36,7 +36,12 @@ export function validateSpec(input = {}) {
     if (!DETECT_KINDS.includes(d.kind)) { errors.push(`検知方法が不明: "${d.kind}"（${DETECT_KINDS.join('/')} のどれか）`); continue; }
     const p = String(d.pattern || '').trim();
     if (!p) { errors.push(`${d.kind} のパターンが空`); continue; }
-    if (d.kind === 'ledger_complete' || d.kind === 'manual_evidence') continue;
+    if (d.kind === 'ledger_complete' || d.kind === 'manual_evidence' || d.kind === 'route_ok') {
+      if (d.kind === 'route_ok' && !/^[A-Za-z0-9][A-Za-z0-9._:@-]{1,100}$/.test(p)) {
+        errors.push(`route_ok の経路IDが不正: "${p}"`);
+      }
+      continue;
+    }
     if (GENERIC_WORDS.test(p) || TRIVIAL_PATTERNS.has(p) || p.length < 2) { errors.push(`パターンが曖昧: "${p}"（成立を示す具体的な語・日付・件名を入れる）`); continue; }
     try {
       const re = new RegExp(p, 'i');
@@ -112,6 +117,17 @@ export function evaluateDetect(d, data = {}) {
   if (d.kind === 'manual_evidence') {
     return data.manualEvidence ? { met: true, at: '', evidence: `manual: ${String(data.manualEvidence).slice(0, 80)}` } : { met: false };
   }
+  if (d.kind === 'route_ok') {
+    const route = data.routeHealth?.routes?.[d.pattern];
+    if (route?.state === 'up') {
+      const updatedAt = Date.parse(data.routeHealth.updatedAt || '');
+      const nowMs = data.now ? Date.parse(data.now) : Date.now();
+      const staleMinutes = data.routeHealth.staleMinutes ?? 60;
+      if (!updatedAt || (nowMs - updatedAt) > staleMinutes * 60_000) return { met: false };
+      return { met: true, at: route.upSince || '', evidence: `route ${d.pattern} up since ${route.upSince}（連続成功 ${route.consecutiveOk}回）` };
+    }
+    return { met: false };
+  }
   return { met: false };
 }
 
@@ -155,7 +171,25 @@ export function ownUnfired(row) {
   return s && OPEN_STATES.includes(s.state) ? s : null;
 }
 
-const WAIT_WORDS = /(金さん待ち|返信待ち|返事待ち|返事を待|返答待ち|待機|が決まったら|が確定したら|決まってから|確定してから|返事が来たら|返信が来たら|未送信|後で送る|次の一手[:：]\s*.*(決まっ|確定|返事|返信|来たら))/;
+const WAIT_WORDS = /(金さん待ち|返信待ち|返事待ち|返事を待|返答待ち|待機|が決まったら|が確定したら|決まってから|確定してから|返事が来たら|返信が来たら|未送信|後で送る|次の一手[:：]\s*.*(決まっ|確定|返事|返信|来たら)|障害|故障|復旧待ち|復旧したら|直ったら|送れていない|認証(の)?故障|HTTP 5\d\d)/;
+
+export function findUnwatchedOutageRows(rows, { now, days = 7 } = {}) {
+  const nowDate = now ? new Date(now) : new Date();
+  const cutoff = new Date(nowDate.getTime() - days * 24 * 60 * 60 * 1000);
+  const outageRe = /障害|故障|復旧待ち|HTTP 5\d\d|認証失敗|送れていない|経路.{0,6}(止ま|落ち)/;
+  const result = [];
+  for (const row of rows) {
+    if (row.status === '完了') continue;
+    if (row.updatedAt && new Date(row.updatedAt) < cutoff) continue;
+    const text = `${row.task || ''} ${row.statusReason || ''} ${row.note || ''}`;
+    if (!outageRe.test(text)) continue;
+    const s = specOf(row);
+    const hasRouteOk = s && OPEN_STATES.includes(s.state) && (s.detect || []).some(d => d.kind === 'route_ok');
+    if (hasRouteOk) continue;
+    result.push({ id: row.id, reason: text.slice(0, 200) });
+  }
+  return result;
+}
 
 // STATUS 本文に待ち語があるのに、対応する条件つき行が無いものを警告。
 // rows = 台帳の全行。key = 案件フォルダ名など。STATUS 内に `台帳: <ID>` があり実在すれば合格。

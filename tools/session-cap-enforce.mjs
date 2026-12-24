@@ -81,6 +81,17 @@ function inspect(file, now, cmdlines) {
     /session-start|待機中|引き継ぎ/.test(title + text.slice(0, 4000)) && ageMin > 360) why = 'start-dup';
   return { id, file, projectId: path.basename(path.dirname(file)), inter, why, mtime: st.mtimeMs, size: st.size };
 }
+// 異種ボリューム間の move で EXDEV が発生するため、copy+delete へフォールバックする。
+// rename が成功するのが最速（同一ボリューム）なので先に試し、EXDEV のみ copy+delete に切り替える。
+function moveFileSync(src, dest) {
+  try { fs.renameSync(src, dest); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    fs.copyFileSync(src, dest);
+    fs.unlinkSync(src);
+  }
+}
+
 function moveSession(row, base, now) {
   const arch = path.join(base, 'projects-archive', row.projectId);
   const side = path.join(path.dirname(row.file), row.id);
@@ -91,17 +102,17 @@ function moveSession(row, base, now) {
   }
   const dest = stem + '.jsonl', hasSide = fs.existsSync(side);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  if (hasSide) fs.renameSync(side, stem);
-  try { fs.renameSync(row.file, dest); }
-  catch (e) { if (hasSide) fs.renameSync(stem, side); throw e; }
+  if (hasSide) moveFileSync(side, stem);
+  try { moveFileSync(row.file, dest); }
+  catch (e) { if (hasSide) moveFileSync(stem, side); throw e; }
   try {
     fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), JSON.stringify({
       sessionId: row.id, projectId: row.projectId, reason: `cap30-enforce:${row.why}`,
       at: new Date(now).toISOString(), dest,
     }) + '\n');
   } catch (e) {
-    fs.renameSync(dest, row.file);
-    if (hasSide) fs.renameSync(stem, side);
+    moveFileSync(dest, row.file);
+    if (hasSide) moveFileSync(stem, side);
     throw e;
   }
 }

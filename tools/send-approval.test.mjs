@@ -22,6 +22,16 @@ for (const [text, direct, kind] of [
   ['送って。ここ修正', true, 'EDIT_REQUEST'], ['OK?', true, 'QUESTION'], ['3通とも送って', false, 'APPROVE'],
 ]) test(`返事分類: ${text} => ${kind}`, () => assert.equal(classifyKimReply(text, { directlyAfterShow: direct }).kind, kind));
 
+for (const text of [
+  '…ちゃんとBeeper経由でふわに訂正文面案と理由を送るなど。そこまでやらせれば、それを金功勇に確認してOKならおくれるよね。…',
+  '資料を送るなどして対応して', '今日中に送らなきゃ', '早く送らないと',
+  '送らなければ', '送らなくては', '送らなくちゃ',
+]) test(`例示・必要性を取消と誤判定しない: ${text}`, () => assert.notEqual(classifyKimReply(text).kind, 'REJECT'));
+
+for (const text of ['送るな', 'まだ送るなよ', '送らないで', '送らなくていい']) {
+  test(`送信の禁止・辞退: ${text}`, () => assert.equal(classifyKimReply(text).kind, 'REJECT'));
+}
+
 test('事故41: 全文なしでも本人特定の返事を理由に残す', () => {
   const result = find(approvals);
   assert.equal(result.code, 'NO_SHOWN_BODY');

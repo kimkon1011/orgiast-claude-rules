@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Script } from 'node:vm';
@@ -356,6 +357,79 @@ test('コピーの除外、実行順、既定時間、例外時の削除を確�
     },
   }), (error) => error === injectedError);
   assert.equal(existsSync(copiedDir), false);
+});
+
+test('git 管理外の壊れたリンクと通常ファイルをコピーしない', async (t) => {
+  const files = fixture(t);
+  const root = path.dirname(files.toolsDir);
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['add', 'tools'], { cwd: root });
+  writeFileSync(path.join(root, 'untracked'), 'marker');
+  mkdirSync(path.join(root, 'scratch'));
+  try {
+    symlinkSync('missing', path.join(root, 'scratch', 'heartbeat'), 'file');
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    return t.skip('シンボリックリンク作成権限なし');
+  }
+  const warn = t.mock.method(process.stderr, 'write', () => true);
+  let calls = 0;
+  const result = await checkOne({
+    ...files,
+    runTest: (testPath, { cwd }) => {
+      assert.equal(existsSync(testPath), true);
+      assert.equal(existsSync(path.join(cwd, 'scratch')), false);
+      assert.equal(existsSync(path.join(cwd, 'untracked')), false);
+      return response(++calls === 1);
+    },
+  });
+  assert.equal(result.verdict, 'killed');
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test('git 管理下で消えたファイルは1行警告して検定を続ける', async (t) => {
+  const files = fixture(t);
+  const root = path.dirname(files.toolsDir);
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  const missing = path.join(root, 'missing file');
+  writeFileSync(missing, '');
+  execFileSync('git', ['add', 'tools', 'missing file'], { cwd: root });
+  rmSync(missing);
+  const warn = t.mock.method(process.stderr, 'write', () => true);
+  const result = await checkOne(files);
+  assert.equal(result.verdict, 'killed');
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /^[^\n]*missing file.*ENOENT.*\n$/);
+});
+
+test('git 非管理環境のフォールバックは scratch/tmp を除外する', async (t) => {
+  const files = fixture(t);
+  const root = path.dirname(files.toolsDir);
+  const excluded = ['scratch', 'tmp', '.tmp-build'];
+  for (const dir of excluded) {
+    const d = path.join(root, dir);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(path.join(d, 'marker'), dir, 'utf8');
+  }
+  let calls = 0;
+  let copiedDir;
+  const result = await checkOne({
+    ...files,
+    runTest: (testPath, { cwd }) => {
+      calls += 1;
+      copiedDir = cwd;
+      for (const dir of excluded) {
+        assert.equal(
+          existsSync(path.join(copiedDir, dir)), false,
+          `${dir} がコピー先に含まれている`,
+        );
+      }
+      assert.equal(existsSync(path.join(copiedDir, 'tools', 'sample-gate.mjs')), true);
+      return response(calls === 1);
+    },
+  });
+  assert.equal(result.verdict, 'killed');
+  assert.equal(calls, 2);
 });
 
 // 2026-09-23: 親が node --test の中でこのツールを呼ぶと、子が NODE_TEST_CONTEXT を継承して

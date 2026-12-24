@@ -369,7 +369,9 @@ export function watchRuntime(home, { stderr = console.error, totalMs = 45 * 60_0
     catch (error) { fail(name, error); throw error; }
     finally { clearTimeout(local); log('END', name); active = previous; }
   }
-  return { step, log, filename, currentSignal: () => context.getStore() || global.signal, signal: global.signal, inboxMs, lockMs, httpMs, finish: () => clearTimeout(timer) };
+  // Nested ledger and Sheets steps must inherit a live, bounded signal during shutdown.
+  const finalFlush = fn => context.run(new AbortController().signal, () => step('final Sheets flush', fn));
+  return { step, finalFlush, log, filename, currentSignal: () => context.getStore() || global.signal, signal: global.signal, inboxMs, lockMs, httpMs, finish: () => clearTimeout(timer) };
 }
 export async function runWatch({ home, config, ledger, sheets, request, today, dryRun = false, rows: suppliedRows, state = {}, notify = inboxAction, heartbeat = reportHeartbeat, stderr = console.error, runtime, readInbox = readInboxKeys, inboxBatch }) {
   const perform = runtime?.step || ((name, fn) => fn());
@@ -494,7 +496,9 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
     }
   } finally {
     // Watchdog/abort must still flush queued remainingDays / completion writes.
-    await flushSheets();
+    if (runtime?.signal.aborted && pendingSheet.size && runtime.finalFlush) {
+      await runtime.finalFlush(flushSheets);
+    } else await flushSheets();
   }
   if (!dryRun && loaded) await attempt('state', 'persist digest', () => {
     state.lastWatchAt = new Date().toISOString(); persist();

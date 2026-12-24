@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-24 13:10 JST
+# session-status  PC=019  host=019  updated 2026-12-24 14:10 JST
 
-- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 167
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
+- 案件数: 168
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniversary-mail-recovered-src・停止・最終更新 12/11 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -19,16 +19,16 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/24 12:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/24 14:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・安いAI（Gemini・OpenRouter・Groq）の利用設定（PC 019）・金さん待ち（依頼者の返事待ち）・導入・keyserve・鍵は正常。1日の従量上限 $5 に到達（$5.60、うち $5.44 は event-department 指示の画像生成251回）したため llm-ask が停止し、3つの実呼び出しが未完了・期限なし・次:上限を今回の3回だけ $6 にしてよいか決めてもらう。または日付が変わってから3つを呼び直す（--category 必須）
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・data-019・進行中・指示 20261222-1822-019-eventshop-302-publish の主要部は完了（246点を event-shop.jp へ本番公開・実物確認済み）。残り41点は本日の従量上限 $5.00 到達で画像生成が止まっているだけ。・期限2026-12-23 18:00・次:上限リセット後に `node D:/Claude/event-shop/_es-imggen-019.mjs --in ~/gb-reports/data-019/20261222/imgprompt-final.jsonl --outdir ~/gb-reports/data-019/20261222/img` を実行（既存はスキップされ残り41枚だけ生成
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
-- 019・STATUS — イベント百貨店 商品数の大幅増（メーカーカタログ品の追加）・進行中・Codex 3本（サイトの1000点超対応／エバニューカタログ抽出／選別〜公開パイプライン）を実装中。完了後に検証→本番反映→商品投入へ進む・期限なし・次:Codex の結果を検証 → サイト改修をプレビュー確認のうえ本番へ → カタログ品を画像つきで投入 → 本番で件数と抜き取り確認
+- 019・STATUS — イベント百貨店 商品数の大幅増（メーカーカタログ品の追加）・進行中・掲載 607→658点（エバニュー51点を公開済み）。残り213点（140系統）は画像待ちで、画像を作る Codex 定額枠が 12/24 16:38 に戻るのを待っている。安いAI（llm-ask）は本日の従量上限 $5 到達で全停止（別セッションの画像生成 $5.44 が原因。上限は自分で上げない）。・期限なし・次:16:38 に枠が戻ったら (0) 格子方式の試作 = `work/grid-sample/prompt.txt` を `tools/codex.mjs` の codex() で1回実行（画像2枚・8系統）→ 4区画に切って目視で可否を決める。可なら (1) `specs/C2-grid-images.md`（p4 に --grid を足す）と `specs
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/24 12:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/24 14:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -111,6 +111,7 @@
 - 019・STATUS・完了・指示ID 20261223-1620-019-netlify-credit-hold の4項目をすべて実施（残量実測・ガード作成と組み込み・Deploy Preview運用の確定・webhook据え置きの判断）。・期限2026-12-24 10:00 JST（本指示）→ 期限内に完了・次:2026-12-27 17:00 JST（Netlifyの期間リセット）後に `netlify-credit-guard.mjs` の BASELINE を `{at: リセット時刻, used: 0}` へ更新し、そのうえで GitHub webhook（id 728761202）を active=true へ戻す。
 - 019・STATUS・金さん待ち・提案（proposal.md）と summary-019.md への追記は完了。実行（Netlify への GitHub 連携・webhook 再有効化・本番デプロイ）は金さんの判断待ちのため未着手。・期限2026-12-26（Netlify の集計期間が 12/27 00:00 -08:00 にリセットされるため、それ以前に本番へ出すなら残り45クレジットの範囲内で行う）・次:金さんが案Aで可と答えたら、(1) 人に Netlify の Connected accounts で GitHub `nishiOrgiast` を連携してもらう → (2) 019 が webhook を active=true に戻し、0クレジットの Deploy Preview でビルドと4画面を検証 → (3) 問題なければ本番へ publish（
 - 019・order-019-20261224-1100-000-assign-019-event-department・停止・最終更新 12/24 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261224-1350-000-fablemax-019・完了・依頼「OKとだけ返答」に対し OK を返答した（応答確認のみ・ほかの作業なし）・期限なし・次:なし
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -162,7 +163,7 @@
 - 019・tm-deadline-0054・停止・最終更新 12/03 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・usage-beat・停止・最終更新 12/24 13:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・usage-beat・停止・最終更新 12/24 14:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・visit-selftest-repair・停止・最終更新 12/02 08:21、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・work-019-1211・停止・最終更新 12/11 02:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・x-ai-tips 成果0件・課金継続の調査・金さん待ち・真因は確定したが、修正を実装できる安いAIが全滅している（Codex 11/29 まで利用枠切れ / OpenRouter 402 残高不足 / Gemini 402 / GLM 11/27 19:53 まで cooldown / DeepSeek は書き込み不可で捏造報告）。入金は支払い行為のため無人セッションでは実行できない・期限なし（今夜は x.ai も OpenRouter も残高切れで呼び出しが失敗するため、費用の流出はほぼ止まっている）・次:どれかのレーンが復帰したら `C:\Users\user\pending-instructions\xai-stop-when-no-yield.md` をそのまま委譲する（作業ツリー `C:\Users\user\wt-xai-noyield` / ブランチ `fix/xai-stop-when-no-yield` は作成済み・コード変更はまだ0）。金さん

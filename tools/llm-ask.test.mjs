@@ -6,7 +6,6 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DECISION_GOAL } from './lib/decision-goal.mjs';
 import { OPENROUTER_GEMINI_MODEL } from './llm-ask.mjs';
 
 const execute = promisify(execFile);
@@ -348,8 +347,7 @@ test('fuwa overrides explicit metered provider even with no-fallback, and defers
       return true;
     });
     const requests = fs.readFileSync(path.join(queue, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-    const request = requests.find(row => row.category === category && row.job === 'bg:caller');
-    assert.deepEqual(JSON.parse(request.prompt), { system: DECISION_GOAL, prompt: 'test' });
+    assert.ok(requests.some(row => row.category === category && row.job === 'bg:caller' && row.prompt === 'test'));
     const rows = fs.readFileSync(ledger, 'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(rows.length); assert.ok(rows.every(row => row.category === category && row.provider !== 'openrouter'));
   }
@@ -555,7 +553,6 @@ test('--lane fuwa でふわキュー投入して exit 0 になる', async t => {
   assert.match(stdout.trim(), /^\[fuwa-queued\] fuwa-/);
   const queued = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'fuwa-queue.jsonl'), 'utf8').trim());
   assert.equal(queued.prompt, '要約');
-  assert.equal(queued.system, DECISION_GOAL);
   assert.equal(queued.category, 'digest');
   assert.equal(queued.status, 'queued');
   const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());

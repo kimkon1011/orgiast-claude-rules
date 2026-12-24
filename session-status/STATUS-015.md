@@ -1,4 +1,4 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-25 04:06 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-25 05:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 237
@@ -11,7 +11,7 @@
 - 015・data-015・停止・最終更新 12/08 10:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-directive-gh006・停止・最終更新 12/01 19:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-inbound-router-lahaina・進行中・kim-PC からの fleet-mail 催促2件（inbound-router lahaina）には返信済み（status=done を読み戻し済み）。恒久修正の PR #2873（fleet-chase の再送で旧 execCwd を @rules-repo へ置き換え）は automerge で CI 待ち・期限なし・次:PR #2873 が MERGED になったことを gh pr view で読み戻す。CI が失敗したら Codex に修正を戻す
-- 015・followup-ledger・停止・最終更新 12/25 04:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・followup-ledger・停止・最終更新 12/25 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fuwa-lane・停止・最終更新 12/24 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gb478・停止・最終更新 12/05 16:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gemini-usage-202611・停止・最終更新 11/26 06:09、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -133,18 +133,18 @@
 - 015・order-015-20261220-1056-015-inbound-lahaina-321cc6・停止・最終更新 12/20 10:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261220-1211-015-inbound-lahaina-538a52・停止・最終更新 12/20 12:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261220-1311-015-inbound-lahaina-8d4f6d・停止・最終更新 12/20 19:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1326-015-inbound-lahaina-f34894・停止・最終更新 12/20 19:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1335-015-lahaina-unpaid-invoices・停止・最終更新 12/20 19:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1500-015-pace-fill-afternoon・停止・最終更新 12/20 19:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1508-015-lahaina-unpaid-invoices-chase・停止・最終更新 12/20 19:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1715-015-lahaina-unpaid-2000・停止・最終更新 12/20 19:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1939-015-classification-batching-implement・停止・最終更新 12/21 20:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261220-1952-015-lahaina-payment-ledger-sheet・停止・最終更新 12/20 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1326-015-inbound-lahaina-f34894・停止・最終更新 12/25 04:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1335-015-lahaina-unpaid-invoices・停止・最終更新 12/25 04:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1500-015-pace-fill-afternoon・停止・最終更新 12/25 04:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1508-015-lahaina-unpaid-invoices-chase・停止・最終更新 12/25 04:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1715-015-lahaina-unpaid-2000・停止・最終更新 12/25 04:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1939-015-classification-batching-implement・停止・最終更新 12/25 04:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261220-1952-015-lahaina-payment-ledger-sheet・停止・最終更新 12/25 04:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261221-0026-015-inbound-lahaina-9d7c1e・停止・最終更新 12/21 01:34、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261221-0850-015-lahaina-ledger-done-and-filings・停止・最終更新 12/21 09:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261221-1205-015-batching-mid-aggregate-manual・停止・最終更新 12/21 13:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261221-1207-015-lahaina-payroll-monthly-automation・停止・最終更新 12/21 12:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261221-1211-015-lahaina-employment-contracts・停止・最終更新 12/21 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261221-0850-015-lahaina-ledger-done-and-filings・停止・最終更新 12/25 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261221-1205-015-batching-mid-aggregate-manual・停止・最終更新 12/25 05:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261221-1207-015-lahaina-payroll-monthly-automation・停止・最終更新 12/25 05:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261221-1211-015-lahaina-employment-contracts・停止・最終更新 12/25 05:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261221-1214-015-lahaina-okamoto-contract・停止・最終更新 12/21 13:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261221-1341-015-inbound-lahaina-a1f6bf・停止・最終更新 12/21 13:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261221-1441-015-inbound-lahaina-4f1030・停止・最終更新 12/21 14:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -217,7 +217,7 @@
 - 015・order-015-20261224-2305-000-desk-runner-015-r1・完了・最終更新 12/25 03:29、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 015・order-015-20261225-0231-015-lahaina-profit-measures-1225・停止・最終更新 12/25 03:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261225-0335-000-lahaina-sonpo-paid-to015・停止・最終更新 12/25 03:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-poll-state-015・停止・最終更新 12/25 03:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-poll-state-015・停止・最終更新 12/25 05:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・primix-proposal-1125・金さん待ち・提案書の原稿 v2 と送付文 v2 は完成（未送信）。【要確認】は差出人名だけ。送付期限 12/4 が金さんの不在（11/27〜12/5）と重なるため、送ってよいかと差出人を kim-inbox ki-20261126231652-745d に登録済み。Google スライド化は未着手（社内に作成ツールがなく、design-deck は PDF 出力）。案件・期限2026-12-03 18:00（12/4 の送付に間に合わせるための判断期限）・次:金さんか佐藤さんが送付を決めたら、原稿を PDF 化して添付し seisaku-team@ から送る。並行して、スライド化と案件一覧への登録（仮ID 270417PRMX）を進める
 - 015・reply-wait-collect-1125・停止・最終更新 11/25 09:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・resume-154-155-1127・停止・最終更新 11/27 08:17、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
@@ -235,7 +235,7 @@
 - 015・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・t706u-1125・停止・最終更新 11/25 11:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・tasks・停止・最終更新 11/23 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・usage-beat・停止・最終更新 12/25 04:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・usage-beat・停止・最終更新 12/25 05:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・x0034-linen・停止・最終更新 11/26 07:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_archived-handoff-008・停止・最終更新 11/27 08:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_scripts_015・停止・最終更新 12/25 03:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

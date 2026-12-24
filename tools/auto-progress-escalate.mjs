@@ -3,7 +3,8 @@ import { isKimDelivered } from './lib/kim-delivery.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ledgerFile, readLedger, OPEN_STATUSES } from './auto-progress-ledger.mjs';
+import { readAssistantText } from './lib/assistant-text.mjs';
+import { extractKimConfirmation, ledgerFile, readLedger, OPEN_STATUSES } from './auto-progress-ledger.mjs';
 import { decisionOwnerOf } from './auto-progress-decision-owner.mjs';
 import { notifyKim } from './notify-kim.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
@@ -17,10 +18,44 @@ export function decisionAge(row, now) {
   const times = [row.ts, row.lastCheckedAt].map(Date.parse).filter(Number.isFinite);
   return times.length ? now - Math.min(...times) : NaN;
 }
-export function escalationText(row, now) {
-  const ask = row.ask ? `\n（ask: ${String(row.ask).slice(0, 200)}）` : '';
+export function isReferenceOnly(text) {
+  const value = String(text ?? '').replace(/[\s「」『』、。！？!?・*]/g, '');
+  const reference = value.replace(/^(?:上記|上|前述|前記|前|先ほど|先程|先)(?:の)?(?:承認依頼|承認|確認事項|確認|質問|問い|依頼|判断事項|判断|内容)/, '');
+  if (reference === value) return false;
+  const action = reference.replace(/^(?:について|に対して|に|を|の|は)?(?:はい(?:か|または|[\/／])いいえ(?:で|と|を)?)?/, '');
+  return /^(?:答え(?:る|てください)|(?:回答|返答|返信|返事|承認|判断|確認)(?:する|してください|をお願いします|待ち)?|待ち|お願いします)?$/.test(action);
+}
+
+// 同じ巡回でプロジェクト一覧を何度も読まない。本文は必要になった行だけ末尾から読む。
+function sessionReader(home) {
+  const root = path.join(home, '.claude', 'projects');
+  let projects;
+  return sessionId => {
+    if (!/^[\w-]+$/.test(sessionId || '')) return '';
+    try {
+      projects ??= fs.readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory());
+    } catch { return ''; }
+    for (const project of projects) {
+      const file = path.join(root, project.name, sessionId + '.jsonl');
+      if (fs.existsSync(file)) return readAssistantText(file).text;
+    }
+    return '';
+  };
+}
+
+const askBody = row => String(row.ask ?? '').trim().slice(0, 1500);
+
+const normalizeSpace = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+function questionKey(body) {
+  const decision = body.match(/^[\t *　-]*判断してほしいこと[\t *　]*[:：]([^\r\n]*)/m);
+  const key = decision ? normalizeSpace(decision[1]) : normalizeSpace(body).slice(0, 60);
+  return key.length >= (decision ? 20 : 30) ? key : '';
+}
+
+export function escalationText(row, now, body = askBody(row)) {
+  const substance = body ? '\n' + body : '';
   const next = row.nextClaude ? `\n（次の手: ${String(row.nextClaude).slice(0, 150)}）` : '';
-  return `【要対応・kim の判断待ち ${Math.floor(decisionAge(row, now) / DAY_MS)}日】${String(row.nextKim || '').slice(0, 2000)}\n（元の約束: ${String(row.promise || '').slice(0, 200)} / PC ${row.pc || ''} / セッション ${String(row.sessionId || '').slice(0, 8)} / 台帳 ts ${row.ts || ''}）${ask}${next}`;
+  return `【要対応・kim の判断待ち ${Math.floor(decisionAge(row, now) / DAY_MS)}日】${String(row.nextKim || '').slice(0, 2000)}${substance}\n（元の約束: ${String(row.promise || '').slice(0, 200)} / PC ${row.pc || ''} / セッション ${String(row.sessionId || '').slice(0, 8)} / 台帳 ts ${row.ts || ''}）${next}`;
 }
 
 const escalationStateFile = home => path.join(home, '.claude', 'auto-progress-escalated.json');
@@ -138,6 +173,10 @@ export async function escalateKimDecisions({ home = process.env.ORGIAST_HOME || 
     const state = readEscalationState(file);
     const rows = (io.readLedger ?? readLedger)(ledgerFile(home));
     const inbox = io.listInbox ? io.listInbox(home) : listInboxMatches(home, item => item.kind === 'ask');
+    const hostname = os.hostname().toLowerCase();
+    const readSessionText = io.readSessionText ?? sessionReader(home);
+    const questions = inbox.filter(item => item?.kind === 'ask')
+      .map(item => ({ id: item.id, status: item.status, text: normalizeSpace(item.text) }));
     const targets = [];
     const suppressed = [];
     let sent = 0;
@@ -171,7 +210,26 @@ export async function escalateKimDecisions({ home = process.env.ORGIAST_HOME || 
         suppressed.push({ rowKey: key, reason: 'already-open-loose', items: looseOpen.map(item => item.id) });
         continue;
       }
-      const text = escalationText(row, now);
+      let body = askBody(row);
+      if (!body && String(row.pc || '').toLowerCase() === hostname) {
+        body = extractKimConfirmation(readSessionText(row.sessionId)).slice(0, 1500);
+      }
+      if (!body && isReferenceOnly(escalatedNextKim)) {
+        suppressed.push({ rowKey: key, reason: 'no-substance' });
+        continue;
+      }
+      const matchKey = questionKey(body);
+      const matches = matchKey ? questions.filter(item => item.text.includes(matchKey)) : [];
+      if (matches.length) {
+        const closed = matches.some(item => item.status !== 'open');
+        suppressed.push({ rowKey: key, reason: closed ? 'same-question-closed' : 'same-question-open', items: matches.map(item => item.id) });
+        if (closed && !dryRun) {
+          state[key] = new Date(now).toISOString();
+          writeEscalationState(file, state);
+        }
+        continue;
+      }
+      const text = escalationText(row, now, body);
       targets.push({ rowKey: key, text });
       if (dryRun) continue;
       try {
@@ -182,6 +240,7 @@ export async function escalateKimDecisions({ home = process.env.ORGIAST_HOME || 
         }
         state[key] = new Date(now).toISOString();
         writeEscalationState(file, state);
+        questions.push({ id: result.id, status: 'open', text: normalizeSpace(text) });
         sent++;
       } catch (error) {
         (io.stderr ?? console.error)(`auto-progress-escalate: ${key}: ${error?.message || error}`);

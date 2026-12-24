@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { beeperNewerOptions, replySourceId } from './lib/beeper-newer.mjs';
+import { blocksInbound, isOwnMessage } from './lib/newer-inbound.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const VALID_CHANNELS = new Set(['discord', 'email', 'line', 'messenger', 'whatsapp', 'sms']);
@@ -279,7 +281,7 @@ async function recordLearningLine(home, { now, id, item, verdict, final, ratio }
   } catch { /* learning 初期化前は無視 */ }
 }
 
-export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDrafted = false, kimId, selfId, botIds = [] } = {}) {
+export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDrafted = false, kimId, selfId, botIds = [], isGroup, addresseeIds, aiChat } = {}) {
   return withLock(home, () => {
     const data = readQueue(home);
     const item = data.items[id];
@@ -291,7 +293,8 @@ export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDra
       throw new Error(`reply-queue: receipt は ${allowed.join('|')} でのみ発行できます (現在: ${item.state})`);
     }
     const latest = fetchLatest(item);
-    const after = item.draft?.basedOnMessageId || item.message;
+    const scoped = [isGroup, addresseeIds, aiChat].some(value => value !== undefined);
+    const after = scoped ? replySourceId(item) : item.draft?.basedOnMessageId || item.message;
     
     // Load kimId from file if not provided
     let actualKimId = kimId;
@@ -305,7 +308,9 @@ export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDra
     }
     actualKimId = actualKimId || '715210673642012733';
     
+    let others = 0;
     const newMessages = latest.filter(m => {
+      if (scoped && (isOwnMessage(m) || String(m.id) === after)) return false;
       // Filter out messages at or before the "after" point
       if (m.id && after && /^\d+$/.test(String(m.id)) && /^\d+$/.test(String(after))) {
         if (BigInt(m.id) <= BigInt(after)) return false;
@@ -313,8 +318,14 @@ export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDra
       
       const isKim = String(m.authorId) === String(actualKimId);
       const isBot = m.bot === true || (selfId && String(m.authorId) === String(selfId)) || (botIds.length > 0 && botIds.includes(String(m.authorId)));
-      return !isKim && !isBot;
+      if (isKim || isBot) return false;
+      if (scoped && !blocksInbound(m, { isGroup, addresseeIds, aiChat })) {
+        others++;
+        return false;
+      }
+      return true;
     });
+    if (others) item.history.push({ at: now.toISOString(), state: item.state, note: `newer_not_blocking: ${others}件` });
     if (newMessages.length > 0) {
       item.state = 'queued';
       item.history.push({ at: now.toISOString(), state: 'queued', note: `context_changed: ${String(newMessages[0].content || '').slice(0, 100)}` });
@@ -338,7 +349,8 @@ const DISCORD_SNOWFLAKE_RE = /^\d{17,20}$/;
 function normalizeReceiptMessage(message) {
   return {
     id: String(message?.id || ''),
-    authorId: message?.author?.id || message?.senderID || '',
+    authorId: message?.author?.id || message?.senderID || message?.senderId || message?.authorId || '',
+    ...(message?.isSender === true ? { isSender: true } : {}),
     authorName: message?.author?.username || message?.senderName || '',
     ts: message?.timestamp || message?.id || '',
     content: message?.content || message?.text || '',
@@ -515,16 +527,10 @@ async function replyQueueCli(args = process.argv.slice(2), { home = process.env.
     const allowDrafted = has('--allow-drafted');
     const item = getItem(home, id);
 
-    if (latestFile) {
-      const result = issueReceipt(home, id, {
-        fetchLatest: () => JSON.parse(fs.readFileSync(latestFile, 'utf8')),
-        allowDrafted,
-      });
-      if (!result.ok && result.reason === 'already_sent') { stderr(JSON.stringify(result)); process.exit(4); }
-      if (!result.ok && result.reason === 'context_changed') { stderr(JSON.stringify(result)); process.exit(3); }
-      stdout(JSON.stringify(result));
-    } else if (item.channel === 'discord') {
-      const latest = await fetchReceiptMessages(item, {
+    const discord = item.channel === 'discord' && DISCORD_SNOWFLAKE_RE.test(String(item.thread));
+    const beeper = !discord && item.channel !== 'email';
+    if (latestFile || item.channel === 'discord' || item.channel === 'beeper') {
+      const latest = latestFile ? JSON.parse(fs.readFileSync(latestFile, 'utf8')) : await fetchReceiptMessages(item, {
         fetchDiscordMessages: async currentItem => {
           const { readToken } = await import('./discord-task-digest.mjs');
           // 一時 home（ORGIAST_HOME）で検証するときもトークンは実 home から読めるようにする。
@@ -544,7 +550,12 @@ async function replyQueueCli(args = process.argv.slice(2), { home = process.env.
           return await listMessages(...params);
         },
       });
-      const result = issueReceipt(home, id, { fetchLatest: () => latest, allowDrafted });
+      let scope;
+      if (beeper) {
+        const { getChat } = await import('./beeper-api.mjs');
+        scope = await beeperNewerOptions(item, String(item.thread), latest, getChat);
+      }
+      const result = issueReceipt(home, id, { fetchLatest: () => latest, allowDrafted, ...scope });
       if (!result.ok && result.reason === 'already_sent') { stderr(JSON.stringify(result)); process.exit(4); }
       if (!result.ok && result.reason === 'context_changed') { stderr(JSON.stringify(result)); process.exit(3); }
       stdout(JSON.stringify(result));

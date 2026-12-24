@@ -2568,6 +2568,18 @@
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
     },
     {
+      "path": "tools/lib/beeper-newer.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の新着判定の実行時依存"
+    },
+    {
+      "path": "tools/lib/newer-inbound.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の新着判定の実行時依存"
+    },
+    {
       "path": "tools/lib/send-consistency.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

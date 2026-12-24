@@ -23,7 +23,9 @@ import { BeeperApiError, sendMessage, listMessages, listChats } from './beeper-a
 import * as beeperApi from './beeper-api.mjs';
 import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
-import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { assertContextApproved, validCheckedAt, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { beeperNewerOptions, beeperConsistencyHistory } from './lib/beeper-newer.mjs';
+import { inboundSenderId, newerInbound } from './lib/newer-inbound.mjs';
 import { isInternalBeeperChat } from './lib/internal-senders.mjs';
 import { acquireChatSendGuard } from './lib/chat-send-guard.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
@@ -182,7 +184,7 @@ function matchesStandingBody(item, text) {
     .every(value => typeof value === 'string' && stripAiNote(value).text === text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChat = beeperApi.getChat, isAiChat, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
   if (options.sendLedgerGate) {
     const { chatID, home, sendLedgerGate: gate } = options, env = options.env || process.env;
     const cfg = { ...JSON.parse(fs.readFileSync(new URL('../config/send-ledger.json', import.meta.url), 'utf8')),
@@ -413,17 +415,27 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   checkRateLimit(chatID, home);
 
   // 3. 文脈変化チェック: 案作成後に相手の新着があれば送らない
-  //    基準時刻はキュー項目の receivedAt、無ければ receipt 発行時刻を使う
   const referenceAt = item.receivedAt || item.receipt?.issuedAt;
-  if (referenceAt) {
-    const latest = await readMessages(chatID, { limit: 10 });
-    const newerFromOther = (latest.items || []).some(m =>
-      !m.isSender && m.timestamp && new Date(m.timestamp) > new Date(referenceAt),
-    );
-    if (newerFromOther) {
-      throw Object.assign(new Error('context_changed: 新着あり。案を作り直してください'), { exitCode: 4 });
-    }
+  const context = { channel: 'beeper', target: chatID, text, home };
+  const checkedAt = validCheckedAt(context);
+  const since = checkedAt && (!Number.isFinite(Date.parse(referenceAt)) || Date.parse(checkedAt) > Date.parse(referenceAt))
+    ? checkedAt : referenceAt;
+  const recent = async () => (await readMessages(chatID, { limit: 50 })).items || [];
+  const messages = await recent();
+  const scope = await beeperNewerOptions(item, chatID, messages, readChat, isAiChat)
+    ?? { isGroup: false, addresseeIds: [], aiChat: false };
+  const describe = m => ({ at: m.at ?? m.timestamp ?? m.ts,
+    sender: m.senderName || m.sender?.displayName || m.sender?.name || inboundSenderId(m) || '不明' });
+  const format = rows => rows.map(m => `${m.at} ${m.sender}`).join('、');
+  const { blocking, others } = newerInbound({ messages, since, ...scope });
+  if (blocking.length) {
+    throw Object.assign(new Error(`context_changed: 新着あり。案を作り直してください（${format(blocking.slice(0, 3).map(describe))}）`), { exitCode: 4 });
   }
+  const notices = new Map();
+  function remember(rows) {
+    for (const m of rows) notices.set(m.id ?? JSON.stringify(describe(m)), describe(m));
+  }
+  remember(others);
 
   if (options.internalOptIn === true) {
     if (!isInternalBeeperChatFn(chatID, { home })) {
@@ -434,10 +446,17 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
   }
 
-  await assertContextApprovedFn({ channel: 'beeper', target: chatID, text, home, ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
+  await assertContextApprovedFn({ ...context, getNewer: async checked => {
+    const result = newerInbound({ messages: await recent(), since: checked, ...scope });
+    remember(result.others);
+    return result;
+  }, ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
     const latest = await readMessages(chatID, { limit: 1 });
     return latestOf((latest.items || []).map(m => ({ id: m.id, at: m.timestamp })));
   }});
+
+  const newerNotBlocking = notices.size ? { count: notices.size, messages: [...notices.values()] } : undefined;
+  if (newerNotBlocking) console.error(`止めなかった新着 ${notices.size} 件（${format(newerNotBlocking.messages)}）`);
 
   // Recheck after all asynchronous context checks, then reserve the date durably.
   assertReplyCheck(await preSendCheck({ chatID, draft: text, now: clock(), imageNotes: options.imageNotes, saveDir: options.saveDir, ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {}) }));
@@ -447,12 +466,14 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     claimStandingAttempt(home, date, queueID, clock());
   }
   const dispatchedAt = Date.now();
-  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
+  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || since, ...scope,
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const guard = standing ? null : acquireChatSendGuard({ ...checkInput, home, now: clock() });
   let result, cleaned;
   try {
-    const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+    const checked = await consistencyCheck(checkInput, {
+      home, fetchHistory: (_, target) => beeperConsistencyHistory(target, readMessages), ...consistencyDeps,
+    });
     const routesConfig = options.routesConfig || loadRoutes();
     let premiseMessages = [], premiseSources = [], retrievalFailed = false;
     try {
@@ -524,6 +545,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     return {
       ok: false,
       uncertain: true,
+      ...(newerNotBlocking ? { newerNotBlocking } : {}),
       ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}),
       pendingMessageID: result.pendingMessageID,
       chatID: result.chatID || chatID,
@@ -538,6 +560,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   return {
     ok: true,
     messageID,
+    ...(newerNotBlocking ? { newerNotBlocking } : {}),
     ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}),
     sentAt,
     pendingMessageID: result.pendingMessageID,

@@ -1,3 +1,4 @@
+import { inboundKind, isOwnMessage } from './newer-inbound.mjs';
 // 送信前の8項目。外部I/Oを持たず、取得不能と空の履歴を区別する。
 export const normalizeSubject = value => String(value ?? '').normalize('NFKC').replace(/(?:(?:re|fwd?)\s*:|\s)/gi, '').toLowerCase();
 export const addresses = value => (Array.isArray(value) ? value : [value]).flatMap(v => String(v ?? '').split(/[,;]+/)).map(v => (v.match(/<([^>]+)>/)?.[1] || v).trim().toLowerCase()).filter(Boolean);
@@ -185,13 +186,18 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     const eventText = event.text || event.start?.dateTime || event.start?.date || event.start || '';
     if (conflict(text,eventText,now).length) add('CAL_MISMATCH',3,`${event.summary || event.subject}: ${eventText}\n本文: ${text}`,eventText,text,'同じ案件の予定と不一致');
   }
+  const scoped = ['isGroup', 'addresseeIds', 'aiChat', 'ignoreSenderIds'].some(key => input[key] !== undefined);
   for (const row of input.threadMessages || []) {
-    const body = bodyOf(row), self = row.side === 'self' || row.isSelf === true || row.isSender === true || row.direction === 'outbound';
+    const body = bodyOf(row), self = isOwnMessage(row);
     const chatTopicFilter = ['discord', 'line', 'beeper'].includes(input.channel);
     const declaredChange = Array.isArray(input.intendedChanges) && input.intendedChanges.length > 0;
     if (self && !declaredChange && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
-    if (!self && atOf(row) > Date.parse(input.draftReadAt)) {
-      add('INBOUND_NEWER',7,body,input.draftReadAt,row.at || row.timestamp,'下書き確認後に新着があります');
+    const kind = scoped ? inboundKind(row, input.draftReadAt, input)
+      : (!self && atOf(row) > readAt ? 'blocking' : null);
+    if (kind) {
+      const timestamp = row.at || row.timestamp || (scoped ? row.ts : undefined);
+      if (kind === 'others') add('INBOUND_NEWER_OTHER',7,body,input.draftReadAt,timestamp,'停止対象外の新着があります',{severity:'warning'});
+      else add('INBOUND_NEWER',7,body,input.draftReadAt,timestamp,'下書き確認後に新着があります');
       if (conflict(body,text,now).length) add('INBOUND_CONFLICT',7,`新着: ${body}\n本文: ${text}`,body,text,'新着と本文が不一致');
     }
   }

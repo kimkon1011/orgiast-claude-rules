@@ -296,6 +296,45 @@ test('017: 心拍と order の両方がなければ未稼働で通知しない',
   assert.match(f.read('order-backlog-status.md'), /\| 017 .* 未稼働 \|/);
 });
 
+test('1台のorder取得失敗でも他PCを計測し、未実行0件の正常と誤報しない', async t => {
+  const f = fixture(t, '011', 0);
+  const other = fixture(t, '014', 0);
+  for (const name of fs.readdirSync(other.dir)) fs.copyFileSync(path.join(other.dir, name), path.join(f.dir, name));
+  f.beat(0);
+  f.ack({});
+  f.write('latest-order-poll-014.md', '');
+  f.write('latest-order-poll-014.modified', iso(0));
+  f.write('order-pickup-ack-014.json', JSON.stringify({ done: [], executed: [], launched: [] }));
+  const base = (await import('./order-pickup-watch.mjs')).fixtureDeps(f.dir);
+  const error = new Error('channel gws: HTTP 413 response_too_large');
+  const io = { ...base, read: name => name === 'order-011.md' ? Promise.reject(error) : base.read(name) };
+  const result = await runCli(['--pcs', '011,014', '--now', iso(0), '--summary-file', path.join(f.dir, 'summary-000.md')], { io });
+  assert.equal(result.pcs[0].measurable, false);
+  assert.equal(result.pcs[0].inactive, false);
+  assert.match(result.pcs[0].reasons[0], /order-011\.md: channel gws: HTTP 413/);
+  assert.equal(result.pcs[1].measurable, true);
+  assert.equal(result.pcs[1].pending, 0);
+  assert.doesNotMatch(f.read('order-backlog-status.md'), /\| 011 .*\| 正常 \|/);
+  assert.match(f.read('order-backlog-status.md'), /\| 011 .*order-011\.md: channel gws: HTTP 413/);
+});
+
+test('取得失敗はneedsActionにし、1440分間は再通知を抑止する', async t => {
+  const f = fixture(t, '011', 0);
+  f.beat(0);
+  f.ack({});
+  const base = (await import('./order-pickup-watch.mjs')).fixtureDeps(f.dir);
+  const io = { ...base, read: name => name === 'order-011.md' ? Promise.reject(new Error('channel gws: HTTP 413')) : base.read(name) };
+  const run = minute => runCli(['--pcs', '011', '--now', iso(minute), '--summary-file', path.join(f.dir, 'summary-000.md')], { io });
+  assert.equal((await run(0)).appended, true);
+  assert.match(f.summary(), /対応のお願い（ふわ）/);
+  const first = f.summary();
+  f.beat(1439);
+  assert.equal((await run(1439)).appended, false);
+  assert.equal(f.summary(), first);
+  f.beat(1440);
+  assert.equal((await run(1440)).appended, true);
+});
+
 test('重複対策は状況表とsummaryに1件1行で出し、再計測で二重通知しない', async t => {
   const f = fixture(t, '000', 0);
   f.write('order-000.md', '## 指示 20261215-1100-000-unlock-014\n014のロック解除\n## 指示 20261215-1110-000-again\n014のロック解除');

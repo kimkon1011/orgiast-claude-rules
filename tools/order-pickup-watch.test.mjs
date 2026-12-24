@@ -7,13 +7,41 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildAppended, extractIds, verifyAppend } from './order-append.mjs';
 import { normalizeToStandardBlocks, parseOrders } from './order-poll-standard.mjs';
-import { parseOrderEntries, pickedEvidence, pickupEvidence, pickAliveTarget, readUsageCap, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli } from './order-pickup-watch.mjs';
+import { parseOrderEntries, pickedEvidence, pickupEvidence, pickAliveTarget, readUsageCap, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli, driveDeps } from './order-pickup-watch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'order-pickup-watch');
 const NOW = Date.parse('2026-12-12T12:16:00+09:00');
 const CONFIG = { pickupMinutes: 30, takeoverMinutes: 120, staleMinutes: 45, backlogMinutes: 180, fallback: { '004': '011' }, lookbackHours: 72 };
 const fixtureText = name => fs.readFileSync(path.join(FIXTURE, name), 'utf8');
+
+test('Drive中継の413後はローカル鍵で直接GETした本文を返す', async () => {
+  const proxyError = Object.assign(new Error('channel gws: HTTP 413 response_too_large'), { status: 413 });
+  let tokenCalls = 0;
+  let directCalls = 0;
+  const io = await driveDeps({
+    getOrderDriveToken: async () => 'proxy-token',
+    findOrderDriveFile: async () => ({ id: 'large-file', modifiedTime: '2026-12-24T00:00:00Z' }),
+    driveApi: async () => { throw proxyError; },
+    getLocalGoogleToken: async options => { tokenCalls++; assert.equal(options.impersonate, 'seisaku-team@orgiast.jp'); return 'local-token'; },
+    directFetch: async (_url, options) => { directCalls++; assert.equal(options.headers.Authorization, 'Bearer local-token'); return { ok: true, text: async () => '大きな指示' }; },
+  });
+  assert.equal((await io.read('order-011.md')).text, '大きな指示');
+  assert.equal(tokenCalls, 1);
+  assert.equal(directCalls, 1);
+});
+
+test('Drive中継の413後にローカル鍵が無ければ元のエラーを投げる', async () => {
+  const proxyError = Object.assign(new Error('channel gws: HTTP 413 response_too_large'), { status: 413 });
+  const io = await driveDeps({
+    getOrderDriveToken: async () => 'proxy-token',
+    findOrderDriveFile: async () => ({ id: 'large-file', modifiedTime: '2026-12-24T00:00:00Z' }),
+    driveApi: async () => { throw proxyError; },
+    getLocalGoogleToken: async () => null,
+    directFetch: async () => assert.fail('直接GETは呼ばない'),
+  });
+  await assert.rejects(io.read('order-011.md'), error => error === proxyError);
+});
 
 function classify(id, now = NOW, extra = {}) {
   const entry = parseOrderEntries(fixtureText('order-004.md')).find(item => item.id === id);

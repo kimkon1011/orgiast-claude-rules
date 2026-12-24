@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { headingOrderId } from './order-poll-standard.mjs';
 import { isEntry } from './is-entry.mjs';
 import { getOrderDriveToken, findOrderDriveFile, appendDriveOrder } from './lib/drive-order-append.mjs';
-import { driveApi } from './lib/drive-auth.mjs';
+import { driveApi, getLocalGoogleToken } from './lib/drive-auth.mjs';
+import { isProxyReadFailure } from './lib/confidential-attachment-gmail.mjs';
 import { safeOrderId } from './order-pickup-ack.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -390,7 +391,35 @@ export async function driveDeps(injected = {}) {
   const token = await (injected.getOrderDriveToken ?? getOrderDriveToken)(injected);
   const api = injected.driveApi ?? driveApi;
   return {
-    async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null, missing: true }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
+    async read(name) {
+      const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } });
+      if (!file) return { text: '', modifiedMs: null, missing: true };
+      const mediaUrl = `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`;
+      let response;
+      try {
+        response = await api(token, mediaUrl);
+      } catch (error) {
+        if (!isProxyReadFailure(error)) throw error;
+        let localToken;
+        try {
+          localToken = await (injected.getLocalGoogleToken ?? getLocalGoogleToken)({
+            impersonate: 'seisaku-team@orgiast.jp', scope: 'https://www.googleapis.com/auth/drive',
+          });
+        } catch {
+          throw error;
+        }
+        if (!localToken) throw error;
+        try {
+          response = await (injected.directFetch ?? globalThis.fetch)(mediaUrl, {
+            method: 'GET', headers: { Authorization: `Bearer ${localToken}` }, redirect: 'error',
+          });
+          if (!response.ok) throw new Error(`Drive API GET 失敗 (${response.status})`);
+        } catch {
+          throw error;
+        }
+      }
+      return { text: await response.text(), modifiedMs: Date.parse(file.modifiedTime) };
+    },
     async write(name, text, mimeType = 'text/markdown') {
       let parentId = FOLDER_ID;
       let leafName = name;

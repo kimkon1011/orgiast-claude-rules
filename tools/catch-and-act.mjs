@@ -521,6 +521,10 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), cla
       } catch (e) {
         item.status = 'retry'; item.error = { code: e.status || e.code || 'action_failed', at: new Date(now).toISOString() };
         report.failures.push({ stage: 'action', code: item.error.code });
+        // 3日以上前のメッセージが action_failed を繰り返す場合、諦めて done にする。
+        if (item.message?.ts && now - Date.parse(item.message.ts) > 3 * DAY && (item.error.code === 'action_failed' || item.error.code === 'inbox delivery failed')) {
+          item.status = 'done'; item.action = 'expired_stale_retry'; delete item.error;
+        }
       }
       report.processed++; checkpoint();
     }

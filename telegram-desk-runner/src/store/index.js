@@ -89,3 +89,4 @@ export function configuredStore(env) {
 // 受信履歴の全件取得は避ける。各処理で使う作業中の記録を読む。
 export const workScope = { buckets: ['pcs', 'rows', 'rowClock', 'leases', 'waits', 'decisions', 'threads',
   'topics', 'incidents', 'internal', 'daily', 'outbox', 'sharedTopics', 'askAnswers', 'cmds'] };
+export const answerScope = { buckets: ['askAnswers', 'askFollowups', 'rows', 'rowClock', 'outbox'] };

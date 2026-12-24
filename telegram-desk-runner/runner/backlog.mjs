@@ -118,7 +118,8 @@ export function counts(plan, ids = []) {
   return { selected, displayed:ids.length, waiting, ok:selected === ids.length + waiting && ids.length <= 10 };
 }
 
-export function openBacklog(root, { call, cli, now = Date.now, log = console.log, signal, bridge }) {
+export function openBacklog(root, { call, cli, now = Date.now, log = console.log, signal, bridge,
+  pc = process.env.RUNNER_PC || process.env.FOLLOWUP_PC || '000' }) {
   const db = new DatabaseSync(join(root, 'backlog.sqlite'));
   db.exec(`CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, hash TEXT, cards TEXT);
     CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY, answer TEXT, at TEXT, revision TEXT,
@@ -166,7 +167,7 @@ export function openBacklog(root, { call, cli, now = Date.now, log = console.log
     const { id, answer } = row;
     let item = await cli.show(id);
     const confirmed = () => item.id === id && item.status === 'answered' && item.answer === answer;
-    if (!row.wrote) {
+    if (!row.wrote && !confirmed()) {
       if (item.id !== id || item.kind !== 'ask' || item.status !== 'open'
           || (row.revision && digest(item.text) !== row.revision)) throw Error();
       const file = join(root, randomUUID() + '.txt');
@@ -178,7 +179,18 @@ export function openBacklog(root, { call, cli, now = Date.now, log = console.log
       item = await cli.show(id);
     }
     if (!confirmed()) throw Error();
-    if (!await api('ackAskAnswer', { askId:id, answeredAt:row.at })) throw Error();
+    const ack = { askId:id, answeredAt:row.at };
+    if (!existsSync(join(root, 'ask-followup.off'))) {
+      const field = (value, limit) => typeof value === 'string' && !sensitive(value)
+        ? Array.from(value).slice(0, limit).join('') : '';
+      ack.followup = { pc, source:field(item.source, 200), question:field(item.text, 3000),
+        sessionId:typeof item.sessionId === 'string' && /^[\w-]{1,64}$/.test(item.sessionId) ? item.sessionId : '' };
+    }
+    const accepted = await api('ackAskAnswer', ack).catch(error => {
+      if (!ack.followup || error.status !== 400) throw error;
+      return api('ackAskAnswer', { askId:id, answeredAt:row.at });
+    });
+    if (!accepted) throw Error();
     db.prepare('DELETE FROM answers WHERE id=?').run(id);
     nextSync = 0;
   }

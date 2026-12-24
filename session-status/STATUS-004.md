@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-24 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-24 19:13 JST
 
-- claude auth: {"at":"2026-12-24T09:13:19.219Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 208
+- claude auth: {"at":"2026-12-24T10:13:16.401Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 207
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -126,7 +126,6 @@
 - 004・order-004-20261221-1500-fuwa-patrol-004-pace-fill・金さん待ち・(2) ゲスト自動返信 12/24 まとめの下準備は完了（片方だけの指摘17件の仕分け・12/24 用の下書き・採用時の再試験記録の修正、Windows で 161/161 pass）。(1) ラハイナの 12/22 期限分の残り（L-011②b Beds24 +2,200円・L-011③ サイト表記・L-010 Instagram）は、Beds24 がログ・期限2026-12-22 17:00（L-011）／2026-12-22 22:08（Stripe 本人確認）／2026-12-24（自動返信の本番判断）・次:①12/24 朝に extract スクリプトを 2026-12-23 で実行し、work\guest-test-1224-draft.md の数字を差し替えて Google ドキュメントで金さんに1問（本番 ON はい／いいえ）を出す ②ゲスト自動返信の本体（nf-minpaku-guest-ai-v2 の tools/guest-ai/auto-repl
 - 004・STATUS（order-004-20261221-1641-004-lahaina-sns-report-step／再発行 -r1）・完了・R-050 をラハイナ投稿の手順書（lahaina-posts\daily-prompt.txt 34行目・43〜49行目、group-report-template.md 新規、learning-digest 1行）に組み込んだ。latest-lahaina-posts.md に「業務連絡グループ報告：送信カード発行／送信」の欄を足した。本日3件の報告を1・期限2026-12-22 12:00（送信カード）・次:金さんの「送って」が出たら、ふわ（または004）が EC-004-6 を送り、送信時刻を latest-lahaina-posts.md の送信欄に書き足す。
 - 004・order-004-20261221-1641-004-lahaina-sns-report-step-r1・完了・元の指示 20261221-1641-004-lahaina-sns-report-step は別セッションが 2026-12-21 20:47 に完了済み（手順書の変更・テンプレ・記録欄・送信カード EC-004-6 を実物で確認）。再発行 -r1 は確認と DONE 作成のみ。・期限なし・次:なし（グループ送信は EC-004-6 として金さんの「送って」待ち・承認待ち台帳 #191）
-- 004・order-004-20261221-1841-004-inbound-minpaku-90b37e・完了・受信1件（Satoru Togashi / LINE / 12-21 18:39 JST「今、向かってます」）を Beeper の実物で確認した。金さんが 18:46 JST に TRIANGLE の入り方（住所・地図・キーボックス）を送り済みのため「不要」と判定し、summary-004.md に記録した（送信0件）・期限なし・次:なし
 - 004・order-004-20261221-1915-004-site-appeal-improve・金さん待ち・3サイトの所有者は seisaku-team@orgiast.jp（Drive API で確定）。004には seisaku-team でログイン済みで自動操作できる窓が無く、編集・公開ができない。差し替え文面・変更前の本文・公開後チェックは用意済みで、ふわへ実行カード EC-004-5 を発行した（summary-004）。ふわの実行結果待ち。・期限2026-12-22 12:00（ふわへの期限 11:00）・次:ふわの実行結果が order-004 に返ったら scripts\check-after.sh で3ページを再判定し、全項目合格なら summary-004 に公開URL・変更点・読み戻し本文を書いて完了にする。ふわが seisaku-team で入れない場合は、金さんに「004の CDP 専用窓で seisaku-team にログイン（約2分）」を1件だけ
 - 004・order-004-20261221-1939-004-cheap-ai-aggregate-restore・完了・仕組みの組み込みと初回の実物確認は済み。完了条件の「適用後24時間の集計」は 12/22 20:15 の自動読み戻し（OrgiastCheapAiAggregateCheck24h004）で判定し、合格なら自動でこの行を「完了」に書き換える・期限2026-12-22 20:30（指示の期限 12/22 12:00 は、24時間後確認の性質上超える）・次:12/22 20:15 以降に CHECK-24H.md と summary-004.md 末尾の自動読み戻し結果を確認する（不合格ならこの行は「停止」になる）
 - 004・order-004-20261221-2041-004-inbound-minpaku-8dd0aa・完了・受信1件（Satoru Togashi / LINE / 12-21 20:30 JST、URL「onenessjapan.org」だけ）を Beeper の実物で確認した。シェア会の最中に送られた参考リンクで、質問・依頼がないため「不要」と判定し、summary-004.md に記録した（送信0件）・期限なし・次:なし
@@ -172,12 +171,12 @@
 - 004・order-004-lahaina-daily-20261220-0935・停止・09:37 の画面で最前面が牛窓の Beds24 ログイン画面。手順どおりキー・クリックを送らず停止（前面は about:blank の Chrome for Testing）。同じ原因の5回目。・期限なし（再開判断待ち。定時回で再確認）・次:kim が「Beds24 の窓を最小化・閉じてよい」を決めたら、牛窓の Facebook（ページ切替）と IG の二重投稿確認から再開。候補は web-05（人物なし）。
 - 004・order-004-lahaina-daily-20261220-1835・停止・最終更新 12/20 18:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS（order-004-lahaina-daily-20261221-0935）・金さん待ち・FB は web-05 を 09:46 に投稿済み（ページ・公開）。IG は牛窓プロファイルがログアウト状態のため未投稿。ログインは人にしかできないため止めた。・期限なし・次:金さんが牛窓 Chrome（Profile 58）で Instagram に再ログインする（kim-inbox: lahaina-ig-relogin-20261221.md）。済めば次の定時回で IG 分を投稿する。
-- 004・STATUS（order-004-lahaina-daily-20261221-1835）・完了・本日分の投稿を完了。FB 09:46（web-05）と IG 18:46（web-05・同内容）を公開済み一覧で確認。記録（posted-history.jsonl・stock-queue.json・latest-lahaina-posts.md・summary.md）と Drive 同期（ok:true）も済み。IG の直リンクは未取得（未確認）。・期限なし・次:次回の起動は next-run-prep.md を読み、公開済み一覧で二重投稿を確認してから、FB 未投稿の先頭（人物なしのもの）を選ぶ。drive-kaki-yama は Drive 取得の 401 が未解消の可能性（未確認）。
 - 004・order-004-lahaina-daily-20261222-0935・完了・2026-12-22 09:45 に web-06（ワンちゃんのお誕生日ケーキ）を FB ページと lahaina_ushimado に投稿。記録（posted-history・stock-queue・latest-lahaina-posts・summary）と業務連絡グループ報告の送信カード EC-004-8 まで完了。カードの送信は金さんの承認待ち。・期限なし・次:金さんが「送って」と返信したら EC-004-8 を送る（送る前に同じ投稿の報告が無いか読み取りで確認）。次回は drive-kaki-yama と staff-13 を飛ばし（Drive 取得が 401 のまま）、公開サイトの写真（web-07 など）から選ぶ。
 - 004・STATUS（order-004-lahaina-daily-20261222-1835・ラハイナ定時投稿 18:35回）・完了・投稿（FB 1件・IG 1件・web-07 刺身）を公開し、実画面で確認して記録した。業務連絡グループ報告は送信カード EC-004-10 を発行済み（送信は金さんの「送って」待ち）。・期限なし・次:次回の定時回（明日 09:45 頃）。前面が Beds24 や VS Code なら送らず止めて記録する。Drive 写真の 401 は未解消（drive-kaki-yama・staff-13 は使えない）。
 - 004・STATUS — order-004-lahaina-daily-20261223-0935（ラハイナ FB・IG 定時投稿 2026-12-23）・完了・投稿は FB・IG とも実施し、FB は個別URLで読み戻し、IG は公開済み一覧で確認。業務連絡グループ報告の送信カード EC-004-11 を発行済み。送信は金さんの「送って」待ち（承認待ち）。・期限なし・次:金さんが「送って」と返信したら、summary-004.md の EC-004-11 の本文を LINE グループへ送り、latest-lahaina-posts.md に送信時刻を書き足す。IG の個別URLは未取得（未確認）。Drive 認証 401 は未解決。
 - 004・作業フォルダ STATUS（order-004-lahaina-daily-20261223-1835）・停止・SessionStart で extra usage ON の警告（組織ルール2・kim の方針 OFF）。今日 FB・IG とも既に2件（09:44 web-01・16:06 クロス投稿）のため投稿見送り。・期限2026-12-24 09:35（次の定時回）・次:金さんが extra usage を OFF にし claude /login で subscription を選び直す。直ったら次の定時回で web-09（ワンちゃんポトフ・人物なし）を候補に再開。判断依頼は kim-inbox/lahaina-post-stopped-20261223-1843.md。
 - 004・STATUS（order-004-lahaina-daily-20261224-0937・ラハイナ SNS 定時）・停止・牛窓 Chrome（Profile 58）の窓を前面に確定できず、投稿先を取り違えるおそれがあるため送らず止めた（12-17・12-19 と同じ原因）。前面に出た Chrome for Testing 窓に about:blank タブを1件残した（閉じず）。・期限12-25 09:37（次回の定時）・次:人の判断1件（latest-lahaina-posts.md 2026-12-24 09:43 の節）。解決後、候補 web-08（stay・人物なし）を FB・IG へ。
+- 004・order-004-lahaina-daily-20261224-1835・金さん待ち・投稿は1件（web-09・FB＋IG・18:45）。ただし引き継ぎの二重投稿規則（同日2件以上でスキップ）に当たっていたのを見落として投稿した。誤った投稿は組織ルールで削除に承認が要るため未削除。・期限2026-12-25 10:00・次:金さんに (1) 投稿ID 1819663023267261（FB・IG・12/24 18:45 ポトフ）を削除するか判断してもらう (2) 業務連絡グループ報告 EC-004-12 の「送って」。次回の回は、当日の件数を最後まで数えてから投稿する。
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -207,7 +206,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/24 18:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/24 19:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/22 02:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

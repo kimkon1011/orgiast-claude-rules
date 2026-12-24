@@ -16,7 +16,15 @@ const addresses = text => [...new Set(String(text || '').toLowerCase().match(/[a
 const recipients = message => addresses(['To', 'Cc', 'Bcc'].map(key => headerValue(message.payload, key)).join(','));
 const subject = message => clean(headerValue(message.payload, 'Subject').replace(/^\s*(?:(?:re|fw|fwd|返信|転送)\s*[:：]\s*)+/gi, '')).toLowerCase();
 export const draftBody = message => clean(extractBody(message?.payload, 100000));
-export const draftFingerprint = message => hash([message.id, message.internalDate, message.payload]);
+// Gmail は同じ添付でも取得ごとに attachmentId を発行し直す。
+function stablePayload(value) {
+  if (Array.isArray(value)) return value.map(stablePayload);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => key !== 'attachmentId')
+    .map(([key, child]) => [key, stablePayload(child)]));
+}
+export const draftFingerprint = message => hash([message.id, message.internalDate, stablePayload(message.payload)]);
 export const nonHumanRecipient = address => /@mail-receiver\.freee\.co\.jp$/i.test(address) || /^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?)(?:[+@._-]|$)/i.test(address);
 export const mailboxDraftLabel = mailbox => `（${String(mailbox || 'メールボックス不明').replace(/@.*$/, '@')} の下書き）`;
 export function clearedReason(draft, sent, sameMailbox) {
@@ -135,12 +143,21 @@ async function addWithBoundedLock(home, options, add) {
   }
 }
 
-export async function notifyClearedDrafts(home, { now, add = addItem } = {}) {
-  const records = clearedRecords(home);
+function pendingDrafts(records) {
   const deleted = new Set(records.filter(row => row.event === 'deleted').map(row => row.key));
   const latest = new Map();
-  for (const row of records.filter(row => row.event === 'cleared')) latest.set(`${row.mailbox}:${row.draftId}`, row);
-  const pending = [...latest.values()].filter(row => !deleted.has(row.key));
+  for (const row of records) {
+    if (row.event !== 'cleared') continue;
+    const id = `${row.mailbox}:${row.draftId}`;
+    const previous = latest.get(id);
+    latest.set(id, { row, firstAt: previous ? previous.firstAt : row.at });
+  }
+  return [...latest.values()].filter(({ row }) => !deleted.has(row.key));
+}
+
+export async function notifyClearedDrafts(home, { now, add = addItem } = {}) {
+  const records = clearedRecords(home);
+  const pending = pendingDrafts(records).map(({ row }) => row);
   if (!pending.length) return;
   const day = jstDay(now);
   const reasons = Object.entries(pending.reduce((out, row) => ({ ...out, [row.reason]: (out[row.reason] || 0) + 1 }), {})).map(([reason, count]) => `${reason}: ${count}件`).join('／');
@@ -157,19 +174,34 @@ export async function notifyClearedDrafts(home, { now, add = addItem } = {}) {
     revision: hash(pending.map(row => row.key).sort()),
     text: `一覧から外した下書き ${pending.length}件（${reasons}）をまとめて削除してよいですか。承認後、本文を退避してから削除します。\n承認後の実行: node tools/external-waiting.mjs --delete-cleared --approved-by kim` });
 }
-export async function deleteClearedDrafts({ home, approvedBy, now = Date.now(), deps = {} }) {
+function approvalTime(value) {
+  if (typeof value === 'number' && Number.isFinite(new Date(value).getTime())) return value;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value)) {
+    const time = Date.parse(value);
+    const day = new Date(value.slice(0, 10));
+    if (Number.isFinite(time) && Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value.slice(0, 10)) return time;
+  }
+  throw new Error('approvedAt (--approved-at) の日時が不正です');
+}
+
+export async function deleteClearedDrafts({ home, approvedBy, approvedAt, now = Date.now(), deps = {} }) {
   if (approvedBy !== 'kim') throw new Error('下書きの削除には kim の承認が必要です');
-  const records = clearedRecords(home), done = new Set(records.filter(row => row.event === 'deleted').map(row => row.key));
-  const latest = new Map();
-  for (const row of records.filter(row => row.event === 'cleared' && !done.has(row.key))) latest.set(`${row.mailbox}:${row.draftId}`, row);
-  const clients = new Map(), result = { total: latest.size, deleted: 0, missing: 0, changed: 0, failed: 0 };
-  for (const row of latest.values()) {
+  const cutoff = approvedAt === undefined ? undefined : approvalTime(approvedAt);
+  const pending = pendingDrafts(clearedRecords(home));
+  const clients = new Map(), result = { total: pending.length, deleted: 0, missing: 0, changed: 0, later: 0, failed: 0 };
+  for (const { row, firstAt } of pending) {
     try {
+      if (cutoff !== undefined && approvalTime(firstAt) > cutoff) { result.later++; continue; }
       if (!mailboxes.includes(row.mailbox)) throw new Error('対象外のメールボックス');
       if (!clients.has(row.mailbox)) clients.set(row.mailbox, await gmailClient(row.mailbox, { ...deps, write: true }));
       const get = clients.get(row.mailbox), route = `/drafts/${encodeURIComponent(row.draftId)}`;
       const draft = await get(`${route}?format=full`, { optional: true });
       if (!draft) { result.missing++; appendDurable(file(home), { event: 'deleted', key: row.key, at: new Date(now).toISOString(), reason: '既に存在しない' }); continue; }
+      if (cutoff !== undefined) {
+        const date = draft.message.internalDate;
+        if (!/^\d+$/.test(String(date))) throw new Error('下書きの internalDate が不正です');
+        if (Number(date) > cutoff) { result.later++; continue; }
+      }
       if (draftFingerprint(draft.message) !== row.fingerprint) { result.changed++; continue; }
       appendDurable(path.join(home, '.claude/state/drafts-deleted-backup.jsonl'), { ...row, backedUpAt: new Date(now).toISOString(), draft });
       await get(route, { method: 'DELETE' });

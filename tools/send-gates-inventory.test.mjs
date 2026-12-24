@@ -10,8 +10,10 @@ test('架空の送信入口から循環 import をたどり定義行と案内を
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'tools/lib'), { recursive: true });
   writeFileSync(join(root, 'tools/beeper-send.mjs'), "import './lib/check.mjs';");
+  // 作り物の import 文。この試験ファイル自身の import と数えられないよう、行き先は組み立てて書く。
+  const parentImport = ['..', 'beeper-send.mjs'].join('/');
   writeFileSync(join(root, 'tools/lib/check.mjs'), [
-    "import '../beeper-send.mjs';",
+    `import '${parentImport}';`,
     "if (env.SAMPLE_GATE) block('DATE_PAST');",
     "const result = { code: 'UNREAD_IMAGE', severity: 'warning', remedy: '画像を確認' };",
   ].join('\n'));

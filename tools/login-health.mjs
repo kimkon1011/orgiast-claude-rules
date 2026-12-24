@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { renameWithRetry } from './lib/rename-retry.mjs';
 import { authFailurePattern } from './lib/lane-real-health.mjs';
 import { addItem as addKimInboxItem, dropItem as dropKimInboxItem, inboxDedupeKey, listItems as listKimInboxItems } from './kim-inbox.mjs';
 
@@ -22,7 +23,7 @@ function writeAtomicJson(file, data) {
   const tmp = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
   try {
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, file);
+    renameWithRetry(tmp, file);
   } finally {
     try { fs.rmSync(tmp, { force: true }); } catch {}
   }

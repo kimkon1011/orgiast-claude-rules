@@ -225,7 +225,7 @@ export function probeChatGptAuth({ forceNative = false, env = process.env, spawn
 //   neon(Gemini 2.5 Pro) → 計画・大規模読み
 //   sol(GPT-5.6) → 標準実装
 //   astra(GPT-6.3) → アーキレビュー・デバッグ
-export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth = null } = {}) {
+export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth } = {}) {
   let slug = SOL, reason = 'default_sol';
   if (model) { slug = normalizeCodexModel(model); reason = 'explicit_model'; }
   else if (lane !== 'auto') {
@@ -264,7 +264,7 @@ export function decideCodexLane({ lane = 'auto', model, promptText = '', timeout
   const effort = slug === ASTRA ? 'high' : undefined;
   // 明示指定(--model)は尊重し、auto 判定で選んだ結果だけを既定モデルへ倒す
   // (--lane sol/astra の明示指定も、切り分け目的で意図的に選んでいる可能性があるため尊重する)。
-  if (chatgptAuth === true && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
+  if ((chatgptAuth === true || chatgptAuth === null) && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
   return { slug, effort, reason };
 }
 

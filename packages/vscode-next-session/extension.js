@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  readConfig, createOwnershipLease, createPool, isWaitingTab, decideRefresh,
+  readConfig, createOwnershipLease, createPool, isWaitingTab, decideRefresh, isUserActive,
   readRefreshConfig, readLastRefreshAt, inRefreshHours, isWorktreeFolder, decideWorktreeCleanup,
   decideTrimExcess, selectExcessEmptySpares, EMPTY_SPARE_KEEP,
   DEFAULT_AUTO_TITLE_PREFIXES, setAutoTitlePrefixes,
@@ -94,6 +94,8 @@ let lastLoggedState = '';
 const openedTabs = new Set();
 /** 安全装置: どの方式でもタブ総数が減ったら二度と開かない */
 let mobileAborted = false;
+/** 利用者操作中は自動補充を見送る（操作中にタブを奪わないため） */
+let userActiveSkipping = false;
 const EXTERNAL_OPEN_URI = 'vscode://Anthropic.claude-code/open';
 function log(message) { getOutputChannel().appendLine(`${new Date().toISOString()} ${message}`); }
 let lastRefreshAt = null;
@@ -271,13 +273,13 @@ async function closeExcessEmptySpares() {
   for (const extra of extras) await runCloseSession(extra.id);
   return extras;
 }
-async function maintainSpares(count = mobileTarget) {
+async function maintainSpares(count = mobileTarget, explicit = false) {
   const target = Math.min(count, EMPTY_SPARE_KEEP);
   mobileTarget = target;
   mobileEnabled = true;
-  try { await closeExcessEmptySpares(); }
+  if (explicit || !checkUserActivity()) try { await closeExcessEmptySpares(); }
   catch (error) { log(`spare close failed: ${error.message}`); }
-  return pool.ensure(target);
+  return pool.ensure(target, () => explicit || !checkUserActivity());
 }
 let trimRunning = false;
 async function trimWaitingExcess(context) {
@@ -350,8 +352,26 @@ async function refreshWaitingTab(options = {}) {
   try { return await performRefresh(options); }
   finally { refreshRunning = false; }
 }
+// 利用者操作中か判定し、見送り状態の記録・解除を行う。
+// 自動経路（5 秒タイマー、onDidChangeTabs、定期リフレッシュ）から呼ばれる。
+// 見送り中も publish（状態ファイルの更新）は続ける。見送りは retry に数えない。
+function checkUserActivity() {
+  const active = isUserActive(vscode.window.state);
+  if (active && !userActiveSkipping) {
+    userActiveSkipping = true;
+    log('mobile user-active: 操作中と検出、自動補充を一時停止');
+  } else if (!active && userActiveSkipping) {
+    userActiveSkipping = false;
+    log('mobile user-active: 操作解除、自動補充を再開');
+  }
+  return active;
+}
 async function performRefresh({ force = false } = {}) {
   if (worktreeWindow) return false; // worktree ウィンドウはリーズを取らない
+  if (!force) {
+    checkUserActivity();
+    if (userActiveSkipping) return false;
+  }
   if (!mobileEnabled || !await mobileLease.acquire()) return false;
   const now = Date.now();
   const current = syncTabTimes(now);
@@ -377,12 +397,12 @@ async function performRefresh({ force = false } = {}) {
   });
   if (!decision.refresh) return false;
   const target = decision.tab;
-  if (mobileAborted || !openedTabs.has(target.tab) || !isWaitingTab(target.tab) || target.tab.isActive) return false; // 閉じる直前に再確認（kim が触っている可能性）
+  if ((!force && checkUserActivity()) || mobileAborted || !openedTabs.has(target.tab) || !isWaitingTab(target.tab) || target.tab.isActive) return false; // 閉じる直前に再確認（kim が触っている可能性）
   log(`mobile refresh closed=${target.label} age=${decision.ageMinutes} waitingBefore=${decision.waiting}`);
   lastRefreshAt = now;
   const closed = await vscode.window.tabGroups.close(target.tab);
   if (!closed) log('mobile refresh: タブを閉じられませんでした');
-  await maintainSpares(mobileTarget); // 補充は 5 秒タイマーでも動くが、ここで即時に回す
+  await maintainSpares(mobileTarget, force); // 補充は 5 秒タイマーでも動くが、ここで即時に回す
   return closed;
 }
 function vscodeMobileTabs() {
@@ -392,7 +412,41 @@ function vscodeMobileTabs() {
 const OPEN_METHODS = {
   externalUri: () => vscode.env.openExternal(vscode.Uri.parse(EXTERNAL_OPEN_URI)),
 };
-// 1 回の試行: 手段を順に試し、Claude タブ総数が増えた時点で成功（各手段 openWaitMs 待つ）。
+const GROUP_NAMES = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
+
+function originalIndex(group, original) {
+  const index = group.tabs.indexOf(original);
+  if (index >= 0) return index;
+  const { viewType, uri } = original.input ?? {};
+  if (!viewType && !uri) return -1;
+  const matches = group.tabs.filter(t => t.label === original.label &&
+    t.input?.viewType === viewType && t.input?.uri?.toString() === uri?.toString());
+  return matches.length === 1 ? group.tabs.indexOf(matches[0]) : -1;
+}
+
+function focusPlan(groups, group, original, added) {
+  if (!group || !original || added.length !== 1 || groups.activeTabGroup?.activeTab !== added[0]) return;
+  const position = groups.all.indexOf(group);
+  if (position < 0 || originalIndex(group, original) < 0) return;
+  if (groups.activeTabGroup === group) return { groupCommand: null };
+  if (GROUP_NAMES[position]) return { groupCommand: `workbench.action.focus${GROUP_NAMES[position]}EditorGroup` };
+}
+
+async function restoreFocusAfterOpen(group, original, added) {
+  const groups = vscode.window.tabGroups;
+  const plan = focusPlan(groups, group, original, added);
+  if (!plan) return false;
+  if (plan.groupCommand) {
+    const prior = group.activeTab;
+    await vscode.commands.executeCommand(plan.groupCommand);
+    if (groups.activeTabGroup !== group || group.activeTab !== prior) return false;
+  }
+  const index = originalIndex(group, original);
+  if (index < 0) return false;
+  await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', index);
+  return true;
+}
+
 async function openMobileTab() {
   if (mobileAborted) return false;
   // externalUri だけを使う（editorOpen / newConversation は危険: 2026-11-13 実害）。
@@ -401,6 +455,8 @@ async function openMobileTab() {
   for (const method of order) {
     const beforeTabs = new Set(claudeTabs());
     const before = beforeTabs.size;
+    const group = vscode.window.tabGroups.activeTabGroup;
+    const original = group?.activeTab;
     let error;
     try { await OPEN_METHODS[method](); } catch (e) { error = e instanceof Error ? e.message : String(e); }
     const created = error ? false : await waitForNewClaudeTab(before);
@@ -418,6 +474,11 @@ async function openMobileTab() {
       for (const tab of after) {
         if (!beforeTabs.has(tab) && isWaitingTab(tab)) openedTabs.add(tab);
       }
+      // 元のタブへ戻す（開いた直後に実行）。復元の失敗は補充の成功に影響させない。
+      try {
+        const ok = await restoreFocusAfterOpen(group, original, after.filter(tab => !beforeTabs.has(tab)));
+        log(`mobile focus restore ok=${ok}`);
+      } catch (error) { log(`mobile focus restore ok=false error=${error.message}`); }
       return true;
     }
   }
@@ -436,10 +497,10 @@ const pool = createPool({
   },
   open: openMobileTab,
 });
-async function ensureMobileTabs({ count = readConfig(mobileHome, process.env, vscodeMobileTabs()) } = {}) {
+async function ensureMobileTabs({ count = readConfig(mobileHome, process.env, vscodeMobileTabs()) } = {}, explicit = false) {
   if (mobileAborted) return;
   if (worktreeWindow) return; // worktree ウィンドウは補充しない（通常ウィンドウの 5 秒タイマーが担う）
-  return maintainSpares(count);
+  return maintainSpares(count, explicit);
 }
 
 function configureAutoTitlePrefixes() {
@@ -473,7 +534,7 @@ function activate(context) {
           return;
         }
         if (action.kind === 'mobile') {
-          await ensureMobileTabs(action);
+          await ensureMobileTabs(action, true);
           if (action.refresh) await refreshWaitingTab({ force: true });
           return;
         }

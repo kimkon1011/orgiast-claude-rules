@@ -43,7 +43,7 @@ export function readMobileRefreshConfig(repoRoot) {
 }
 
 // ~/.claude/mobile-sessions.json: 無ければ作成、count が 3 未満なら count だけ引き上げ（他キーは保持）。
-// refresh={minutes,hours} が渡されたときだけ refreshMinutes/refreshHours も書く（他キーは保持）。
+// refresh がある場合は明示指定、PC の設定、既定値の順で適用する。
 export function convergeMobileConfig(home, count = MOBILE_STANDBY_COUNT, refresh = null) {
   const file = path.join(home, '.claude', 'mobile-sessions.json');
   let config = {};
@@ -59,9 +59,10 @@ export function convergeMobileConfig(home, count = MOBILE_STANDBY_COUNT, refresh
     notes.push(exists ? `count ${config.count ?? '未設定'} -> ${count}` : `作成 count=${count}`);
     next.count = count;
   }
-  if (refresh?.minutes != null && next.refreshMinutes !== refresh.minutes) {
-    notes.push(`refreshMinutes ${config.refreshMinutes ?? '未設定'} -> ${refresh.minutes}`);
-    next.refreshMinutes = refresh.minutes;
+  const minutes = refresh?.minutes ?? (refresh && !(Number.isFinite(config.refreshMinutes) && config.refreshMinutes >= 0) ? 60 : null);
+  if (minutes != null && next.refreshMinutes !== minutes) {
+    notes.push(`refreshMinutes ${config.refreshMinutes ?? '未設定'} -> ${minutes}`);
+    next.refreshMinutes = minutes;
   }
   if (refresh?.hours != null && next.refreshHours !== refresh.hours) {
     notes.push(`refreshHours ${config.refreshHours ?? '未設定'} -> ${refresh.hours}`);
@@ -258,8 +259,8 @@ export function convergeMobileStandby({ home, repoRoot = path.dirname(toolsDir),
   try {
     const desired = enabled ? readMobileRefreshConfig(repoRoot) : null;
     if (desired?.error) { result.ok = false; lines.push(`[mobile-standby] mobile-refresh.json: NG ${desired.error}`); }
-    // mobile-refresh.json が無い PC でも refreshMinutes=0 を配る（拡張は VS Code 設定より json を優先する。作業中のスマホ会話タブを閉じる事故の再発防止）
-    else { const r = convergeMobileConfig(home, MOBILE_STANDBY_COUNT, desired ?? { minutes: 60 }); note('mobile-sessions.json', r); result.config = r; }
+    // minutes の指定がなければ PC の 0（無効）を含む設定を維持し、未設定時は 60 分。
+    else { const r = convergeMobileConfig(home, MOBILE_STANDBY_COUNT, desired ?? {}); note('mobile-sessions.json', r); result.config = r; }
   }
   catch (error) { result.ok = false; lines.push(`[mobile-standby] mobile-sessions.json: 失敗 ${error.message}`); }
   try {

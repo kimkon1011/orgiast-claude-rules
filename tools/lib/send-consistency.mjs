@@ -139,10 +139,7 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   for (const row of input.recentSent || []) {
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    const subjectOnlyMatch = !dedupeKey && unseenSubject(row, at);
-    const duplicateId = input.draftId && row.draftId === input.draftId;
-    const duplicateContent = sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || subjectOnlyMatch || (!dedupeKey && similarity(text, bodyOf(row)) >= .8));
-    if (inWindow(at, 600000, subjectOnlyMatch) && (duplicateId || duplicateContent)) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
+    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
     const duplicateId = input.draftId && row.draftId === input.draftId;

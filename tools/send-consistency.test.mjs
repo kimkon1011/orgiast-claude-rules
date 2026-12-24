@@ -52,12 +52,12 @@ test('正当な仕事が通る: 同件名の追加連絡は前の送信を確認
  const check=(row,draftReadAt)=>checkSendConsistency({...input,draftReadAt,sentHistory:[row],recentSent:[row]}).findings.map(f=>f.code).sort();
  const both=['DUP_ALREADY_SENT','DUP_SENT_BY_USER'];
  for(const row of [sent,{to:base.to,at,subjectHash:input.subjectHash}]){
-  assert.deepEqual(check(row,base.now),[]);
+  assert.deepEqual(check(row,base.now),['DUP_SENT_BY_USER']); // 直近10分は従来どおり止める
   for(const read of [base.draftReadAt,at,undefined,'invalid','2027-01-01']) assert.deepEqual(check(row,read),both);
-  assert.deepEqual(check({...row,at:undefined},base.now),both);
+  assert.deepEqual(check({...row,at:undefined},base.now),['DUP_ALREADY_SENT']);
  }
  const undated=gmailRow({payload:{headers:[{name:'To',value:base.to},{name:'Subject',value:base.subject}]}});
- assert.deepEqual(check(undated,base.now),both);
+ assert.deepEqual(check(undated,base.now),['DUP_ALREADY_SENT']);
  for(const patch of [{text:base.text},{draftId:base.draftId}]) assert.deepEqual(check({...sent,...patch},base.now),both);
 });
 test('正当な仕事が通る: Gmailの確認記録から前回送信後のcheckedAtを読み取る',async t=>{

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { callWithFallback, FALLBACK_CHAIN } from './llm-fallback.mjs';
+import { callWithFallback, FALLBACK_CHAIN, parseQuotaResetTime } from './llm-fallback.mjs';
+import { nextUtcMidnight } from './lib/provider-daily-cooldown.mjs';
 
 const start = { provider: 'groq', model: 'model-a' };
 const second = { provider: 'openrouter', model: 'model-b' };
@@ -11,13 +13,12 @@ const requestFor = () => ({ url: 'https://example.invalid', init: {} });
 
 test('フォールバック候補は指定された順序である', () => {
   const providers = FALLBACK_CHAIN.map(({ provider }) => provider);
-  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'gemini', 'grok', 'kimi']);
+  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'mistral', 'kimi']);
   assert.ok(providers.indexOf('genspark') < providers.indexOf('openrouter'), 'Genspark Pro の前払いクレジットは従量課金より先に使う');
   assert.equal(providers[1], 'glm', '無料のGroqの次に定額のGLMを試す');
   assert.equal(providers[2], 'cerebras', '定額のCerebrasは従量プロバイダより先に試す');
-  assert.ok(providers.indexOf('grok') < providers.indexOf('kimi'));
   assert.ok(providers.indexOf('openrouter') < providers.indexOf('deepseek'), '自動チャージ可能なgatewayを直叩きより先にする');
-  assert.ok(providers.indexOf('deepseek') < providers.indexOf('gemini'));
+  assert.ok(providers.indexOf('deepseek') < providers.indexOf('kimi'), 'DeepSeekはKimiより先');
 });
 
 test('429 は同一候補で2回リトライしてから次候補へ進む', async (t) => {
@@ -139,20 +140,222 @@ test('3候補が連続失敗した場合は候補自身の理由で3ホップを
 });
 
 function temporaryFiles(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-fallback-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return { cooldownFile: path.join(dir, 'cooldown.json'), ledgerFile: path.join(dir, 'ledger.jsonl'), budgetFile: path.join(dir, 'budget.json') };
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-fallback-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir);
+  // provider 単位の待機判定用 fixture はモデル停止の状態と分離する。
+  return { cooldownFile: path.join(dir, 'cooldown.json'), ledgerFile: path.join(dir, 'ledger.jsonl'), budgetFile: path.join(dir, 'budget.json'), laneHealthFile: path.join(home, 'lane-health.json') };
 }
 
-test('本文に billing を含むだけの通常429(groqのTPD)は24時間にしない', async (t) => {
+function disabledRoutingFiles(t, entries) {
+  const files = temporaryFiles(t);
+  const home = path.dirname(files.cooldownFile);
+  fs.writeFileSync(path.join(home, 'lanes-disabled.json'), JSON.stringify(entries));
+  const previousProbe = process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+  delete process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+  t.after(() => {
+    if (previousProbe === undefined) delete process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+    else process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER = previousProbe;
+  });
+  return files;
+}
+
+test('OpenRouter の有効な自動停止は経由候補のスキップ理由に出る', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const files = disabledRoutingFiles(t, { openrouter: { reason: 'failure_rate', until: timestamp + 60_000 } });
+  await assert.rejects(callWithFallback({
+    start: { provider: 'deepseek' }, chain: [{ provider: 'mistral' }],
+    ...files, now: () => timestamp,
+    payloadFor: () => assert.fail('disabled candidate must not build a request'),
+    fetchImpl: async () => assert.fail('disabled gateway must not be called'),
+  }), error => {
+    assert.match(error.message, /スキップ: openrouter\(disabled:failure_rate\)/);
+    assert.deepEqual(error.failures, []);
+    assert.deepEqual(error.skipped.map(({ provider, reason }) => ({ provider, reason })), [
+      { provider: 'openrouter', reason: 'disabled:failure_rate' },
+      { provider: 'openrouter', reason: 'disabled:failure_rate' },
+    ]);
+    return true;
+  });
+});
+
+test('OpenRouter の停止期限が過去なら経由候補を使える', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const files = disabledRoutingFiles(t, { openrouter: { reason: 'failure_rate', until: timestamp - 1 } });
+  let calls = 0;
+  const result = await callWithFallback({
+    start: { provider: 'deepseek' }, chain: [], ...files, now: () => timestamp,
+    payloadFor: requestFor,
+    fetchImpl: async () => { calls++; return new Response('{}'); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('DeepSeek の probe は元レーンの自動停止だけを解除する', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const entries = { deepseek: { reason: 'failure_rate', until: timestamp + 60_000 } };
+  const files = disabledRoutingFiles(t, entries);
+  const options = {
+    start: { provider: 'deepseek', model: 'deepseek-v4-pro' }, chain: [],
+    ...files, now: () => timestamp, payloadFor: requestFor,
+    fetchImpl: async () => new Response('{}'),
+  };
+  await assert.rejects(callWithFallback(options), /disabled:failure_rate/);
+  process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER = 'deepseek';
+  const result = await callWithFallback(options);
+  assert.equal(result.candidate.provider, 'openrouter');
+  assert.equal(result.candidate.model, 'deepseek/deepseek-v4-pro');
+  const file = path.join(path.dirname(files.cooldownFile), 'lanes-disabled.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), entries);
+  fs.writeFileSync(file, JSON.stringify({ ...entries, openrouter: entries.deepseek }));
+  await assert.rejects(callWithFallback(options), /openrouter\(disabled:failure_rate\)/);
+  fs.writeFileSync(file, JSON.stringify({ deepseek: { reason: 'manual' } }));
+  await assert.rejects(callWithFallback(options), /disabled:manual/);
+});
+
+test('本文に billing を含むだけの通常429は日次上限と誤判定せず短時間クールダウンにする', async (t) => {
   const files = temporaryFiles(t), timestamp = 1_700_000_000_000; let calls = 0;
-  const body = 'Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD). Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing';
+  const body = 'Rate limit reached for model `openai/gpt-oss-120b`. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing';
   await callWithFallback({
     start, chain: [second], payloadFor: requestFor, ...files, now: () => timestamp, sleepImpl: async () => {},
     fetchImpl: async () => ++calls <= 3 ? new Response(body, { status: 429 }) : new Response('{}', { status: 200 }),
   });
   const state = JSON.parse(fs.readFileSync(files.cooldownFile, 'utf8'));
   assert.equal(state.groq.until, timestamp + 60_000, 'retry-after の無い通常の429は既定下限60秒');
+});
+
+test('日次回数上限(RPD/TPD)の429は同一候補をリトライせず次の安いAIへ回し、翌日UTC 0時まで退避する', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000; const seen = [];
+  const body = 'Rate limit reached for model `openai/gpt-oss-120b` service tier on_demand on requests per day (RPD): Limit 1000, Used 1000, Requested 1. Please try again in 1m26.4s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing';
+  const result = await callWithFallback({
+    start, chain: [second], payloadFor: requestFor, ...files, now: () => timestamp, sleepImpl: async () => { throw new Error('should not wait to retry the same provider'); },
+    fetchImpl: async () => {
+      seen.push(true);
+      return seen.length === 1 ? new Response(body, { status: 429 }) : new Response('{}', { status: 200 });
+    },
+  });
+  assert.equal(seen.length, 2, 'groq は1回だけで次候補へ');
+  assert.equal(result.candidate.provider, 'openrouter');
+  const state = JSON.parse(fs.readFileSync(files.cooldownFile, 'utf8'));
+  assert.equal(state.groq.reason, 'daily_limit');
+  assert.equal(state.groq.until, nextUtcMidnight(new Date(timestamp)));
+});
+
+test('TPD の429も日次退避し、チェーン内の次候補へ回す（Claude はチェーンに含めない）', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000; let calls = 0;
+  const body = 'Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD). Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing';
+  const result = await callWithFallback({
+    start, chain: [second], payloadFor: requestFor, ...files, now: () => timestamp, sleepImpl: async () => {},
+    fetchImpl: async () => ++calls === 1 ? new Response(body, { status: 429 }) : new Response('{}', { status: 200 }),
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.candidate.provider, 'openrouter');
+  const state = JSON.parse(fs.readFileSync(files.cooldownFile, 'utf8'));
+  assert.equal(state.groq.reason, 'daily_limit');
+  assert.equal(state.groq.until, nextUtcMidnight(new Date(timestamp)));
+});
+
+test('lane-health.json の quota_wait 中のプロバイダは隔離ディレクトリで読み書きし実ホームを触らない', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000;
+  // 隔離ディレクトリの lane-health.json に groq を quota_wait として設定
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: { groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000, probedAt: new Date(timestamp).toISOString() } } }));
+  let calls = 0;
+  const result = await callWithFallback({
+    start, chain: [second], payloadFor: requestFor, ...files, now: () => timestamp, sleepImpl: async () => {},
+    fetchImpl: async () => { calls++; return new Response('{}', { status: 200 }); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('routing 先頭が quota_wait 中なら次の健全な候補を最初に呼ぶ', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: { groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 } } }));
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['openrouter']);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('全候補が quota_wait 中でも候補を復活させて呼ぶ', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: {
+    groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 },
+    openrouter: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 },
+  } }));
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq']);
+  assert.equal(result.candidate.provider, 'groq');
+});
+
+test('明示指定した先頭候補は quota_wait 中でも警告して試行する', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [], errors = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: { groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 } } }));
+  const original = console.error;
+  console.error = message => errors.push(String(message));
+  t.after(() => { console.error = original; });
+  const result = await callWithFallback({
+    start, chain: [second], explicitStart: true, ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq']);
+  assert.equal(result.candidate.provider, 'groq');
+  assert.equal(errors.filter(line => line.includes('明示指定された groq は quota_wait 中')).length, 1);
+});
+
+test('429 で reset 時刻が本文から取れた場合 lane-health.json に quota_wait を書く', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000; let calls = 0;
+  await callWithFallback({
+    start, chain: [second], payloadFor: requestFor, ...files, now: () => timestamp, sleepImpl: async () => {},
+    fetchImpl: async () => ++calls === 1
+      ? new Response('Your limit will reset at 2026-11-19 19:53:29', { status: 429 })
+      : new Response('{}', { status: 200 }),
+  });
+  assert.ok(fs.existsSync(files.laneHealthFile), 'lane-health.json が隔離ディレクトリに作られる');
+  const health = JSON.parse(fs.readFileSync(files.laneHealthFile, 'utf8'));
+  assert.equal(health.lanes.groq.reason, 'quota_wait');
+  assert.equal(health.lanes.groq.alive, false);
+  assert.ok(health.lanes.groq.until > timestamp);
+});
+
+test('reset 時刻付きの枯渇系429は同一プロバイダを再試行しない', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [], waits = [];
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    sleepImpl: async ms => waits.push(ms),
+    fetchImpl: async () => attempted.length === 1
+      ? new Response('{"error":{"message":"Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-11-26 19:53:29"}}', { status: 429 })
+      : new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq', 'openrouter']);
+  assert.deepEqual(waits, []);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('一時的な429は従来どおり同一プロバイダを再試行する', async (t) => {
+  const files = temporaryFiles(t); let calls = 0; const waits = [];
+  const result = await callWithFallback({
+    start, chain: [second], ...files,
+    payloadFor: requestFor, sleepImpl: async ms => waits.push(ms),
+    fetchImpl: async () => ++calls === 1
+      ? new Response('rate limit; retry shortly', { status: 429, headers: { 'Retry-After': '1' } })
+      : new Response('{}', { status: 200 }),
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+  assert.equal(result.candidate.provider, 'groq');
+  assert.equal(result.attempt, 1);
 });
 
 test('402 はプロバイダを24時間クールダウンに記録する', async (t) => {
@@ -541,4 +744,125 @@ test('transcript で DeepSeek しかない場合も禁止を解除しない', as
   await assert.rejects(callWithFallback({ category: 'transcript', start: { provider: 'deepseek', model: 'deepseek-flash' }, chain: [],
     ...temporaryFiles(t), payloadFor: () => assert.fail('DeepSeekを呼ばない'),
   }));
+});
+
+test('parseQuotaResetTime: 本文から reset 時刻を解析', () => {
+  const now = Date.parse("2026-11-19T00:00:00Z"); // 固定: Date.now() だと記載日時を過ぎると必ず失敗する
+  // "Your limit will reset at 2026-11-19 19:53:29"
+  const result = parseQuotaResetTime('Your limit will reset at 2026-11-19 19:53:29', now);
+  assert.ok(result > now, '未来の時刻を返す');
+  assert.equal(new Date(result).toISOString(), '2026-11-19T10:53:29.000Z'); // JST=+9 → UTC
+
+  // "Your Monthly Limit will reset at 2026-11-19 21:24:00"
+  const monthly = parseQuotaResetTime('Your Monthly Limit will reset at 2026-11-19 21:24:00', now);
+  assert.ok(monthly > now);
+
+  // 過去の時刻は null
+  const past = parseQuotaResetTime('Your limit will reset at 2020-01-01 00:00:00', now);
+  assert.equal(past, null);
+
+  // reset 時刻を含まない本文は null
+  const none = parseQuotaResetTime('Rate limit exceeded', now);
+  assert.equal(none, null);
+});
+
+test('glm は provider-limit-history の until が未来なら payload を作らずにスキップする', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000;
+  fs.writeFileSync(path.join(path.dirname(files.cooldownFile), 'provider-limit-history.jsonl'), `${JSON.stringify({ provider: 'glm', until: timestamp + 60_000, reason: 'usage_limit' })}\n`);
+  const payloads = [];
+  const result = await callWithFallback({
+    start: { provider: 'glm', model: 'glm-5.3' }, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { payloads.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(payloads, ['openrouter']);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('deepseek 直URLは limit-history の間 fetch せず次候補を使う', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000;
+  fs.writeFileSync(path.join(path.dirname(files.cooldownFile), 'provider-limit-history.jsonl'), `${JSON.stringify({ provider: 'deepseek', until: timestamp + 3_600_000, reason: 'http_402' })}\n`);
+  const urls = [];
+  const result = await callWithFallback({
+    start: { provider: 'openrouter', model: 'deepseek/deepseek-chat' },
+    chain: [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
+    ...files, now: () => timestamp,
+    payloadFor(candidate) {
+      return candidate.model.includes('deepseek')
+        ? { url: 'https://api.deepseek.com/v1/chat/completions', init: {} }
+        : { url: 'https://api.groq.com/openai/v1/chat/completions', init: {} };
+    },
+    fetchImpl: async (url) => { urls.push(String(url)); return new Response('{}', { status: 200 }); },
+  });
+  assert.deepEqual(urls, ['https://api.groq.com/openai/v1/chat/completions']);
+  assert.equal(result.candidate.model, 'openai/gpt-oss-120b');
+});
+
+test('台帳行には category と caller が必ず入る', async (t) => {
+  const files = temporaryFiles(t);
+  await callWithFallback({
+    start, chain: [], category: 'jp_reply', caller: 'unit', ...files,
+    payloadFor: requestFor,
+    fetchImpl: async () => new Response(JSON.stringify({ usage: { prompt_tokens: 3, completion_tokens: 4 } }), { status: 200 }),
+  });
+  const row = JSON.parse(fs.readFileSync(files.ledgerFile, 'utf8'));
+  assert.equal(row.category, 'jp_reply_draft');
+  assert.equal(row.caller, 'unit');
+  assert.equal(row.tool, 'unit');
+  assert.equal(row.in, 3);
+  assert.equal(row.out, 4);
+  assert.equal(row.status, 'ok');
+});
+
+test('台帳の http_429 はレーンの失敗率に入らない', (t) => {
+  const files = temporaryFiles(t);
+  const claudeDir = path.dirname(files.ledgerFile);
+  const home = path.dirname(claudeDir);
+  const ledgerFile = path.join(claudeDir, 'executor-usage.jsonl');
+  const now = new Date().toISOString();
+  const rows = [
+    ...Array.from({ length: 4 }, () => ({ t: now, provider: 'groq', status: 'http_429' })),
+    ...['timeout', 'http_500', 'fail', 'ok', 'ok'].map((status) => ({ t: now, provider: 'cerebras', status })),
+  ];
+  fs.writeFileSync(ledgerFile, rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+
+  // node --test 中に無効化される候補の健康判定を、一時ホームの子プロセスで通す。
+  const env = { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home };
+  delete env.NODE_TEST_CONTEXT;
+  execFileSync(process.execPath, ['--input-type=module', '--eval', `
+    import { callWithFallback } from ${JSON.stringify(new URL('./llm-fallback.mjs', import.meta.url).href)};
+    await callWithFallback({
+      start: ${JSON.stringify(start)}, chain: [],
+      ...${JSON.stringify({ ...files, ledgerFile })},
+      payloadFor: () => ({ url: 'https://example.invalid', init: {} }),
+      fetchImpl: async () => new Response('{}', { status: 200 }),
+    });
+  `], { env });
+
+  const disabled = JSON.parse(fs.readFileSync(path.join(claudeDir, 'lanes-disabled.json'), 'utf8'));
+  assert.equal(disabled.cerebras.reason, 'failure_rate');
+  assert.equal(disabled.groq, undefined);
+});
+
+test('classification は経由先の5回目の429で再試行を止め、同じ provider の別モデルは残す', async t => {
+  const files = temporaryFiles(t);
+  const dir = path.dirname(files.cooldownFile);
+  const key = 'openrouter/deepseek/deepseek-v4-flash';
+  fs.writeFileSync(path.join(dir, 'lane-suspend.json'), JSON.stringify({ [key]: { streak: 4 } }));
+  const calls = [];
+  const result = await callWithFallback({
+    ...files, category: 'classification', start: { provider: 'deepseek', model: 'deepseek/deepseek-v4-flash' },
+    chain: [second], payloadFor: requestFor, sleepImpl: async () => {},
+    fetchImpl: async () => {
+      calls.push('fetch');
+      return calls.length === 1 ? new Response('quota', { status: 429 }) : new Response('{}');
+    },
+  });
+  assert.equal(result.candidate.model, second.model);
+  assert.equal(calls.length, 2);
+  const event = JSON.parse(fs.readFileSync(path.join(dir, 'lane-auto-stop.jsonl'), 'utf8'));
+  assert.equal(event.key, key);
+  assert.equal(event.category, 'classification');
+  assert.equal(event.streak, 5);
+  assert.equal(fs.existsSync(path.join(dir, 'lanes-disabled.json')), false);
 });

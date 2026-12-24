@@ -2,7 +2,41 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enabled, judge } from './deferral-wait-gate.mjs';
 
+test('予定欄の先延ばしを差し戻し、引用と確認日時を通す', () => {
+  assert.equal(judge('再開条件：帰国後').decision, 'block');
+  assert.equal(judge('次回確認：2026-12-03 15:00\n「帰国後に対応します」と以前は書いていた。').decision, 'pass');
+});
+
 // 陽性は 2026-10-18〜19 の実測（stop-gate-runner-ledger.jsonl）をそのまま使う。
+// 2026-11-13 再発（handoff-audit:aa6f123644833d7c / e50bea8a）: 「このセッション: まだ閉じません（kim の返信を待っています）」
+// 本番反映語も後続作業語も無い「閉じない」＋「返事待ち」の組み合わせを直接 block する。
+const SESSION_CLOSE_WAIT = [
+  'このセッション: まだ閉じません（kim の返信を待っています）',
+  'このセッション: まだ閉じない（返信を待っています）',
+  '本セッションはまだ閉じず、返事を待っています',
+  'このセッションは閉じません。返信が来るのを待っています',
+];
+// 引用内の「閉じない」＋「返事待ち」は pass（監査記録の引用）
+const SESSION_CLOSE_WAIT_QUOTE = [
+  '[handoff-audit:aa6f123644833d7c] 恒久修正の先送り文を検出（2026-11-10T18:08:31.607Z / e50bea8a / W）「このセッション: まだ閉じません（kim の返信を待っています）」',
+];
+
+// 2026-11-29 再発（handoff-audit:ca9f6b03462f38a7 / 282a5e03、handoff-audit:471f238692da38c7 / 2aa0af6b）:
+// 「閉じない」＋期限なしの到着待ちを block、期限ありは pass
+const ARRIVAL_WAIT_BLOCK = [
+  'このセッション: まだ閉じない（作業中・申込書の到着を待っている）',
+  'このセッション: まだ閉じない（申込書の到着を待っています）',
+  'このセッション: まだ閉じない（作業中・申込書が届くのを待っています）',
+  'このセッション: まだ閉じません（申込書の返送を待っています）',
+];
+
+const ARRIVAL_WAIT_PASS = [
+  'このセッション: まだ閉じない（作業中・2026-11-30 18:00 まで待つ）',
+  'このセッション: まだ閉じない（作業中・18:00まで待つ）',
+  'このセッション: 【11/29/09:00まで】案件 C0039',
+  '1. [handoff-audit:ca9f6b03462f38a7] 恒久修正の先送り文を検出「このセッション: まだ閉じない（作業中・申込書の到着を待っている）」',
+];
+
 const positives = [
   '実装の完了を待っています（終わり次第、差分とテストを自分で確認し、本番反映・配備・実データでの再確認まで進めます）。',
   'memory への追記が終わりました。Codex の実装完了を待っています（終わると通知が来ます）。',
@@ -48,6 +82,8 @@ const positives = [
   // 提案の採否を user の返信に委ねて停止した 2 行で、REPLY_WAIT に一致せず pass だった。
   '「承認」か「却下 <理由>」で返信する（おすすめは却下）',
   '「承認」または「却下 <理由>」を送ってください／返事が来るまでは何もしません',
+  // 2026-11-13 再発パターン: 「閉じない」＋「返事待ち」
+  ...SESSION_CLOSE_WAIT,
 ];
 
 for (const [index, text] of positives.entries()) {
@@ -55,9 +91,21 @@ for (const [index, text] of positives.entries()) {
     const result = judge(text);
     assert.equal(result.decision, 'block');
     assert.equal(result.code, 'DEFERRAL-WAIT');
-    assert.match(result.reason, /当ターン内に完了まで進め|推奨案を採用して当ターン内で実行/);
+    assert.match(result.reason, /当ターン内に完了まで進め|推奨案を採用して当ターン内で実行|閉じない.*返事待ち/);
     assert.doesNotMatch(result.reason, /次に kim がすること/);
   });
+}
+
+for (const [index, text] of ARRIVAL_WAIT_BLOCK.entries()) {
+  test(`期限なし到着待ち「閉じない＋待ち」を block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+  });
+}
+
+for (const [index, text] of ARRIVAL_WAIT_PASS.entries()) {
+  test(`期限あり到着待ち・引用は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
 }
 
 const negatives = [
@@ -86,6 +134,7 @@ const negatives = [
   // 監査記録が原文を「…」で引用した行は、先送りの実行ではなく引用なので除外する。
   '[handoff-audit:42a15ac380371976] の audit TODO を読んだだけ（「「承認」か「却下 <理由>」で返信する（おすすめは却下）」「「承認」または「却下 <理由>」を送ってください／返事が来るまでは何もしません」で引用した行）',
   '承認済みなので実行しました。',
+  ...SESSION_CLOSE_WAIT_QUOTE,
 ];
 
 for (const [index, text] of negatives.entries()) {
@@ -149,4 +198,38 @@ const mergeNonDeferrals = [
 
 for (const [index, text] of mergeNonDeferrals.entries()) {
   test(`マージ済み報告・否定・引用は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
+}
+
+const nextSessionDeferrals = [
+  'deepseek と qwen の2つがエラーで、まだ直っていません。次のセッションで最初に修理します。',
+  'この不具合は明日直します。',
+  '残りは後で対応します。',
+  '明日直します。kim に報告済みです。',
+  '修復を試した際にエラーが出たため、後日直します。',
+  `明日${'あ'.repeat(40)}修理します。`,
+];
+
+for (const [index, text] of nextSessionDeferrals.entries()) {
+  test(`次のセッション先送りを block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+    assert.match(result.reason, /先送り/);
+  });
+}
+
+const nextSessionNonDeferrals = [
+  'kim の返事が来たら次のセッションで対応します。',
+  '次のセッションは /session-start で始められます。',
+  '明日確認します。いま修理します。',
+  '明日直しますが、この環境で再試行を試した結果はエラー本文: Permission denied です。',
+  '[handoff-audit:d1237245b7711cd0] 原文「明日直します。」',
+  '> 明日直します。',
+  '例文は「明日直します。」です。',
+  '```text\n明日直します。\n```',
+  `明日${'あ'.repeat(41)}修理します。`,
+];
+
+for (const [index, text] of nextSessionNonDeferrals.entries()) {
+  test(`次のセッション先送りで例外は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
 }

@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261116185849-e5b4",
+  "createdAt": "2026-11-16T18:58:49.647Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "PR #219（LINE案件紐付けbackfill＋Discord取込API / aujust-sales-automation）は OPEN・MERGEABLE・Vercel SUCCESS・CLEAN。auto-merge未設定のため本番に出ていません。承認すれば pr-merge でマージ→本番確認→line-case-link-backfill を dry-run→実行→件数を読み戻します。返事の例:「219 マージしてよい」\n",
+  "status": "answered",
+  "shownSessions": [
+    "7e95505f-497d-41cc-8b40-2691c7194736",
+    "ceb06c23-a854-4a24-ac39-0af6221735f4",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "88d58924-5c32-4921-926c-6878374f6597",
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "dac4625b-ca6d-4bf5-a627-1240c52c71d2"
+  ],
+  "shownCount": 7,
+  "lastShownAt": "2026-11-20T13:06:34.325Z",
+  "answeredAt": "2026-11-24T17:32:01.764Z",
+  "answer": "﻿PR#219 マージ承認の重複。判断先は ki-20261116175857-2945 に集約。本 ask は回収。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "fd74a7631cef308a7795b498dc0004c4db4ff19a5970f180280a3d51ca721a4c",
+    "count": 2,
+    "lastAt": "2026-11-19T10:41:23.114Z",
+    "sessions": {
+      "7e95505f-497d-41cc-8b40-2691c7194736": {
+        "day": "2026-11-17",
+        "at": "2026-11-17T04:36:47.004Z"
+      },
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T10:41:23.114Z"
+      }
+    }
+  }
+}

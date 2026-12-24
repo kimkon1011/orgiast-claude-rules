@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261121054850-a461",
+  "createdAt": "2026-11-21T05:48:50.715Z",
+  "count": 6,
+  "lastSeenAt": "2026-11-30T00:03:03.487Z",
+  "repeatCount": 6,
+  "lastAt": "2026-11-30T00:03:03.487Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "Gemini が残高不足(402)で停止しています（billing）。\nまず無料枠・既存契約内の他AIレーンを実測し、使える経路へ切り替えます（成功未確認の経路を稼働済みと断定しません）。\n残高・設定の読取確認: seisaku-team@orgiast.jp（TrackPlanner、未確認なら AI Studio で確認） で https://aistudio.google.com/billing\n追加費用案は無料・既存経路が使えない実測理由を示せた場合だけ比較表の最後に提示します。\n根拠: https://ai.google.dev/gemini-api/docs/billing\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 a80e4b5d6c2e50d689ed）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

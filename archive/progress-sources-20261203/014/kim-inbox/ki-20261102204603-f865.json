@@ -1,0 +1,17 @@
+{
+  "id": "ki-20261102204603-f865",
+  "createdAt": "2026-11-02T20:46:03.131Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=response-language-gate verdict=deny remedy=tools/gate-remedies.md:available",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

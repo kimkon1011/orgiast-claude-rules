@@ -1,0 +1,7 @@
+{
+  "slug":"EXAMPLE", "pageUrl":"https://example.invalid/event/EXAMPLE", "title":"EXAMPLE", "eventName":"EXAMPLE", "venue":"EXAMPLE", "startDate":"EXAMPLE", "endDate":"EXAMPLE", "boothSize":"EXAMPLE", "publisherId":"https://example.invalid/#organization", "creditText":"EXAMPLE",
+  "breadcrumb":[{"name":"EXAMPLE","url":"https://example.invalid/"},{"name":"EXAMPLE","url":"https://example.invalid/event/EXAMPLE"}],
+  "firstHandFacts":[{"kind":"visitor-flow","text":"EXAMPLE EXAMPLE","source":"https://example.invalid/source"}],
+  "photos":[{"src":"https://example.invalid/photo.jpg","alt":"EXAMPLE EXAMPLE EXAMPLE","caption":"EXAMPLE","kind":"completed","takenAt":"EXAMPLE","consent":{"basis":"client-written-approval","evidence":"EXAMPLE","confirmedBy":"EXAMPLE","confirmedAt":"EXAMPLE"}}],
+  "videos":[{"name":"EXAMPLE","description":"EXAMPLE","thumbnailUrl":"https://example.invalid/thumb.jpg","uploadDate":"EXAMPLE","contentUrl":"https://example.invalid/video.mp4","embedUrl":"https://example.invalid/embed","duration":"EXAMPLE","consent":{"basis":"client-written-approval","evidence":"EXAMPLE","confirmedBy":"EXAMPLE","confirmedAt":"EXAMPLE"}}]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261129192010-9e9d",
+  "createdAt": "2026-11-29T19:20:10.346Z",
+  "sessionId": "26b31fd6-02e8-40db-99a7-2481d4c107ef",
+  "dedupeKey": "lost-prompt:26b31fd6-02e8-40db-99a7-2481d4c107ef",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T19:20:10.346Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T19:20:10.346Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (26b31fd6-02e8-40db-99a7-2481d4c107ef)\n1件: PC014で次を調査してください。読み取りとコマンド再実行のみ。既存ファイルの変更・削除・コミットは禁止。調査用一時ファイルも作らない。秘密値・トークン・sec",
+  "status": "open",
+  "shownSessions": [
+    "00af11e3-dcd8-44d3-b7f1-8564609ac505",
+    "360ad0f5-6b6e-4711-bbd7-2dc24d402829"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-12-01T05:13:41.842Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

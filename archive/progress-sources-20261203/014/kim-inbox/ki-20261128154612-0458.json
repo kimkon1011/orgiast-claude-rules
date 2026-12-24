@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261128154612-0458",
+  "createdAt": "2026-11-28T15:46:12.688Z",
+  "priority": "high",
+  "dedupeKey": "dedupe-sha256:8e5ec6bbbdb75f55-165785998a445703-9f853799406b122c-bc4800eee82181c3",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T15:46:12.688Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T15:46:12.688Z",
+  "kind": "info",
+  "source": "tema-blocked-send",
+  "from": "014DELL",
+  "text": "手間チェックで止まった送信\n呼び出し元: line-channel\n宛先: C1\n理由: 相手に作業を戻す表現があるため送信を止めました（kim 2026-11-26 絶対方針）。\n  ・「確認をお願い」: 仮押さえ先の確認をお願いします。\n送る前に自己点検: ①記録（メール・Drive・tl;dv・台帳・セッション記録・受信箱）でAIが調べられないか ②打診・連絡・予約をAIが実行できないか（社外送信は本文を確定して承認へ回す）。\nAIで済むなら実行して結果だけ伝える文面に直す。ログイン・本人確認・支払い・社外送信の最終承認・現地作業など人にしかできない依頼だけ、本文に [HUMAN-ONLY: 理由] を付けて再送する。\n本文全文:\n仮押さえ先の確認をお願いします。\n\n[TEMA-CHECK]\n候補: オンラインでまとめて1回 / 現地でまとめて1回\n選択: オンラインでまとめて1回\n紙理由: なし\n手順数: 1\n読む量: 1通・約100字\n追加連絡: 次の連絡にまとめる\n前提: 所在=大阪 / 期限=12/2 / 順番=アシスタント確認済み→予備\nAI代行: 不可（本人作業）\n[/TEMA-CHECK]",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-29T00:47:04.551Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "8713e97197d3c1da5bbdb14fd26219affd15f00dd5ffce3b0ac74c222fa4cb1a",
+    "count": 1,
+    "lastAt": "2026-11-29T00:47:56.167Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T00:47:56.167Z"
+      }
+    }
+  }
+}

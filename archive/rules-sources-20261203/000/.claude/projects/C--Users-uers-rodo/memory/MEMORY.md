@@ -1,0 +1,1 @@
+- [Discord Deleted User は共通ID](reference_discord_deleted_user_shared_id.md) — 456226577798135808 は削除済み全員共通。佐藤さん特定は文脈で、Beeper では deleted_user_bfbfe1f06165

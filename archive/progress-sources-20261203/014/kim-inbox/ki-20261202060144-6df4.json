@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202060144-6df4",
+  "createdAt": "2026-12-02T06:01:44.972Z",
+  "dedupeKey": "estimate:26709101d350a40e072a:1a220c16feaf3c90",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T06:01:44.972Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T06:01:44.972Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: BATONZ／交渉ID 4814666の交渉進捗はいかがでしょうか？。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 63929\nhttps://mail.google.com/mail/?authuser=seisaku-team%40orgiast.jp#all/1a220c16feaf3c90\n通知ID: 1a220c16feaf3c90",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

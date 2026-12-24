@@ -100,6 +100,16 @@
       "chatId": "!YwWznACGzuXQ7e5dcBjZ:beeper.local",
       "name": "ふわ（Meta Muse）",
       "source": "通常のBeeper「ふわ」個人チャット。金さんが承認した支払いのふわへの依頼を送信ゲートで正規に許可する（pt1805u）"
+    },
+    {
+      "chatId": "!E6muTjvPesGnUsnUQSdR:beeper.local",
+      "name": "なっちゃん（野村那津子）",
+      "source": "config/staff-locations.json の nomura-natsuko（株式会社オージャスト・大阪市東成区）"
+    },
+    {
+      "chatId": "!0gxpYLXyZnakfyQ3q5sp:beeper.local",
+      "name": "岡崎友里恵（yurie）",
+      "source": "config/staff-locations.json の okazaki-yurie（株式会社オージャスト・大阪市東成区・大阪の郵送の依頼先）"
     }
   ]
 }

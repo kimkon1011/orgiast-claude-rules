@@ -164,7 +164,9 @@ export async function runInboxBatch(ops, { home, signal, execImpl = exec, batchI
 }
 export function queueSheetWrite(pending, row, changes) {
   if (!row || row.readOnly) return;
-  const key = row.rowNumber ? `${row.tab || '期限台帳'}:${row.rowNumber}` : row;
+  const pendingRowNumber = pending.get(row.id)?.rowNumber;
+  const key = pendingRowNumber && row.rowNumber && pendingRowNumber !== row.rowNumber
+    ? `${row.id}#${row.rowNumber}` : row.id;
   const current = pending.get(key) || { id: row.id, changes: {} };
   if (row.rowNumber) {
     current.rowNumber = row.rowNumber;
@@ -466,6 +468,7 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
     };
     for (const row of rows) {
       runtime?.signal.throwIfAborted();
+      if (!dryRun && !row.readOnly) queueSheetWrite(pendingSheet, row, { remainingDays: evaluate(row, today, config).remainingDays ?? '' });
       if (closed(row) || row.readOnly) continue;
       if (row.kind === '支払' && row.completedAt) { complete(row); continue; }
       const checked = await attempt(row.id, 'auto-close', () => hasSentReply(row, request, () => warnings.push({ id: row.id, phase: 'auto-close', warning: '元メールが見つからない(404)' }), config.mailboxes));

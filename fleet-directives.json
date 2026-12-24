@@ -100,6 +100,17 @@
       "createdBy": "000-desk-runner-rollout",
       "createdAt": "2026-12-24T02:56:03.941Z",
       "expiresAt": "2026-12-25T02:56:03.941Z"
+    },
+    {
+      "id": "prompt-20261224-040716-6634",
+      "kind": "prompt",
+      "targets": "014DELL",
+      "why": "Telegram窓口の作業役が 014 に入らない原因（同期の失敗）を直す。依頼: kim 2026-12-24",
+      "body": "目的: Telegram窓口の作業役をこのPCで動かす。設定（PR 4519、config/telegram-desk-runner.json の pcs にこのPCの番号）は 2026-12-24 11:55 に本線へ入ったが、このPCの共通ルールの写しが古く、作業役がまだ入っていない。\n依頼元: 000 の Claude Code（指示ID 20261224-1105-000-desk-runner-rollout-fix、kim 2026-12-24 の依頼）。\n\nやること\n1. 共通ルールの写し（~/orgiast-claude-rules と ~/.claude/nightly-repo）の枝・未コミットの件数・HEAD と、onboarding-sync のログの直近の失敗を読む。\n2. 古い枝や未コミットの変更で同期が止まっていれば、先に退避する。退避は、いまの枝のコミットと、git diff --binary HEAD の出力・未追跡ファイルの写しを ~/.claude/repo-backups/desk-runner-20261224/ に置き、件数を読み戻す。退避を確かめてから origin/main へ追いつかせる。\n3. node tools/onboarding-sync.mjs --force を実行する（setup --converge まで進む）。エラーが残れば、出しているファイルと行を特定して直す。検査を外す・無効にする直し方はしない。\n4. 次を読み戻す: config/telegram-desk-runner.json の pcs にこのPCの番号がある／タスク OrgiastTelegramDeskRunner<3桁の番号> がある／~/.claude/telegram-desk-runner.env がある（値は書かない）／node が 24.2 以上か 22.18 以上の 22 系／claude.exe が ~/.local/bin か PATH にある。足りないものは直す。claude.exe が PATH にも無いときは、入れ直さずに実際の置き場所を報告する。\n5. タスクを1回起動し、~/.claude/telegram-desk-runner/run.log の最後の10行で動き始めたことを確かめる。\n\n守ること\n- ファイル・枝・タスクを削除しない。git stash・git clean・git reset --hard は、手順2の退避を読み戻すまで使わない。\n- ほかの Claude Code が同じ写しで作業中（直近10分に更新がある）なら、待ってから行う。\n- 止まっている注文票の巡回や、溜まっている古い注文は動かさない。\n- 鍵の値を画面・記録に出さない。社外への送信、支払い、権限の変更はしない。\n- ログインやパスワードの入力が要るときは、そこで止めて理由を書く。\n\n報告: 最後の出力に、原因・直したこと・手順4と5の読み戻し結果を15行以内で書く。\n",
+      "createdBy": "000-desk-runner-rollout",
+      "createdAt": "2026-12-24T04:07:16.899Z",
+      "expiresAt": "2026-12-24T16:07:16.899Z",
+      "timeoutSeconds": 1800
     }
   ]
 }

@@ -1,4 +1,4 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-24 15:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-24 18:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
 - 案件数: 77
@@ -11,9 +11,9 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/24 14:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/24 18:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・gb-reports-order-poll-999・停止・最終更新 12/24 15:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・gb-reports-order-poll-999・停止・最終更新 12/24 18:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
 - 999・STATUS — gb594-999-order-exec（order-999 既存2指示の実行）・金さん待ち・到達できる範囲（棚卸し・候補一覧・記録）は完了。この先は承認が要る4件（鈴木さんへの依頼送信／ディスク削除／VSCodeセッション終了／Codex再ログイン）と、999 では直せない1件（keyserve の鍵設定エラー）で止まっている。・期限2026-12-18 18:00 JST（週間サイクルのリセット）・次:金さんの判断を受けて、鈴木さんへ Seller Central の出品レポート出力を依頼する。出品レポートが入手でき次第、真の未出品を機械的に洗い出して出品データを作る。
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -72,11 +72,11 @@
 - 999・t1781u-impl-ok-permanent-999-1205・停止・999PC(999GENBA)のCドライブが空き0バイト(実測)。git clone/fetch・node --testが実行不能。副次的にCodex OAuth失効でBash/PowerShellが断続的にゲート拒否。・期限2026-12-05 13:15 JST・次:Cドライブの空き容量確保(人による対応)、またはCodex再ログイン後、node tools/lane-doctor.mjs --probeから再開し、~/.claude/nightly-repoの既存クローンでworktree展開してPR #3341のCI修正(onboarding-sync等の正規生成ツール再実行)を行う。
 - 999・t1914u-window-cleanup・停止・最終更新 12/06 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・tetsuko-402-restore-1126・金さん待ち・tetsuko.co.jp の DNS がまだ Vercel を向いている。切り替えにはムームードメインへのログインが必要で Claude には実行できない。サイト本体は GitHub Pages 上で復旧済み（https://genbateamtoho-ctrl.github.io/ が 200）。・期限なし（ただし Vercel の自動解除は 2026-12-21 01:42 JST。それまでは DNS を変えない限り 402 のまま）・次:金さんにムームーDNS の A レコード4件（185.199.108〜111.153）と www の CNAME（genbateamtoho-ctrl.github.io.）への変更をしてもらう。MX は触らない。変更後、Claude が GitHub Pages のカスタムドメイン（CNAME）と HTTPS 有効化を行い、curl で tetsuko.c
-- 999・tetsuko-steel-skid-1224・金さん待ち・鉄製スキッドのページ（/steel-skid・/en・/zh）は PR #39 で新サイト https://tetsuko-unified.vercel.app/steel-skid に公開済み（12/24 13:15）。tetsuko.co.jp は 12/04 から金さんの Vercel（kimkon-s-projects/tetsuko）の旧10月版を・期限2026-12-24 16:00（依頼の期限）・次:キャッシュ化（PR #38）は 12/24 13:39 に main へ入った（532cf96。新サイトの /・/steel-skid・/en・/zh・特商法・sitemap が 200 を 13:42 に確認）。000 への fleet-mail は送れなかった（「000」は宛先不一致、000KimPC は 11/26 から受信停止で今回は busy、ki
+- 999・tetsuko-steel-skid-1224・金さん待ち・鉄製スキッドのページ（/steel-skid・/en・/zh）は PR #39 で新サイト https://tetsuko-unified.vercel.app/steel-skid に公開済み（12/24 13:15）。tetsuko.co.jp は 12/04 から金さんの Vercel（kimkon-s-projects/tetsuko）の旧10月版の・期限2026-12-24 16:00（依頼の期限・超過）／見張りは 2026-12-26 13:30 まで・次:2回目の見張りを 12/24 16:47 から 12/26 13:30 まで動かしている（Bash バックグラウンド bx372u7gj、スクリプト C:\Users\user\AppData\Local\Temp\claude\s\979679588234\scratchpad\tetsuko-domain-watch2.sh）。旧サイトの関数を動かさない
 - 999・tm-send-0408・停止・最終更新 12/04 03:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・toho-profit-100-1224・金さん待ち・利益向上100施策と実行用の資料（値上げ対象67社・休眠/減少客52社・請求漏れ候補15行・文面3種・鉄系価格是正案48パターン）を作成済み。TETSUKO はトップ刷新とキャッシュ化（PR #38）、商品10万点化（PR #40）、価格表の板厚誤差の修正（PR #41。21材質の t2.3・1,235行が値段なしだった。本番データも修正済み・元の値は ba・期限2026-12-26 18:00（1月出荷分の値上げ通知に間に合わせるため）・次:判断シートの「はい」に応じて実行する。値上げは担当別の訪問リストと依頼文、スクラップは3社への相見積依頼（送信前に全文確認）、鉄系は SS400・SPHC の t3.2・t4.5 から kg単価・原価・比重を登録して2週間試す、10万点は CPU を見てから PRODUCT_SITEMAPS=1。ドメインを戻す件は「鉄製スキッド商品登録」のセッションが聞く。
-- 999・usage-beat・停止・最終更新 12/24 15:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・usage-beat・停止・最終更新 12/24 18:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0343・停止・最終更新 12/03 03:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0349・停止・最終更新 12/03 03:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

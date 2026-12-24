@@ -24,6 +24,7 @@ import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.m
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
 import { isInternalBeeperChat } from './lib/internal-senders.mjs';
+import { acquireChatSendGuard } from './lib/chat-send-guard.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
@@ -436,38 +437,44 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const dispatchedAt = Date.now();
   const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
-  const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
-  const routesConfig = options.routesConfig || loadRoutes();
-  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  const guard = standing ? null : acquireChatSendGuard({ ...checkInput, home, now: clock() });
+  let result, cleaned;
   try {
-    premiseMessages = normalizeBeeperMessages(await premiseReadMessages(chatID, { limit: 60 }));
-  } catch { retrievalFailed = true; }
-  for (const sourceID of options.premiseSources || []) {
+    const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+    const routesConfig = options.routesConfig || loadRoutes();
+    let premiseMessages = [], premiseSources = [], retrievalFailed = false;
     try {
-      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: clock() }) });
-    } catch {
-      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+      premiseMessages = normalizeBeeperMessages(await premiseReadMessages(chatID, { limit: 60 }));
+    } catch { retrievalFailed = true; }
+    for (const sourceID of options.premiseSources || []) {
+      try {
+        premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: clock() }) });
+      } catch {
+        premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+      }
     }
-  }
-  const premise = await runPremiseGate({ action: text, chatID, messages: premiseMessages, sources: premiseSources, routesConfig,
-    rechecked: options.premiseRechecked, entry: 'beeper-send', env: options.env || process.env, home, judge: premiseJudge,
-    logger: premiseLogger, now: clock(), retrievalFailed });
-  if (premise.decision === 'stop' && premiseMode(options.env || process.env) === 'block') {
-    throw Object.assign(new Error(premiseStopMessage(premise)), { exitCode: 6, result: premise });
-  }
-  if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
-    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
-  }
-  writePreSendPass({ chatID, text, home });
-  // 4. 送信
-  const result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
-    premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
+    const premise = await runPremiseGate({ action: text, chatID, messages: premiseMessages, sources: premiseSources, routesConfig,
+      rechecked: options.premiseRechecked, entry: 'beeper-send', env: options.env || process.env, home, judge: premiseJudge,
+      logger: premiseLogger, now: clock(), retrievalFailed });
+    if (premise.decision === 'stop' && premiseMode(options.env || process.env) === 'block') {
+      throw Object.assign(new Error(premiseStopMessage(premise)), { exitCode: 6, result: premise });
+    }
+    if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
+      console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+    }
+    writePreSendPass({ chatID, text, home });
+    // 4. 送信
+    result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
+      premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
 
-  if (!result || !result.pendingMessageID) {
-    throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
+    if (!result || !result.pendingMessageID) {
+      throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
+    }
+    // 配信受付後の読み戻し失敗でも再送を許さないよう、受付IDを先に記録する。
+    cleaned = await cleanup({...checkInput,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home});
+  } finally {
+    guard?.release();
   }
-  // 配信受付後の読み戻し失敗でも再送を許さないよう、受付IDを先に記録する。
-  const cleaned = await cleanup({...checkInput,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home});
 
   // 5. 読み戻し（最大 15 秒待つ）
   let messageID = null;

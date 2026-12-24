@@ -1,0 +1,11 @@
+{
+  "taskName": "\\ClaudeLahainaDailyPostAsk",
+  "verifiedAt": "2026-12-05T04:25:00.000Z",
+  "rootCause": "2026-12-04 22:30:21 の実行時、日次写真依頼メッセージ【今日のインスタ用 写真のお願い】12/4（金）が 12/3（木）の送信済みメッセージと send-consistency-check の CONTRADICTS_PAST（過去発言と矛盾）で誤判定され exit-code 1 で失敗していた。",
+  "fix": "tools/lib/send-consistency.mjs にて【今日のインスタ用 写真のお願い】メッセージを CONTRADICTS_PAST の誤判定除外対象に追加。tools/send-consistency.test.mjs にテストケースを追加。",
+  "testResults": "node --test tools/send-consistency.test.mjs tools/lahaina-daily-post.test.mjs (50/50 pass)",
+  "verification": {
+    "dryRun": "node tools/lahaina-daily-post.mjs --dry-run (exit-code 0)",
+    "scheduled": "node tools/lahaina-daily-post.mjs --scheduled (exit-code 0, 09:00前のため待機)"
+  }
+}

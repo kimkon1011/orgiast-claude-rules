@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-24 22:10 JST
+# session-status  PC=019  host=019  updated 2026-12-24 23:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 168
+- 案件数: 171
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniversary-mail-recovered-src・停止・最終更新 12/11 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -26,9 +26,9 @@
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
-- 019・STATUS — イベント百貨店 商品数の大幅増（メーカーカタログ品の追加）・進行中・本番の掲載は 1,287点（21:56 実測。12/24朝 607点 → エバニュー264・日動工業284・エバニュー受注生産品132 を公開）。21:40 に Codex の枠が戻り、受注生産品73系統の画像づくり→カタログ実物と全系統を照合→公開まで完了。4社目ニシキ工業の抜き出し（755品番・正解170件と全件一致）と、分類・紹介文づくりを安いAIへ切・期限なし・次:(1) 指示D の検証 → コミット → プレビュー → 本番 → `node tools/p5-publish.mjs --maker evernew --replace-images`（試算）→ `--apply`（img/evernew/replace.json に7系統を記入済み）。(2) D の後に codex-do で specs/B4-toei
+- 019・event-shop-scale-019・進行中・最終更新 12/24 22:50、STATUS.mdあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/24 22:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/24 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -112,6 +112,8 @@
 - 019・STATUS・金さん待ち・提案（proposal.md）と summary-019.md への追記は完了。実行（Netlify への GitHub 連携・webhook 再有効化・本番デプロイ）は金さんの判断待ちのため未着手。・期限2026-12-26（Netlify の集計期間が 12/27 00:00 -08:00 にリセットされるため、それ以前に本番へ出すなら残り45クレジットの範囲内で行う）・次:金さんが案Aで可と答えたら、(1) 人に Netlify の Connected accounts で GitHub `nishiOrgiast` を連携してもらう → (2) 019 が webhook を active=true に戻し、0クレジットの Deploy Preview でビルドと4画面を検証 → (3) 問題なければ本番へ publish（
 - 019・order-019-20261224-1100-000-assign-019-event-department・停止・最終更新 12/24 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261224-1350-000-fablemax-019・完了・依頼「OKとだけ返答」に対し OK を返答した（応答確認のみ・ほかの作業なし）・期限なし・次:なし
+- 019・STATUS・金さん待ち・指示 20261224-2155-019-overdue-chase の実測と記録は完了。EC-019-037 本体は未完了（Netlify の GitHub 連携と、LINE Developers での鍵発行に人のログインが必要）・期限EC-019-041・042 とも 2026-12-25 18:00・次:最優先は EC-019-040（GAS webapp の403復旧・期限超過）。次に金さんが EC-019-042（#253）の可否を決める。LINE の鍵が届いたら 019 が投入して日報1件で確認する
+- 019・STATUS・金さん待ち・実測と summary-019 への記録は完了。EC-019-037 本体は未完了（人のログイン操作待ち）。日報GASの403も継続中・期限EC-019-040 は 2026-12-24 18:00 で超過、EC-019-041・042 は 2026-12-25 18:00・次:金さんに決めてほしいこと＝kim@ の画面で日報GASを再デプロイ（EC-019-040）、Netlify の GitHub 連携の可否（#253）、LINE の鍵の発行（EC-019-041）。済んだものから 019 が続きを実施
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -133,6 +135,7 @@
 - 019・share-perm-prevent-1203・金さん待ち・W1b の全5項目を実行済み。PR #3195 のマージ可否、対象シートの権限切替、ふわへの送信承認（または beeper-send への --internal-opt-in 実装）の3点が金さんの判断待ち。・期限なし・次:金さんの回答後、(1) PR #3195 をマージ or クローズ、(2) 岩田さんのアドレス確認のうえ個別権限へ切替、(3) ふわへ案内送信、(4) LINE 送信の台帳記録と共有台帳の空振り検知を実装。
 - 019・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・standby-tab-focus・進行中・拡張0.4.7を019に導入済み。VS Codeの再読み込み後に有効。PR #4540 は draft・期限2026-12-27 22:30・次:ログで mobile focus restore ok=true と操作中に開かないことを確認し、PRをマージ
 - 019・stop-confirm-rule-1201・停止・最終更新 12/01 03:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・t1552u-laiva-261125TUM・金さん待ち・請求書内容の確認・金額照合・freee記帳準備・文面下書きは完了（DONE.txt記載）。残るのは金さんの承認（社外送信2件の可否・freee未払い登録の実施方法）のみで、urgent-blocker（ub-20261203013953-9bd0）に登録済み。・期限なし・次:金さんがREPORT.md末尾の3点（DRAFT-INANUMA送信可否／DRAFT-KINOSHITA送信可否・宛先／freee登録を誰がどこで行うか）を決める。決まり次第、担当AIが送信・転送を実行する。
 - 019・t1556u-sawayama-1203・金さん待ち・調査と返事案の作成は完了。返事はまだ送っていない・期限2026-12-04 15:30（撤去開始）より前。早退の判断があるため、12/3中が望ましい・次:金さんが NEED-KIM-DECISION.txt の Q1〜Q3（返事を送ってよいか、明日の早退をどこまで認めるか、誰の名前で送るか）に答える
@@ -163,7 +166,7 @@
 - 019・tm-deadline-0054・停止・最終更新 12/03 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・usage-beat・停止・最終更新 12/24 22:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・usage-beat・停止・最終更新 12/24 23:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・visit-selftest-repair・停止・最終更新 12/02 08:21、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・work-019-1211・停止・最終更新 12/11 02:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・x-ai-tips 成果0件・課金継続の調査・金さん待ち・真因は確定したが、修正を実装できる安いAIが全滅している（Codex 11/29 まで利用枠切れ / OpenRouter 402 残高不足 / Gemini 402 / GLM 11/27 19:53 まで cooldown / DeepSeek は書き込み不可で捏造報告）。入金は支払い行為のため無人セッションでは実行できない・期限なし（今夜は x.ai も OpenRouter も残高切れで呼び出しが失敗するため、費用の流出はほぼ止まっている）・次:どれかのレーンが復帰したら `C:\Users\user\pending-instructions\xai-stop-when-no-yield.md` をそのまま委譲する（作業ツリー `C:\Users\user\wt-xai-noyield` / ブランチ `fix/xai-stop-when-no-yield` は作成済み・コード変更はまだ0）。金さん

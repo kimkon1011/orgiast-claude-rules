@@ -6,6 +6,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
+import { DECISION_GOAL } from './lib/decision-goal.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { RATE_CAP_EXIT, takeDailySlot, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
@@ -83,7 +84,7 @@ if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrout
 const model = opt('--model', !explicitProvider && rawCategoryHint === 'extraction' ? extraction.model : selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (!draftOnly && /fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
-const system = opt('--system', '');
+const requestedSystem = opt('--system', '');
 const maxTok = parseInt(opt('--max', '4000'), 10) || 4000;
 const timeoutArg = opt('--per-provider-timeout-ms', '');
 const perProviderTimeoutMs = args.includes('--per-provider-timeout-ms') ? Number(timeoutArg) : undefined;
@@ -118,6 +119,9 @@ if (categoryOptional && !inferredCategoryMeta.category) {
   if (inferred.category) Object.assign(inferredCategoryMeta, { category: inferred.category, categorySource: inferred.source });
 }
 const category = normalizeCategory(rawCategory || (categoryOptional ? inferredCategoryMeta.category : ''));
+const system = category === 'health_probe' || args.includes('--health-probe')
+  ? requestedSystem
+  : [DECISION_GOAL, requestedSystem].filter(Boolean).join('\n\n');
 draftOnly = fuwaDraftOnly(category);
 const categoryMeta = {
   ...inferredCategoryMeta,

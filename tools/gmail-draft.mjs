@@ -449,8 +449,9 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const draft = await draftResponse.json();
       const headers = draft?.message?.payload?.headers;
       const sendHeaders = Object.fromEntries((headers || []).map(h=>[h.name.toLowerCase(),h.value]));
+      const draftText = fullDraftText(draft?.message?.payload);
       // 必須検査の理由付き例外は他PC状態の取得不能だけ。重複・日付などは停止する。
-      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
+      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:draftText,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
       const isForward = Array.isArray(headers) && headers.some(header => String(header.name).toLowerCase() === 'x-orgiast-forward'
         && /^[A-Za-z0-9_-]+$/u.test(header.value));
       const inspect = deps.inspectDraft ?? (async () => {
@@ -465,7 +466,6 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         const current = await (deps.getDraftBody ?? (options => fetchDraftBody({ ...options, fetchImpl, getToken })))({ user, id: args.send });
         consistency = age <= 86400000 && cached.bodyHash === bodyHash(current) ? cached : await inspect();
       } catch { consistency = await inspect(); }
-      const draftText = fullDraftText(draft?.message?.payload);
       const draftHeader = name => (headers ?? []).filter(header => String(header.name).toLowerCase() === name).map(header => header.value);
       // 差し戻しガードは社内の人へ AI で済む作業を戻さないためのもの。
       // 顧客への質問まで同じ敬語パターンで止めると、通常の社外返信を誤検知する。
@@ -530,6 +530,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }
         stdout(`⚠️ ${warning}`);
       }
+      let contextMarker;
       let contextThreadId = draft?.message?.threadId;
       if (!deps.skipContextCheck) {
         if (!contextThreadId) {
@@ -541,7 +542,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }
         }
         if (!contextThreadId) throw Object.assign(new Error('送信前の履歴整合性チェック対象スレッドを特定できません'), { errorKind: 'send_context_required' });
-        await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'gmail', target: contextThreadId, text: draftText, home: deps.home, getLatest: async () => {
+        contextMarker = await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'gmail', target: contextThreadId, text: draftText, home: deps.home, getLatest: async () => {
         const response = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(contextThreadId)}?format=minimal`, { headers: { Authorization: `Bearer ${readonlyToken}` }, signal: AbortSignal.timeout(25000) });
         if (!response.ok) throw Object.assign(new Error(`Gmail 最新履歴取得失敗: threads.get ${response.status}`), { httpStatus: response.status });
         const thread = await response.json();
@@ -549,7 +550,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }});
       }
       assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'gmail', target: contextThreadId, draft: draftText, home: deps.home, fetchImpl, fetchHistory: deps.fetchHistory || fetchSendHistory, getGmailToken: async () => readonlyToken }));
-      const result = await sendDraft({ user, id: args.send, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
+      const result = await sendDraft({ user, id: args.send, draftReadAt: contextMarker?.checkedAt, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
         consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:{appendLedger:deps.appendLedger,...deps.consistencyDeps}, ackConsistency:args['ack-consistency'], temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
       });
       if (!deps.skipContextCheck) recordOutbound({ channel: 'gmail', target: result.threadId, mailbox: user, text: draftText, messageId: result.sentMessageId }, deps.home);

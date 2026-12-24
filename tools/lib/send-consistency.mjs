@@ -113,6 +113,13 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});
   }
   const subjectMatches = row => Boolean(normalizeSubject(input.subject)) && normalizeSubject(row.subject) === normalizeSubject(input.subject);
+  const readAt = Date.parse(input.draftReadAt);
+  const unseenSubject = (row, at) => !(readAt > at && readAt <= now)
+    && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash));
+  // 時刻不明でも件名一致は止める。本文・ID等の照合期間は変えない。
+  const inWindow = (at, windowMs, subjectOnlyMatch) => Number.isFinite(at)
+    ? at <= now && now - at <= windowMs
+    : subjectOnlyMatch;
   const inboundAfter = row => {
     if (input.channel !== 'gmail' || !input.threadId || row.threadId !== input.threadId) return false;
     const inThread = message => message.threadId === input.threadId && (!message.account || !input.account || message.account === input.account);
@@ -132,14 +139,18 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   for (const row of input.recentSent || []) {
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
+    const subjectOnlyMatch = !dedupeKey && unseenSubject(row, at);
+    const duplicateId = input.draftId && row.draftId === input.draftId;
+    const duplicateContent = sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || subjectOnlyMatch || (!dedupeKey && similarity(text, bodyOf(row)) >= .8));
+    if (inWindow(at, 600000, subjectOnlyMatch) && (duplicateId || duplicateContent)) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
     const duplicateId = input.draftId && row.draftId === input.draftId;
-    const at = atOf(row), recent = Number.isFinite(at) && at <= now && now-at <= 14*86400000;
+    const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
     const similarBody = similarity(text,bodyOf(row)) >= .8;
-    const subjectOnlyMatch = (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)) && !inboundAfter(row);
+    const subjectOnlyMatch = !dedupeKey && unseenSubject(row, at) && !inboundAfter(row);
+    const recent = inWindow(at, 14*86400000, subjectOnlyMatch);
     if (duplicateId || (recent && sameTo(input.to,row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (similarBody || subjectOnlyMatch))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
   }
   for (const row of input.scheduledSends || []) if (!['sent','done','completed','送信済み','完了'].includes(row.status) && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to,row.to) && subjectMatches(row)))) add('DUP_SCHEDULED',2,row.where || row.path || row.draftId,'送信予定なし',row.subject || row.draftId,'別の送信予定が残っています');

@@ -42,7 +42,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
-  return { ...extra, to: h.to, cc: h.cc, sender: h.from, subject: h.subject, text: decode(message?.payload), at: new Date(Number(message?.internalDate || 0)).toISOString(), threadId: message?.threadId, id: message?.id };
+  return { ...extra, to: h.to, cc: h.cc, sender: h.from, subject: h.subject, text: decode(message?.payload), at: message?.internalDate ? new Date(Number(message.internalDate)).toISOString() : undefined, threadId: message?.threadId, id: message?.id };
 }
 async function gmailData(input, deps) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;

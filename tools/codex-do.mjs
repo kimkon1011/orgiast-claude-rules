@@ -5,6 +5,7 @@
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
 import { cachedProbe, rememberProbe } from './lib/llm-model-health.mjs';
 import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { DECISION_GOAL } from './lib/decision-goal.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
@@ -1912,7 +1913,7 @@ if (mainMemory || related.length || claudeMd) {
 // 必ず先頭に付ける（app-llm-cost-gate は Claude Code の PreToolUse でしか効かないため、
 // 委譲先の指示としてここで強制する。ONBOARDING §2.8.0）。
 const GLOBAL_PROHIBITION = '## 全プロジェクト共通の禁止事項\n- アプリ（デプロイ済み・GitHub Actions・cron・GAS・スクリプト）が呼ぶ LLM/検索に Claude API（@anthropic-ai/sdk・api.anthropic.com・claude-* モデル）を新しく使わない。他AI（Gemini・Groq・DeepSeek・OpenRouter・Perplexity・Grok・Kimi 等）を既定にし、Claude へ自動フォールバックする分岐も書かない（ONBOARDING §2.8.0）。';
-const prompt = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
+const promptBody = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
 // WSL 実機に触るのは auto かつ明示指定が無い時だけ。--dry-run も実際の実行計画を見せる
 // ものなので probe 自体はする(モデルだけ変わって中身は実行しないので副作用は無い)。
 const chatgptAuth = (!model && lane === 'auto') ? probeChatGptAuth({ forceNative }) : null;
@@ -1933,9 +1934,12 @@ const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'im
 const isT3CheapOrNeon = (selectedLane.slug === MISTRAL || selectedLane.slug === NEON)
   && !(explicitKind && CODEX_KINDS.has(explicitKind));
 const useCodex = CODEX_KINDS.has(taskKind) && !isT3CheapOrNeon;
+const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
+const goal = healthCall ? '' : `${DECISION_GOAL}\n\n`;
+const prompt = goal + promptBody;
+const guardedPrompt = goal + GEMINI_CWD_GUARD + promptBody;
 let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}${isT3CheapOrNeon ? ` lane=${selectedLane.reason}` : ''}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
-const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
 const isCliHealthProbe = useCodex && healthCall && noFallback && /^(?:Reply with exactly: PONG(?:\. Do not modify any files\.)?|Reply with (?:exactly: ok|OK only)|OK とだけ返答。ファイルを変更しない)$/i.test(instruction.trim());
 const stateDir = path.join(home, '.claude');
 const healthCandidate = { provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}` };
@@ -2308,7 +2312,7 @@ async function executeCursorAgent(backend, { timeoutSecs, promptText, cwd: runCw
     env: cursorAgentChildEnv(home, process.env),
     shell: process.platform === 'win32',
     timeoutSecs,
-    promptText: `${GEMINI_CWD_GUARD}${promptText}`,
+    promptText: probeOnly ? GEMINI_CWD_GUARD + promptText : guardedPrompt,
   });
 }
 
@@ -2341,11 +2345,11 @@ async function tryCheapFirstFallback() {
     lastBackend = backend;
     console.log(`[codex-do] cheap-first: ${backend.name} model=${backend.model}`);
     const res = backend.kind === 'gemini'
-      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: `${GEMINI_CWD_GUARD}${prompt}` })
+      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: guardedPrompt })
       : backend.kind === 'cheap-code'
         ? await executeCheapCode(backend, bt)
         : backend.kind === 'cursor-agent'
-          ? await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt })
+          ? await executeCursorAgent(backend, { timeoutSecs: bt })
           : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: bt, model: backend.model }), {
             cwd,
             env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),
@@ -2408,7 +2412,7 @@ async function tryCursorDefaultFirst() {
   const as = Date.now();
   const backendTreeBefore = treeSnapshot();
   console.log(`[codex-do] cursor-default: cursor-agent を既定の担当として起動します（${bt}秒）`);
-  const res = await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt });
+  const res = await executeCursorAgent(backend, { timeoutSecs: bt });
   if (res.status === null) res.status = 1;
   const invalid = res.timedOut || res.status !== 0
     ? ''
@@ -2899,12 +2903,12 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
               shell: process.platform === 'win32',
               timeoutSecs: backendTimeout,
               abortPolicyStall: true,
-              promptText: `${GEMINI_CWD_GUARD}${prompt}`
+              promptText: guardedPrompt
             })
           : backend.kind === 'cheap-code'
             ? await executeCheapCode(backend, backendTimeout)
             : backend.kind === 'cursor-agent'
-              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout, promptText: prompt })
+              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout })
               : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: backendTimeout, model: backend.model }), {
                 cwd,
                 env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),

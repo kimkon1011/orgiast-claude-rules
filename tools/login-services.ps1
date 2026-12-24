@@ -1,4 +1,4 @@
-﻿# GitHub / Google / Vercel / Codex を1つの画面で順番にログインする。
+﻿# GitHub / Google / Vercel / Codex / Cursor を1つの画面で順番にログインする。
 $ErrorActionPreference = 'Continue'
 $OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding
 function Say($m, $c = 'White') { Write-Host $m -ForegroundColor $c }
@@ -33,7 +33,7 @@ function Show-LoopbackNotice {
 
 Say "4サービスを $account でログインします。済みのものは自動で飛ばします。" 'Green'
 
-Title '1/4 GitHub'
+Title '1/5 GitHub'
 if (Test-GitHubLogin) { Say 'ログイン済みのためスキップします。' 'Green' }
 elseif (-not (Have 'gh')) { Say 'gh が見つかりません。インストーラをもう一度実行してください。' 'Red' }
 else {
@@ -44,7 +44,7 @@ else {
 }
 $results.GitHub = Test-GitHubLogin
 
-Title '2/4 Google (clasp)'
+Title '2/5 Google (clasp)'
 if (Test-ClaspLogin) { Say 'ログイン済みのためスキップします。' 'Green' }
 elseif (-not (Have 'npx')) { Say 'npx が見つかりません。' 'Red' }
 else {
@@ -71,7 +71,7 @@ else {
 }
 $results.Google = Test-ClaspLogin
 
-Title '3/4 Vercel'
+Title '3/5 Vercel'
 if (Test-VercelLogin) { Say 'ログイン済みのためスキップします。' 'Green' }
 elseif (-not (Have 'npx')) { Say 'npx が見つかりません。' 'Red' }
 else {
@@ -81,7 +81,7 @@ else {
 }
 $results.Vercel = Test-VercelLogin
 
-Title '4/4 Codex'
+Title '4/5 Codex'
 if (Test-CodexLogin) { Say 'ログイン済みのためスキップします。' 'Green' }
 elseif (-not (Have 'codex')) { Say 'codex が見つかりません。' 'Red' }
 else {
@@ -97,6 +97,6 @@ foreach ($entry in $results.GetEnumerator()) {
   if ($entry.Value) { Say ("[OK] " + $entry.Key) 'Green' }
   else { Say ("[NG] " + $entry.Key) 'Red'; $allOk = $false }
 }
-if ($allOk) { Say 'ログイン4件がすべて完了しました。不要な AI Studio / localhost エラーのタブは閉じて構いません。' 'Green'; exit 0 }
+if ($allOk) { Say 'ログイン5件がすべて完了しました。不要な AI Studio / localhost エラーのタブは閉じて構いません。' 'Green'; exit 0 }
 Say 'NG のサービスを確認し、このランチャーをもう一度実行してください。' 'Yellow'
 exit 1

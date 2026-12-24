@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+export const GATE_CONTRACT = {"name":"booth-event-report-check","remedies":[{"kind":"repo-file","ref":"skills/case-consult-sources/references/booth-event-sample.md","section":"匿名レポート編集後チェック"}]};
 const root = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 try {
   const event = JSON.parse(fs.readFileSync(0, 'utf8'));

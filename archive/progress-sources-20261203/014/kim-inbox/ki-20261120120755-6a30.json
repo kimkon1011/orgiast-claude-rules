@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261120120755-6a30",
+  "createdAt": "2026-11-20T12:07:55.186Z",
+  "sessionId": "e70231a2-f0ad-413c-be18-6380f287a3ae",
+  "dedupeKey": "lost-prompt:b8fb6218-6aa1-4a79-b578-5c41b7e8501f",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T12:07:55.186Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T12:07:55.186Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (e70231a2-f0ad-413c-be18-6380f287a3ae)\n見積もりは小泉さんとメールで最終合意した内容で動かさない。",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T05:25:57.049Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

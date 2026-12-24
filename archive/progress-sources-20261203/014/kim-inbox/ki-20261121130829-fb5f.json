@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261121130829-fb5f",
+  "createdAt": "2026-11-21T13:08:29.651Z",
+  "sessionId": "2925f033-f343-449e-b648-f1b991a6b26b",
+  "dedupeKey": "lost-prompt:7e18669c-5e38-413c-938a-2b1068ff64c7",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T13:08:29.651Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T13:08:29.651Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (2925f033-f343-449e-b648-f1b991a6b26b)\n日本語で作業。3億円計画の打ち手3「ブース見積の粗利率下限30%ルールと原価項目の見直し」（見込み1,000万円【推計】、008の分析は成果URL未確認）を、金",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T01:57:00.836Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

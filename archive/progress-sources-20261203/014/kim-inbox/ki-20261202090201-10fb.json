@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202090201-10fb",
+  "createdAt": "2026-12-02T09:02:01.753Z",
+  "dedupeKey": "estimate:d8c1b5683921e6ff4128:19f830baf2c15b3a",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T09:02:01.753Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T09:02:01.753Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: TRANBI／【TRANBI】交渉ルームメッセージ受信通知。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 19f830baf2c15b3a\nhttps://www.tranbi.com/mypage/message/\n通知ID: 19f830baf2c15b3a",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

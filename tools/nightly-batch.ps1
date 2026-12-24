@@ -127,6 +127,15 @@ try {
     } else { Write-NightlyLog 'hide-task-windows' 'skip:script missing' }
 
     Write-NightlyLog 'node確認' 'ok'
+    # PR 着地後に不要になった判断待ち ask を日次で回収する。
+    $inboxAutoclose = Join-Path $PSScriptRoot 'kim-inbox-autoclose.mjs'
+    if (Test-Path -LiteralPath $inboxAutoclose -PathType Leaf) {
+        try {
+            $inboxAutocloseOutput = @(& $node.Source $inboxAutoclose --apply 2>&1)
+            $inboxAutocloseExit = $LASTEXITCODE
+            Write-NightlyStepResult 'kim-inbox-autoclose' $inboxAutocloseExit $inboxAutocloseOutput
+        } catch { Write-NightlyLog 'kim-inbox-autoclose' ('error:' + $_.Exception.Message) }
+    } else { Write-NightlyLog 'kim-inbox-autoclose' 'skip:script missing' }
     try {
         $rotationOutput = @(& $node.Source (Join-Path $PSScriptRoot 'next-session-rotate.mjs') 2>&1)
         $rotationExit = $LASTEXITCODE
@@ -391,6 +400,30 @@ try {
             Write-NightlyStepResult 'rule-compliance-loop' $ruleComplianceExit $ruleComplianceOutput ' (警告・後続処理続行)'
         } catch { Write-NightlyLog 'rule-compliance-loop' ("error:" + $_.Exception.Message + ' (警告・後続処理続行): ' + (Format-NightlyDetail $ruleComplianceOutput)) }
     } else { Write-NightlyLog 'rule-compliance-loop' 'skip:ファイルなし' }
+
+    # 毎月1日: 手続き代行の即時開始ルールを A〜E で再テストする。失敗しても後続は続ける。
+    $today = Get-Date
+    if ($today.Day -eq 1) {
+        $delegationRetest = $null
+        foreach ($repo in $repos) {
+            $candidate = Join-Path $repo 'tools\delegation-retest.mjs'
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $delegationRetest = $candidate; break }
+        }
+        if ($delegationRetest) {
+            $delegationOutput = $null
+            try {
+                $reportDir = Join-Path $HOME '.claude\reports'
+                if (-not (Test-Path -LiteralPath $reportDir)) { New-Item -ItemType Directory -Path $reportDir -Force | Out-Null }
+                $stamp = $today.ToString('yyyyMM')
+                $reportPath = Join-Path $reportDir ("delegation-retest-$stamp.md")
+                $delegationOutput = @(& $node.Source $delegationRetest '--report' $reportPath 2>&1)
+                $delegationExit = $LASTEXITCODE
+                Write-NightlyStepResult 'delegation-retest' $delegationExit $delegationOutput ' (警告・後続処理続行)'
+            } catch { Write-NightlyLog 'delegation-retest' ("error:" + $_.Exception.Message + ' (警告・後続処理続行): ' + (Format-NightlyDetail $delegationOutput)) }
+        } else { Write-NightlyLog 'delegation-retest' 'skip:ファイルなし' }
+    } else {
+        Write-NightlyLog 'delegation-retest' ('skip:monthly (today=' + $today.ToString('yyyy-MM-dd') + ')')
+    }
 
     # 日次の実測で復旧したレーンを再検出し、demote/cooldown を解除する。
     # probe の失敗でも委譲ヘルス確認と後続処理は続行する。
@@ -720,6 +753,52 @@ try {
         }
     } else { $summary['cafe-digest-deliver'] = 'skip:ファイルなし'; Write-NightlyLog 'cafe-digest-deliver' 'skip:ファイルなし' }
 
+    $minpakuDigest = $null
+    foreach ($repo in $repos) {
+        $candidate = Join-Path $repo 'tools\line-digest.mjs'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $minpakuDigest = $candidate; break }
+    }
+    if ($minpakuDigest) {
+        try {
+            $minpakuDigestOutput = @(& $node.Source $minpakuDigest '--profile' 'minpaku' 2>&1)
+            $minpakuDigestExitCode = $LASTEXITCODE
+            if ($minpakuDigestExitCode -ne 0) {
+                $minpakuDigestResult = 'error:終了コード' + $minpakuDigestExitCode + ': ' + (Format-NightlyDetail $minpakuDigestOutput)
+            } else {
+                $minpakuDigestResult = @($minpakuDigestOutput | Where-Object { $_ -match '^(skip:入力ディレクトリなし|skip:新規メッセージなし|ok:\d+件処理)$' } | Select-Object -Last 1)
+                if ($minpakuDigestResult.Count -eq 0) { $minpakuDigestResult = 'error:状態不明' } else { $minpakuDigestResult = [string]$minpakuDigestResult[0] }
+            }
+            $summary['line-digest-minpaku'] = $minpakuDigestResult
+            Write-NightlyLog 'line-digest-minpaku' $minpakuDigestResult
+        } catch {
+            $summary['line-digest-minpaku'] = ("error:" + $_.Exception.Message); Write-NightlyLog 'line-digest-minpaku' $summary['line-digest-minpaku']
+            Write-Warning ("nightly-batch: line-digest-minpaku: " + $_.Exception.Message)
+        }
+    } else { $summary['line-digest-minpaku'] = 'skip:ファイルなし'; Write-NightlyLog 'line-digest-minpaku' 'skip:ファイルなし' }
+
+    $minpakuDeliver = $null
+    foreach ($repo in $repos) {
+        $candidate = Join-Path $repo 'tools\minpaku-digest-deliver.mjs'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $minpakuDeliver = $candidate; break }
+    }
+    if ($minpakuDeliver) {
+        try {
+            $minpakuDeliverOutput = @(& $node.Source $minpakuDeliver 2>&1)
+            $minpakuDeliverExitCode = $LASTEXITCODE
+            if ($minpakuDeliverExitCode -ne 0) {
+                $minpakuDeliverResult = 'error:終了コード' + $minpakuDeliverExitCode + ': ' + (Format-NightlyDetail $minpakuDeliverOutput)
+            } else {
+                $minpakuDeliverResult = @($minpakuDeliverOutput | Where-Object { $_ -match '^(ok:送信 .+|skip:.+|error:.+)$' } | Select-Object -Last 1)
+                if ($minpakuDeliverResult.Count -eq 0) { $minpakuDeliverResult = 'error:状態不明' } else { $minpakuDeliverResult = [string]$minpakuDeliverResult[0] }
+            }
+            $summary['minpaku-digest-deliver'] = $minpakuDeliverResult
+            Write-NightlyLog 'minpaku-digest-deliver' $minpakuDeliverResult
+        } catch {
+            $summary['minpaku-digest-deliver'] = ("error:" + $_.Exception.Message); Write-NightlyLog 'minpaku-digest-deliver' $summary['minpaku-digest-deliver']
+            Write-Warning ("nightly-batch: minpaku-digest-deliver: " + $_.Exception.Message)
+        }
+    } else { $summary['minpaku-digest-deliver'] = 'skip:ファイルなし'; Write-NightlyLog 'minpaku-digest-deliver' 'skip:ファイルなし' }
+
     $xTips = $null
     foreach ($repo in $repos) {
         $candidate = Join-Path $repo 'tools\x-ai-tips-collect.mjs'
@@ -733,7 +812,7 @@ try {
                 $xTipsResult = 'error:終了コード' + $xTipsExitCode + ': ' + (Format-NightlyDetail $xTipsOutput)
             } else {
                 $xTipsResult = @($xTipsOutput | Where-Object { $_ -match '^(ok:取得\d+件 追加\d+件 重複\d+件 費用\$[0-9.]+|skip:.+|error:.+)$' } | Select-Object -Last 1)
-                if ($xTipsResult.Count -eq 0) { $xTipsResult = 'error:状態不明' } else { $xTipsResult = [string]$xTipsResult[0] }
+                if ($xTipsResult.Count -eq 0) { $xTipsResult = 'error:状態不明: ' + (Format-NightlyDetail $xTipsOutput) } else { $xTipsResult = [string]$xTipsResult[0] }
             }
             $summary['x-ai-tips-collect'] = $xTipsResult
             Write-NightlyLog 'x-ai-tips-collect' $xTipsResult

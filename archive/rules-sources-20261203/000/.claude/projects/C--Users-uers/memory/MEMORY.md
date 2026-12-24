@@ -1,0 +1,82 @@
+- [nightly-repo に一時ツールを置かない](feedback_no_untracked_in_nightly_repo.md) — 自動同期で消える。user 用スクリプトは ~/.claude/tools-local
+- [会話言語は日本語](feedback_language.md) — 常に日本語でやり取りする（英語拒否の経緯あり）
+- [内藤真一郎さんへの連絡はMessenger](reference_naito_shinichiro_contact.md) — メールは見ないと本人談（11/30）。Beeper chat 1389、顧問MTGは東京出張日に対面
+- [P1推奨は鮮度確認してから着手](feedback_next_actions_p1_staleness.md) — --show で期限→Gmailで完了確認→--done。根本修正 PR #2446 は 11/20 着地、11/21 朝の next-actions で効果確認。期限<起票日の当日系P1が漏れる（未修正・夜間にCodex）
+- [学会営業はcoordinate経由の申込も既存取引](feedback_gakkai_sales_coordinate_counts_as_existing.md) — 照合表を信じずGmailで再確認、前回/次回の回数を対応表で渡す
+- [CLAUDE.md 圧縮 PR #2404](project_claude_md_slim_pr2404.md) — 必須🔴全文配布の設計(#1582)と衝突しCI4件失敗。下書き化、夜間に作り直し→再承認
+- [Codex点検の誤停止判定](project_codex_probe_false_inconclusive.md) — PONG でも probe_inconclusive。原因は点検cwd=汚れた配布リポと指示文復唱の別レーン名。main で解決済み。11/20 夜の停止は無人日次枠（0:00回復）。古い ~/orgiast-claude-rules では今も誤判定。11/25 再確認で再発なし、補強ツリー wt-codex-probe-cwd はテスト2件失敗で残置
+- [一時停止レーンの再停止不具合](project_lane_disabled_expired_relapse.md) — 「deepseek 停止（原因未分類）」通知の正体。(a) PR#2645・(b) PR#2949 とも着地、11/28 09:15 に再停止なしを確認＝解決済み
+- [kim-inbox ask 束ね実装の保留](project_kim_inbox_ask_bundle.md) — 指示書・worktree 準備済み、11/21 0:00 以降に Codex 再実行
+- [夜間バッチ busy/xAI403 原因確定](project_nightly_fleet_busy_xai403.md) — discord-channels の busy は 11/25 時点で解決。zero-sweep に残る aujust の分類は 45d621cc が担当。wt-nightly-kiminbox-busy は削除許可待ち
+- [推奨上位の当日系期限切れ除外](project_digest_born_overdue_same_day.md) — PR #2519 automerge 待ち（Windows CI は無関係フレークで rerun）。11/22 朝の next-actions で効果確認
+- [毎時無人セッションの道具全滅](project_hourly_session_tool_block.md) — Codex 枠切れ中は PowerShell parse timeout＋lane-guard が Bash 全拒否で空振り。恒久策は未実装。11/20 夜に再発し、PR #2485 の衝突解決は commit/push 待ち（指示書あり）
+- [無人の Codex 枠を事前確認](feedback_unattended_codex_budget_precheck.md) — 無人枠切れ時の代替 openrouter-code は成功 0/20。unattended_budget が出たら止めて 0:00 以降に回す
+- [無人セッションは引き継ぎファイル編集不可](feedback_unattended_next_session_edit_denied.md) — next-session.md/pending は権限拒否、結果は kim-inbox info へ
+- [倉庫アプリ Issue化失敗の原因](project_warehouse_repo_unreachable.md) — kimkon1011 から cr568/warehouse-app に届かない。事前probeは PR#2619 11/24 マージ済み、招待は kim 承認待ち。zero-sweep の残 exit1 は aujust 原票の完了更新待ち3件
+- [Plaud 音声中継の v4 対応](project_plaud_relay_v4.md) — kimkon1011/plaud-audio-proxy PR #1 作成済み・テスト合格。本番マージは kim 承認待ち（kim-inbox ki-20261120112835-cd33）
+- [画像生成経路の全停止 11/20](project_image_gen_lanes_down_20261120.md) — Gemini直API 402残高切れ・Genspark 401。代替は OpenRouter 画像モデルの小CLI（Codex）
+- [cursor-agent 代替の調査空振り](project_cursor_agent_fallback_hook_block.md) — 内部 hook が全ツール拒否でも exit 0。本文の「探索不能」を確認、読み取り調査は監督 Grep で
+- [lane-guard が無人枠切れを生存と誤判定](project_lane_guard_budget_misjudge.md) — 11/21 無人で2回再発（直接ツール7回目以降 Bash 全拒否）。回避: push後のPR作成・確認も codex-do 指示書へ。guard 修正は 11/25 01:30 以降に自動再開で Codex（指示書・worktree 準備済み）
+- [推奨に完了タスクが出る不具合 PR#2526](project_pr2526_digest_skip_done.md) — 11/21 19:57 JST マージ・配布リポ反映済み。残りは next-session 残TODO 17 の消込と 11/22 朝の効果確認
+- [神原さん訂正版契約書の再署名](project_kanbara_contract_resign.md) — 11/25 kim 回答「いいえ」で完了（11/6 署名済み版を採用）。対応不要
+- [PR#2507 委譲ゲート修正](project_pr2507_merge_pending.md) — 11/21 13:36 JST マージ済み（gh 確認）。対応不要
+- [PR#2516→#2523 着地済み](project_pr2516_stale_work_watch.md) — 11/21 マージ済み・対応不要。PR を直す前に同主題の新PRを gh pr list で確認（並行重複の実害）
+- [Gemini 月上限の消費元＝Gemini CLI](project_gemini_spend_source_gemini_cli.md) — kim-PC だけで今月$314。codex-do が代替起動した Gemini CLI（API鍵課金）。予算ガード連動修正は PR #2534 で 11/22 マージ済み。一時作業ツリー2つが削除許可待ち
+- [worktree-inventory 修正 PR#2549](project_worktree_inventory_pr2549.md) — 11/22 09:02 JST マージ済み。pr-merge は detached HEAD で exit 1 でもマージ成功している→gh で読み戻して判断
+- [model-scout の Claude 除外](project_model_scout_exclude_anthropic.md) — PR#2568 11/22 マージ済み・提案4件却下済み。無人で cwd を cd するとゲートで全停止→git -C＋gh で出す
+- [pr-merge は nightly-repo で実行](feedback_pr_merge_cwd_nightly_repo.md) — 非リポ cwd・Downloads 配布ツリーでは失敗/停止。cd nightly-repo を単独実行してから
+- [fleet-mail 送信前 not-hub 判定](project_fleet_mail_send_hubcheck.md) — PR#2592 11/23 マージ済み・完了。codex-do が PR 着地まで自動で行うことがある→先に gh pr list --head で確認
+- [nightly-repo ブランチ整理](project_nightly_branch_cleanup.md) — 1052本中540本を削除候補化、ask ki-20261122130540-3b68 回答待ち。恒久策 .gitignore に /.work-*/ 未実施
+- [deadline-watch LINE/Discord 停止の原因確定](project_deadline_line_discord_stall.md) — 11/29 確定: Discord=新着なし正常、OpenChat=11/11 意図的停止。1sCzmIvF のみ未確認（12/2 以降 Codex）。再調査しない
+- [夜間バッチを自動セッションが誤kill](project_nightly_batch_killed_by_autosession.md) — 11/23 時刻誤認で taskkill、03:39 再実行。kill ガードは codex 07:19 以降
+- [推奨P1 T-8895/T-6810 は外部待ち](project_p1_T8895_T6810_pending.md) — 事務局返信待ち・11/30振込。無人で選ばない
+- [推奨に期限切れP1が残る原因](project_digest_deadline_format_bypass.md) — 期限表記ゆれ（9/8）で staleOverdue をすり抜け。PR #2773 は 11/26 03:33 JST MERGED。11/27 朝の next-actions で効果確認だけ
+- [回答済み神原さん依頼の推奨抑止 PR#2780](project_pr2780_next_actions_suppress_kanbara.md) — next-session.md の未決行が残り推奨に再出。PR #2780 は 11/26 06:30 JST MERGED・除外反映確認済み。未決行の削除（対話）だけ残り（ki-20261126050642-8076）
+- [spooled を失敗扱いする通知判定](project_kim_delivered_spooled.md) — PR#2652 で解決、11/25 に効果確認済み（daily-notices ok 2夜連続・x-ai-tips は現行コードで exit 0）。対応不要。x-ai-tips の dry-run は $1.75/回かかる。Codex は worktree にコミットできない→監督がコミット
+- [MeetingPrepCollect 毎時失敗の原因](project_meeting_prep_collect_terminal_failed.md) — PR#2659 11/24 02:57 JST マージ、10:40 実行で結果0確認。対応不要
+- [無人で作業ツリーへ cd しない](feedback_no_cd_into_worktree_unattended.md) — STALE-WORKTREE と lane-guard に挟まれて全コマンドが止まる。git -C か codex-do --cwd を使う
+- [TldvDriveSync 毎回exit1 解決済み](project_tldv_backfill_exitcode.md) — PR #2671 11/24 06:23 JST マージ、9:20 実行で結果0確認。対応不要
+- [未修復4タスクの原因確定 11/23](project_scheduled_task_false_failures.md) — MailStaleDraft 再登録で解決。残り3件は指示書 Downloads/codex-briefs/scheduled-task-false-failures.md、11/24 0:00 以降 Codex
+- [BeeperGateway 未修復は誤検知](project_beeper_gateway_start_refused_false_failure.md) — PR#2664 で解決済み（11/24 監査 dry-run で該当なし）。対応不要
+- [InboundRouter ほか未修復3タスクの原因](project_inbound_router_retry_failure.md) — 再送の例外漏れで毎時 failed・東邦鋼業メール未配送。PR #2703 は 11/25 02:41 JST マージ・反映済み。新コード初回(02:56)は再送で止まらず東邦宛振り分けまで進んだが13分予算を超えて長時間化（未終了・最終status未確認）→ 02:56 回は partial・64分で確認済み。東邦メールの exit 5（ガード誤判定）は Codex が安全上2方式とも拒否、kim 方針待ち ki-20261124223539-1c16。codex-do で Codex を使うときは CODEX_DO_SKIP_CURSOR_AGENT=1
+- [CostImproveLoop/FunnelProbe/KimEditorSweep 失敗原因](project_cost_funnel_editor_sweep_failures.md) — refresh ETIMEDOUT で exit1／秘書URLは200なのにローカル tailscale Logged out で修復空回り。指示書 Downloads/codex-briefs/cost-funnel-editor-sweep-failures.md。11/24 06:20 は無人枠切れで保留、11/25 0:00 以降 Codex
+- [自動再開の成功0件・backoff 未実装](project_reopen_unverified_backoff.md) — 11/21 以降 verified=0。exit1 ログは #2628 で解決。backoff 指示書 Downloads/codex-briefs/reopen-unverified-backoff.md、VS Code 再読み込みの可否は ask ki-20261122234015-d92c
+- [PR#2673 推奨除外 マージ済み](project_pr2673_next_actions_ci.md) — 11/24 11:45 JST マージ・CI 全緑。対応不要。11/25 朝の推奨で効果確認だけ
+- [kim-inbox 肥大の再発 11/24](project_kim_inbox_lock_bloat_recurrence.md) — 8,180件でロック5分超→車検監視が落ちた。6,315件を保管庫へ移して応急済み。第1段は PR #2708（auto-merge・CI 待ち）。第2段（create() 索引化・lost-prompt-scan）は 11/25 17:02 以降に Codex
+- [codex_empty_output の正体](project_codex_empty_output_quota_tail.md) — 11/24 02:32 の exit1 行。stderr 末尾がコマンド復唱のみ・週枠95%。11/24 15:3x は codex_cooldown。worktree・実行指示書準備済み、20:26 以降に自動再開登録済み
+- [定期報告の引用で修復TODO誤起票](project_notify_kim_digest_quoted_failure.md) — X tips 週次の「失敗/停止」引用が FAILURE に当たる。指示書 codex-briefs/notify-kim-digest-quoted-failure.md、11/24 20:26 以降に自動再開で Codex
+- [朝バッチ異常4件 11/25](project_morning_batch_20261125.md) — PR #2768 マージ済み。11/26 確認: CostImproveLoop=0 で解決、DeadlineWatch は 08:30 も 55分 kill（次項で対応）。kim-inbox info に「承認待ち」と書くと ask 昇格→--force-kind
+- [DeadlineWatch 失敗＝kim-inbox 肥大](project_deadline_watch_kim_inbox_bloat.md) — ロック起因は解消。残る exit1 は D-007 根拠スレッド404、指示書 codex-briefs/deadline-watch-autoclose-404.md を 11/25 17:02 以降 Codex。PR マージ承認 ask は notify-kim だと受信箱に入らない
+- [Cursor 委譲停止 11/25](project_cursor_lane_stopped_20261125.md) — kim 指示で Cursor 停止。PR #2735 は test 失敗で OPEN、11/27 一時停止の期限切れで Cursor が復活→codex-do は CODEX_DO_SKIP_CURSOR_AGENT=1 で起動
+- [212coffee 予約承認タスク](project_212coffee_approve_task.md) — PC000 GrokBot-Offload-212coffee に移行済み。メールは seisaku-team@ 転送、一覧は /partners/bookings/pendings
+- [毎時ハートビート再判定 11/26](project_fleet_heartbeat_8pc_check.md) — #2852 は 11/27 マージ済み。000 は refs/remotes の残留ロックで継続停止→PR #2856（automerge）。マージ後に 000.log・999/015 を確認
+- [autopilot が next-session.md を上書き](project_autopilot_next_session_overwrite.md) — 11/25 夜間TODO3件消失（ki-20261125131058-2f9a）、11/26 23:48 再発（ki-20261126151026-02e1）。対話セッションで戻し、追記型への修正を Codex へ
+- [日次TOP3停止の2原因](project_daily_top3_billing_stop.md) — 11/25〜GitHub支払い失敗（kim判断待ち ki-20261125141105-b8c5）、11/21〜はAI空応答→draft PR#11 作成済み、Gemini 切替の可否を ki-20261125151920-d477 で質問中。即死runは annotations を見る
+- [rescue 修復 TODO は誤報](project_rescue_duplicate_false_repair.md) — 重複退避でも起票する不具合。修正指示書 codex-briefs/rescue-duplicate-false-repair-todo.md を Codex 回復後に実行
+- [DeadlineWatch 期限通知が受信箱に入らない](project_deadline_watch_55min_hang.md) — ハング・404は解決済み。11/28 は一括登録がロック待ち0.3秒で全件失敗（手動再実行も同じ）。11/28 17:40・18:4x とも全レーン停止で差分0。codex 回復後（cooldown 22:12／quota 12/2 05:27）に指示書 -v2.md を作業ツリー wt-deadline-inbox-lock-wait で codex-do→監督がPR→マージ承認 ask。cheap-code は unrecognized_model で故障中
+- [next-session-rotate EPERM 11/26](project_next_session_rotate_eperm.md) — PR #2822 で解決済み（11/26 夜）。残骸 tmp 削除だけ ask 回答待ち
+- [推奨に乳癌学会T-6810が再出](project_next_actions_suppress_t6810.md) — 除外欄は手書きで suppress.json に無かった。PR #2819 は 11/26 19:46 JST MERGED。11/27 朝の next-actions で効果確認
+- [社外返信監視の停止＝実行時間超過](project_external_waiting_transient_timeout.md) — 夕方高負荷で20分上限kill。PR #2853 は 11/28 マージ済みで kill は解消。ただし毎回 partial で 11/28 以降の通知が0件→修正ブランチ fix/external-waiting-partial-push を 12/1 Codex 委譲
+- [夜間3億円ループ 11/27](project_night_3oku_1127.md) — 打ち手17 1→2・経常初取得。KPIは前夜スクリプト複製＋sed、シート追記は sheet-plan.json→codex-do、kim-inbox 使用中は再試行
+- [zero-sweep exit1 の最終原因 11/27](project_zero_sweep_aujust_originals.md) — aujust 原票3件の完了未更新（Issue #173-175 は修正済）。更新は承認待ち ki-20261127135829-ee69、再調査不要
+- [Beeper中継に他PCから届かない＝Tailscaleログアウト](project_beeper_gateway_tailscale_logged_out.md) — 11/28 確認。kim-PC の自動返信は localhost 直結で稼働中、加藤愛さんは 11/7 退職
+- [推奨P1 T-9324/T-9330 は対応済み・台帳未更新](project_p1_T9324_T9330_done_unrecorded.md) — 11/21早産学会。11/28 12:50 --done 済み・読み戻し確認＝解決。T-10660 は担当チーム対応中・000は着手しない
+- [夜間バッチ 11/28 不実行](project_nightly_batch_1128_no_run.md) — 原因確定: 0:00 WU自動再起動→4:18まで未ログオン（対話型のみ）。11/29は正常。再発防止は kim 判断待ち ki-20261127222122-b942
+- [11/28推奨のBeeper/CostImproveLoopは実害なし](project_next_actions_stale_beeper_costloop_1128.md) — 監査 resolved・Beeper 稼働中。入力に無い語を推奨が生成→恒久策は初版指示だと既存テスト11件失敗。次は設計修正版 codex-briefs/next-actions-input-grounding-v2.md で Codex（12/2 05:27 以降）
+- [無人から社内DMが送れない](project_discord_dm_unattended_send_block.md) — 承認マーカーは定型文付与前・TEMA除去後の本文で引く／8項目チェックが無人で誤停止。至急の社内確認は kim-inbox ask へ
+- [送信前の相手発言照合 PR#2964 マージ済み](project_presend_reply_check_pr2964.md) — 11/28 15:07 着地。テンプレは render 出力必須・上限28922B。全PC反映が残り
+- [cheap-code 全滅の真因＝60秒打ち切り](project_cheap_code_first_output_stall.md) — unrecognized_model は無害。PR#2947 退行、応急は CODEX_DO_DEEPSEEK_FIRST_OUTPUT_TIMEOUT_SECS=900、修正指示書・作業ツリーあり
+- [Amazon支払い失敗 T-11067 の正体](project_amazon_associates_payout_hold.md) — アソシエイト紹介料が3か月保留。kim 判断待ち ki-20261128232541-7735、無人で再調査しない
+- [Gemini 402 は代替稼働・入金待ち](project_gemini_402_prepay_pending.md) — 11/29 確認: OpenRouter 代替で実呼び出し成功。入金は ask ki-20261128141943-4969 回答待ち、無人で再調査しない
+- [推奨除外 PR#2996 雇用契約書/T-11067](project_next_actions_suppress_pr2996.md) — 11/29 11:41 マージ、16:14 再生成で2件とも消えたのを確認＝解決。next-session.md 目的行は対話で直す
+- [knowledge-guard の email 空による誤拒否](project_knowledge_guard_email_race.md) — ~/.claude.json 書き込み途中の読み取り(約7%)が原因と確定。修正は 12/2 05:27 以降 Codex、指示書・作業ツリーあり
+- [推奨除外 T-10977 PR#3026](project_next_actions_suppress_t10977.md) — 11/30 08:33 JST MERGED・12/1 推奨で0件を確認＝完全解決、対応不要
+- [推奨P1 T-10977 は小室さん対応中](project_t10977_tottori_prehospital_submission.md) — 1206鳥取病院前救急の30日〆提出物。11/27 送付済み・台帳完了を 11/30 確認＝解決、再調査しない
+- [promotion-queue 280行の正体](project_promotion_queue_unlabeled_output.md) — 追記バグではなく137フォルダ分をラベルなし出力。指示書 codex-briefs/learning-ledger-autoload-labels.md を 12/2 05:27 以降 Codex
+- [000の配布ツリーが古いブランチのまま](project_stale_dist_tree_000.md) — main より2205コミット遅れ、推奨の除外が効かない。推奨の再生成は nightly-repo から。main 復帰は ask ki-20261129162151-9bb7 の回答待ち
+- [推奨に完了済みP1が出る＝要約が前日版](project_next_actions_p1_stale_digest.md) — next-actions 03:1x が前日06:30の要約を読む。修正指示書・作業ツリーあり、11/30 06:20以降に自動で再委譲
+- [推奨除外 zero-sweep（T-00001）](project_next_actions_suppress_zero_sweep.md) — ブランチ push 済み・PR未作成。codex 停止で 12/02 05:27 JST 以降に codex-do で着地（それまで確認だけで閉じる）
+- [先送りスキャンは --since 必須](feedback_deferral_scan_use_since.md) — 引数なしは15分超で kill。nightly-repo の絶対パスで、直近だけ回す
+- [購買部アプリ修正PRが7週間未マージ](project_purchasing_app_fix_prs_unmerged.md) — #35#38#39 は承認待ち ki-20261130042105-470a、#30 は衝突解消を 16:18 以降 Codex（codex-briefs/purchasing-pr30-rebase.md）
+- [codex disabled＝利用上限の分類漏れ](project_codex_usage_limit_as_failure_rate.md) — 11/30 確定、再調査不要。修正指示書を 12/2 05:27 以降 Codex
+- [金さんの非表示カレンダー「タスク」](reference_kim_task_calendar.md) — ID・振り分け関数（PR #2737）・DWD は calendarList を書けない

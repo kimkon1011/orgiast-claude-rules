@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getScheduledTaskInfo, registerHourlyTask } from './scheduled-task.mjs';
+import { getScheduledTaskInfo, registerHourlyTask, listScheduledTaskNames } from './scheduled-task.mjs';
 
 test('getScheduledTaskInfo maps a missing task to null', async () => {
   let script = '';
   const result = await getScheduledTaskInfo('missing', { spawnImpl: (_exe, args) => { script = args.at(-1); return { status: 0, stdout: 'null\n', stderr: '' }; } });
   assert.equal(result, null);
   assert.match(script, /NoMatchingMSFT_ScheduledTaskFound/);
+  assert.match(script, /CmdletizationQuery_NotFound_TaskName/);
 });
 
 test('getScheduledTaskInfo still throws other PowerShell failures', async () => {
@@ -37,10 +38,30 @@ function Get-ScheduledTaskInfo { param([Parameter(ValueFromPipeline=$true)]$task
 });
 
 test('registerHourlyTask exposes and applies custom execution time without changing default', () => {
-  const plan = registerHourlyTask('OrgiastQuotaSweep', 'C:\\repo\\tools\\quota-sweep.mjs', { dryRun: true, intervalMinutes: 15, executionTimeLimitMinutes: 150, wakeTrigger: true });
+  const plan = registerHourlyTask('OrgiastQuotaSweep', 'C:\\repo\\tools\\quota-sweep.mjs', { home: 'C:\\Users\\kim', dryRun: true, intervalMinutes: 15, executionTimeLimitMinutes: 150, wakeTrigger: true });
   assert.equal(plan.executionTimeLimitMinutes, 150); assert.equal(plan.interval, 'PT15M'); assert.equal(plan.wakeTrigger, true);
-  assert.equal(registerHourlyTask('default', 'script', { dryRun: true }).executionTimeLimitMinutes, 10);
+  assert.equal(registerHourlyTask('default', 'C:\\Users\\kim\\repo\\script.mjs', { home: 'C:\\Users\\kim', dryRun: true }).executionTimeLimitMinutes, 10);
   let command;
-  registerHourlyTask('OrgiastQuotaSweep', 'C:\\repo\\tools\\quota-sweep.mjs', { executionTimeLimitMinutes: 150, spawnImpl: (_exe, args) => { command = args.at(-1); return { status: 0, stdout: '' }; } });
+  registerHourlyTask('OrgiastQuotaSweep', 'C:\\repo\\tools\\quota-sweep.mjs', { home: 'C:\\Users\\kim', executionTimeLimitMinutes: 150, spawnImpl: (_exe, args) => { command = args.at(-1); return { status: 0, stdout: '' }; } });
   assert.match(command, /ExecutionTimeLimit \(New-TimeSpan -Minutes 150\)/);
+});
+
+test('listScheduledTaskNames returns null on PowerShell failure', () => {
+  const result = listScheduledTaskNames({ spawnImpl: () => ({ status: 1, stdout: '', stderr: 'access denied' }) });
+  assert.equal(result, null);
+});
+
+test('listScheduledTaskNames returns [] on successful empty result', () => {
+  const result = listScheduledTaskNames({ spawnImpl: () => ({ status: 0, stdout: '[]\n', stderr: '' }) });
+  assert.deepEqual(result, []);
+});
+
+test('listScheduledTaskNames returns [name] for a single task', () => {
+  const result = listScheduledTaskNames({ spawnImpl: () => ({ status: 0, stdout: '"OrgiastLineHistorySync"\n', stderr: '' }) });
+  assert.deepEqual(result, ['OrgiastLineHistorySync']);
+});
+
+test('listScheduledTaskNames returns array for multiple tasks', () => {
+  const result = listScheduledTaskNames({ spawnImpl: () => ({ status: 0, stdout: '["OrgiastLineHistorySync","ClaudeRuleComplianceAudit"]\n', stderr: '' }) });
+  assert.deepEqual(result, ['OrgiastLineHistorySync', 'ClaudeRuleComplianceAudit']);
 });

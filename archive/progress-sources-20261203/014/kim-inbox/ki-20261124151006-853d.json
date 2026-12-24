@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261124151006-853d",
+  "createdAt": "2026-11-24T15:10:06.151Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T15:10:06.151Z",
+  "kindPromotedFrom": "info",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "PR #2612 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2612)（rescue 031604・スマホ通知の送信失敗3回で再掲停止）は close しました。同じ内容が PR #2607 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2607) として 11/23 に main へマージ済みで、main と競合していただけでした。マージ承認の ask ki-20261122210930-5d62 は返事不要です。必要なら GitHub で reopen できます。\nPR: https://github.com/kimkon1011/orgiast-claude-rules/pull/2612\nPR: https://github.com/kimkon1011/orgiast-claude-rules/pull/2607\n",
+  "status": "answered",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-24T17:31:16.108Z",
+  "answer": "﻿本文どおり PR#2612 は CLOSED・同等内容は PR#2607 で MERGED 済み。マージ承認の ask は autoclose 済み。本通知も回収。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null
+}

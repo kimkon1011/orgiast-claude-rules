@@ -1,4 +1,5 @@
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { registryDistros } from './lib/wsl-list.mjs';
 // ツール採用チェッカー: Codex / Gemini / Kimi が「実際に使われているか」を各PCで定期点検し、
 // 未導入・未認証・未設定・未使用を検出して、自動修復できるものは直し、Discordに報告する。
 //
@@ -19,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execSync, execFileSync, spawn } from 'node:child_process';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
+import { isMcpOptedOut } from './lib/mcp-optout.mjs';
 import { parseEnvText } from './env-kv.mjs';
 import { codexSessionDirs } from './cost-work-loop.mjs';
 import { checkVersionDrift, formatDriftLine } from './version-drift.mjs';
@@ -82,7 +84,8 @@ function wslDistros() {
   if (process.platform !== 'win32') return [];
   const remaining = remainingMs();
   if (remaining <= 0) { deadlineSkipped = true; return []; }
-  try { return execSync('wsl.exe -l -q', { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, Math.min(WSL_TIMEOUT_MS, remaining)) }).toString('utf16le').split(/\r?\n/).map((s) => s.replace(/\0/g, '').trim()).filter(Boolean); } catch { return []; }
+  // wsl.exe -l -q はハングして wsl/conhost が堆積するため、レジストリ(Lxss)から読む（lib/wsl-list.mjs）。
+  try { return registryDistros() || []; } catch { return []; }
 }
 function preferredDistro() { const all = wslDistros(); return all.find((x) => x.toLowerCase() === 'ubuntu') || all[0] || ''; }
 // wsl -d に引用符付きで渡すと cmd.exe 経由で壊れて必ず失敗する(実測)。shellを介さず配列で渡す。
@@ -301,6 +304,8 @@ function addGeminiKeyHumanTask() {
 }
 function ensureGeminiMcp() {
   // ~/.claude.json の mcpServers.gemini-cli を保証(無ければ追加)。env で GEMINI_API_KEY を渡す。
+  // kim が外すと決めた場合は登録も修復もしない（~/.claude/mcp-optout.json、2026-11-19）。
+  if (isMcpOptedOut(HOME, 'gemini-cli')) return false;
   const p = path.join(HOME, '.claude.json');
   let d; try { d = JSON.parse(fs.readFileSync(p, 'utf-8')); } catch { return false; }
   const key = geminiApiKey();

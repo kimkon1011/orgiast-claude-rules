@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261120230856-542c",
+  "createdAt": "2026-11-20T23:08:56.877Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T23:08:56.877Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 公開repo orgiast-claude-rules の rescue/auto-session-20261121-042403 と OPEN の PR #2495（未依頼の自動通知ゲート）に、tools/unrequested-automation-gate.test.mjs 29・30・46行目として社員2名（木下真弓さん・アブドゥルラティフ智望さん）の氏名・Discordユーザー名・DiscordユーザーIDが入っています。main には未反映です（2026-11-21 014無人レビューで確認）。\n判断してほしいこと: (1) PR #2495 のテストデータを架空の名前・IDに差し替えてからマージする（差し替えは Codex が行い、PR を作った席が着地させる） (2) rescue ブランチ 042403 を削除する（削除は承認が必要）。\n返事の例: 「両方やってよい」／「差し替えだけ・ブランチは残す」\n同じレビューで残り10本は流出なし。063005（cost-work-loop の local# cron 診断の誤案内を修正し、回帰テストを追加）だけが PR化候補で、ほかは取り込み不要です。\n",
+  "status": "answered",
+  "shownSessions": [
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T02:03:07.926Z",
+  "answeredAt": "2026-11-24T17:32:03.028Z",
+  "answer": "﻿秘密値流出の削除判断は ki-20261124155017-f965（緊急・朝一・6件まとめ）に集約。個別 ask は回収（削除は未実行・kim 承認待ち継続）。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null
+}

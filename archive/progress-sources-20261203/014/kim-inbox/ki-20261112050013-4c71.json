@@ -1,0 +1,30 @@
+{
+  "id": "ki-20261112050013-4c71",
+  "createdAt": "2026-11-12T05:00:13.465Z",
+  "repeatCount": 48,
+  "lastAt": "2026-11-14T06:00:10.535Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "開始予約の期限を過ぎても未起動です: 自動登録: はい\nClaude の次の手: このセッションの未完了の約束（この後の自動進行の行）を進め、結果を kim に報告する（next-session.md に起票）",
+  "status": "seen",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": "2026-11-13T10:45:53.524Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "981bbb9740189cfae0f3b4f7d6b4d0a00b28e6da982f05c7690bc0d911a02b96",
+    "count": 1,
+    "lastAt": "2026-11-13T10:47:51.254Z",
+    "sessions": {
+      "34ad93f9-7914-4c20-9156-7af31f67e745": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:47:51.254Z"
+      }
+    }
+  }
+}

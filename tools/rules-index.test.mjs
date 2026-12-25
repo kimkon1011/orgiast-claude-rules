@@ -105,12 +105,17 @@ test('実ファイル: 全見出し・行番号・実体参照・コミット対
   let fence = null;
   const expected = [];
   for (const [i, line] of text.split(/\r?\n/).entries()) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
-      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      if (fence.test(line)) fence = null;
       continue;
     }
-    if (marker && !(marker[1][0] === '`' && marker[2].includes('`'))) { fence = marker[1]; continue; }
+    const marker = /^([ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)+)? {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (marker) {
+      const [, prefix = '', delimiter, info] = marker;
+      if (delimiter[0] === '`' && info.includes('`')) continue;
+      fence = new RegExp(`^ {0,${prefix.length + 3}}${delimiter[0]}{${delimiter.length},}\\s*$`);
+      continue;
+    }
     if (/^ {0,3}#{2,4}(?:\s|$)/.test(line)) expected.push(i + 1);
   }
   assert.deepEqual(sections.map(s => s.line), expected);
@@ -130,4 +135,33 @@ test('CLI --find はポインタも検索し、同じ書式で表示する', { t
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /［手順: .*tools\/rules-index.mjs/);
   assert.ok(result.stdout.trim().split('\n').every(line => /^\s*- L\d+ /.test(line)));
+});
+
+test('リスト内フェンスは本文の字下げ＋3空白までで閉じ、後続の見出しを拾う', () => {
+  for (const prefix of ['3. ', '- ', '* ', '+ ', '  1) ', '    - 12. + ']) {
+    for (const delimiter of ['```', '~~~']) {
+      const indent = ' '.repeat(prefix.length);
+      const text = [
+        prefix + delimiter + 'bash', '# コード', '## 偽', '- ' + delimiter,
+        '## まだコード', indent + '    ' + delimiter, '## 深すぎる閉じの後',
+        indent + '   ' + delimiter, '## 次',
+      ].join('\n');
+      assert.deepEqual(parseSections(text).map(s => s.title), ['次'], prefix + delimiter);
+    }
+  }
+});
+
+test('通常フェンスは4空白やリスト記号付きの行で閉じず、情報文字列のバッククォートも従来通り判定する', () => {
+  const text = [
+    '   ```js', '    ```', '## 偽', '- ```', '## 偽', '   ```',
+    '## 次', '```a`b', '## 通常', '1. ```a`b', '## リスト',
+  ].join('\n');
+  assert.deepEqual(parseSections(text).map(s => s.title), ['次', '通常', 'リスト']);
+});
+
+test('番号付きリストの開始行から本文と同じ字下げの閉じ行までをコードとして記録する', async () => {
+  const { scanMarkdown } = await import('./rules-index.mjs');
+  const { headings, code } = scanMarkdown('3. ```bash\n# コメント\n   ```\n\n### 次');
+  assert.deepEqual([...code], [0, 1, 2]);
+  assert.deepEqual(headings.map(h => [h.title, h.line]), [['次', 5]]);
 });

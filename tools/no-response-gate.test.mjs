@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
@@ -78,7 +79,7 @@ test('Stop runner は空応答を差し戻し、同じ理由での再試行を�
   });
   const transcript = [user('進捗どう？'), assistant([])];
   const context = { assistantText: '', raw: transcript.map(entry => JSON.stringify(entry)).join('\n') };
-  const options = { policyOptions: { home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
+  const options = { policyOptions: { keepDenyFile: missingKeepDeny, home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   const input = { session_id: 'no-response-stop', last_assistant_message: '' };
   const first = await run(input, context, options);
   assert.equal(first.decision, 'block');

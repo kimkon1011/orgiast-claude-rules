@@ -10,6 +10,19 @@ import { hasReferencedApproval } from './lib/send-approval.mjs';
 import { externalSpec, MONITOR_DAYS } from './lib/external-monitor-state.mjs';
 // 外部の成果を読まず、時計と定数だけで決まる典型的な判定を拒否する。
 export { isTimeOnlyCheck } from './auto-progress-check.mjs';
+// 自動再開が無効の PC では、--start-when の予約は開始条件を満たしてもセッションを起こさない
+// （auto-progress-watch の disableResume が行を stalled / disabled にし、設定で無効のときは通知も出さない）。
+// 登録の時点で知らせないと約束が黙って無効になる（2026-12-25 作業用019 実害）。
+export function startWhenDisabledWarning({ env = process.env, policy } = {}) {
+  if (env.ORGIAST_AUTO_RESUME === '1') return '';
+  let resolved = policy;
+  if (resolved === undefined) {
+    try { resolved = JSON.parse(fs.readFileSync(new URL('../config/auto-resume.json', import.meta.url), 'utf8')); }
+    catch { return ''; }
+  }
+  if (resolved?.enabled === true) return '';
+  return '注意: このPCでは自動再開が無効（config/auto-resume.json）のため、--start-when の予約は開始条件を満たしてもセッションを起こしません（行は stalled / resumeOutcome: disabled になり、通知も出ません）。待って続きを進めるなら、--add-check（check は「続きに着手できる状態か」を exit 0/1 で返す）＋応答末尾の「まだ閉じない（作業中・YYYY-MM-DD HH:MM まで待つ／…）」＋セッション内の CronCreate を使ってください。';
+}
 export function addCheck({ session, check, startWhen, deadline, label, nextClaude, nextKim, doneFile, askFile, timeout, cwd = process.cwd(), home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), probe, allowMet = false, autoRegisteredCheck = false, transcriptPath = '' }) {
   const external = externalSpec({ check });
   if (!session?.trim() || !(startWhen?.trim() || check?.trim()) || !label?.trim()) throw new Error('--session, --check, --label は必須です');
@@ -89,6 +102,7 @@ export function main(argv = process.argv.slice(2)) {
       throw new Error(pf.text);
     }
   }
+  if (values['start-when']) { const warning = startWhenDisabledWarning(); if (warning) console.error(warning); }
   return addCheck({ ...values, home, askFile: values['ask-file'], doneFile: values['done-file'], startWhen: values['start-when'], nextClaude: values['next-claude'], nextKim: values['next-kim'], allowMet: values['allow-met'], probe: row => executeCheck(row, { home }) });
 }
 if (isEntry(import.meta.url)) { try { console.log(JSON.stringify(main())); } catch (error) { console.error(error.message); process.exitCode = 2; } }

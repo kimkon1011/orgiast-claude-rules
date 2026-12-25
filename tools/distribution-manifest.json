@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "配布対象の単一定義。knowledge-lock.mjs・lib/knowledge-envelope.mjs・lib/handoff-store.mjs・claude-account-ledger.json/.mjs・knowledge-guard.mjs・knowledge-passkeys.json（存在時）は dirs の tools 配下として全て配布。stuck-dialog-watch / stall-scan と設定は tools、手順書は docs として既存PCへ配布する。onboarding-sync の zip フォールバックはここを読む。リポのトップレベル全項目は dirs / files / notDistributed のどれかに入れること（tools/distribution-coverage.test.mjs が検査）。",
+  "_note": "配布対象の単一定義。knowledge-lock.mjs・lib/knowledge-envelope.mjs・lib/handoff-store.mjs・claude-account-ledger.json/.mjs・knowledge-guard.mjs・knowledge-passkeys.json（存在時）は dirs の tools 配下として全て配布。send-hold-chase と config/send-hold.json は tools / config で配布。stuck-dialog-watch / stall-scan と設定は tools、手順書は docs として既存PCへ配布する。onboarding-sync の zip フォールバックはここを読む。リポのトップレベル全項目は dirs / files / notDistributed のどれかに入れること（tools/distribution-coverage.test.mjs が検査）。",
   "dirs": [
     "tools",
     "wt",
@@ -17,9 +17,12 @@
     "scripts",
     "playbooks",
     "templates",
+    "site-sections",
+    "prompts",
     "seo",
     "portable-knowhow",
-    "recurrence-prevention"
+    "recurrence-prevention",
+    "telegram-desk-runner"
   ],
   "files": [
     "HANDOVER.md",
@@ -35,9 +38,16 @@
     "GEMINI.md.template"
   ],
   "notDistributed": {
+    "samples": { "reason": "このリポジトリの PostToolUse と単体テスト用の匿名レポート例。各PCには配布しない", "runtimeRefOk": true },
     "ledgers": { "reason": "停止条件の台帳は正本リポジトリで参照し、端末へ配布しない", "docRefOk": true },
     ".presend-verification": {
       "reason": "送信前照合のローカル検証記録と事故再現入力。コミット・配布対象外"
+    },
+    ".aws": {
+      "reason": "端末固有の AWS 設定・資格情報は配布しない"
+    },
+    ".followup-test-*": {
+      "reason": "追いかけ台帳の試験中だけ作る一時ディレクトリは配布しない"
     },
     ".agents": {
       "reason": "ローカルエージェント環境の管理領域。PC配布対象外"
@@ -59,6 +69,9 @@
     "apps": {
       "reason": "社内アプリのソース。配布先PCの実行時参照なし"
     },
+    "articles": {
+      "reason": "記事原稿と制作物。配布先PCの実行時参照なし"
+    },
     "analysis": {
       "reason": "分析メモ。実行時参照なし"
     },
@@ -76,7 +89,8 @@
       "reason": "レポート置き場。実行時参照なし"
     },
     "results": {
-      "reason": "PR作業の結果レポート。配布先PCの実行時参照なし"
+      "reason": "PR作業の結果レポートは配布しない。X-0100 の測定台帳は実行先で生成する",
+      "runtimeRefOk": true
     },
     "package.json": {
       "reason": "repo 自体の依存宣言。tools の参照は対象アプリ側の package.json"
@@ -163,7 +177,8 @@
       "reason": "PR 説明文の作業ファイル。配布先PCの実行時参照なし"
     },
     "ai-visibility": {
-      "reason": "X-0007 AI可視性テストの結果・分析。配布先PCの実行時参照なし"
+      "runtimeRefOk": true,
+      "reason": "X-0007 の入力と測定結果。手動測定はリポジトリ内でのみ実行し、各PCへの配布は不要"
     },
     "pr-body-x0019.md": {
       "reason": "PR#1919 の説明文ファイル。配布先PCの実行時参照なし"

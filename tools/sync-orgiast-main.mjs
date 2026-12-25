@@ -39,7 +39,7 @@ export async function appendLogLine(file, line, {
 
 export async function syncTree(tree, home, options = {}) {
   const result = await rescueTree(tree, home, { ...options, preserveTree: true });
-  if (!result.clean) return result;
+  if (!result.clean || result.normalized) return result;
   const git = args => {
     const r = spawnSync('git', ['-C', tree, ...args], { encoding: 'utf8', timeout: 120000, windowsHide: true });
     if (r.error || r.status !== 0) throw new Error(`${args[0]} failed: ${redactSecrets(r.stderr || r.error?.message || String(r.status))}`);

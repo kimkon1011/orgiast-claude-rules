@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { readLlmState, updateLlmState } from './llm-state.mjs';
 
@@ -54,27 +55,58 @@ export function groqRetryAt(reason, now) {
     .reduce((total, [, number, name]) => total + Number(number) * unit[name.toLowerCase()], 0);
 }
 
-export function noteModelOutcome(dir, candidate, { status, reason, probe = false, now = Date.now() }) {
+function retryAt(reason, now, defaultHours) {
+  // z.ai のタイムゾーン省略時は中国標準時。
+  const reset = String(reason).match(/reset(?:s)? at (\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})?/i);
+  const until = reset ? Date.parse(`${reset[1]}T${reset[2]}${reset[3] || '+08:00'}`) : groqRetryAt(reason, now);
+  if (!Number.isFinite(until) || (!reset && !until)) return now + defaultHours * HOUR;
+  return until > now ? until : now + HOUR;
+}
+
+export function noteModelOutcome(dir, candidate, {
+  status, reason, probe = false, now = Date.now(), category = '', stopAfter = 5, defaultHours = 6,
+}) {
   const key = keyFor(candidate);
-  const until = candidate.provider === 'groq' && status === 'http_429' && /TPD|tokens per day/i.test(reason)
+  const tpdUntil = candidate.provider === 'groq' && status === 'http_429' && /TPD|tokens per day/i.test(reason)
     ? groqRetryAt(reason, now) : 0;
-  if (status !== 'ok' && !until && !failure.test(status)) return;
   if (status === 'ok' && !Object.keys(modelLaneState(dir, candidate)).length) return;
-  updateLlmState(healthFile(dir), state => {
+  const stopped = updateLlmState(healthFile(dir), state => {
     const previous = state[key] ?? defaults[key] ?? {};
-    if (previous.status === 'suspended' && !(probe && status === 'ok')) return;
-    if (until > now) {
-      state[key] = { status: 'quota_wait', until, reason: 'http_429' };
-    } else if (status === 'ok') {
-      if (previous.status === 'quota_wait' && previous.until > now) return;
-      if (previous.status || previous.failures) state[key] = { status: 'active' };
-    } else {
+    const waiting = previous.status === 'quota_wait' && previous.until > now;
+    if (status === 'ok') {
+      state[key] = waiting || (previous.status === 'suspended' && !probe)
+        ? { ...previous, streak: 0 } : { status: 'active', streak: 0 };
+      return;
+    }
+    const expired = previous.status === 'quota_wait' && !waiting;
+    // 自PCの通信障害は従来の failures に計上し、連続失敗の判定からは除く。
+    const countsForAutoStop = status !== 'network';
+    const streak = (expired ? 0 : previous.streak || 0) + (countsForAutoStop ? 1 : 0);
+    if (previous.status === 'suspended' || waiting) {
+      state[key] = { ...previous, streak };
+      return;
+    }
+    const next = expired ? { status: 'active', streak, failures: previous.failures, hardFailures: previous.hardFailures } : { ...previous, streak };
+    if (failure.test(status)) {
       const failures = (previous.failures || 0) + 1;
       const hardFailures = fastFailure.test(status) ? (previous.hardFailures || 0) + 1 : 0;
-      state[key] = { failures, hardFailures, reason: status,
-        status: failures >= 10 || hardFailures >= 5 ? 'suspended' : 'active' };
+      Object.assign(next, { failures, hardFailures, reason: status,
+        status: failures >= 10 || hardFailures >= 5 ? 'suspended' : 'active' });
     }
+    state[key] = next;
+    if (next.status === 'suspended') return;
+    if (countsForAutoStop && streak >= stopAfter) {
+      const until = retryAt(reason, now, defaultHours);
+      const lastReason = String(reason || status).slice(0, 200);
+      Object.assign(next, { status: 'quota_wait', until, reason: 'auto_stop_consecutive_failures', lastReason });
+      return { t: new Date(now).toISOString(), key, category, streak, lastStatus: status, lastReason, until };
+    }
+    if (tpdUntil > now) state[key] = { status: 'quota_wait', until: tpdUntil, reason: 'http_429', streak };
   });
+  if (stopped) {
+    console.error(`[auto-stop] ${key} を連続${stopped.streak}回失敗のため ${new Date(stopped.until).toISOString()} まで停止`);
+    fs.appendFileSync(path.join(dir, 'lane-auto-stop.jsonl'), JSON.stringify(stopped) + '\n', { mode: 0o600 });
+  }
 }
 
 export function cachedProbe(dir, candidate, now = Date.now()) {

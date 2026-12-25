@@ -3,11 +3,17 @@
  * 作戦ボードのJSONからGitHub公開リポジトリ用のMarkdownファイルを生成する。
  *
  * Usage:
- *   node tools/board-to-github.mjs --in <入力フォルダ> --out <出力先> --held <非公開出力先>
+ *   node tools/board-to-github.mjs --in <入力フォルダ> --out <出力先> --held <非公開出力先> [--overrides <上書きフォルダ>]
  *
  * --in:  board JSON のあるフォルダ（tabs.json, tab-*.json）
  * --out: 生成先ディレクトリ（リポジトリ直下）
  * --held: 非公開情報を出力するフォルダ（リポジトリ外）
+ * --overrides: （任意）上書きJSONのあるフォルダ。各JSONは {tab, id, fields} の形。
+ *   決まりのfields: name, body, usage
+ *   必読のfields: number, rule
+ *   憲法のfields: number, rule
+ *   運用ナレッジのfields: area, item, content
+ *   業務の目次のfields: business, situation, wikiPages, ruleCol, unyoArea
  */
 
 import fs from 'node:fs';
@@ -68,6 +74,23 @@ function publicCheck(text, names) {
   return checkPublicText(text, { names });
 }
 
+// overrides を読み込む
+function loadOverrides(dir) {
+  const result = new Map();
+  if (!dir || !fs.existsSync(dir)) return result;
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
+  for (const f of files) {
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf-8'));
+      const key = `${data.tab}::${data.id}`;
+      result.set(key, data.fields || {});
+    } catch (e) {
+      console.error(`Override file ${f}: ${e.message}`);
+    }
+  }
+  return result;
+}
+
 // 決まりファイルを1つ生成
 function generateKimariFile(rNumber, name, body, usageScene) {
   const lines = [
@@ -111,7 +134,7 @@ function extractOldSourceSections(colD) {
   return sections;
 }
 
-export function generate(inputDir, outputDir, heldDir) {
+export function generate(inputDir, outputDir, heldDir, overridesDir) {
   // タブ一覧
   const tabs = loadJSON(path.join(inputDir, 'tabs.json'));
   if (!tabs) throw new Error('tabs.json not found');
@@ -129,10 +152,33 @@ export function generate(inputDir, outputDir, heldDir) {
   // 人名を読み込む
   const names = loadNames(REPO_ROOT);
 
+  // overrides を読み込む
+  const overrides = loadOverrides(overridesDir);
+
   const portableKnowhowPages = getPortableKnowhowPages();
   const kimariDir = path.join(outputDir, 'kimari');
   fs.mkdirSync(kimariDir, { recursive: true });
   fs.mkdirSync(heldDir, { recursive: true });
+
+  // 前回の .generated.json を読む
+  const generatedJsonPath = path.join(kimariDir, '.generated.json');
+  let prevGeneratedFiles = [];
+  if (fs.existsSync(generatedJsonPath)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(generatedJsonPath, 'utf-8'));
+      prevGeneratedFiles = prev.files || [];
+    } catch {
+      // 壊れていれば無視
+    }
+  }
+
+  // 既存の R-数字.md ファイルを集める
+  const existingRFiles = fs.existsSync(kimariDir)
+    ? fs.readdirSync(kimariDir).filter(f => /^R-\d{3,4}\.md$/.test(f))
+    : [];
+
+  // 今回生成したファイルを追跡
+  const thisRunFiles = [];
 
   const heldItems = [];
   // heldByKind: 種類ごとの単位数
@@ -150,6 +196,7 @@ export function generate(inputDir, outputDir, heldDir) {
   // 先頭2行は注記・見出し
   const kimariRows = kimariData.slice(2);
   // 列: 0=R番号, 1=名前, 2=本文, 3=使う場面, 4=背景(出さない), 5=移行元(出さない)
+  // fields: name, body, usage
 
   let kimariTotal = 0;
   let kimariOutput = 0;
@@ -159,13 +206,22 @@ export function generate(inputDir, outputDir, heldDir) {
     const row = kimariRows[i];
     if (!Array.isArray(row) || row.length < 3) continue;
 
-    const rNumber = String(row[0] || '').trim();
-    const name = String(row[1] || '').trim();
-    const body = String(row[2] || '').trim();
-    const usageScene = String(row[3] || '').trim();
+    let rNumber = String(row[0] || '').trim();
+    let name = String(row[1] || '').trim();
+    let body = String(row[2] || '').trim();
+    let usageScene = String(row[3] || '').trim();
 
     if (!rNumber || !name) continue;
     kimariTotal++;
+
+    // overrides を適用（決まり: name, body, usage）
+    const overrideKey = `決まり::${rNumber}`;
+    if (overrides.has(overrideKey)) {
+      const ov = overrides.get(overrideKey);
+      if (ov.name !== undefined) name = String(ov.name).trim();
+      if (ov.body !== undefined) body = String(ov.body).trim();
+      if (ov.usage !== undefined) usageScene = String(ov.usage).trim();
+    }
 
     // 単位: 名前＋使う場面＋本文
     const unitText = name + '\n' + usageScene + '\n' + body;
@@ -178,7 +234,6 @@ export function generate(inputDir, outputDir, heldDir) {
     }
 
     // 置き換え後の文字列を出力に使う
-    // 置き換え後の各行を元の位置に戻す
     const replacedLines = result.text.split('\n');
     const replacedName = replacedLines[0] || name;
     const replacedUsageScene = replacedLines[1] || usageScene;
@@ -187,10 +242,13 @@ export function generate(inputDir, outputDir, heldDir) {
     const content = generateKimariFile(rNumber, replacedName, replacedBody, replacedUsageScene);
     const fileName = `${rNumber}.md`;
     fs.writeFileSync(path.join(kimariDir, fileName), content, 'utf-8');
+    thisRunFiles.push(fileName);
     kimariOutput++;
   }
 
   // ── 必読 ──
+  // 列: 0=番号, 1=決まり
+  // fields: number, rule
   let hitsudokuOutput = 0;
   let hitsudokuHeld = 0;
   if (hitsudokuData && hitsudokuData.length > 2) {
@@ -201,8 +259,8 @@ export function generate(inputDir, outputDir, heldDir) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!Array.isArray(row) || row.length < 2) continue;
-      const num = String(row[0] || '').trim();
-      const rule = String(row[1] || '').trim();
+      let num = String(row[0] || '').trim();
+      let rule = String(row[1] || '').trim();
       if (!num && !rule) continue;
 
       // タブ一覧ブロック
@@ -225,6 +283,15 @@ export function generate(inputDir, outputDir, heldDir) {
         lines.push('');
         if (rule && rule !== '毎回効かせる再発防止') lines.push(rule);
         continue;
+      }
+
+      // overrides を適用（必読: number, rule）
+      const id = num || `row-${i}`;
+      const overrideKey = `必読::${id}`;
+      if (overrides.has(overrideKey)) {
+        const ov = overrides.get(overrideKey);
+        if (ov.number !== undefined) num = String(ov.number).trim();
+        if (ov.rule !== undefined) rule = String(ov.rule).trim();
       }
 
       // 通常の行: 単位として検査
@@ -253,9 +320,12 @@ export function generate(inputDir, outputDir, heldDir) {
 
     const content = lines.join('\n').trim() + '\n';
     fs.writeFileSync(path.join(outputDir, 'kimari', 'hitsudoku.md'), content, 'utf-8');
+    thisRunFiles.push('hitsudoku.md');
   }
 
   // ── 憲法 ──
+  // 列: 0=番号, 1=決まり
+  // fields: number, rule
   let kenpoOutput = 0;
   let kenpoHeld = 0;
   if (kenpoData && kenpoData.length > 2) {
@@ -266,9 +336,18 @@ export function generate(inputDir, outputDir, heldDir) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!Array.isArray(row) || row.length < 2) continue;
-      const num = String(row[0] || '').trim();
-      const rule = String(row[1] || '').trim();
+      let num = String(row[0] || '').trim();
+      let rule = String(row[1] || '').trim();
       if (!num && !rule) continue;
+
+      // overrides を適用（憲法: number, rule）
+      const id = num || `row-${i}`;
+      const overrideKey = `憲法::${id}`;
+      if (overrides.has(overrideKey)) {
+        const ov = overrides.get(overrideKey);
+        if (ov.number !== undefined) num = String(ov.number).trim();
+        if (ov.rule !== undefined) rule = String(ov.rule).trim();
+      }
 
       // 単位として検査
       const unitText = num && rule ? `${num}. ${rule}` : rule;
@@ -295,9 +374,12 @@ export function generate(inputDir, outputDir, heldDir) {
 
     const content = lines.join('\n').trim() + '\n';
     fs.writeFileSync(path.join(outputDir, 'kimari', 'kenpo.md'), content, 'utf-8');
+    thisRunFiles.push('kenpo.md');
   }
 
   // ── 運用ナレッジ ──
+  // 列: 0=領域, 1=項目, 2=内容
+  // fields: area, item, content
   let unyoOutput = 0;
   let unyoHeld = 0;
   if (unyoData && unyoData.length > 2) {
@@ -308,10 +390,20 @@ export function generate(inputDir, outputDir, heldDir) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!Array.isArray(row) || row.length < 3) continue;
-      const area = String(row[0] || '').trim();
-      const item = String(row[1] || '').trim();
-      const content = String(row[2] || '').trim();
+      let area = String(row[0] || '').trim();
+      let item = String(row[1] || '').trim();
+      let content = String(row[2] || '').trim();
       if (!area && !item) continue;
+
+      // overrides を適用（運用ナレッジ: area, item, content）
+      const id = item || area || `row-${i}`;
+      const overrideKey = `運用ナレッジ::${id}`;
+      if (overrides.has(overrideKey)) {
+        const ov = overrides.get(overrideKey);
+        if (ov.area !== undefined) area = String(ov.area).trim();
+        if (ov.item !== undefined) item = String(ov.item).trim();
+        if (ov.content !== undefined) content = String(ov.content).trim();
+      }
 
       // 単位: 領域＋項目＋内容
       const unitText = [area, item, content].filter(Boolean).join('\n');
@@ -319,7 +411,6 @@ export function generate(inputDir, outputDir, heldDir) {
 
       if (result.hits.length > 0) {
         unyoHeld++;
-        const id = item || area || `row-${i}`;
         heldIds.push(id);
         addHeld('運用ナレッジ', id, result);
         continue;
@@ -354,6 +445,7 @@ export function generate(inputDir, outputDir, heldDir) {
 
     const fullContent = lines.join('\n').trim() + '\n';
     fs.writeFileSync(path.join(outputDir, 'kimari', 'unyo-knowledge.md'), fullContent, 'utf-8');
+    thisRunFiles.push('unyo-knowledge.md');
   }
 
   // ── 業務の目次（INDEX.md） ──
@@ -381,15 +473,26 @@ export function generate(inputDir, outputDir, heldDir) {
   for (let i = 0; i < gyomuRows.length; i++) {
     const row = gyomuRows[i];
     if (!Array.isArray(row) || row.length < 4) continue;
-    const business = String(row[0] || '').trim();
-    const situation = String(row[1] || '').trim();
-    const wikiPages = String(row[2] || '').trim();
-    const ruleCol = String(row[3] || '').trim();
-    const unyoArea = String(row[4] || '').trim();
+    let business = String(row[0] || '').trim();
+    let situation = String(row[1] || '').trim();
+    let wikiPages = String(row[2] || '').trim();
+    let ruleCol = String(row[3] || '').trim();
+    let unyoArea = String(row[4] || '').trim();
 
     if (!business) continue;
 
     gyomuRowCount++;
+
+    // overrides を適用（業務の目次: business, situation, wikiPages, ruleCol, unyoArea）
+    const overrideKey = `業務の目次::row-${i}`;
+    if (overrides.has(overrideKey)) {
+      const ov = overrides.get(overrideKey);
+      if (ov.business !== undefined) business = String(ov.business).trim();
+      if (ov.situation !== undefined) situation = String(ov.situation).trim();
+      if (ov.wikiPages !== undefined) wikiPages = String(ov.wikiPages).trim();
+      if (ov.ruleCol !== undefined) ruleCol = String(ov.ruleCol).trim();
+      if (ov.unyoArea !== undefined) unyoArea = String(ov.unyoArea).trim();
+    }
 
     // 単位: 行全体
     const unitText = [business, situation, wikiPages, ruleCol, unyoArea].filter(Boolean).join('\n');
@@ -450,6 +553,34 @@ export function generate(inputDir, outputDir, heldDir) {
 
   const indexContent = indexLines.join('\n') + '\n';
   fs.writeFileSync(path.join(outputDir, 'INDEX.md'), indexContent, 'utf-8');
+
+  // ── 古いファイルを未移行の1行で上書き ──
+  const toStub = new Set();
+
+  // 前回の .generated.json にあったが今回生成しなかった R-*.md ファイル
+  for (const f of prevGeneratedFiles) {
+    if (/^R-\d{3,4}\.md$/.test(f) && !thisRunFiles.includes(f)) {
+      toStub.add(f);
+    }
+  }
+
+  // 既存の R-*.md ファイルで今回生成しなかったもの
+  for (const f of existingRFiles) {
+    if (!thisRunFiles.includes(f)) {
+      toStub.add(f);
+    }
+  }
+
+  for (const f of toStub) {
+    const stubContent = `# ${f.replace(/\.md$/, '')}\n\n（この行は非公開のため未移行）\n`;
+    fs.writeFileSync(path.join(kimariDir, f), stubContent, 'utf-8');
+  }
+
+  // ── .generated.json を出力 ──
+  fs.writeFileSync(generatedJsonPath, JSON.stringify({
+    files: [...new Set(thisRunFiles)].sort(),
+    stubbed: [...toStub].sort(),
+  }, null, 2), 'utf-8');
 
   // ── held.json を出力 ──
   if (heldItems.length > 0) {
@@ -536,20 +667,22 @@ function main() {
   let inputDir = null;
   let outputDir = null;
   let heldDir = null;
+  let overridesDir = null;
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--in' && args[i + 1]) inputDir = args[++i];
     else if (args[i] === '--out' && args[i + 1]) outputDir = args[++i];
     else if (args[i] === '--held' && args[i + 1]) heldDir = args[++i];
+    else if (args[i] === '--overrides' && args[i + 1]) overridesDir = args[++i];
   }
 
   if (!inputDir || !outputDir || !heldDir) {
-    process.stderr.write('Usage: node tools/board-to-github.mjs --in <inputDir> --out <outputDir> --held <heldDir>\n');
+    process.stderr.write('Usage: node tools/board-to-github.mjs --in <inputDir> --out <outputDir> --held <heldDir> [--overrides <overridesDir>]\n');
     process.exit(1);
   }
 
   try {
-    generate(inputDir, outputDir, heldDir);
+    generate(inputDir, outputDir, heldDir, overridesDir);
   } catch (e) {
     process.stderr.write(`Error: ${e.message}\n`);
     process.exit(1);

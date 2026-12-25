@@ -4,7 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-const norm = value => String(value ?? '').normalize('NFKC').trim();
+// 同期検査の呼び出し中だけ保持し、再入時も外側の検査と混ぜない。
+let memo;
+function norm(value) {
+  const text = String(value ?? '');
+  if (memo?.normalized.has(text)) return memo.normalized.get(text);
+  const result = text.normalize('NFKC').trim();
+  memo?.normalized.set(text, result);
+  return result;
+}
 const groups = {
   write: /書[くいき]|記入|書き込/,
   submit: /投函|出[すし]|窓口|ポスト|提出|持って行|持参|届け/,
@@ -25,6 +33,7 @@ const genericTokens = new Set(['ID','PR','PC','AI','OK','DM','CC','PDF','MTG','J
 const katakanaOrLatinRun = /[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu;
 function keywords(text) {
   const t = norm(text);
+  if (memo?.words.has(t)) return memo.words.get(t);
   const runs = new Set([...t.matchAll(katakanaOrLatinRun)].map(m => m[0]));
   const words = [...t.matchAll(/乙第\d+号証|控え|置き場所|[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu)].map(m => m[0]);
   for (const { segment, isWordLike } of segmenter.segment(t)) {
@@ -33,7 +42,9 @@ function keywords(text) {
     if (/^(?:[\p{Script=Katakana}ー]+|[A-Za-z0-9]+)$/u.test(segment) && !runs.has(segment) && segment.length <= 3) continue;
     words.push(segment);
   }
-  return new Set(words.filter(w => !stopWords.has(w) && !genericTokens.has(w) && !genericTokens.has(w.toUpperCase()) && !Object.values(groups).some(re => re.test(w)) && !/^\d+$/.test(w)));
+  const result = new Set(words.filter(w => !stopWords.has(w) && !genericTokens.has(w) && !genericTokens.has(w.toUpperCase()) && !Object.values(groups).some(re => re.test(w)) && !/^\d+$/.test(w)));
+  memo?.words.set(t, result);
+  return result;
 }
 // --intended-change で送り手が明示した変更・新規依頼に当たる文は、規則段の指摘を止めずに警告へ回す。
 // 当たるとみなすのは、変更メモと文が案件語を共有するか、どちらかがもう一方を含むときだけ。未読画像は対象外。
@@ -162,7 +173,14 @@ export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
     isSender: m.isSender ?? (m.side === 'self' || m.party === 'internal'), text: m.text ?? '', attachments: m.attachments ?? [] }));
 }
 
-export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID, intendedChanges }) {
+export function checkPreSendReply(input) {
+  const previous = memo;
+  memo = { normalized:new Map(), words:new Map() };
+  try { return compareReply(input); }
+  finally { memo = previous; }
+}
+
+function compareReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID, intendedChanges }) {
   const findings = [], sentences = splitInstructions(stripPlaceholders(draft));
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   const others = normalizeHistory(messages).filter(m => !m.isSender && (!m.at || (Date.parse(m.at) >= start && Date.parse(m.at) <= end))).sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
@@ -172,6 +190,14 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
     fix: `${remove ? 'その文を削る' : '相手の発言に合わせる'}。${reason}` });
   const dateMessages = [...others].reverse().filter(m => DATE_CHANGE_CUE.test(stripDecisionStamps(readable(m))) && Object.values(dateParts(stripDecisionStamps(readable(m)), m.at || now)).some(v => v !== undefined));
   const addressMessages = [...others].reverse().filter(m => /住所は|正しくは|訂正|変わりました|〒/.test(readable(m)) && Object.values(address(readable(m))).some(Boolean));
+  // 最新の同一対象は履歴の各行ではなく、下書きの文ごとに決まる。
+  const scopes = sentences.map(sentence => {
+    const s = norm(sentence), unstamped = stripDecisionStamps(s);
+    return { sentence, s,
+      date:dateMessages.find(row => sameScope(stripDecisionStamps(readable(row)), unstamped, 'date')),
+      location:addressMessages.find(row => sameScope(readable(row), s, 'address')),
+    };
+  });
   for (const m of others) {
     const content = norm(plainText(readable(m)));
     // 別チャットの発言は、同じ案件（人名・一般語を除いた案件語が共通）のときだけ照合する。
@@ -182,8 +208,8 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
     if (inTarget && m.attachments.some(a => !norm(a.description) && (!norm(m.text) || /ここ.*(?:入れて|置いて)/.test(m.text)))) {
       add('UNREAD_IMAGE', '', m, `未読の画像あり: ${m.chatTitle} ${m.at} ${m.senderName}。画像を開いて説明を付けてから再チェック`);
     }
-    for (const sentence of sentences) {
-      const s = norm(sentence), shared = commonObject(content, s);
+    for (const { sentence, s, date, location } of scopes) {
+      const shared = commonObject(content, s);
       const committed = /しておきます/.test(content);
       if (directive(s) && shared && sameAction(content, s) && done.test(content)) add('DONE_REINSTRUCTED', sentence, m, committed ? '相手が引き受け済みです' : '相手が実施済みです', true);
       // 引受だけで対象名を省略した返答も、同系統の方法変更なら保留する。
@@ -192,12 +218,12 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
         const places = t => [...t.matchAll(/(?:[\p{Script=Han}\p{Script=Katakana}ー]{2,})(?:の(?:上段|下段))?(?=に|へ|で)|上段|下段/gu)].map(x => x[0]);
         if (/持ち帰|戻して/.test(s) || places(s).some(p => !places(content).includes(p))) add('PLACEMENT_CONFLICT', sentence, m, '記録された置き場所と異なる指示です');
       }
-      if (m === dateMessages.find(row => sameScope(stripDecisionStamps(readable(row)), stripDecisionStamps(s), 'date'))) {
+      if (m === date) {
         const a = dateParts(stripDecisionStamps(content), m.at || now), b = dateParts(stripDecisionStamps(s), now);
         if (['day','time'].some(k => a[k] !== undefined && b[k] !== undefined && a[k] !== b[k])) add('DATETIME_CONFLICT', sentence, m, '最新の日時指定を反映してください');
       }
       if (quantities(content).some(a => quantities(s).some(b => a.unit === b.unit && a.number !== b.number && commonObject(a.object, b.object)))) add('QUANTITY_CONFLICT', sentence, m, '相手の数量指定と異なります');
-      if (m === addressMessages.find(row => sameScope(readable(row), s, 'address'))) {
+      if (m === location) {
         const a = address(content), b = address(s);
         if (['postal','street'].some(k => a[k] && b[k] && a[k] !== b[k])) add('ADDRESS_CONFLICT', sentence, m, '最新の郵便番号・住所を反映してください');
       }

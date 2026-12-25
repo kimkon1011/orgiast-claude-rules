@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { taskList } from './lib/send-task-list.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import { isAiRecipient } from './lib/pre-send-reply-check.mjs';
 import { redactAll } from './lib/redact.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -40,6 +40,63 @@ export function readSentRegistry(home) {
 function jsonFile(file, absent) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT' && absent !== undefined) return absent; throw error; }
 }
+export function sendStage(label) {
+  if (process.env.SEND_CHECK_TIMING !== '1') return () => {};
+  const start = performance.now();
+  return () => console.error(`[send-check] ${label} ${Math.round(performance.now()-start)}ms`);
+}
+
+// 書き換え・同名ファイルの置換を区別し、確認できなければ必ず正本を読む。
+function ledgerVersion(file) {
+  try {
+    const { dev, ino, size, mtimeNs, ctimeNs } = fs.statSync(file, { bigint:true });
+    return [dev, ino, size, mtimeNs, ctimeNs].join('/');
+  } catch { return null; }
+}
+const ledgerReads = new WeakMap();
+function localLedger(file, data) {
+  const version = ledgerVersion(file);
+  const copy = file + '.send-rows';
+  if (version) {
+    try {
+      const saved = jsonFile(copy);
+      if (saved.version === version && typeof saved.rows === 'string' &&
+          bodyHash(saved.rows) === saved.hash && ledgerVersion(file) === version) {
+        const rows = JSON.parse(saved.rows);
+        if (Array.isArray(rows)) {
+          ledgerReads.set(data, { file, version, rows });
+          return { rows };
+        }
+      }
+    } catch { /* 未生成・破損時は正本へ */ }
+  }
+  const store = jsonFile(file, { rows:[] });
+  const rows = store.items || store.rows || [];
+  if (version && Array.isArray(rows) && ledgerVersion(file) === version) {
+    ledgerReads.set(data, { file, version, rows, store });
+    // 大きな履歴を含む場合だけ、正常に解析した行を次回用に保存する。
+    if (store.history?.length) {
+      const tmp = copy + '.' + randomUUID();
+      try {
+        const json = JSON.stringify(rows);
+        fs.writeFileSync(tmp, JSON.stringify({ version, rows:json, hash:bodyHash(json) }), { mode:0o600 });
+        fs.renameSync(tmp, copy);
+      } catch { try { fs.unlinkSync(tmp); } catch {} }
+    }
+  }
+  return store;
+}
+
+function ledgerForCleanup(file, checked, draftId) {
+  const cached = ledgerReads.get(checked);
+  if (cached?.file === file && cached.version === ledgerVersion(file)) {
+    if (cached.store) return cached.store;
+    // 更新対象がある場合だけ履歴も含む正本を取得する。部分コピーは書き戻さない。
+    if (!draftId || !cached.rows.some(r => (r.draftId || r.id) === draftId)) return { rows:[] };
+  }
+  return jsonFile(file, { rows:[] });
+}
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
@@ -196,6 +253,7 @@ export async function collectSendConsistency(input, deps = {}) {
   let refreshThread=deps.refreshThread;
   if(!addresses(input.to).length) missing('to');
   const acquire = async (key, fn) => { try { data[key] = await fn(); } catch { missing(key); } };
+  let finish = sendStage('history');
   try { data.sentHistory.push(...readSentRegistry(home)); } catch { missing('sentHistory'); }
   data.subjectHash = subjectHash(input.subject);
   if (deps.gmailData || input.channel === 'gmail') {
@@ -215,6 +273,8 @@ export async function collectSendConsistency(input, deps = {}) {
       data.sentHistory.push(...history.messages.filter(m=>m.side==='self').map(m=>({...m,to:input.to})));
     } catch { missing('threadMessages');missing('sentHistory'); }
   }
+  finish();
+  finish = sendStage('tasks');
   // Windows のタスク一覧は将来の予約のみ。送信済みの履歴・台帳とキューは引き続き読む。
   if (ai) data.unavailable.push({field:'windowsTasks', reason:'Windows定期タスク一覧は対象外（AI あて）'});
   else try {
@@ -223,14 +283,7 @@ export async function collectSendConsistency(input, deps = {}) {
       data.unsupported.push('scheduledSends');
       taskOutput = '';
     } else if (taskOutput === undefined) {
-      const run = deps.execFile ?? execFileSync;
-      try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
-      catch (error) {
-        if (error.code === 'ENOENT') throw error;
-        // 時間切れは再試行しても同じ（2026-12-03: このPCは schtasks /query /v が150秒超）。再試行せず警告に落とす。
-        if (error?.code === 'ETIMEDOUT' || /ETIMEDOUT|timed out/i.test(String(error?.message))) throw Object.assign(error, { schtasksTimeout: true });
-        taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000});
-      }
+      taskOutput = taskList(home, deps);
     }
     const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
@@ -239,8 +292,10 @@ export async function collectSendConsistency(input, deps = {}) {
     if (error?.code === 'ENOENT') data.unsupported.push('scheduledSends');
     else if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
   }
+  finish();
+  finish = sendStage('ledger');
   try {
-    const store = deps.followupStore ?? jsonFile(path.join(home,'.claude','followup-ledger','ledger.json'),{rows:[]});
+    const store = deps.followupStore ?? localLedger(path.join(home,'.claude','followup-ledger','ledger.json'), data);
     const localRows=store.items || store.rows || [];
     let remoteRows=[];
     try {
@@ -259,6 +314,8 @@ export async function collectSendConsistency(input, deps = {}) {
       if(!['完了','sent','done','送信済み'].includes(row.status)) data.scheduledSends.push({...row,subject:row.subject || row.task,where:`followup:${row.id}`});
     }
   } catch { missing('followupLedger'); }
+  finish();
+  finish = sendStage('queue');
   try {
     let queue=deps.sendQueue;
     if (queue === undefined) {
@@ -274,6 +331,8 @@ export async function collectSendConsistency(input, deps = {}) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }
   }catch{missing('scheduledSends');}
+  finish();
+  finish = sendStage('fleet');
   const fleetFile = path.join(home,'.claude','send-consistency-fleet.json');
   const reasons = [];
   if (!deps.fleetSnapshot) {
@@ -300,7 +359,11 @@ export async function collectSendConsistency(input, deps = {}) {
     else reasons.push('他PCの送信状況スナップショット（~/.claude/send-consistency-fleet.json）が未生成のため他PCとの重複は未照合（警告のみ・送信は止めない）。生成: node tools/send-consistency-fleet.mjs collect');
   }
   if (reasons.length) data.unavailable.push({ field:'otherPcState', reason:reasons.join('。') });
+  finish();
+  finish = sendStage('directives');
   await acquire('directives',async()=>deps.directives ?? jsonFile(path.join(root,'config','send-directives.json')));
+  finish();
+  finish = sendStage('calendar');
   if (ai) data.unavailable.push({field:'calendarEvents', reason:'カレンダーは対象外（AI あて）'});
   else await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
@@ -308,8 +371,11 @@ export async function collectSendConsistency(input, deps = {}) {
     const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.calendarFetchImpl,getToken:deps.calendarToken});
     return result.map(e=>({...e,subject:e.summary}));
   });
+  finish();
+  finish = sendStage('history-refresh');
   // カレンダー・台帳の取得待ち中に届いた新着も、返す直前に再取得する。
   if(refreshThread)await acquire('threadMessages',refreshThread);
+  finish();
   data.sentHistory.push(...data.threadMessages.filter(m=>m.side==='self').map(m=>({...m,to:m.to || input.to})));
   data.requiredCc=addresses(input.requiredCc);
   try {
@@ -425,7 +491,7 @@ export async function afterSendCleanup(input, deps = {}) {
   result.scheduledSends=(input.scheduledSends || []).filter(r=>input.draftId && r.draftId===input.draftId).map(r=>({where:r.where || r.path,status:'送信済み',via:'sent-registry'}));
   try {
     const ledgerFile=path.join(home,'.claude','followup-ledger','ledger.json');
-    const store=jsonFile(ledgerFile,{rows:[]});let changed=false;
+    const store=ledgerForCleanup(ledgerFile, deps.checkedInput, input.draftId);let changed=false;
     for(const row of store.items || store.rows || []) if(input.draftId && (row.draftId || row.id)===input.draftId) {row.lastSentAt=at;row.lastSentId=input.sentMessageId;row.sendStatus='送信済み';changed=true;}
     if(changed){fs.writeFileSync(ledgerFile,JSON.stringify(store,null,2)+'\n','utf8');const back=jsonFile(ledgerFile);if(!(back.items||back.rows||[]).filter(r=>(r.draftId||r.id)===input.draftId).every(r=>r.lastSentId===input.sentMessageId))throw Error('台帳読み戻し不一致');result.followupLedger='送信済み・読み戻し済み';}
   }catch(error){result.ok=false;result.followupLedger=error.message;}

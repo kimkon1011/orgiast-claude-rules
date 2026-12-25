@@ -131,6 +131,29 @@
   "routineProvider": "deepseek",
   "supervisorModel": "opus",
   "usageLog": "全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する",
+  "orderRouting": {
+    "_note": "2026-12-25 018: 起動経路に安いAI振り分け判定を組み込む。指示文ではなくこの設定で決める",
+    "defaultCheap": { "lane": "llm-ask", "provider": "deepseek", "model": "deepseek/deepseek-v4-flash" },
+    "defaultClaudeReason": "Claude監督が必要: 設計・分解・指示・レビュー・検証（実装はCodexへ委譲）",
+    "rules": [
+      { "category": "classification", "route": "cheap",
+        "match": ["分類", "仕分け", "ラベル", "振り分けて", "classif"] },
+      { "category": "summarize", "route": "cheap",
+        "match": ["要約", "サマリ", "まとめて報告", "summar"] },
+      { "category": "digest", "route": "cheap",
+        "match": ["ダイジェスト", "日報", "digest"] },
+      { "category": "extraction", "route": "cheap",
+        "match": ["抽出", "転記", "一覧化", "extract"] },
+      { "category": "jp_reply_draft", "route": "cheap",
+        "match": ["返信文案", "返信案を作", "下書き文案"] },
+      { "category": "external_send_approval", "route": "claude",
+        "reason": "社外送信・承認が絡むため Claude が担当（claudeOnly）",
+        "match": ["社外", "送信", "承認", "請求", "契約", "支払"] },
+      { "category": "implement", "route": "claude",
+        "reason": "実装・調査案件のためClaudeが設計しCodexへ委譲（安いAI単独では不可）",
+        "match": ["実装", "修正", "直して", "組み込", "デプロイ", "テスト", "調査", "原因", "監査"] }
+    ]
+  },
   "lanes": {
     "fuwa": {
       "what": "ふわ (Muse / Muse, Maxプラン・定額)",

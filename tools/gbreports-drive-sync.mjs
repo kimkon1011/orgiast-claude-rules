@@ -85,7 +85,7 @@ export function buildModelUsageSection(acquired, jsonlPath) {
   const jsonl = jsonlPath || join(homedir(), 'gb-reports', 'model-usage.jsonl');
   const lines = [];
   lines.push('## 実行モデル記録（当日）');
-  let count = 0; let blankCount = 0;
+  let count = 0; let blankCount = 0; let routedCount = 0;
   if (existsSync(jsonl)) {
     for (const line of readFileSync(jsonl, 'utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
@@ -96,14 +96,25 @@ export function buildModelUsageSection(acquired, jsonlPath) {
       count += 1;
       const model = row.model || '不明';
       const cheap = row.cheapAI || row.delegatedTo || row.cheap;
-      if (!cheap || String(cheap).trim() === '') blankCount++;
-      const cheapText = cheap ? `安いAIに回した: ${String(cheap).slice(0, 80)}` : '安いAIに回したか: この記録には未記載';
+      const skip = row.cheapSkipReason;
+      let cheapText;
+      if (cheap && String(cheap).trim()) {
+        cheapText = `安いAIに回した: ${String(cheap).slice(0, 80)}`;
+        routedCount++;
+      } else if (skip && String(skip).trim()) {
+        cheapText = `安いAIに回さなかった: ${String(skip).slice(0, 80)}`;
+      } else {
+        blankCount++;
+        cheapText = '安いAIに回したか: この記録には未記載';
+      }
       const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
       lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
     }
   }
   lines.push(`- 件数: ${count}`);
   lines.push(`- 安いAI欄の未記載: ${blankCount}件${blankCount === 0 ? '（0件）' : '（起動時記録に理由が入っていない行がある）'}`);
+  const pct = count > 0 ? ((routedCount / count) * 100).toFixed(1) : '0.0';
+  lines.push(`- 安いAIへ回した割合: ${routedCount}/${count}件（${pct}%）`);
   return lines.join('\n');
 }
 

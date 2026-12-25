@@ -5,6 +5,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseOrders } from './lib/order-parse.mjs';
 import { isEntry } from './is-entry.mjs';
+import { reissuedFrom } from './lib/order-reissue.mjs';
 
 const ladderConfig = JSON.parse(fs.readFileSync(new URL('../config/remedy-ladder.json', import.meta.url), 'utf8'));
 const pcs = new Set(['000', '004', '008', '011', '014', '015', '018', '019', '999']);
@@ -33,7 +34,8 @@ export function remedySignature(orderId, body) {
   const targets = [...new Set(numbers.filter(n => pcs.has(n) && n !== recipient))];
   const heading = /^[ \t]*(?:#{1,6}[ \t]+依頼(?:内容)?[ \t]*[:：]?|-[ \t]*依頼[:：])/m.exec(body);
   const request = heading ? body.slice(heading.index + heading[0].length).split(/^#{1,6}\s|^- [^\s：:]+[:：]/m, 1)[0] : '';
-  const kind = isInboundOrder({ id: orderId, body }) ? 'other'
+  const kind = reissuedFrom(body) !== null ? 'other'
+    : isInboundOrder({ id: orderId, body }) ? 'other'
     : firstKind(request) ?? firstKind(body) ?? firstKind(orderId) ?? 'other';
   return { recipient, targets, kind, isRepushId: /repush\d*|-again|-retry/i.test(orderId) };
 }

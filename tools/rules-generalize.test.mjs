@@ -881,3 +881,29 @@ test('rules-generalize: --force で done になったら .json は上書きさ�
   // .rejected は作られていない
   assert.ok(!fs.existsSync(outFile + '.rejected'), '.rejected が作られていない');
 });
+// ── 人・相手・会社の記号に空が返ったら「担当者」を入れる（文が欠けないように） ──
+test('rules-generalize: 人を伏せた記号に空が返ったら担当者を入れる', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+  createBoardInput(inputDir);
+  fs.writeFileSync(path.join(inputDir, 'tab-決まり.json'), JSON.stringify([
+    ['注記'],
+    ['R番号', '名前', '本文', '使う場面', '背景', '移行元'],
+    ['R-201', '確かめ方', '例「鈴木様のどちらですか」と聞く', '', '', ''],
+  ]));
+  fs.mkdirSync(heldDir, { recursive: true });
+  fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([
+    { tab: '決まり', id: 'R-201', kinds: ['honorific'], count: 1 },
+  ]));
+  const mockAi = (promptText) => {
+    const nums = [...promptText.matchAll(/#(\d+)〉/g)].map(m => m[1]);
+    return { stdout: JSON.stringify(Object.fromEntries(nums.map(n => [n, '']))) };
+  };
+  const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
+  assert.equal(report.done.length, 1);
+  const out = JSON.parse(fs.readFileSync(path.join(outDir, '決まり-R-201.json'), 'utf-8'));
+  assert.ok(out.fields.body.includes('担当者'), out.fields.body);
+  assert.ok(!out.fields.body.includes('鈴木'));
+});

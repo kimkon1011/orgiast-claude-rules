@@ -309,7 +309,10 @@ function applyReplacements(numberedFields, replacements, maxNum) {
   for (const [fieldName, text] of Object.entries(numberedFields)) {
     if (!text) { result[fieldName] = ''; continue; }
     result[fieldName] = text.replace(/〈([^〉]{1,6})#(\d+)〉/g, (match, kind, numStr) => {
-      return replacements[parseInt(numStr, 10)];
+      const val = replacements[parseInt(numStr, 10)];
+      // 人・相手・会社を空で消すと文が欠ける（例「のどちらの…」）ので、空なら「担当者」を入れる
+      if (val.trim() === '' && ['人', '相手', '会社'].includes(kind)) return '担当者';
+      return val;
     });
   }
   return { fields: result };

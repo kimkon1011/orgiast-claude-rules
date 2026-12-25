@@ -284,16 +284,18 @@ export async function extractReceiptViaGemini(buffer, mimeType, { fetchImpl = gl
     },
   };
 
-  const res = await fetchImpl(url, {
+  let res;
+  try { res = await fetchImpl(url, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: signal || AbortSignal.timeout(60000),
-  });
+  }); } catch { const error = new Error('Gemini network error'); error.fallback = true; throw error; }
 
   if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Gemini API HTTP ${res.status}: ${text.slice(0, 200)}`);
+    const error = new Error(`Gemini API HTTP ${res.status}`);
+    error.fallback = [402, 403, 429].includes(res.status) || res.status >= 500;
+    throw error;
   }
 
   const data = await res.json();
@@ -304,6 +306,41 @@ export async function extractReceiptViaGemini(buffer, mimeType, { fetchImpl = gl
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return normalizeExtraction({});
   try { return normalizeExtraction(JSON.parse(jsonMatch[0])); } catch { return normalizeExtraction({}); }
+}
+
+export async function extractReceiptWithFallback(buffer, mimeType, options = {}) {
+  try {
+    return { ...await extractReceiptViaGemini(buffer, mimeType, options), ocrProvider: 'gemini' };
+  } catch (error) {
+    if (!error.fallback) throw error;
+    const home = options.home || process.env.ORGIAST_HOME || os.homedir();
+    let key = process.env.OPENROUTER_API_KEY;
+    if (!key) {
+      try { key = parseEnvText(fs.readFileSync(path.join(home, '.claude', 'openrouter.env'), 'utf8')).OPENROUTER_API_KEY; } catch { /* optional */ }
+    }
+    if (!key) throw new Error('OpenRouter API key not found');
+    const dataUrl = `data:${mimeType || 'image/jpeg'};base64,${buffer.toString('base64')}`;
+    const attachment = mimeType === 'application/pdf'
+      ? { type: 'file', file: { filename: options.filename || 'receipt.pdf', file_data: dataUrl } }
+      : { type: 'image_url', image_url: { url: dataUrl } };
+    let response;
+    try {
+      response = await (options.fetchImpl || globalThis.fetch)('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: process.env.LAHAINA_OCR_OPENROUTER_MODEL || 'google/gemini-2.5-flash', messages: [{ role: 'user', content: [{ type: 'text', text: EXTRACT_PROMPT }, attachment] }], temperature: 0.1, max_tokens: 1024 }),
+        signal: options.signal || AbortSignal.timeout(60000),
+      });
+    } catch { throw new Error('OpenRouter network error'); }
+    if (!response.ok) throw new Error(`OpenRouter API HTTP ${response.status}`);
+    let data;
+    try { data = await response.json(); } catch { throw new Error('OpenRouter invalid response'); }
+    const text = data.choices?.[0]?.message?.content;
+    if (typeof text !== 'string' || !text.trim()) throw new Error('OpenRouter returned empty response');
+    const match = text.match(/\{[\s\S]*\}/);
+    let raw = {};
+    try { if (match) raw = JSON.parse(match[0]); } catch { /* review incomplete extraction */ }
+    return { ...normalizeExtraction(raw), ocrProvider: 'openrouter' };
+  }
 }
 
 export function normalizeExtraction(raw) {
@@ -413,9 +450,9 @@ export async function main({
   fetchImpl = globalThis.fetch,
   deps = {},
 } = {}) {
-  const { tokenFn = getDriveToken, listFn = listReceiptFiles, sheetClientFn = createSheetsClient, ensureFn = ensureLedger, readFn = readLedger, appendFn = appendToLedger, downloadFn = downloadFileContent, extractFn = extractReceiptViaGemini, folderFn = findOrCreateFolder, findFn = findByTitle, uploadFn = uploadCsv } = deps;
+  const { tokenFn = getDriveToken, listFn = listReceiptFiles, sheetClientFn = createSheetsClient, ensureFn = ensureLedger, readFn = readLedger, appendFn = appendToLedger, downloadFn = downloadFileContent, extractFn = extractReceiptWithFallback, folderFn = findOrCreateFolder, findFn = findByTitle, uploadFn = uploadCsv } = deps;
   const state = loadState(statePath);
-  const result = { processed: 0, skipped: 0, needsReview: 0, duplicates: 0, csvFiles: [], errors: [] };
+  const result = { processed: 0, skipped: 0, needsReview: 0, duplicates: 0, csvFiles: [], errors: [], ocrResults: [] };
 
   // Auth
   const token = await tokenFn({ scope: SCOPE, fetchImpl });
@@ -518,7 +555,7 @@ export async function main({
       // Extract with Gemini
       let extracted;
       try {
-        extracted = await extractFn(buffer, file.mimeType, { fetchImpl });
+        extracted = await extractFn(buffer, file.mimeType, { fetchImpl, filename: file.name });
       } catch (e) {
         // Update retry count
         state.retries = state.retries || {};
@@ -531,6 +568,8 @@ export async function main({
         }
         continue;
       }
+
+      if (extracted.ocrProvider) result.ocrResults.push({ fileId: file.id, ocrProvider: extracted.ocrProvider });
 
       // Determine status
       const status = needsReview(extracted) ? '要確認' : 'CSV化済';

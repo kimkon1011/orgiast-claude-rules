@@ -439,3 +439,40 @@ test('malformed Gemini JSON becomes review rather than a retry', async () => {
   try { const extracted = await extractReceiptViaGemini(Buffer.from('x'), 'image/png', { fetchImpl: async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{broken' }] } }] }) }) }); assert.ok(needsReview(extracted)); }
   finally { if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous; }
 });
+
+test('Gemini 402 falls back to OpenRouter with PDF and image payloads', async t => {
+  const { extractReceiptWithFallback } = await import('./lahaina-receipt-intake.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lahaina-or-'));
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'openrouter.env'), 'export OPENROUTER_API_KEY="fixture-secret"\n');
+  const previous = { gemini: process.env.GEMINI_API_KEY, router: process.env.OPENROUTER_API_KEY, model: process.env.LAHAINA_OCR_OPENROUTER_MODEL };
+  process.env.GEMINI_API_KEY = 'gemini-fixture'; delete process.env.OPENROUTER_API_KEY; delete process.env.LAHAINA_OCR_OPENROUTER_MODEL;
+  t.after(() => { for (const [name, value] of Object.entries({ GEMINI_API_KEY: previous.gemini, OPENROUTER_API_KEY: previous.router, LAHAINA_OCR_OPENROUTER_MODEL: previous.model })) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } fs.rmSync(dir, { recursive: true, force: true }); });
+  for (const mime of ['application/pdf', 'image/png']) {
+    const requests = [];
+    const extracted = await extractReceiptWithFallback(Buffer.from('abc'), mime, { home: dir, filename: 'test.pdf', fetchImpl: async (url, opts) => {
+      requests.push({ url, ...opts });
+      if (requests.length === 1) return { ok: false, status: 402 };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: '{"amount":1100,"confidence":"high"}' } }] }) };
+    } });
+    assert.equal(extracted.ocrProvider, 'openrouter'); assert.equal(extracted.amount, 1100);
+    const body = JSON.parse(requests[1].body); assert.equal(body.model, 'google/gemini-2.5-flash');
+    const attachment = body.messages[0].content[1];
+    if (mime === 'application/pdf') assert.deepEqual(attachment, { type: 'file', file: { filename: 'test.pdf', file_data: 'data:application/pdf;base64,YWJj' } });
+    else assert.deepEqual(attachment, { type: 'image_url', image_url: { url: 'data:image/png;base64,YWJj' } });
+    assert.ok(!JSON.stringify(extracted).includes('fixture-secret'));
+  }
+});
+
+test('both OCR providers fail: retry is recorded without exposing keys', async t => {
+  const { main } = await import('./lahaina-receipt-intake.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lahaina-or-fail-'));
+  const oldGemini = process.env.GEMINI_API_KEY, oldRouter = process.env.OPENROUTER_API_KEY;
+  process.env.GEMINI_API_KEY = 'secret-gemini'; process.env.OPENROUTER_API_KEY = 'secret-router';
+  t.after(() => { for (const [name, value] of [['GEMINI_API_KEY', oldGemini], ['OPENROUTER_API_KEY', oldRouter]]) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } fs.rmSync(dir, { recursive: true, force: true }); });
+  const rows = []; let calls = 0;
+  const deps = { tokenFn: async () => 't', listFn: async () => [{ id: 'x', name: 'x.pdf', mimeType: 'application/pdf' }], sheetClientFn: () => ({}), ensureFn: async () => 'sheet', readFn: async () => rows, appendFn: async (_, row) => rows.push(row), downloadFn: async () => Buffer.from('x') };
+  const result = await main({ statePath: path.join(dir, 'state.json'), deps, fetchImpl: async () => { calls++; return { ok: false, status: calls === 1 ? 402 : 503, text: async () => 'secret-gemini secret-router' }; } });
+  assert.equal(calls, 2); assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'state.json'))).retries.x, 1); assert.equal(rows.length, 0);
+  assert.match(result.errors[0], /retry 1\/3/); assert.doesNotMatch(JSON.stringify(result), /secret-gemini|secret-router/);
+});

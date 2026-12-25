@@ -38,8 +38,12 @@ export function discoverCases(root) {
 }
 export function processSnapshot() {
   if (process.platform !== 'win32') return execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', windowsHide: true }).split('\n').map(line => ({ pid: Number(line.trim().split(/\s+/)[0]), command: line }));
-  const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '@(Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
-  const value = JSON.parse(raw || '[]');
+  const script = '$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8; @(Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress -Depth 3';
+  const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  const normalized = raw.replace(/^\uFEFF/, '');
+  let value;
+  try { value = JSON.parse(normalized || '[]'); }
+  catch (error) { throw new Error(`process snapshot JSON parse failed: ${error.message}; raw prefix: ${normalized.slice(0, 200)}`, { cause: error }); }
   return (Array.isArray(value) ? value : [value]).map(p => ({ pid: p.ProcessId, command: p.CommandLine || '' }));
 }
 export function launchCase(dir) {
@@ -58,7 +62,7 @@ export async function sweepCases({ home = os.homedir(), root = path.join(home, '
   if (!enabled) return [{ action: 'disabled' }];
   const results = [];
   // An unavailable process inventory is a reason to skip, never a reason to relaunch.
-  let snapshot; try { snapshot = typeof processes === 'function' ? processes() : processes; } catch { return [{ action: 'blocked', reason: 'process-inventory-unavailable' }]; }
+  let snapshot; try { snapshot = typeof processes === 'function' ? processes() : processes; } catch (error) { return [{ action: 'blocked', reason: 'process-inventory-unavailable', detail: error?.message || String(error) }]; }
   for (const dir of discoverCases(root)) {
     const progress = read(path.join(dir, 'progress.md')) + '\n' + read(path.join(dir, 'PROGRESS.md'));
     if (/\bDONE\b/i.test(progress) || fs.existsSync(path.join(dir, 'DONE.txt'))) continue;

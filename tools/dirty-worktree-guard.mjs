@@ -52,6 +52,7 @@ export function clearStaleIndexLock(dir, { log = console.error, maxAgeMs = DEFAU
 export function createDirtyWorktreeGuard({
   home = os.homedir(), log = console.error,
   staleIndexLockMs = DEFAULT_STALE_INDEX_LOCK_MS,
+  syncEolOnly,
   git = (dir, args) => execFileSync('git', ['-C', dir, ...args], {
     encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 120000,
@@ -81,6 +82,20 @@ export function createDirtyWorktreeGuard({
     }
     if (!status.trim()) return true;
     blocked.add(key);
+    // The shared checkout has already fetched main. A successful EOL sync
+    // finishes the job here and blocks the launcher's subsequent cleanup.
+    if (syncEolOnly) {
+      try {
+        const count = syncEolOnly(dir);
+        if (count) {
+          log(`[EOL_NORMALIZED] 改行だけの差 ${count}件を正規化して同期を進めた`);
+          return false;
+        }
+      } catch {
+        log(`[DIRTY_WORKTREE_SKIP] ${dir}: EOL sync failed; tree preserved`);
+        return false;
+      }
+    }
     const paths = statusPaths(status);
     const rescuePaths = filterCollapsedWindowsPaths(paths, { log });
     if (rescuePaths.length === 0) {

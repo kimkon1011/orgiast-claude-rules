@@ -8,7 +8,7 @@ import { isEntry } from './is-entry.mjs';
 import { toPlainJa } from './lib/plain-ja.mjs';
 import { classifyKimDm, isKimRecipient, KIM_DISCORD_USER_ID } from './lib/kim-dm-policy.mjs';
 import { redactSecrets } from './webhook-health.mjs';
-import { addItem, spoolItem, isInboxNoise } from './kim-inbox.mjs';
+import { addItem, spoolItem, isInboxNoise, normalizeInboxText } from './kim-inbox.mjs';
 import { annotateAccounts } from './url-account-gate.mjs';
 
 
@@ -99,11 +99,11 @@ export async function notifyKim(text, options = {}) {
     const policy = classifyKimDm(text);
     if (!policy.allowed) {
       console.error(`kim への Discord DM を止めました（${policy.reason}）。PR のマージ・他PCへの依頼は fleet-mail --to kim-PC で送ってください`);
-      const delivery = await persistKim(options.home || process.env.ORGIAST_HOME || os.homedir(), { ...options, priority: 'high', kind: ['ask', 'action'].includes(options.kind) ? 'ask' : 'info', text: redactSecrets(String(text ?? '')), source: options.source || 'notify-kim-blocked' });
+      const delivery = await persistKim(options.home || process.env.ORGIAST_HOME || os.homedir(), { ...options, priority: 'high', kind: ['ask', 'action'].includes(options.kind) ? 'ask' : 'info', text: redactSecrets(String(text ?? '')), source: options.source || 'notify-kim-blocked' }, text);
       return { ...delivery, discordBlocked: true, category: policy.category, reason: delivery.reason || policy.reason };
     }
   }
-  options = { ...options, kind: options.kimActionRequired === true || ['ask', 'action'].includes(options.kind) ? 'ask' : 'info' };
+  options = { ...options, originalText: text, kind: options.kimActionRequired === true || ['ask', 'action'].includes(options.kind) ? 'ask' : 'info' };
   const raw = redactSecrets(String(text ?? ''));
   const bodyText = stripOwnerAddress(raw);
   const failureText = stripNegatedFailures(bodyText);
@@ -208,7 +208,11 @@ function benignQuotaSweepReport(text) {
   return QUOTA_SWEEP_BENIGN.has(outcome);
 }
 
-async function persistKim(home, options) {
+async function persistKim(home, options, originalText) {
+  if (!options.dedupeKey) {
+    const originalKey = createHash('sha256').update(normalizeInboxText(originalText)).digest('hex');
+    options = { ...options, originalKey };
+  }
   try {
     const item = await addItem(home, options, { lockWaitMs: 10_000 });
     return { delivered: 'session-inbox', id: item.id, kind: item.kind };
@@ -231,6 +235,7 @@ export async function deliverKim(text, {
   signal,
   plainJa = process.env.NOTIFY_PLAIN_JA !== '0',
   plainJaImpl = toPlainJa,
+  originalText = text,
   suffix = '',
   allowHumanRequest = false,
   kind = 'info', source = '', sessionId = '', dedupeKey, replaceExisting = false, incrementExisting = false, discordAllowed: discordAllowedOption,
@@ -248,7 +253,7 @@ export async function deliverKim(text, {
   let inboxResult = null;
   // kim 宛 Discord DM 全廃（2026-10-27 / 2026-11-10 kim 再指示）。kim への通知は kim-inbox のみ。
   if (isKimRecipient({ id: resolvedUserId, defaultKim: userId == null || String(userId).trim() === '' })) {
-    inboxResult = await persistKim(home, { kind: ['ask', 'action'].includes(kind) ? 'ask' : 'info', text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal });
+    inboxResult = await persistKim(home, { kind: ['ask', 'action'].includes(kind) ? 'ask' : 'info', text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal }, originalText);
     return { ...inboxResult, channel: 'kim-inbox' };
   }
   const content = suffix ? String(body).slice(0, Math.max(0, MAX_CONTENT - suffix.length)) + suffix : clipDiscordContent(body);
@@ -300,7 +305,7 @@ export async function deliverKim(text, {
   // Discord/webhook が使えない kim 宛通知は kim-inbox に保存する（2026-11-04）
   // これにより Discord Bot トークンが無い PC でも通知が失われない。
   if (resolvedUserId === KIM_DISCORD_USER_ID || String(userId) === KIM_DISCORD_USER_ID) {
-    return persistKim(home, { kind, text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal });
+    return persistKim(home, { kind, text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal }, originalText);
   }
   console.error(`notify-kim: 通知先を解決できず送信しません (${dmReason})`);
   return { delivered: 'none', reason: dmReason };

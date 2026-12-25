@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { parseStateJson, writeJsonDurableSync } from './lib/durable-write.mjs';
 import { MAIL_POLL_BUDGET_MS, MAIL_POLL_REQUEST_MS, scanBroadcastReceipts, withTimeout, timeoutError } from './lib/fleet-poll-budget.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
 import os from 'node:os';
@@ -318,23 +319,11 @@ export function resolveRemoteName(to, pcMap) {
   return { to, resolved: false };
 }
 function readJson(file, fallback = null) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
+  try { return parseStateJson(file, fs.readFileSync(file, 'utf8'), fallback); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
 }
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-    for (let attempt = 0; ; attempt++) {
-      try { fs.renameSync(tmp, file); break; }
-      catch (error) {
-        if (!windowsLockBusy(error) || attempt >= WRITE_JSON_RENAME_RETRIES) throw error;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_JSON_RENAME_DELAY_MS);
-      }
-    }
-  } finally {
-    try { fs.unlinkSync(tmp); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
+  writeJsonDurableSync(file, value, { space: 2, mode: 0o600 });
 }
 function envFile(file) {
   try { return parseEnvText(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
@@ -401,8 +390,8 @@ export const ACK_BATCH_LIMIT = 100;
 export const SENT_STATUS_MAX_LOOKUP_FAILURES = 5;
 export const FLEET_POLL_BUSY_STREAK_LIMIT = 5;
 export const FLEET_POLL_ERROR_STREAK_LIMIT = 5;
-export const WRITE_JSON_RENAME_RETRIES = 5;
-export const WRITE_JSON_RENAME_DELAY_MS = 50;
+export const WRITE_JSON_RENAME_RETRIES = 6;
+export const WRITE_JSON_RENAME_DELAY_MS = 25;
 export const CAPABILITY_BACKOFF_MS = 3600000;
 export const SERVER_MAX_ATTEMPTS = 5;
 export const INTERRUPTED_PROMPT_MS = 35 * 60000;

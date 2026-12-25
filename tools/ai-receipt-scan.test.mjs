@@ -41,6 +41,19 @@ test('amount priority, JPY, total fallback and Stripe classification', () => {
   assert.equal(classifyVendor('x@notanthropic.com', '', config), 'unknown');
   assert.equal(classifyVendor('Anthropic <x@example.com>', '', config), 'unknown');
 });
+test('xAI receipt with postfix currency and Invoice reference', () => {
+  const xaiBody = 'Invoice reference: Q4W9-FJPX-KMC9 \r\n Amount paid: 5.00 USD \r\n';
+  const xai = parseReceiptMail({ ...mail, body: xaiBody, subject: 'SpaceXSI API Invoice for Prepaid Tokens' }, config);
+  assert.equal(xai.amountUsd, 5);
+  assert.equal(xai.currency, 'USD');
+  assert.equal(xai.amountJpy, null);
+  assert.equal(xai.receiptNo, 'Q4W9-FJPX-KMC9');
+  assert.equal(xai.kind, 'receipt');
+  const yenPostfix = parseReceiptMail({ ...mail, body: 'Amount paid: 12,345 JPY' }, config);
+  assert.equal(yenPostfix.amountUsd, null);
+  assert.equal(yenPostfix.amountJpy, 12345);
+  assert.equal(yenPostfix.currency, 'JPY');
+});
 test('summaries use JST month, rolling windows, and receipts only', () => {
   const summary = summarizeReceipts([
     row({ date: '2026-09-30T15:00:00Z', amountUsd: 100 }),

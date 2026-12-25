@@ -1,0 +1,84 @@
+{
+  "pcs": [
+    "000",
+    "004",
+    "008",
+    "011",
+    "014",
+    "015",
+    "018",
+    "019",
+    "999"
+  ],
+  "alt": {
+    "999": [
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "000": [
+      "drive-api",
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "004": [
+      "partner",
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "008": [
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "011": [
+      "local",
+      "drive-desktop",
+      "fleet-git"
+    ],
+    "014": [
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "015": [
+      "drive-api",
+      "drive-desktop",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "018": [
+      "partner",
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ],
+    "019": [
+      "partner",
+      "fleet-git",
+      "fleet-mail",
+      "kim-inbox"
+    ]
+  },
+  "driveFolderId": "1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi",
+  "deprecatedPaths": {
+    "999": "道C → fleet-mail → kim-inbox（グロボ経由の起動は 000 側の既存手順。kim-inbox の本文に書く）",
+    "008": "道C → fleet-mail → kim-inbox（12/14 から停止）",
+    "014": "道C → fleet-mail → kim-inbox（Drive に usage-014 が 12/16 から無い）"
+  },
+  "fleetHeartbeatRemote": "origin",
+  "fleetHeartbeatBranch": "fleet-heartbeat",
+  "accounts": {
+    "999": "genbateam.toho@gmail.com",
+    "000": "kim@orgiast.jp",
+    "004": "nishi@orgiast.jp",
+    "008": "seisaku-team@orgiast.jp",
+    "011": "cr@orgiast.jp",
+    "014": "m.kanau@orgiast.jp",
+    "018": "cr@orgiast.jp",
+    "019": "nishi@orgiast.jp",
+    "015": "未確認（015）"
+  }
+}

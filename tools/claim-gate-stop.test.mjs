@@ -1,3 +1,4 @@
+import { assertWarnAndFallback, missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,6 @@ import { spawnSync } from 'node:child_process';
 import { checkStop } from './claim-gate-stop.mjs';
 import { repositoryHooks, collapseHooks } from './hook-dispatch-registry.mjs';
 import { runHook } from './gate-hook-runner.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const script = path.join(repo, 'tools/claim-gate-stop.mjs');
@@ -45,8 +45,8 @@ test('登録manifestから共通runner経由でBLOCKが有効（本番設定は�
   const registered = collapseHooks(repositoryHooks(repo, home), repo, home).manifest.events.Stop.filter(h => h.name === 'claim-gate-stop.mjs');
   assert.equal(registered.length, 1);
   assert.match(registered[0].command, /gate-hook-runner/);
-  assert.equal(rolloutMode('claim-gate-stop', { home, hostname: 'new-pc' }), 'deny');
+  assertWarnAndFallback('claim-gate-stop', { home, hostname: 'new-pc' }, 'deny');
   const result = await runHook(script, JSON.stringify({ hook_event_name: 'Stop', last_assistant_message: '取得できません' }),
-    { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { home, notify: async () => ({ delivered: 'mock' }) } });
+    { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { keepDenyFile: missingKeepDeny, home, notify: async () => ({ delivered: 'mock' }) } });
   assert.equal(JSON.parse(result.stdout).decision, 'block', result.stdout);
 });

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { classifyCases, classifyGmail, classifyBeeper, run, searchGmailWithRetry, validateCases } from './booth-pipeline-check.mjs';
+import { classifyCases, classifyGmail, classifyBeeper, loadGmail, run, searchGmailWithRetry, validateCases } from './booth-pipeline-check.mjs';
 
 const fixtures = path.resolve('tools/fixtures/booth-pipeline-check');
 const read = name => JSON.parse(fs.readFileSync(path.join(fixtures, name)));
@@ -86,7 +86,83 @@ test('fixture run writes named summary, breakdown and matching JSON', async () =
   const markdown = fs.readFileSync(mdPath, 'utf8');
   assert.match(markdown, /\| A 請求の滞り \| 3 \|/);
   assert.match(markdown, /未請求 0件 0円 \/ 停止中 2件 550,000円 \/ 請求日未到来 1件 1,600,000円/);
-  assert.match(markdown, /うち金額未入力（仮） 1件/);
+  assert.match(markdown, /金額あり 0件 0円 \/ 金額未入力（仮） 1件/);
+});
+
+test('gmail keeps only W1 when W2 inbound exceeds the budget', async () => {
+  let clock = 0;
+  const calls = [];
+  const gmail = await loadGmail('inbound', {
+    now:() => clock,
+    gmailBudgetMs:12 * 60 * 1000,
+    searchGmail:async ({ query }) => {
+      calls.push(query);
+      if (query.includes('newer_than:14d')) { clock = 12 * 60 * 1000; throw Object.assign(Error('The operation was aborted due to timeout'), { name:'AbortError' }); }
+      clock += 1000;
+      return { messages:[{ threadId:query.startsWith('inbound') ? 'w1-in' : 'w1-out', internalDate:'1798000000000', from:'client@example.com' }] };
+    },
+    wait:async ms => { clock += ms; },
+  });
+  assert.equal(gmail.verifiedDays, 5);
+  assert.deepEqual(gmail.inbound.map(item => item.threadId), ['w1-in']);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-partial-'));
+  const { result, mdPath } = await run({ today:'2026-12-24', out, fixtures, dependencies:{ fixtureGmail:gmail, fixtureSources:{ Gmail:{ status:'一部確認', verifiedDays:5, reason:gmail.reason } } } });
+  assert.equal(result.sources.Gmail.status, '一部確認');
+  assert.equal(result.summary.E.partial, true);
+  assert.equal(result.summary.E.verifiedDays, 5);
+  assert.deepEqual(result.sections.E.map(item => item.threadId), ['w1-in']);
+  assert.match(fs.readFileSync(mdPath, 'utf8'), /直近5日分だけ確認/);
+});
+
+test('gmail completes all windows as verified', async () => {
+  const calls = [];
+  const gmail = await loadGmail('inbound', { searchGmail:async ({ query, concurrency }) => { calls.push(query); assert.equal(concurrency, 4); return { messages:[] }; } });
+  assert.equal(gmail.complete, true);
+  assert.equal(gmail.verifiedDays, 45);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-complete-'));
+  const { result } = await run({ today:'2026-12-24', out, fixtures, dependencies:{ fixtureSources:{ Gmail:{ status:'確認済み', verifiedDays:45 } } } });
+  assert.equal(result.summary.E.partial, false);
+  assert.equal(result.summary.E.verifiedDays, 45);
+});
+
+test('gmail searches inbound then outbound from newest window', async () => {
+  const calls = [];
+  await loadGmail('inbound', { searchGmail:async ({ query }) => { calls.push(query); return { messages:[] }; } });
+  assert.deepEqual(calls.map(query => `${query.startsWith('inbound') ? '受信' : '送信'}:${query.match(/newer_than:(\d+d)/)[1]}`), ['受信:5d', '送信:5d', '受信:14d', '送信:14d', '受信:45d', '送信:45d']);
+});
+
+test('first gmail failure leaves E unverified', async () => {
+  const gmail = await loadGmail('inbound', { searchGmail:async () => { throw Error('connection failed'); } });
+  assert.equal(gmail.verifiedDays, 0);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-first-failure-'));
+  const { result, mdPath } = await run({ today:'2026-12-24', out, fixtures, dependencies:{ fixtureGmail:gmail, fixtureSources:{ Gmail:{ status:'未確認', reason:gmail.reason } } } });
+  assert.equal(result.summary.E.unverified, true);
+  assert.match(fs.readFileSync(mdPath, 'utf8'), /\| E 社外から未返信（Gmail） \| 未確認 \| 未確認 \|/);
+});
+
+test('B table uses payment date', async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-payment-date-'));
+  const { mdPath } = await run({ today:'2026-12-24', out, fixtures });
+  const markdown = fs.readFileSync(mdPath, 'utf8');
+  assert.match(markdown, /\| コード \| 会社・案件 \| 入金予定日 \|/);
+  assert.match(markdown, /\| 26002 \|[^\n]*\| 2026-12-20 \|/);
+});
+
+test('C D show large amount warning and D amount breakdown', async () => {
+  const rows = read('cases.json');
+  const bigC = caseRow('26090', '2026/12/01');
+  bigC[1] = 'アプローチリスト'; bigC[15] = '419,175,000';
+  const bigD = caseRow('26091', '2026/12/30');
+  bigD[1] = 'アプローチリスト'; bigD[15] = '120,062,091';
+  rows.push(bigC, bigD);
+  const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-fixture-'));
+  for (const name of ['gmail-inbound.json', 'gmail-outbound.json', 'beeper.json']) fs.copyFileSync(path.join(fixtures, name), path.join(fixtureDir, name));
+  fs.writeFileSync(path.join(fixtureDir, 'cases.json'), JSON.stringify(rows));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'booth-pipeline-display-'));
+  const { result, mdPath } = await run({ today:'2026-12-24', out, fixtures:fixtureDir });
+  assert.ok(fs.existsSync(mdPath));
+  assert.match(result.summary.C.breakdown, /1億円以上 1件 419,175,000円（入力値の確認が必要）/);
+  assert.match(result.summary.D.breakdown, /金額あり 1件 120,062,091円 \/ 金額未入力（仮） 1件 \/ 1億円以上 1件 120,062,091円/);
 });
 
 test('exhausted gmail retries mark E unverified', async () => {

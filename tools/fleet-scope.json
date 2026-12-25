@@ -2961,6 +2961,12 @@
       "scope": "fleet",
       "step": "nightly-reload-vscode",
       "reason": "nightly-reload-vscode.ps1 の RC 保護・復帰テスト"
+    },
+    {
+      "path": "tools/register-booth-pipeline-check.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "018 の営業パイプライン点検タスク登録。登録は kim の承認後に 018 でのみ実行"
     }
   ]
 }

@@ -11,6 +11,8 @@ import { isEntry } from './is-entry.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CONFIG = path.join(ROOT, 'config', 'booth-pipeline-check.json');
 const MAILBOX = 'seisaku-team@orgiast.jp';
+const GMAIL_CONCURRENCY = 4;
+const GMAIL_BUDGET_MS = 12 * 60 * 1000;
 const NAMES = { A:'A 請求の滞り', B:'B 入金の滞り', C:'C 納期経過・結果未記録', D:'D 追客中', E:'E 社外から未返信（Gmail）', F:'F Beeper 未返信' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const text = value => String(value ?? '').trim();
@@ -120,35 +122,79 @@ export function classifyBeeper(items, config = {}) {
 }
 
 const rateLimited = error => error?.status === 429 || /Quota exceeded|rateLimitExceeded|userRateLimitExceeded/i.test(error?.message || '');
-export async function searchGmailWithRetry(args, { searchGmail = defaultSearchGmail, wait = sleep } = {}) {
+export async function searchGmailWithRetry(args, { searchGmail = defaultSearchGmail, wait = sleep, now = Date.now, deadline = Infinity } = {}) {
   const delays = [20000, 40000, 60000];
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await searchGmail(args);
     } catch (error) {
       if (!rateLimited(error) || attempt >= delays.length) throw error;
+      if (now() + delays[attempt] >= deadline) {
+        const budgetError = Error('Gmail budget exceeded before quota retry');
+        budgetError.code = 'GMAIL_BUDGET';
+        throw budgetError;
+      }
       await wait(delays[attempt]);
     }
   }
 }
-async function segmentedGmail(baseQuery, deadline, dependencies) {
+const gmailWindows = [
+  { name:'5d', days:5, query:'newer_than:5d' },
+  { name:'14d', days:14, query:'newer_than:14d older_than:5d' },
+  { name:'45d', days:45, query:'newer_than:45d older_than:14d' },
+];
+const timeoutFailure = error => error?.code === 'GMAIL_BUDGET' || error?.name === 'AbortError' || /aborted|timeout|上限時間|budget exceeded/i.test(error?.message || '');
+const gmailReason = (error, budgetMinutes) => timeoutFailure(error)
+  ? `Gmail の取得が上限時間（${budgetMinutes}分）を超えた`
+  : rateLimited(error) ? 'Gmail の割当超過（やり直し3回でも解消せず）' : `Gmail の取得に失敗: ${error?.message || error}`;
+
+async function segmentedGmail(baseQuery, window, direction, deadline, dependencies) {
+  const now = dependencies.now || Date.now;
+  const started = now();
   const messages = [];
-  for (const window of ['newer_than:45d older_than:14d', 'newer_than:14d older_than:5d', 'newer_than:5d']) {
-    let pageToken;
+  let pages = 0;
+  let pageToken;
+  try {
     do {
-      if (Date.now() >= deadline) throw Error('Gmail 全体が8分を超えたため打ち切り');
-      const page = await searchGmailWithRetry({ user:MAILBOX, query:`${baseQuery} ${window}`, max:100, pageToken, concurrency:2, signal:AbortSignal.timeout(Math.max(1, Math.min(120000, deadline - Date.now()))) }, dependencies);
+      if (now() >= deadline) { const error = Error('Gmail budget exceeded'); error.code = 'GMAIL_BUDGET'; throw error; }
+      const page = await searchGmailWithRetry({ user:MAILBOX, query:`${baseQuery} ${window.query}`, max:100, pageToken, concurrency:GMAIL_CONCURRENCY, signal:AbortSignal.timeout(Math.max(1, Math.min(120000, deadline - now()))) }, { ...dependencies, now, deadline });
       messages.push(...page.messages);
+      pages += 1;
       pageToken = page.nextPageToken;
     } while (pageToken);
+    const stat = { window:window.name, direction, pages, messages:messages.length, ms:now() - started };
+    console.error(`[gmail] ${direction} ${window.name}: ${pages}ページ ${messages.length}通 ${(stat.ms / 1000).toFixed(1)}秒`);
+    return { messages, stat };
+  } catch (error) {
+    error.gmailStat = { window:window.name, direction, pages, messages:messages.length, ms:now() - started };
+    throw error;
   }
-  return messages;
 }
 export async function loadGmail(inboundQuery, dependencies = {}) {
-  const deadline = Date.now() + 8 * 60 * 1000;
-  const inbound = await segmentedGmail(inboundQuery, deadline, dependencies);
-  const outbound = await segmentedGmail('from:orgiast.jp', deadline, dependencies);
-  return { inbound, outbound };
+  const now = dependencies.now || Date.now;
+  const budgetMs = dependencies.gmailBudgetMs ?? GMAIL_BUDGET_MS;
+  const deadline = now() + budgetMs;
+  const inbound = [];
+  const outbound = [];
+  const stats = [];
+  let verifiedDays = 0;
+  for (const window of gmailWindows) {
+    try {
+      const inboundWindow = await segmentedGmail(inboundQuery, window, '受信', deadline, dependencies);
+      stats.push(inboundWindow.stat);
+      const outboundWindow = await segmentedGmail('from:orgiast.jp', window, '送信', deadline, dependencies);
+      stats.push(outboundWindow.stat);
+      inbound.push(...inboundWindow.messages);
+      outbound.push(...outboundWindow.messages);
+      verifiedDays = window.days;
+    } catch (error) {
+      if (error.gmailStat) stats.push(error.gmailStat);
+      const reason = gmailReason(error, Math.round(budgetMs / 60000));
+      console.error(`[gmail] 中断: ${reason}`);
+      return { inbound, outbound, verifiedDays, complete:false, reason, stats };
+    }
+  }
+  return { inbound, outbound, verifiedDays, complete:true, reason:'', stats };
 }
 
 function runBeeper(outFile) {
@@ -163,7 +209,8 @@ function runBeeper(outFile) {
 async function loadInputs(fixtures, dependencies = {}) {
   if (fixtures) {
     const sources = { Sheet:{status:'確認済み'}, Gmail:{status:'確認済み'}, Beeper:{status:'確認済み'}, ...dependencies.fixtureSources };
-    return { cases:JSON.parse(fs.readFileSync(path.join(fixtures, 'cases.json'))), inbound:JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-inbound.json'))), outbound:JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-outbound.json'))), beeper:JSON.parse(fs.readFileSync(path.join(fixtures, 'beeper.json'))), sources };
+    const fixtureGmail = dependencies.fixtureGmail || {};
+    return { cases:JSON.parse(fs.readFileSync(path.join(fixtures, 'cases.json'))), inbound:fixtureGmail.inbound || JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-inbound.json'))), outbound:fixtureGmail.outbound || JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-outbound.json'))), beeper:JSON.parse(fs.readFileSync(path.join(fixtures, 'beeper.json'))), sources };
   }
   const data = { cases:[], inbound:[], outbound:[], beeper:[], sources:{} };
   const tmp = path.join(os.tmpdir(), `booth-beeper-${process.pid}-${Date.now()}.json`);
@@ -179,7 +226,9 @@ async function loadInputs(fixtures, dependencies = {}) {
     const gmail = await loadGmail('-from:orgiast.jp -category:promotions -category:updates -category:social -from:tldv.io -from:noreply -from:no-reply -from:notifications@github.com', dependencies);
     data.inbound = gmail.inbound;
     data.outbound = gmail.outbound;
-    data.sources.Gmail = { status:'確認済み' };
+    data.sources.Gmail = gmail.complete ? { status:'確認済み', verifiedDays:45 }
+      : gmail.verifiedDays > 0 ? { status:'一部確認', verifiedDays:gmail.verifiedDays, reason:gmail.reason }
+        : { status:'未確認', reason:gmail.reason };
   } catch (error) {
     data.sources.Gmail = { status:'未確認', reason:error.message };
   }
@@ -197,22 +246,42 @@ const sumAmount = rows => rows.reduce((total, row) => total + row.amount, 0);
 function makeSummary(sections, sources) {
   const sourceFor = { A:'Sheet', B:'Sheet', C:'Sheet', D:'Sheet', E:'Gmail', F:'Beeper' };
   return Object.fromEntries(Object.keys(sourceFor).map(key => {
-    if (sources[sourceFor[key]]?.status !== '確認済み') return [key, { count:null, amount:null, unverified:true, breakdown:'' }];
+    const source = sources[sourceFor[key]];
+    if (source?.status === '未確認') return [key, { count:null, amount:null, unverified:true, breakdown:'' }];
     const rows = sections[key];
     let breakdown = '';
     if (key === 'A') breakdown = ['未請求', '停止中', '請求日未到来'].map(status => { const found = rows.filter(row => row.status === status); return `${status} ${found.length}件 ${yen(sumAmount(found))}`; }).join(' / ');
     if (key === 'B') breakdown = ['未入金', '停止中'].map(status => { const found = rows.filter(row => row.status === status); return `${status} ${found.length}件 ${yen(sumAmount(found))}`; }).join(' / ');
-    if (key === 'D') breakdown = `うち金額未入力（仮） ${rows.filter(row => row.status === '金額未入力（仮）').length}件`;
+    if (key === 'D') {
+      const withAmount = rows.filter(row => row.status !== '金額未入力（仮）');
+      const withoutAmount = rows.filter(row => row.status === '金額未入力（仮）');
+      breakdown = `金額あり ${withAmount.length}件 ${yen(sumAmount(withAmount))} / 金額未入力（仮） ${withoutAmount.length}件`;
+    }
+    if (['C', 'D'].includes(key)) {
+      const large = rows.filter(row => row.amount >= 100000000);
+      if (large.length) breakdown = [breakdown, `1億円以上 ${large.length}件 ${yen(sumAmount(large))}（入力値の確認が必要）`].filter(Boolean).join(' / ');
+    }
+    if (key === 'E') {
+      const partial = source?.status === '一部確認';
+      return [key, { count:rows.length, amount:null, unverified:false, partial, verifiedDays:source?.verifiedDays || 45, breakdown:partial ? `直近${source.verifiedDays}日分だけ確認（それより前は未確認）` : '' }];
+    }
     return [key, { count:rows.length, amount:['A', 'B', 'C', 'D'].includes(key) ? sumAmount(rows) : null, unverified:false, breakdown }];
   }));
 }
 const table = (headers, rows) => [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map(row => `| ${row.map(escaped).join(' | ')} |`)];
 export function renderMarkdown(result) {
   const lines = [`# ブース・イベント営業 取りこぼし点検 ${result.date}`, '', `生成: ${result.generatedAt}`, '', ...table(['区分', '件数', '合計', '内訳'], Object.keys(NAMES).map(key => { const item = result.summary[key]; return [NAMES[key], item.unverified ? '未確認' : item.count, item.unverified ? '未確認' : item.amount == null ? '—' : yen(item.amount), item.breakdown]; })), ''];
-  for (const [source, state] of Object.entries(result.sources)) if (state.status !== '確認済み') lines.push(`> ${source}: 未確認（${state.reason}）`, '');
-  const caseHead = ['コード', '会社・案件', '納品/期日', '金額', '状態', '次の一手'];
-  for (const key of ['A', 'B', 'C', 'D']) lines.push(`## ${NAMES[key]}`, '', ...table(caseHead, result.sections[key].map(row => [row.code, `${row.client} ${row.caseName}`, row.deliveryDate || row.paymentDate || '—', yen(row.amount), row.status, row.nextAction])), '');
-  lines.push(`## ${NAMES.E}`, '', ...table(['日時', '差出人', '宛先', '件名', '状態', '次の一手'], result.sections.E.map(row => [row.receivedAtJst, row.from, row.to, row.subject, row.status, row.nextAction])), '');
+  for (const [source, state] of Object.entries(result.sources)) {
+    if (state.status === '一部確認') lines.push(`> ${source}: 直近${state.verifiedDays}日分だけ確認。それより前は未確認（${state.reason}）`, '');
+    else if (state.status !== '確認済み') lines.push(`> ${source}: 未確認（${state.reason}）`, '');
+  }
+  for (const key of ['A', 'B', 'C', 'D']) {
+    const dateHead = key === 'B' ? '入金予定日' : '納品日';
+    lines.push(`## ${NAMES[key]}`, '', ...table(['コード', '会社・案件', dateHead, '金額', '状態', '次の一手'], result.sections[key].map(row => [row.code, `${row.client} ${row.caseName}`, key === 'B' ? row.paymentDate || '—' : row.deliveryDate || '—', yen(row.amount), row.status, row.nextAction])), '');
+  }
+  lines.push(`## ${NAMES.E}`, '');
+  if (result.sources.Gmail?.status === '一部確認') lines.push(`> Gmail: 直近${result.sources.Gmail.verifiedDays}日分だけ確認。それより前は未確認（${result.sources.Gmail.reason}）`, '');
+  lines.push(...table(['日時', '差出人', '宛先', '件名', '状態', '次の一手'], result.sections.E.map(row => [row.receivedAtJst, row.from, row.to, row.subject, row.status, row.nextAction])), '');
   lines.push(`## ${NAMES.F}`, '', ...table(['日時', '媒体', '差出人', '本文', '状態', '次の一手'], result.sections.F.map(row => [row.receivedAtJst, row.channel, row.from, row.body.slice(0, 120), '未返信', row.nextAction])), '');
   return `${lines.join('\n')}\n`;
 }
@@ -233,8 +302,9 @@ export async function run({ today, out, fixtures, kimInbox = false, dependencies
     const verified = Object.values(result.summary).filter(item => !item.unverified);
     const total = verified.reduce((value, item) => value + item.count, 0);
     const money = verified.reduce((value, item) => value + (item.amount || 0), 0);
-    const missing = Object.entries(input.sources).filter(([, state]) => state.status !== '確認済み').map(([source]) => source);
-    fs.writeFileSync(body, `ブース営業取りこぼし点検: ${total}件 / ${yen(money)}\n${missing.length ? `未確認: ${missing.join(', ')}\n` : ''}${mdPath}\n`);
+    const missing = Object.entries(input.sources).filter(([, state]) => state.status === '未確認').map(([source]) => source);
+    const partial = input.sources.Gmail?.status === '一部確認' ? `Gmail は直近${input.sources.Gmail.verifiedDays}日分だけ確認\n` : '';
+    fs.writeFileSync(body, `ブース営業取りこぼし点検: ${total}件 / ${yen(money)}\n${partial}${missing.length ? `未確認: ${missing.join(', ')}\n` : ''}${mdPath}\n`);
     await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [path.join(ROOT, 'tools', 'kim-inbox.mjs'), '--add', '--kind', 'info', '--body-file', body, '--source', 'booth-pipeline-check'], { cwd:ROOT, windowsHide:true, stdio:'inherit' });
       child.on('close', code => code === 0 ? resolve() : reject(Error(`kim-inbox exit ${code}`)));

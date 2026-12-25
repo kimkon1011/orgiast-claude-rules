@@ -3,6 +3,7 @@
  * rules-generalize.mjs の試験。
  * - AI呼び出しは偽物を使い、本物のAIは呼ばない
  * - 元の機密情報がAIに渡らないことを確認
+ * - AIは置き換え語だけを返し、差し替えは手元で行う
  * - 公開不可の文字をAIが返したら still_held になる
  * - 正しい文面なら行ファイルが書かれる
  * - report.json に元の文字が入らない
@@ -70,8 +71,8 @@ function createHeldJson(heldDir) {
 
 // ── 偽のAI関数 ──
 // 受け取ったプロンプトに元の機密情報が含まれていないことを検証し、
-// 指定されたレスポンスを返す。
-function makeMockAi(expectedNotContain, response) {
+// 指定された置き換えマップを返す。
+function makeMockAi(expectedNotContain, replacementMap) {
   return (promptText, provider) => {
     // 元の機密情報がプロンプトに含まれていないこと
     for (const forbidden of expectedNotContain) {
@@ -79,12 +80,12 @@ function makeMockAi(expectedNotContain, response) {
         return { error: `TEST FAIL: prompt contains forbidden text "${forbidden}"` };
       }
     }
-    return { stdout: JSON.stringify(response) };
+    return { stdout: JSON.stringify(replacementMap) };
   };
 }
 
 // ── 基本的な正常系 ──
-test('rules-generalize: AIが正しい文面を返したら行ファイルが書かれる', () => {
+test('rules-generalize: AIが正しい置き換え語を返したら行ファイルが書かれる', () => {
   const tmpDir = makeTempDir();
   const inputDir = path.join(tmpDir, 'input');
   const heldDir = path.join(tmpDir, 'held');
@@ -93,9 +94,11 @@ test('rules-generalize: AIが正しい文面を返したら行ファイルが書
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
+  // R-002: body "連絡先: test@example.com" → 〈メール#1〉
+  // AI は #1 の置き換え語「担当者」だけを返す
   const mockAi = makeMockAi(
     ['test@example.com', '000-0000-0000', '山田太郎', '鈴木様', '株式会社サンプル商事'],
-    { name: '公開ルール', body: '連絡先は担当者へ問い合わせてください。', usage: '社外送信' }
+    { 1: '担当者' }
   );
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -110,8 +113,11 @@ test('rules-generalize: AIが正しい文面を返したら行ファイルが書
   const data = JSON.parse(fs.readFileSync(outFile, 'utf-8'));
   assert.equal(data.tab, '決まり');
   assert.equal(data.id, 'R-002');
-  assert.equal(data.fields.name, '公開ルール');
-  assert.equal(data.fields.body, '連絡先は担当者へ問い合わせてください。');
+  // name は伏せ字が無いので元のまま
+  assert.equal(data.fields.name, '公開できない情報を含むルール');
+  // body の 〈メール#1〉→「担当者」
+  assert.equal(data.fields.body, '連絡先: 担当者');
+  // usage は伏せ字が無いので元のまま
   assert.equal(data.fields.usage, '社外送信');
   assert.ok(data.checkedAt);
 
@@ -142,9 +148,9 @@ test('rules-generalize: 複数の行を処理する', () => {
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  const responses = {
-    'R-002': { name: '公開ルール', body: '連絡先は担当者へ。', usage: '社外送信' },
-    'R-003': { name: '電話連絡ルール', body: '担当者に電話で連絡してください。', usage: '購入・発注' },
+  const replacements = {
+    'R-002': { 1: '担当者' },  // 〈メール#1〉→「担当者」
+    'R-003': { 1: '' },        // 〈電話#1〉→ 消す
   };
 
   let callCount = 0;
@@ -152,8 +158,7 @@ test('rules-generalize: 複数の行を処理する', () => {
     assert.ok(!promptText.includes('test@example.com'), 'プロンプトに元メールが含まれない');
     assert.ok(!promptText.includes('000-0000-0000'), 'プロンプトに元電話番号が含まれない');
     callCount++;
-    // R-002 と R-003 が交互に来る想定
-    const response = callCount === 1 ? responses['R-002'] : responses['R-003'];
+    const response = callCount === 1 ? replacements['R-002'] : replacements['R-003'];
     return { stdout: JSON.stringify(response) };
   };
 
@@ -186,12 +191,10 @@ test('rules-generalize: AIが公開不可の文字を返したら still_held', (
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
-  // 公開不可のメールアドレスを含むレスポンスを返す偽AI
+  // 公開不可のメールアドレスを置き換え語として返す偽AI
   const mockAi = makeMockAi(
     ['test@example.com'],
-    { name: '悪いルール', body: '連絡先: still-secret@example.com', usage: '社外' }
+    { 1: 'still-secret@example.com' }
   );
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -199,14 +202,14 @@ test('rules-generalize: AIが公開不可の文字を返したら still_held', (
     aiCall: mockAi,
   });
 
-  // still_held になる
+  // still_held になる（checkPublicText が still-secret@example.com を検出）
   assert.equal(report.still_held.length, 1);
   assert.equal(report.still_held[0].id, 'R-002');
 
   // 行ファイルは書かれない
   assert.ok(!fs.existsSync(path.join(outDir, '決まり-R-002.json')));
 
-  // report.json に元のメールは含まれない
+  // report.json に置き換え語のメールは含まれない
   const reportData = JSON.parse(fs.readFileSync(path.join(outDir, 'report.json'), 'utf-8'));
   for (const entry of [...reportData.still_held]) {
     const str = JSON.stringify(entry);
@@ -224,12 +227,10 @@ test('rules-generalize: dry-run で AI を呼ばない', () => {
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
   let aiCalled = false;
   const mockAi = () => {
     aiCalled = true;
-    return { stdout: JSON.stringify({ name: 'x', body: 'x', usage: 'x' }) };
+    return { stdout: JSON.stringify({ 1: '担当者' }) };
   };
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -267,13 +268,11 @@ test('rules-generalize: 元の機密情報がAIに渡らない（全種）', () 
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
   // 受け取ったプロンプトを記録する偽AI
   const receivedPrompts = [];
   const mockAi = (promptText) => {
     receivedPrompts.push(promptText);
-    return { stdout: JSON.stringify({ name: '一般化', body: '一般化した本文', usage: '全業務共通' }) };
+    return { stdout: JSON.stringify({ 1: '担当者' }) };
   };
 
   generalize(inputDir, heldDir, outDir, {
@@ -287,25 +286,22 @@ test('rules-generalize: 元の機密情報がAIに渡らない（全種）', () 
     assert.ok(!prompt.includes('000-0000-0000'), '電話番号がプロンプトに含まれない');
     assert.ok(!prompt.includes('鈴木様'), '敬称がプロンプトに含まれない');
     assert.ok(!prompt.includes('株式会社サンプル商事'), '会社名がプロンプトに含まれない');
-    // ただし記号は含まれていてよい
-    assert.ok(prompt.includes('〈メール〉') || prompt.includes('〈電話〉') || prompt.includes('〈人〉') ||
-      prompt.includes('〈相手〉') || prompt.includes('〈会社〉') || prompt.includes('〈番号〉') ||
-      prompt.includes('〈住所〉') || prompt.includes('〈URL〉') || prompt.includes('〈口座〉') ||
-      prompt.includes('〈非公開〉'), '記号がプロンプトに含まれる');
+    // 番号付き記号が含まれている
+    const hasNumberedPlaceholder = /〈[^〉]{1,6}#\d+〉/.test(prompt);
+    assert.ok(hasNumberedPlaceholder, `プロンプトに番号付き伏せ字記号が含まれる: ${prompt.slice(0, 100)}`);
   }
 
   // 全件 done（R-004「山田太郎」は config に名前が無いので person 検出されず skipped になる）
   assert.equal(receivedPrompts.length, 4);
   // 各プロンプトのフィールド部分に該当する記号が含まれていることを確認
-  // （プロンプトテンプレート自体に〈メール〉等の例示があるため、フィールド部分だけを見る）
   const fieldSections = receivedPrompts.map(p => {
     const idx = p.indexOf('フィールド:');
     return idx >= 0 ? p.slice(idx) : p;
   });
-  assert.ok(fieldSections.some(s => s.includes('〈メール〉')), 'メールの記号が含まれる');
-  assert.ok(fieldSections.some(s => s.includes('〈電話〉')), '電話の記号が含まれる');
-  assert.ok(fieldSections.some(s => s.includes('〈相手〉')), '敬称の記号が含まれる');
-  assert.ok(fieldSections.some(s => s.includes('〈会社〉')), '会社名の記号が含まれる');
+  assert.ok(fieldSections.some(s => s.includes('〈メール#')), 'メールの記号が含まれる');
+  assert.ok(fieldSections.some(s => s.includes('〈電話#')), '電話の記号が含まれる');
+  assert.ok(fieldSections.some(s => s.includes('〈相手#')), '敬称の記号が含まれる');
+  assert.ok(fieldSections.some(s => s.includes('〈会社#')), '会社名の記号が含まれる');
 });
 
 // ── report.json に元の文字が入らない ──
@@ -320,7 +316,7 @@ test('rules-generalize: report.json に元の文字が入らない', () => {
 
   const mockAi = makeMockAi(
     ['test@example.com', '000-0000-0000', '山田太郎', '鈴木様', '株式会社サンプル商事'],
-    { name: '一般化', body: '一般化した本文', usage: '全業務共通' }
+    { 1: '担当者' }
   );
 
   generalize(inputDir, heldDir, outDir, {
@@ -360,7 +356,7 @@ test('rules-generalize: --only で指定した行だけ処理する', () => {
 
   const mockAi = makeMockAi(
     ['test@example.com'],
-    { name: '一般化', body: '一般化した本文', usage: '全業務共通' }
+    { 1: '担当者' }
   );
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -387,12 +383,10 @@ test('rules-generalize: --limit で処理数を制限する', () => {
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
   let callCount = 0;
   const mockAi = (promptText) => {
     callCount++;
-    return { stdout: JSON.stringify({ name: '一般化', body: '一般化した本文', usage: '全業務共通' }) };
+    return { stdout: JSON.stringify({ 1: '担当者' }) };
   };
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -425,7 +419,11 @@ test('rules-generalize: 運用ナレッジは項目名の id で行を探す', (
   const seen = [];
   const mockAi = (promptText) => {
     seen.push(promptText);
-    return { stdout: JSON.stringify({ area: '連絡', item: '発注の窓口', content: '窓口は会社の共通アドレス' }) };
+    // 発注の窓口: 〈メール#1〉→「会社の共通アドレス」、連絡: 〈電話#1〉→消す
+    if (promptText.includes('発注の窓口')) {
+      return { stdout: JSON.stringify({ 1: '会社の共通アドレス' }) };
+    }
+    return { stdout: JSON.stringify({ 1: '' }) };
   };
   const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
   assert.equal(report.skipped.length, 0);
@@ -455,15 +453,17 @@ test('rules-generalize: 複数行の本文がほかの欄へずれない・記�
   const mockAi = (promptText) => {
     prompts.push(promptText);
     if (promptText.includes('R-101')) {
-      return { stdout: JSON.stringify({ name: '複数行の決まり', body: '1. 一行目 《相手》\n2. 二行目\n3. 三行目', usage: '全業務' }) };
+      // 置き換え語に記号を含む → bad_replacement → still_held
+      return { stdout: JSON.stringify({ 1: '担当者〈さん〉' }) };
     }
-    return { stdout: JSON.stringify({ name: '名前だけ', body: '足された本文', usage: '足された場面' }) };
+    // R-102: 〈電話#1〉→ 消す
+    return { stdout: JSON.stringify({ 1: '' }) };
   };
   const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
   const p101 = prompts.find(p => p.includes('R-101'));
   assert.ok(p101.includes('3. 三行目'), '本文の3行目が AI に渡っていない');
   assert.ok(/usage: 全業務/.test(p101), '使う場面の欄がずれている');
-  assert.ok(report.still_held.some(r => r.id === 'R-101'), '記号が残った答えが公開側に出た');
+  assert.ok(report.still_held.some(r => r.id === 'R-101'), '記号を含む置き換え語が still_held になる');
   const r102 = JSON.parse(fs.readFileSync(path.join(outDir, '決まり-R-102.json'), 'utf-8'));
   assert.equal(r102.fields.body, '');
   assert.equal(r102.fields.usage, '');
@@ -481,7 +481,7 @@ test('rules-generalize: limit が null なら上限なしで処理する', () =>
   let callCount = 0;
   const mockAi = () => {
     callCount++;
-    return { stdout: JSON.stringify({ name: '一般化', body: '一般化した本文', usage: '全業務共通' }) };
+    return { stdout: JSON.stringify({ 1: '担当者' }) };
   };
   generalize(inputDir, heldDir, outDir, { limit: null, aiCall: mockAi });
   assert.ok(callCount > 2, `limit:null で ${callCount} 件しか処理されなかった`);
@@ -497,15 +497,13 @@ test('rules-generalize: ボードデータに行がない行は skipped', () => 
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
   // 存在しないID
   const heldExtra = path.join(heldDir, 'held.json');
   const held = JSON.parse(fs.readFileSync(heldExtra, 'utf-8'));
   held.push({ tab: '決まり', id: 'R-999', kinds: ['email'], count: 1 });
   fs.writeFileSync(heldExtra, JSON.stringify(held));
 
-  const mockAi = makeMockAi(['test@example.com'], { name: 'x', body: 'x', usage: 'x' });
+  const mockAi = makeMockAi(['test@example.com'], { 1: '担当者' });
 
   const report = generalize(inputDir, heldDir, outDir, {
     only: 'R-999',
@@ -529,7 +527,7 @@ test('rules-generalize: 業務の目次の行を処理する', () => {
 
   const mockAi = makeMockAi(
     ['test@sample.com'],
-    { business: '購入', situation: '担当者にメールで発注', wikiPages: '', ruleCol: '', unyoArea: '' }
+    { 1: '担当者' }
   );
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -559,7 +557,7 @@ test('rules-generalize: 出力が board-to-github の overrides 形式に合致�
 
   const mockAi = makeMockAi(
     ['test@example.com'],
-    { name: '公開ルール', body: '連絡先は担当者へ。', usage: '社外送信' }
+    { 1: '担当者' }
   );
 
   generalize(inputDir, heldDir, outDir, {
@@ -590,8 +588,6 @@ test('rules-generalize: held.json が空のときは空の report', () => {
   fs.mkdirSync(heldDir, { recursive: true });
   fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([]));
 
-  // generalize is imported at top of file
-
   const report = generalize(inputDir, heldDir, outDir, { aiCall: () => ({ stdout: '{}' }) });
 
   assert.equal(report.done.length, 0);
@@ -610,8 +606,6 @@ test('rules-generalize: held.json がないときは空の report', () => {
   fs.mkdirSync(heldDir, { recursive: true });
   // held.json を作らない
 
-  // generalize is imported at top of file
-
   const report = generalize(inputDir, heldDir, outDir, { aiCall: () => ({ stdout: '{}' }) });
 
   assert.equal(report.done.length, 0);
@@ -628,12 +622,10 @@ test('rules-generalize: 偽物AIが受け取った文面を直接検証する', 
   createBoardInput(inputDir);
   createHeldJson(heldDir);
 
-  // generalize is imported at top of file
-
   const receivedTexts = [];
   const mockAi = (promptText) => {
     receivedTexts.push(promptText);
-    return { stdout: JSON.stringify({ name: '一般化', body: '一般化した本文', usage: '全業務共通' }) };
+    return { stdout: JSON.stringify({ 1: '担当者' }) };
   };
 
   generalize(inputDir, heldDir, outDir, {
@@ -648,8 +640,244 @@ test('rules-generalize: 偽物AIが受け取った文面を直接検証する', 
     assert.ok(!text.includes('鈴木様'), `プロンプトに 鈴木様 が含まれない: ${text.slice(0, 100)}`);
     assert.ok(!text.includes('株式会社サンプル商事'), `プロンプトに 株式会社サンプル商事 が含まれない: ${text.slice(0, 100)}`);
 
-    // 記号が含まれている
-    const hasPlaceholder = /〈メール〉|〈電話〉|〈人〉|〈相手〉|〈会社〉|〈番号〉|〈住所〉|〈URL〉|〈口座〉|〈非公開〉/.test(text);
-    assert.ok(hasPlaceholder, `プロンプトに伏せ字記号が含まれる: ${text.slice(0, 100)}`);
+    // 番号付き記号が含まれている
+    const hasNumberedPlaceholder = /〈[^〉]{1,6}#\d+〉/.test(text);
+    assert.ok(hasNumberedPlaceholder, `プロンプトに番号付き伏せ字記号が含まれる: ${text.slice(0, 100)}`);
   }
+});
+
+// ── 新しい試験: 伏せ字以外の文字が変わらない ──
+test('rules-generalize: 伏せ字以外の文字が1文字も変わらない', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  fs.mkdirSync(inputDir, { recursive: true });
+  fs.writeFileSync(path.join(inputDir, 'tabs.json'), JSON.stringify([
+    { title: '決まり', gid: 123, rows: 5 },
+  ]));
+  // 本文: 「連絡先は test@example.com です。必ず連絡すること。」
+  // 名前: 「サンプルルール」
+  // 使う場面: 「全業務共通」
+  fs.writeFileSync(path.join(inputDir, 'tab-決まり.json'), JSON.stringify([
+    ['注記'],
+    ['R番号', '名前', '本文', '使う場面', '背景', '移行元'],
+    ['R-100', 'サンプルルール', '連絡先は test@example.com です。必ず連絡すること。', '全業務共通', '', ''],
+  ]));
+  fs.mkdirSync(heldDir, { recursive: true });
+  fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([
+    { tab: '決まり', id: 'R-100', kinds: ['email'], count: 1 },
+  ]));
+
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: '担当者' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-100',
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.done.length, 1);
+
+  const data = JSON.parse(fs.readFileSync(path.join(outDir, '決まり-R-100.json'), 'utf-8'));
+  // name は伏せ字が無いので元のまま
+  assert.equal(data.fields.name, 'サンプルルール');
+  // usage は伏せ字が無いので元のまま
+  assert.equal(data.fields.usage, '全業務共通');
+  // body: 〈メール#1〉→「担当者」。それ以外は1文字も変わらない
+  assert.equal(data.fields.body, '連絡先は 担当者 です。必ず連絡すること。');
+});
+
+// ── 新しい試験: 置き換え語が21文字以上 → still_held ──
+test('rules-generalize: 置き換え語が21文字以上で still_held', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+
+  // 21文字の置き換え語
+  const longWord = 'あ'.repeat(21);
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: longWord }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-002',
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.still_held.length, 1);
+  assert.equal(report.still_held[0].id, 'R-002');
+  assert.deepEqual(report.still_held[0].kinds, ['bad_replacement']);
+  // 行ファイルは書かれない
+  assert.ok(!fs.existsSync(path.join(outDir, '決まり-R-002.json')));
+});
+
+// ── 新しい試験: 改行入り → still_held ──
+test('rules-generalize: 改行入りの置き換え語で still_held', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: '担当\n者' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-002',
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.still_held.length, 1);
+  assert.equal(report.still_held[0].id, 'R-002');
+  assert.deepEqual(report.still_held[0].kinds, ['bad_replacement']);
+});
+
+// ── 新しい試験: 〈を含む → still_held ──
+test('rules-generalize: 〈を含む置き換え語で still_held', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: '担当〈さん' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-002',
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.still_held.length, 1);
+  assert.equal(report.still_held[0].id, 'R-002');
+  assert.deepEqual(report.still_held[0].kinds, ['bad_replacement']);
+});
+
+// ── 新しい試験: 番号欠け → still_held ──
+test('rules-generalize: 番号欠けで still_held', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  fs.mkdirSync(inputDir, { recursive: true });
+  fs.writeFileSync(path.join(inputDir, 'tabs.json'), JSON.stringify([
+    { title: '決まり', gid: 123, rows: 5 },
+  ]));
+  // 本文に2つの伏せ字を含む行（test@example.com と 000-0000-0000）
+  fs.writeFileSync(path.join(inputDir, 'tab-決まり.json'), JSON.stringify([
+    ['注記'],
+    ['R番号', '名前', '本文', '使う場面', '背景', '移行元'],
+    ['R-200', '複数伏せ字', '連絡: test@example.com 電話: 000-0000-0000', '社外', '', ''],
+  ]));
+  fs.mkdirSync(heldDir, { recursive: true });
+  fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([
+    { tab: '決まり', id: 'R-200', kinds: ['email', 'phone'], count: 2 },
+  ]));
+
+  // #2 が欠けている
+  const mockAi = makeMockAi(
+    ['test@example.com', '000-0000-0000'],
+    { 1: '担当者' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-200',
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.still_held.length, 1);
+  assert.equal(report.still_held[0].id, 'R-200');
+  assert.deepEqual(report.still_held[0].kinds, ['bad_replacement']);
+  assert.ok(!fs.existsSync(path.join(outDir, '決まり-R-200.json')));
+});
+
+// ── 新しい試験: --force で still_held になった行の前回の .json が .rejected に変わる ──
+test('rules-generalize: --force で still_held になった行の .json が .rejected になる', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+
+  // 前回の成功ファイルを仕込む
+  fs.mkdirSync(outDir, { recursive: true });
+  const outFile = path.join(outDir, '決まり-R-002.json');
+  const oldData = { tab: '決まり', id: 'R-002', fields: { name: '旧', body: '旧本文', usage: '旧' }, provider: 'deepseek', checkedAt: '2025-01-01T00:00:00.000Z' };
+  fs.writeFileSync(outFile, JSON.stringify(oldData, null, 2), 'utf-8');
+
+  // --force で再処理、AI は公開不可の文字を返す → still_held
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: 'still-hidden@bad.com' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-002',
+    force: true,
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.still_held.length, 1);
+  // 元の .json が .rejected に変わっている
+  assert.ok(!fs.existsSync(outFile), '元の .json が残っていない');
+  const rejectedFile = outFile + '.rejected';
+  assert.ok(fs.existsSync(rejectedFile), '.rejected ファイルが存在する');
+  // .rejected の中身は元のファイル
+  const rejectedData = JSON.parse(fs.readFileSync(rejectedFile, 'utf-8'));
+  assert.equal(rejectedData.fields.body, '旧本文');
+});
+
+// ── 新しい試験: --force で done になったら .json は上書きされ .rejected は作られない ──
+test('rules-generalize: --force で done になったら .json は上書きされ .rejected は作られない', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+
+  // 前回のファイルを仕込む
+  fs.mkdirSync(outDir, { recursive: true });
+  const outFile = path.join(outDir, '決まり-R-002.json');
+  const oldData = { tab: '決まり', id: 'R-002', fields: { name: '旧', body: '旧本文', usage: '旧' }, provider: 'deepseek', checkedAt: '2025-01-01T00:00:00.000Z' };
+  fs.writeFileSync(outFile, JSON.stringify(oldData, null, 2), 'utf-8');
+
+  const mockAi = makeMockAi(
+    ['test@example.com'],
+    { 1: '担当者' }
+  );
+
+  const report = generalize(inputDir, heldDir, outDir, {
+    only: 'R-002',
+    force: true,
+    aiCall: mockAi,
+  });
+
+  assert.equal(report.done.length, 1);
+  // .json は新しい内容で上書きされている
+  const data = JSON.parse(fs.readFileSync(outFile, 'utf-8'));
+  assert.equal(data.fields.body, '連絡先: 担当者');
+  // .rejected は作られていない
+  assert.ok(!fs.existsSync(outFile + '.rejected'), '.rejected が作られていない');
 });

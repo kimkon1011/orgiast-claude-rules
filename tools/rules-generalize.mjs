@@ -1,9 +1,9 @@
 /**
  * rules-generalize.mjs
  * 止めた決まりの行を、一般的な書き方に直す道具。
- * 名前・メール・電話番号などを〈人〉〈メール〉等の記号に置き換え、
- * 安いAI（llm-ask）に渡して役割名・一般的な表現に書き直させ、
- * board-to-github.mjs の --overrides が読める形で出力する。
+ * 名前・メール・電話番号などを〈人#1〉〈メール#2〉等の記号に置き換え、
+ * 安いAI（llm-ask）に置き換え語だけをJSONで答えさせ、
+ * 手元で差し込んで board-to-github.mjs の --overrides が読める形で出力する。
  *
  * Usage:
  *   node tools/rules-generalize.mjs \
@@ -208,23 +208,42 @@ function callLlm(promptText, provider) {
   return { stdout: spawned.stdout || '' };
 }
 
-// ── AIへの指示文を作る ──
-function buildLlmPrompt(tabName, id, maskedFields) {
+// ── 伏せ字を番号付きにする ──
+// maskedFields の各フィールド内の 〈人〉〈メール〉… を 〈人#1〉〈メール#2〉… に置き換える。
+// 番号は全フィールドを通して通し。
+// 戻り値: { numberedFields, placeholderMap }
+//   placeholderMap: { 1: { kind, original }, 2: ... }
+function numberPlaceholders(maskedFields) {
+  const placeholderMap = {};
+  let counter = 0;
+  const numberedFields = {};
+  for (const [fieldName, text] of Object.entries(maskedFields)) {
+    if (!text) { numberedFields[fieldName] = ''; continue; }
+    numberedFields[fieldName] = text.replace(/〈([^〉]{1,6})〉/g, (match, kind) => {
+      counter++;
+      placeholderMap[counter] = { kind, original: match };
+      return `〈${kind}#${counter}〉`;
+    });
+  }
+  return { numberedFields, placeholderMap };
+}
+
+// ── AIへの指示文を作る（置き換え語だけを答えさせる） ──
+function buildLlmPrompt(tabName, id, numberedFields) {
   const fieldDescriptions = TAB_CONFIG[tabName].fields.map((f, i) =>
-    `- ${f}: ${maskedFields[f] || ''}`
+    `- ${f}: ${numberedFields[f] || ''}`
   ).join('\n');
 
   return `あなたは会社の決まり・手順を一般的な書き方に直すアシスタントです。
-以下の条件で、伏せられた情報を一般的な表現に直してください。
+以下の伏せ字を、文脈に合う短い言い方に置き換える語だけを答えてください。
 
 条件:
-- 決まりの意味・手順・条件・数値の基準は変えない
-- 新しい事実を足さない。伏せ字のない部分の文は、できるだけ元のまま残す（要約しない・行を減らさない）
-- 空のフィールドは空のまま返す
-- R番号（R-123）・ページ名・コマンド・ファイル名・コードは変えない
-- 〈人〉〈相手〉〈会社〉は、文脈から「社員」「お客様」「取引先」「外注先」「担当者」「代表」のどれかに直す。分からなければ「担当者」
-- 〈メール〉〈電話〉〈番号〉〈URL〉〈住所〉〈口座〉は、役割の言い方（例: 「案件フォルダ」「会社の共通アドレス」「該当の書類」）に直すか、要らなければ消す
+- 各番号の記号に対する置き換え語だけをJSONで返す。文章そのものは書き直さない
+- 〈人〉〈相手〉〈会社〉→「社員」「お客様」「取引先」「外注先」「担当者」「代表」のどれか。分からなければ「担当者」
+- 〈メール〉〈電話〉〈番号〉〈URL〉〈住所〉〈口座〉→ 役割の言い方（例: 「案件フォルダ」「会社の共通アドレス」「該当の書類」）か空文字（消す）
+- 新しい事実を足さない。R番号（R-123）・ページ名・コマンド・ファイル名・コードは変えない
 - 〈 〉《 》の記号を出力に残さない
+- 改行なし・20文字以内
 
 入力のタブ: ${tabName}
 入力のID: ${id}
@@ -232,26 +251,68 @@ function buildLlmPrompt(tabName, id, maskedFields) {
 フィールド:
 ${fieldDescriptions}
 
-出力は以下のJSON形式だけを返してください。余計な説明やマークは付けないでください。改行は \\n で表す。
-${JSON.stringify(Object.fromEntries(TAB_CONFIG[tabName].fields.map(f => [f, '...'])))}`;
+出力は以下のJSON形式だけを返してください。余計な説明やマークは付けないでください。
+{"1":"担当者","2":"","3":"お客様"}`;
 }
 
-// ── AIの応答をパース ──
-function parseLlmResponse(stdout) {
-  // JSON を探す（前後に余計な出力があっても対応）
+// ── AIの応答（置き換えマップ）をパース ──
+// 戻り値: { 1: '担当者', 2: '', 3: 'お客様' } | null
+function parseReplacementResponse(stdout) {
   const jsonMatch = String(stdout || '').match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
   try {
     const parsed = JSON.parse(jsonMatch[0]);
-    // 必要なフィールドだけ取り出す
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    // 数値キーだけ取り出す（文字列キーも許容）
     const result = {};
-    for (const key of ['name', 'body', 'usage', 'number', 'rule', 'area', 'item', 'content', 'business', 'situation', 'wikiPages', 'ruleCol', 'unyoArea']) {
-      if (parsed[key] !== undefined) result[key] = String(parsed[key]);
+    for (const [key, value] of Object.entries(parsed)) {
+      const num = parseInt(key, 10);
+      if (Number.isFinite(num) && !isNaN(num)) {
+        result[num] = String(value ?? '');
+      }
     }
     return Object.keys(result).length > 0 ? result : null;
   } catch {
     return null;
   }
+}
+
+// ── 番号付き伏せ字に置き換え語を差し込む ──
+// numberedFields: numberPlaceholders の出力
+// replacements: { 1: '担当者', 2: '', ... }
+// maxNum: 最大の番号（この番号まで replacement が揃っている必要がある）
+// 戻り値: { fields: {...}, error: 'missing_number'|'not_string'|'has_newline'|'too_long'|'has_bracket', num }
+//         または { fields: {...} } 成功
+function applyReplacements(numberedFields, replacements, maxNum) {
+  // すべての番号が揃っているか
+  for (let i = 1; i <= maxNum; i++) {
+    const val = replacements[i];
+    if (val === undefined || val === null) {
+      return { error: 'missing_number', num: i };
+    }
+    if (typeof val !== 'string') {
+      return { error: 'not_string', num: i };
+    }
+    if (val.includes('\n')) {
+      return { error: 'has_newline', num: i };
+    }
+    if (val.length > 20) {
+      return { error: 'too_long', num: i };
+    }
+    if (/[〈《〉》]/.test(val)) {
+      return { error: 'has_bracket', num: i };
+    }
+  }
+
+  // 差し込む
+  const result = {};
+  for (const [fieldName, text] of Object.entries(numberedFields)) {
+    if (!text) { result[fieldName] = ''; continue; }
+    result[fieldName] = text.replace(/〈([^〉]{1,6})#(\d+)〉/g, (match, kind, numStr) => {
+      return replacements[parseInt(numStr, 10)];
+    });
+  }
+  return { fields: result };
 }
 
 // ── 1行を処理 ──
@@ -289,8 +350,12 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
     return { status: 'dry_run', id, tab: tabName, maskedFields };
   }
 
-  // 4. AI に送る（注入された関数があればそれを使う）
-  const prompt = buildLlmPrompt(tabName, id, maskedFields);
+  // 4. 伏せ字に番号を振る
+  const { numberedFields, placeholderMap } = numberPlaceholders(maskedFields);
+  const maxNum = Object.keys(placeholderMap).length;
+
+  // 5. AI に送る（注入された関数があればそれを使う）
+  const prompt = buildLlmPrompt(tabName, id, numberedFields);
   const aiFn = aiCall || callLlm;
   const aiResult = aiFn(prompt, provider);
 
@@ -298,23 +363,25 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
     return { status: 'error', id, tab: tabName, error: aiResult.error };
   }
 
-  // 5. AI の応答をパース
-  const parsedAll = parseLlmResponse(aiResult.stdout);
-  if (!parsedAll) {
+  // 6. AI の応答をパース（置き換えマップ）
+  const replacements = parseReplacementResponse(aiResult.stdout);
+  if (!replacements) {
     return { status: 'error', id, tab: tabName, error: 'failed to parse AI response' };
   }
-  // このタブの欄だけ使う。元が空の欄は空のまま（AI の書き足しを入れない）
-  const parsed = {};
-  for (const fieldName of config.fields) {
-    parsed[fieldName] = maskedFields[fieldName] ? String(parsedAll[fieldName] ?? '') : '';
+
+  // 7. 置き換え語を差し込む（検証込み）
+  const applied = applyReplacements(numberedFields, replacements, maxNum);
+  if (applied.error) {
+    return { status: 'still_held', id, tab: tabName, kinds: ['bad_replacement'] };
   }
-  // 伏せ字の記号（〈…〉《…》）が残っていれば公開しない
-  if (/[〈《][^〉》]{1,6}[〉》]/.test(joinFields(parsed))) {
+
+  // 8. 伏せ字の記号（〈…〉《…》）が残っていれば公開しない
+  if (/[〈《][^〉》]{1,6}[〉》]/.test(joinFields(applied.fields))) {
     return { status: 'still_held', id, tab: tabName, kinds: ['placeholder_left'] };
   }
 
-  // 6. パース結果を検査
-  const responseText = joinFields(parsed);
+  // 9. 差し込み結果を検査
+  const responseText = joinFields(applied.fields);
   const checkResult = checkPublicText(responseText, { names });
   if (checkResult.hits.length > 0) {
     return {
@@ -325,7 +392,7 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
     };
   }
 
-  return { status: 'done', id, tab: tabName, fields: parsed };
+  return { status: 'done', id, tab: tabName, fields: applied.fields };
 }
 
 // ── 主処理 ──
@@ -431,27 +498,33 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
         responseChars += String(r?.stdout || '').length;
         return r;
       };
-      const result = processRow(tabName, id, rowFields, names, provider, dryRun, countingAi);
+      const rowResult = processRow(tabName, id, rowFields, names, provider, dryRun, countingAi);
 
-      switch (result.status) {
+      // --force で done 以外になったら前回のファイルを .rejected に退避
+      if (force && rowResult.status !== 'done' && fs.existsSync(outFile)) {
+        const rejectedFile = outFile + '.rejected';
+        fs.renameSync(outFile, rejectedFile);
+      }
+
+      switch (rowResult.status) {
         case 'done': {
           // 上書きJSONを書く
-          const overrideData = { tab: tabName, id, fields: result.fields, provider, checkedAt: new Date().toISOString() };
+          const overrideData = { tab: tabName, id, fields: rowResult.fields, provider, checkedAt: new Date().toISOString() };
           fs.writeFileSync(outFile, JSON.stringify(overrideData, null, 2), 'utf-8');
           done.push({ tab: tabName, id });
           break;
         }
         case 'still_held': {
-          stillHeld.push({ tab: tabName, id, kinds: result.kinds });
+          stillHeld.push({ tab: tabName, id, kinds: rowResult.kinds });
           break;
         }
         case 'unmaskable': {
-          unmaskable.push({ tab: tabName, id, kinds: result.kinds });
+          unmaskable.push({ tab: tabName, id, kinds: rowResult.kinds });
           break;
         }
         case 'dry_run': {
           const dryFile = path.join(outDir, 'dry-run', `${tabName}-${id}.txt`);
-          const dryContent = Object.entries(result.maskedFields)
+          const dryContent = Object.entries(rowResult.maskedFields)
             .filter(([, v]) => v)
             .map(([k, v]) => `${k}: ${v}`)
             .join('\n');
@@ -460,11 +533,11 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
           break;
         }
         case 'error': {
-          errors.push({ tab: tabName, id, error: result.error });
+          errors.push({ tab: tabName, id, error: rowResult.error });
           break;
         }
         case 'skipped': {
-          skipped.push({ tab: tabName, id, reason: result.reason });
+          skipped.push({ tab: tabName, id, reason: rowResult.reason });
           break;
         }
       }

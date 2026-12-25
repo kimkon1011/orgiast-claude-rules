@@ -2,13 +2,8 @@ import { getDriveToken, driveApi } from './drive-auth.mjs';
 import { listChats, listMessages } from '../beeper-api.mjs';
 import fs from 'node:fs';
 
-const TAG_RE = /\[証跡\s*[：:]\s*(order-(\d{3})#([^\]\s]+)|beeper#([^\]\s]+)|drive#([^\]\s]+))\]/g;
-
-export function parseEvidenceTags(text) {
-  return [...String(text ?? '').matchAll(TAG_RE)].map(m => m[2] ? { type: 'order', pc: m[2], id: m[3], raw: m[1] }
-    : m[4] ? { type: 'beeper', id: m[4], raw: m[1] } : { type: 'drive', id: m[5], raw: m[1] });
-}
-export function stripEvidenceTags(text) { return String(text ?? '').replace(TAG_RE, '').replace(/[ \t]+(?=\n|$)/g, '').replace(/ {2,}/g, ' ').trim(); }
+import { parseEvidenceTags } from './evidence-tags.mjs';
+export { parseEvidenceTags, stripEvidenceTags } from './evidence-tags.mjs';
 
 function timeOf(message) { return Date.parse(message?.timestamp || message?.at || message?.createdAt || message?.date || 0); }
 const aliases = JSON.parse(fs.readFileSync(new URL('../../config/action-claim-aliases.json', import.meta.url), 'utf8'));

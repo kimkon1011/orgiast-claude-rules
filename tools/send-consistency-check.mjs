@@ -465,13 +465,14 @@ async function evaluateConsistency(input, deps) {
 export async function afterSendCleanup(input, deps = {}) {
   if(!input.sentMessageId) throw Error('送信成功IDが無いため後始末できません');
   const home=homeOf(deps), at=input.sentAt || new Date().toISOString();
-  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(typeof input.text === 'string' ? {bodyHash:bodyHash(input.text)} : {}),...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
+  const record={...(input.readbackPending ? {readbackPending:true} : {}),...(input.holdId ? {holdId:input.holdId} : {}),
+    channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(typeof input.text === 'string' ? {bodyHash:bodyHash(input.text)} : {}),...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
   const result={ok:true,registry:true,draft:'対象なし',scheduledSends:[],followupLedger:'sent-registryで再送抑止'};
   try {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
     if(!readSentRegistry(home).some(r=>r.messageId===record.messageId && r.at===at))throw Error('送信済み記録の読み戻し失敗');
   }catch(error){result.ok=false;result.registry=false;result.error=error.message;(deps.stdout ?? console.log)(JSON.stringify({afterSendCleanup:result}));return result;}
-  try { reconcileSent(record,holdHomeOf(deps)); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
+  try { reconcileSent({...record,text:input.text},holdHomeOf(deps)); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
   // 成功済み送信はカード台帳の破損・書込失敗に関係なく先に永続化する。
   try {
     const marked = markCardSent(input, { home, by: input.account || input.channel || 'AI', at });

@@ -66,7 +66,7 @@ const api = { getChat:async id=>({id,participants:[]}),listMessages:async()=>({i
 for (const name of ['pre-send-reply-check','send-consistency-check','unverified-claim-check','delegation-prompt-check','send-context-check']) {
   test(name+' 停止・合格と記録失敗時の判定',async t=>{
     const home = temp(t), file = join(home,'draft');
-    async function run(pass, root) {
+    async function run(pass, root, bind = []) {
       const text = pass ? good : name === 'delegation-prompt-check' ? '質問します。' : bad;
       fs.writeFileSync(file,text);
       const errors = [], output = [];
@@ -76,7 +76,7 @@ for (const name of ['pre-send-reply-check','send-consistency-check','unverified-
       const args = ['--channel','beeper','--target',to,'--text-file',file];
       let code;
       if (name === 'delegation-prompt-check') {
-        const r = cli(root,name,['--file',file,'--channel','beeper','--target',to]);
+        const r = cli(root,name,['--file',file,'--channel','beeper','--target',to,...bind]);
         code = r.status;
         assert.deepEqual(JSON.parse(r.stdout),judge(text));
         errors.push(r.stderr.trim());
@@ -93,7 +93,8 @@ for (const name of ['pre-send-reply-check','send-consistency-check','unverified-
     const rows = listOpen(home);
     assert.equal(rows.length,1);
     assert.match(first.errors.at(-1),new RegExp('止め置き '+rows[0].id));
-    await run(true,home);
+    // 委任文の検査だけは、止まった文と通った文が別物（似ていない）。宛先が同じだけでは結び付けないので、止め置きIDで結び付ける。
+    await run(true,home,name === 'delegation-prompt-check' ? ['--hold-id',rows[0].id] : []);
     assert.equal(listOpen(home)[0].lastPass.bodyHash,hash(good));
     const broken = temp(t);
     fs.mkdirSync(join(broken,'.claude'));
@@ -246,7 +247,8 @@ test('中継は経過分数が変わっても同じ依頼は一度だけ追う',
   assert.equal(show(row.id,home).passed.bodyHash,hash(good));
 });
 test('台帳が読めない場合は送らず、45分の相談を残す',async t=>{
-  const home=temp(t), row=make(home);
+  // 相談（ask）になるのは人あての止め置き。AI あては知らせ（info）だけで、send-marker-hold.test.mjs が見る。
+  const home=temp(t), row=make(home,10,{to:'outside'});
   fs.writeFileSync(join(home,'.claude','sent-registry.jsonl'),'incomplete');
   const opts={home,ask:()=> 'ki-local',ledger:quiet};
   assert.equal((await chase(opts))[0].action,'registry-error');

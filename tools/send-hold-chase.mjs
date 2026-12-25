@@ -5,7 +5,8 @@ import { parseArgs } from 'node:util';
 import { isEntry } from './is-entry.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { directory, homeDir, pcName, listOpen, show, updateOpen, sentMatch, closeResent, hash, party } from './lib/send-hold.mjs';
-import { repairText, checkAll, paced, delegate, ask, ledger } from './lib/send-hold-actions.mjs';
+import { isAiRecipient } from './lib/pre-send-reply-check.mjs';
+import { inform, repairText, checkAll, paced, delegate, ask, ledger } from './lib/send-hold-actions.mjs';
 import { readSentRegistry, afterSendCleanup } from './send-consistency-check.mjs';
 import { sendMessage, listMessages } from './beeper-api.mjs';
 
@@ -15,7 +16,10 @@ const eligible = r => !r.manualOnly && !r.passed && !r.pending && !r.delegatedAt
 function plan(r, ctx) {
   const { now, config, home } = ctx;
   const age = (now - Date.parse(r.createdAt)) / 60000;
-  if (age >= config.askMinutes) return 'ask';
+  if (age >= config.askMinutes) {
+    if (r.party === 'ai' || isAiRecipient([r.to],ctx.routesConfig)) return r.infoId ? 'wait' : 'info';
+    return 'ask';
+  }
   if (r.ownerPc !== pcName()) return 'wait';
   if (age >= config.delegateMinutes && !r.delegatedAt) return paced(home,now,config) ? 'paced' : 'delegate';
   if (age >= config.repairMinutes && eligible(r)) return 'repair';
@@ -74,10 +78,15 @@ async function repair(row, ctx) {
   const pending = updateOpen(id,r => { r.pending.receipt = receipt?.pendingMessageID; },home);
   if (pending) await readBack(pending,ctx);
 }
-async function escalate(group, ctx) {
+async function escalate({ids:group,action}, ctx) {
   const rows = group.map(id => show(id,ctx.home)).filter(r => r.state === 'held' && !reconcile(r,ctx));
   if (!rows.length) return;
-  const inboxId = await (ctx.ask || ask)(rows,ctx.home);
+  if (action === 'info') {
+    const infoId = await inform(rows,ctx.home,ctx.addItem);
+    for (const r of rows) updateOpen(r.id,row => { row.infoId = infoId; },ctx.home);
+    return;
+  }
+  const inboxId = await (ctx.ask || ask)(rows,ctx.home,ctx.addItem);
   if (!inboxId) throw Error('ask IDなし');
   for (const r of rows) updateOpen(r.id,row => {
     row.state = 'escalated';
@@ -95,7 +104,7 @@ async function processRows(ctx) {
       let action = plan(row,ctx);
       const sent = reconcile(row,ctx);
       if (sent) action = 'resent';
-      else if (sent === null && action !== 'ask') action = 'registry-error';
+      else if (sent === null && action !== 'ask' && action !== 'info') action = 'registry-error';
       else if (row.pending && !ctx.dryRun) {
         try { if (await readBack(row,ctx)) action = 'resent'; }
         catch { log(ctx,id,'読み戻し失敗'); }
@@ -104,10 +113,10 @@ async function processRows(ctx) {
       actions.push({id,action,readback:Boolean(row.pending)});
       if (ctx.dryRun) continue;
       log(ctx,id,action);
-      if (action === 'ask') {
-        const key = JSON.stringify([row.channel,row.to || id,row.caseId || '']);
-        if (!groups.has(key)) groups.set(key,[]);
-        groups.get(key).push(id);
+      if (action === 'ask' || action === 'info') {
+        const key = JSON.stringify([action,row.channel,row.to || id,row.caseId || '']);
+        if (!groups.has(key)) groups.set(key,{action,ids:[]});
+        groups.get(key).ids.push(id);
       } else if (action === 'repair') {
         await repair(row,ctx);
         log(ctx,id,show(id,ctx.home).state === 'resent' ? '送信確認' : show(id,ctx.home).lastResult);
@@ -126,9 +135,9 @@ async function processRows(ctx) {
       log(ctx,id,'処理失敗 ' + (e.code || e.name));
     }
   }
-  for (const ids of groups.values()) {
-    try { await escalate(ids,ctx); }
-    catch (e) { log(ctx,ids,'金さんへの登録失敗 ' + (e.code || e.name)); }
+  for (const group of groups.values()) {
+    try { await escalate(group,ctx); }
+    catch (e) { log(ctx,group.ids,'代表の受信箱への登録失敗 ' + (e.code || e.name)); }
   }
   return actions;
 }

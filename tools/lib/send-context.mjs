@@ -1,10 +1,13 @@
+import { stripEvidenceTags } from './evidence-tags.mjs';
+import { stripHumanOnly } from './send-body-marks.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
 export const MAX_MARKER_AGE_MS = 30 * 60 * 1000;
-export const textHash = text => createHash('sha256').update(String(text ?? '').replace(/\r\n/g, '\n').trim()).digest('hex');
+export const outgoingText = text => stripEvidenceTags(stripHumanOnly(String(text ?? '').replace(/\r\n/g, '\n'))).trim();
+export const textHash = text => createHash('sha256').update(outgoingText(text)).digest('hex');
 export const markerPath = (text, home = process.env.ORGIAST_HOME || os.homedir()) => path.join(home, '.claude', 'send-context-checks', `${textHash(text)}.json`);
 
 export function writeContextMarker({ channel, target, text, latest, reason, intendedChanges, home, now = new Date(), kimApproved, llmOk }) {

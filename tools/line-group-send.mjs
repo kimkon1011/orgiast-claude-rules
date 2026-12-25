@@ -13,7 +13,7 @@ export { loadSecrets, resolveGroup, normalizeGroupName } from './lib/line-group-
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
-import { assertContextApproved, latestOf, readOutbound, recordOutbound } from './lib/send-context.mjs';
+import { outgoingText, assertContextApproved, latestOf, readOutbound, recordOutbound } from './lib/send-context.mjs';
 import { acquireChatSendGuard } from './lib/chat-send-guard.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
@@ -21,7 +21,6 @@ import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.
 import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
-import { stripEvidenceTags } from './lib/action-evidence.mjs';
 import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 import { listMessages } from './beeper-api.mjs';
 import { APPROVAL_ID, hash, policyPath } from './lahaina-standing-policy.mjs';
@@ -47,6 +46,7 @@ export function parseArgs(argv) {
     if (a === '--dry-run') o.dryRun = true;
     else if (a === '--skip-context-check') o.skipContextCheck = true;
     else if (a === '--group') { o.group = v; i += 1; }
+    else if (a === '--hold-id') { o.holdId = v; i += 1; }
     else if (a === '--text-file') { o.textFile = v; i += 1; }
     else if (a === '--image') { o.images.push(v); i += 1; }
     else if (a === '--ask-ticket') { o.askTickets.push(v); i += 1; }
@@ -144,7 +144,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   catch (error) { if (humanAskMode(gateEnv) !== 'warn') throw Object.assign(error, { code: 'HUMAN_ASK_BLOCKED' }); else askTickets = []; }
   const askResult = validateAsk({ text: validationText, chatID: groupId, tickets: askTickets, routesConfig: deps.routesConfig || loadRoutes(), now: deps.now || new Date(), env: gateEnv, standing });
   if (askResult.decision === 'block') throw Object.assign(new Error(formatViolations(askResult)), { code: 'HUMAN_ASK_BLOCKED', result: askResult });
-  text = stripEvidenceTags(text);
+  text = outgoingText(text);
   assertSendableText(text);
   console.log(`送信先: ${summary.groupName} (${groupId}) / 本文 ${text.length} 字 / 画像 ${o.images.length} 枚`);
   if (o.dryRun) { console.log('[dry-run] 送信しない'); return; }
@@ -165,7 +165,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const rawKey = o.retryKey || randomUUID();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
-  const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
+  const checkInput={channel:'line',to:groupId,text,holdId:o.holdId,draftId:o.retryKey || baseKey,draftReadAt};
   const guard = standing ? null : acquireChatSendGuard({ ...checkInput, home: deps.home, now: deps.now });
   try {
     const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
@@ -206,7 +206,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
       const body = await r.text();
       assertPushSucceeded(r, body);
       const sent = JSON.parse(body).sentMessages || [];
-      await (deps.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sent[0]?.id || retryKey,scheduledSends:checked?.input?.scheduledSends},deps);
+      await (deps.cleanup ?? afterSendCleanup)({...checkInput,readbackPending:!sent[0]?.id || i+1 < chunks.length,sentMessageId:sent[0]?.id || retryKey,scheduledSends:checked?.input?.scheduledSends},deps);
       for (const message of sent) recordOutbound({ channel: 'line', target: groupId, text: messages.find(m => m.type === 'text')?.text ?? '', messageId: message.id },deps.home);
       console.log(`push ${i + 1}/${chunks.length}: HTTP ${r.status} sentMessages=${sent.length} ids=${sent.map((m) => m.id).join(',')} retryKey=${retryKey}`);
     }

@@ -1,3 +1,5 @@
+import { sameBody } from './send-consistency.mjs';
+import { outgoingText } from './send-context.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -111,9 +113,15 @@ export function recordHold({ channel = '', to = '', text, check, reasons = [], h
     return save(row, home);
   });
 }
+function sameMatter(row, {channel, to, holdId, text, bodyHash}) {
+  if (row.to && (row.channel !== channel || row.to !== String(to || ''))) return false;
+  if (holdId) return row.id === holdId;
+  if (!row.to) return !to && row.bodyHash === bodyHash;
+  return row.bodyHash === bodyHash || (row.text && text && sameBody(outgoingText(row.text), outgoingText(text)));
+}
 export function resolveByPass({ channel, to, text, check, home, now = Date.now(), holdId, draftId }) {
   const bodyHash = hash(text);
-  const matches = listOpen(home).filter(r => (!r.to && holdId === r.id) || r.bodyHash === bodyHash || (to && r.channel === channel && r.to === String(to)));
+  const matches = listOpen(home).filter(r => sameMatter(r,{channel,to,holdId,text,bodyHash}));
   const eligible = matches.filter(r => (r.checks.includes(check) || r.sourceCheck === check || (draftId && r.caseId === draftId)) &&
     (!draftId || !r.caseId || r.caseId === draftId) && (!holdId || r.id === holdId) &&
     (!r.to || (r.to === String(to) && r.channel === channel)));
@@ -122,7 +130,7 @@ export function resolveByPass({ channel, to, text, check, home, now = Date.now()
     // 同じ相手の別件まで送信済みにしない。曖昧な修正は --hold-id で結び付ける。
     if (eligible.length === 1 && eligible[0].id === row.id && to &&
         !matches.some(other => other.id !== row.id && other.bodyHash === bodyHash && other.to === String(to))) {
-      row.passed = { ...row.lastPass, channel, to:String(to) };
+      row.passed = { ...row.lastPass, channel, to:String(to), matched:true };
     }
   }, home);
 }
@@ -131,17 +139,24 @@ function finish(id, state, evidence, home, now) {
 }
 export function closeResent(id, messageId, home, now) {
   if (!messageId) throw Error('送信済みIDが必要です');
-  return finish(id,'resent',{messageId},home,now);
+  return finish(id,'resent',{messageId,reason:'送信済みを確認'},home,now);
 }
 export function withdraw(id, reason, home, now) {
   if (!reason?.trim()) throw Error('取り下げ理由が必要です');
   return finish(id,'withdrawn',{reason:reason.trim()},home,now);
 }
 export function sentMatch(row, sent) {
-  return sent.status === 'sent' && sent.messageId && Date.parse(sent.at) >= Date.parse(row.createdAt) &&
-    [row,row.passed,row.pending].some(v => v?.to && v.channel === sent.channel && v.to === String(sent.to) && v.bodyHash === sent.bodyHash);
+  if (sent.readbackPending || sent.status !== 'sent' || !sent.messageId || !sent.to ||
+      !(Date.parse(sent.at) >= Date.parse(row.createdAt))) return false;
+  if (sameMatter(row,sent)) return true;
+  if (sent.holdId) return false;
+  // 旧版は宛先だけで合格を記録したため、本文の対応を確認できた記録のみ使う。
+  return [row.passed?.matched && row.passed,row.pending].some(v => v?.to && v.channel === sent.channel &&
+    v.to === String(sent.to) && v.bodyHash === sent.bodyHash);
 }
 export function reconcileSent(record, home) {
+  if (record.readbackPending) return;
+  if (typeof record.text === 'string') record = {...record,bodyHash:hash(record.text)};
   for (const row of listOpen(home)) if (sentMatch(row,record)) closeResent(row.id,record.messageId,home,record.at);
 }
 export function cliTarget(args) {
@@ -159,6 +174,6 @@ export function track(input, ok, stderr = console.error) {
     }
     if (ok) return resolveByPass(input);
     const { id } = recordHold(input);
-    stderr(`止め置き ${id} として記録しました。直して同じ宛先で再検査が合格し、送信が確かめられるまで追います。送らないなら: node tools/send-hold.mjs withdraw --id ${id} --reason "<理由>"`);
+    stderr(`止め置き ${id} として記録しました。直した文の再検査と送信に --hold-id ${id} を付けてください（文面を大きく変えると、付けない限り同じ用件として結び付きません）。送信が確かめられるまで追います。送らないなら: node tools/send-hold.mjs withdraw --id ${id} --reason "<理由>"`);
   } catch (e) { stderr('止め置き記録失敗: ' + (e.code || e.name)); }
 }

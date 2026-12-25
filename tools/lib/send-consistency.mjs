@@ -22,6 +22,7 @@ export function similarity(a, b) {
   const x = grams(a), y = grams(b);
   return x.size + y.size ? 2 * [...x].filter(g => y.has(g)).length / (x.size + y.size) : 0;
 }
+export const sameBody = (a, b) => similarity(a, b) >= .8;
 export function datesIn(text, now, futureYear = false) {
   const year = new Date(Number(now) + 9 * 3600000).getUTCFullYear();
   const re = /(?:(\d{4})[\/年-])?(\d{1,2})[\/月-](\d{1,2})(?:日)?(?:\s*[（(]?([日月火水木金土])(?:曜日|曜)?[）)]?)?(?:\s*(\d{1,2})(?::|時)(\d{1,2})?(?:分)?)?/g;
@@ -140,13 +141,13 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   for (const row of input.recentSent || []) {
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
+    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || sameBody(text, bodyOf(row)))))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
     const duplicateId = input.draftId && row.draftId === input.draftId;
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    const similarBody = similarity(text,bodyOf(row)) >= .8;
+    const similarBody = sameBody(text,bodyOf(row));
     const subjectOnlyMatch = !dedupeKey && unseenSubject(row, at) && !inboundAfter(row);
     const recent = inWindow(at, 14*86400000, subjectOnlyMatch);
     if (duplicateId || (recent && sameTo(input.to,row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (similarBody || subjectOnlyMatch))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');

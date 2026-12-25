@@ -5,9 +5,11 @@ import { checkLiteralApplication, checkNumbering } from './numbering-check.mjs';
 import { checkKimOp } from './kim-op-check.mjs';
 import { checkPurchaseCompare } from './purchase-compare-check.mjs';
 import { checkOrderSpec } from './order-spec-check.mjs';
+// 記録ブロックの形と外し方は send-body-marks.mjs に一か所で置く（承認の照合と同じものを使う。中身は変えていない）。
+import { TEMA_BLOCK_RE as BLOCK_RE, stripTemaRecord } from './send-body-marks.mjs';
+export { stripTemaRecord };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BLOCK_RE = /\[TEMA-CHECK\]([\s\S]*?)\[\/TEMA-CHECK\]/i;
 const REQUEST_RE = /お願い|ください|していただけ|頼み|依頼|ご対応|送ってください|署名して|押印|郵送して|来所|窓口へ|持参|ログインして|サインイン|パスワード|認証/;
 const PAPER_RE = /紙に書き直|印刷して|手書き|押印|郵送|窓口|来所|持参|写真を撮って送|原本提出/;
 const DIGITAL_RE = /スマホ署名|電子署名|電子提出|オンライン|電子申請|AIが代行|まとめて1回/;
@@ -47,7 +49,6 @@ export function parseTemaRecord(text) {
   const candidates = String(values['候補'] || '').split(/\s*[\/／]\s*/).filter(Boolean);
   return { raw: match[0], values, candidates };
 }
-export function stripTemaRecord(text) { return String(text ?? '').replace(BLOCK_RE, '').replace(/\n{3,}/g, '\n\n'); }
 function add(findings, code, message) { findings.push({ code, message }); }
 export function checkTema(text, opts = {}) {
   const source = String(text || '');

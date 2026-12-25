@@ -83,7 +83,7 @@ export function delegate(row, home, spawn = spawnSync) {
     JSON.stringify({checks:row.checks,reasons:row.reasons}),
     '検査を通すために事実を足さない。確かめてから書くか、未確認と書く。',
     '社外あては直した本文を金さんの承認に回す。自分では送らない。宛先不明も同様。',
-    '着手前と送信直前に状態と送信履歴を確認。終了済み・送信の可能性ありなら送らない。全検査と通常の承認経路を守り、再検査に --hold-id ' + row.id + ' を付ける。送信後は読み戻す。',
+    '着手前と送信直前に状態と送信履歴を確認。終了済み・送信の可能性ありなら送らない。全検査と通常の承認経路を守り、再検査と送信に --hold-id ' + row.id + ' を付ける。送信後は読み戻す。',
     row.passed ? '修正案が再検査を通過済み。元の文を出さず、再検査した本文と送信状況を確認する。' : '',
     row.pending ? '送信結果が不明。再送禁止。履歴の照合だけ行う。' : '',
   ].join('\n');
@@ -96,6 +96,15 @@ export function delegate(row, home, spawn = spawnSync) {
       return r.status === 0;
     } finally { fs.closeSync(fd); }
   });
+}
+export async function inform(rows, home, addItem) {
+  addItem ??= (await import('../kim-inbox.mjs')).addItem;
+  const item = await addItem(home,{kind:'info',forceKind:true,source:'send-hold-chase',
+    text:'AI あての連絡が検査で止まったままです。作った席が直します。判断は不要です。\n' +
+      rows.map(r=>`・${String(r.text || r.summary || '').replace(/\s+/g,' ').slice(0,60)}／止めた検査：${r.checks.join('、')}／${r.id}`).join('\n'),
+    dedupeKey:'send-hold-info:' + hash(rows.map(r=>r.id).sort().join(',')).slice(0,24)}, {drain:false});
+  if (!item.id || item.kind !== 'info' || item.forwardError) throw Error('info登録失敗');
+  return item.id;
 }
 export async function ask(rows, home, addItem) {
   addItem ??= (await import('../kim-inbox.mjs')).addItem;

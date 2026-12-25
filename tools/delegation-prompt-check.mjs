@@ -133,7 +133,8 @@ if (isEntry(import.meta.url)) {
 
   const result = judge(text);
   console.log(JSON.stringify(result, null, 2));
-  track({ ...cliTarget(args), text, check:'delegation-prompt-check', reasons:result.reasons }, result.verdict !== 'block');
+  const target = cliTarget(args);
+  if (target.to || target.channel || target.holdId) track({ ...target, text, check:'delegation-prompt-check', reasons:result.reasons }, result.verdict !== 'block');
   if (result.verdict === 'block') {
     process.exit(2);
   }

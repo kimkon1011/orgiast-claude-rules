@@ -264,6 +264,24 @@
       "reason": "Stop hookが同一セッションの送信成功記録を照合する依存"
     },
     {
+      "path": "tools/lib/evidence-tags.mjs",
+      "scope": "fleet",
+      "step": "task:auto-progress-watch",
+      "reason": "送信本文から証跡の印を外す処理。承認の照合（send-context）の実行時依存"
+    },
+    {
+      "path": "tools/lib/send-body-marks.mjs",
+      "scope": "fleet",
+      "step": "task:auto-progress-watch",
+      "reason": "送信本文から本人限定の印と手間チェックの記録を外す処理。承認の照合（send-context）の実行時依存"
+    },
+    {
+      "path": "tools/lib/handback-patterns.mjs",
+      "scope": "fleet",
+      "step": "task:auto-progress-watch",
+      "reason": "本人限定の印の形。send-body-marks の実行時依存"
+    },
+    {
       "path": "tools/auto-progress-external-monitor.mjs",
       "scope": "fleet",
       "step": "task:auto-progress-watch",

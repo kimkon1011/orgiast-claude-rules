@@ -1,4 +1,5 @@
-import { checkTema, formatTemaFindings, stripTemaRecord, parseTemaRecord } from './tema-check.mjs';
+import { checkTema, formatTemaFindings, parseTemaRecord } from './tema-check.mjs';
+import { stripHumanOnly } from './send-body-marks.mjs';
 import { saveTemaRecord, findTemaRecord, temaRecordText } from './tema-record-store.mjs';
 import { assertNoUserTaskDelegation } from './user-task-delegation-gate.mjs';
 import fs from 'node:fs';
@@ -17,7 +18,8 @@ export function findHandback(text) {
   for (const line of body.split(/\r?\n/)) for (const re of HANDBACK_PATTERNS) { const m = line.match(re); if (m) { hits.push({ phrase: m[0], line: line.trim() }); break; } }
   return hits;
 }
-export function stripHumanOnly(text) { return stripTemaRecord(String(text ?? '').replace(HUMAN_ONLY_TAG, '')); }
+// 外し方の本体は send-body-marks.mjs（承認の照合と共有）。既存の import 先を壊さないよう、ここから再エクスポートする。
+export { stripHumanOnly };
 export function assertNoHandback(text, { env = process.env, temaMode = 'block', kind = 'send', backup = false, home, channel = kind, temaRecord, source = kind, dryRun = false, purpose } = {}) {
   if (env.ORGIAST_HANDBACK_GUARD === '0') return { ok: true, hits: [] };
   const body = stripHumanOnly(text);

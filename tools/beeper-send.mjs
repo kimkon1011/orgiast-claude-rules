@@ -23,7 +23,7 @@ import { BeeperApiError, sendMessage, listMessages, listChats } from './beeper-a
 import * as beeperApi from './beeper-api.mjs';
 import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
-import { assertContextApproved, validCheckedAt, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { outgoingText, assertContextApproved, validCheckedAt, latestOf, recordOutbound } from './lib/send-context.mjs';
 import { beeperNewerOptions, beeperConsistencyHistory } from './lib/beeper-newer.mjs';
 import { inboundSenderId, newerInbound } from './lib/newer-inbound.mjs';
 import { isInternalBeeperChat } from './lib/internal-senders.mjs';
@@ -41,7 +41,7 @@ import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 import { loadCardGateConfig, checkCardMessage, buildHoldNotice } from './lib/credential-card-gate.mjs';
 import { checkText, loadState as loadRouteState, resolveStateFile, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
 import { extractIds } from './order-append.mjs';
-import { stripEvidenceTags } from './lib/action-evidence.mjs';
+import { reconcileSent } from './lib/send-hold.mjs';
 import { buildApprovalPost } from './lib/approval-chat-watch.mjs';
 import { buildKimPost, PENDING, canPost, getMessageById, isKim, hashBody as ledgerHash } from './lib/send-ledger.mjs';
 
@@ -403,7 +403,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       throw error;
     }
   }
-  text = stripEvidenceTags(stripHumanOnly(text)).trim();
+  text = outgoingText(text);
   if (!text) throw new Error('本文が空です');
   if (findSecretaryBookingUrls(text).length) throw Object.assign(new Error(SECRETARY_BOOKING_URL_REASON), { exitCode: 1 });
 
@@ -480,7 +480,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     claimStandingAttempt(home, date, queueID, clock());
   }
   const dispatchedAt = Date.now();
-  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || since, ...scope,
+  const checkInput={channel:'beeper',to:chatID,text,holdId:options.holdId,draftId:queueID,draftReadAt:options.draftReadAt || since, ...scope,
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const guard = standing ? null : acquireChatSendGuard({ ...checkInput, home, now: clock() });
   let result, cleaned;
@@ -520,13 +520,14 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
     }
     // 配信受付後の読み戻し失敗でも再送を許さないよう、受付IDを先に記録する。
-    cleaned = await cleanup({...checkInput,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home,checkedInput:checked?.input});
+    cleaned = await cleanup({...checkInput,readbackPending:true,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home,checkedInput:checked?.input});
   } finally {
     guard?.release();
   }
 
   // 5. 読み戻し（最大 15 秒待つ）
   let messageID = null;
+  let confirmed;
   let sentAt;
   const finishReadback = sendStage('readback');
   const deadline = Date.now() + readbackMs;
@@ -540,6 +541,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
         : m.text && text.includes(m.text.slice(0, 40)));
       const sent = (msgResult.items || []).find(matchesSent);
       if (sent) {
+        confirmed = sent;
         messageID = sent.id;
         sentAt = sent.timestamp;
         break;
@@ -548,6 +550,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       try {
         const resolved = await readMessage(chatID, result.pendingMessageID);
         if (standing ? matchesSent(resolved) : resolved && resolved.id && resolved.isSender) {
+          confirmed = resolved;
           messageID = resolved.id;
           sentAt = resolved.timestamp;
           break;
@@ -569,6 +572,14 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       chatID: result.chatID || chatID,
       reason: '送信は完了しましたが、メッセージIDを読み戻せませんでした',
     };
+  }
+
+  // 先頭だけが同じ過去の投稿を、止め置き解消の証跡にはしない。
+  if (!confirmed.isDeleted && (!confirmed.chatID || confirmed.chatID === chatID) &&
+      (!sentAt || Date.parse(sentAt) >= dispatchedAt - 2000) && matchesBeeperText(confirmed.text,text)) {
+    try {
+      reconcileSent({ ...checkInput, status:'sent', messageId:messageID, at:new Date().toISOString() }, home);
+    } catch (error) { console.error('止め置き照合失敗: ' + (error.code || error.name)); }
   }
 
   // 6. レート制限ログに記録
@@ -648,7 +659,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
+    const result = await beeperSend({ holdId:val('--hold-id'), chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

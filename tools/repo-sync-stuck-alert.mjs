@@ -55,6 +55,7 @@ export function writeState(stateFile, state) {
 const WAIT = 30 * 60_000;
 const REPEAT = 6 * 3600_000;
 const reasons = {
+  conflict: '手元と上流の変更が競合したため、作業を残して同期を見送りました。',
   locked: '退避用の状態ファイルをロックできず、変更を残しました。',
   excluded: '秘密情報の候補として全件が退避対象から外れました。',
   throttled: '同じ変更の退避は再試行待ちです。',
@@ -79,9 +80,9 @@ function dirtyNames(tree) {
   } catch { return []; }
 }
 
-export function buildAlertText(hostname, { since, lastSynced, reason, names = [] } = {}) {
+export function buildAlertText(hostname, { since, lastSynced, reason, lag, names = [] } = {}) {
   return [
-    `パソコンの作業フォルダの同期が30分以上止まっています（PC ${hostname}）。`,
+    `パソコンの作業フォルダの同期が${lag ? '2時間' : '30分'}以上止まっています（PC ${hostname}）。`,
     `停止開始　${since || '未確認'}`,
     // kim-inbox masks long hexadecimal strings as possible credentials.
     `最後に同期できたコミット　${lastSynced?.slice(0, 12) || '未確認'}`,
@@ -103,7 +104,8 @@ async function deliverInfo(message, { home, ...options }) {
 
 export async function main(args = process.argv.slice(2), { notifyKim, stateFile, home, now = Date.now() } = {}) {
   const [event, tree, root, file, detail] = args;
-  const live = event === '--dirty' || event === '--synced';
+  const lag = event === '--lagging';
+  const live = lag || event === '--dirty' || event === '--synced';
   const dryRun = args.includes('--dry-run');
   home ||= (live && root) || process.env.ORGIAST_HOME || os.homedir();
   stateFile ||= (live && file) || path.join(home, '.claude', 'state', 'repo-sync-stuck-alert.json');
@@ -134,14 +136,14 @@ export async function main(args = process.argv.slice(2), { notifyKim, stateFile,
     }
     const key = live ? String(started) : since;
     const previous = state.notifiedAt?.[key];
-    if (now - started < WAIT || (previous != null && now - previous < REPEAT)) return 0;
+    if (now - started < (lag ? 2 * 3600_000 : WAIT) || (previous != null && (lag || now - previous < REPEAT))) return 0;
     if (live && !state.lastSynced && path.resolve(tree) === path.resolve(home, '.claude', 'nightly-repo')) {
       // First run after an upgrade may predate the per-tree success checkpoint.
       const history = await detectStuck({ home, now, repoSyncStuckHours: 0 }).catch(() => null);
       state.lastSynced = history?.detected[0]?.lastSynced;
     }
     const message = buildAlertText(pcLabel(home), {
-      since, reason, lastSynced: state.lastSynced,
+      since, reason, lag, lastSynced: state.lastSynced,
       names: dirtyNames(live ? tree : path.join(home, '.claude', 'nightly-repo')),
     });
     if (dryRun) {

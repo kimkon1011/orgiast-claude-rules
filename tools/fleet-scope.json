@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/nightly-tree-recover.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "実行ツリーの退避と同期。tools 一括配布対象"
+    },
+    {
+      "path": "tools/nightly-tree-recover.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "一時リポジトリで復旧を検証する開発用試験"
+    },
+    {
       "path": "tools/x0100-minimal-rules.mjs",
       "scope": "kim-only",
       "step": null,

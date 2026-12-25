@@ -23,12 +23,13 @@ export function syncEol(tree, { fetch = false } = {}) {
   if (git(['rev-parse', '--verify', 'HEAD^{commit}']).trim() === target) return 0;
   // A plain stash push can leave the malformed HEAD dirty again. Save both
   // layers first, then detach at the saved worktree without forcing checkout.
-  const identity = ['-c', 'user.name=Nightly Sync', '-c', 'user.email=nightly@localhost'];
+  // Only after both diffs passed. safecrlf can reject the LF worktree during stash create.
+  const identity = ['-c', 'core.safecrlf=false', '-c', 'user.name=Nightly Sync', '-c', 'user.email=nightly@localhost'];
   const sha = git([...identity, 'stash', 'create', 'nightly-eol']).trim();
   if (!sha || git([...diff, 'HEAD', sha]) || git([...diff, 'HEAD', sha + '^2'])) return 0;
   git([...identity, 'stash', 'store', '-m', 'nightly-eol', sha]);
   const paths = entries.map(e => e.slice(3) + '\0').join('');
-  git(['--literal-pathspecs', 'add', '--renormalize', '--pathspec-from-file=-', '--pathspec-file-nul'], paths);
+  git(['-c', 'core.safecrlf=false', '--literal-pathspecs', 'add', '--renormalize', '--pathspec-from-file=-', '--pathspec-file-nul'], paths);
   if (git(['write-tree']).trim() !== git(['rev-parse', sha + '^{tree}']).trim() || git(['diff', '--no-ext-diff', '--no-textconv'])) {
     throw new Error('worktree changed during EOL normalization');
   }
@@ -54,5 +55,5 @@ export function installNightlySync(tools, home) {
 
 if (isEntry(import.meta.url)) {
   try { console.log(syncEol(process.argv[2])); }
-  catch { process.exitCode = 1; }
+  catch (error) { console.error('EOL', error.code || error.status, error.message.split('\n')[0]); process.exitCode = 1; }
 }

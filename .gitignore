@@ -154,3 +154,8 @@ gb-reports/
 # 追跡しない（2026-12-07 rescue/auto-session-20261205-153004 のみ持つ生成物）
 /.rules-master-cache.md
 .k050-tmp/
+
+# Runtime journals
+/telegram-desk-runner/.desk-runner/
+/outputs/**/comparison-log.jsonl
+/outputs/**/discrepancies.jsonl

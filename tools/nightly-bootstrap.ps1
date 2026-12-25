@@ -72,7 +72,7 @@ function Test-NightlyTreeClean([string]$Tree) {
         return $false
     }
     if ($dirty.Count -eq 0) { return $true }
-    # The helper persists the attempt BEFORE creating a branch, under this bootstrap's mutex.
+    # Older checkouts may only have the EOL helper. Never auto-publish dirty work.
     try {
         $nodeExe = $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" })
         # The installed helper can recover a checkout older than this fix.
@@ -84,23 +84,6 @@ function Test-NightlyTreeClean([string]$Tree) {
                 $script:eolCount = [int]$count
                 return $true
             }
-        }
-        $helper = Join-Path $PSScriptRoot 'nightly-rescue.mjs'
-        if (-not (Test-Path -LiteralPath $helper)) { $helper = Join-Path $Tree 'tools\nightly-rescue.mjs' }
-        $resultText = & $nodeExe $helper $Tree $HOME
-        if ($LASTEXITCODE -ne 0) { throw 'rescue helper failed; tree preserved' }
-        $result = $resultText | ConvertFrom-Json
-        foreach ($entry in $result.events) {
-            if ($entry.step -eq 'EOL_NORMALIZED') { $script:eolCount = $result.normalized; continue }
-            Write-NightlyLog $entry.step $entry.message
-            if ($entry.message -eq 'rescue state locked; tree preserved') { $script:rescueReason = 'locked' }
-            if ($entry.step -eq 'RESCUE_EMPTY_AFTER_SECRET_SCAN') { $script:rescueReason = 'excluded' }
-            if ($entry.step -eq 'RESCUE_THROTTLED') { $script:rescueReason = 'throttled' }
-        }
-        # Rescue exclusions are not permission to clean untracked files.
-        if ($result.clean -eq $true) {
-            $left = @(& $git.Source -C $Tree status --porcelain --untracked-files=all --ignore-submodules=all)
-            if ($LASTEXITCODE -eq 0 -and $left.Count -eq 0) { return $true }
         }
     } catch { Write-NightlyLog 'DIRTY_WORKTREE_SKIP' $_.Exception.Message }
     $script:blockedNightlyTrees[$Tree] = $true
@@ -178,6 +161,7 @@ try {
             Write-NightlyLog 'git確認' 'error:gitが見つからない'
         } elseif ($mutexAcquired) {
           try {
+            $verified = $false
             $gitDir = Join-Path $repo '.git'
             $repoSynced = $true
             if (-not (Test-Path -LiteralPath $gitDir)) {
@@ -212,7 +196,23 @@ try {
                 } catch {
                     Write-NightlyLog 'リポ同期' ("warn:index.lock の削除失敗 " + $_.Exception.Message)
                 }
-                if (Test-NightlyTreeClean $repo) {
+                $recovery = Join-Path $repo 'tools\nightly-tree-recover.mjs'
+                if (Test-Path -LiteralPath $recovery -PathType Leaf) {
+                    # The new helper protects both index layers and runtime journals, even on a clean checkout.
+                    $helper = Join-Path $repo 'tools\nightly-rescue.mjs'
+                    $nodeExe = $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" })
+                    $script:blockedNightlyTrees[$repo] = $true
+                    $resultText = & $nodeExe $helper $repo $HOME --sync-main
+                    if ($LASTEXITCODE -eq 0) {
+                        $result = $resultText | ConvertFrom-Json
+                        foreach ($entry in $result.events) {
+                            Write-NightlyLog $entry.step $entry.message
+                            if ($entry.message -eq 'rescue state locked; tree preserved') { $script:rescueReason = 'locked' }
+                            if ($entry.step -eq 'RESCUE_HELD_CONFLICT') { $script:rescueReason = 'conflict' }
+                        }
+                        if ($result.clean -eq $true) { $script:blockedNightlyTrees.Remove($repo) }
+                    } else { Write-NightlyLog 'DIRTY_WORKTREE_SKIP' 'sync helper failed; tree preserved' }
+                } elseif (Test-NightlyTreeClean $repo) {
                     if ($script:eolCount -eq 0) {
                         & $git.Source -C $repo checkout --detach origin/main
                         if ($LASTEXITCODE -ne 0) { throw "git checkout終了コード=$LASTEXITCODE" }
@@ -253,13 +253,18 @@ try {
                     }
                     Write-NightlyLog 'リポ同期' ("ok:origin/main " + $shortHead)
                 }
+                $verified = $true
+            }
+        } catch {
+            Write-NightlyLog 'リポ同期' ("warn:" + $_.Exception.Message + ' 既存版で続行')
+          } finally {
                 # Serialize alert state with the same per-tree mutex as the sync.
                 try {
                     $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
                     $alertState = Join-Path $HOME ('.claude\state\repo-sync-' + $repoPathSha + '.json')
-                    $dirtySkip = $script:blockedNightlyTrees.ContainsKey($repo)
-                    if (($dirtySkip -or $headSha -eq $remoteSha) -and (Test-Path -LiteralPath $alertScript -PathType Leaf)) {
-                        $syncEvent = if ($dirtySkip) { '--dirty' } else { '--synced' }
+                    $dirtySkip = !$verified -or $headSha -ne $remoteSha -or $script:blockedNightlyTrees.ContainsKey($repo)
+                    if (Test-Path -LiteralPath $alertScript -PathType Leaf) {
+                        $syncEvent = if ($dirtySkip) { '--lagging' } else { '--synced' }
                         $detail = if ($dirtySkip) { $script:rescueReason } else { $headSha }
                         if ($dirtySkip -or !(Test-Path -LiteralPath $alertState) -or
                             ([IO.File]::ReadAllText($alertState) -ne ('{"lastSynced":"' + $headSha + '"}'))) {
@@ -268,9 +273,6 @@ try {
                         }
                     }
                 } catch { Write-NightlyLog 'repo-sync-alert' 'warn:alert state unavailable' }
-            }
-        } catch {
-            Write-NightlyLog 'リポ同期' ("warn:" + $_.Exception.Message + ' 既存版で続行')
           }
         }
 

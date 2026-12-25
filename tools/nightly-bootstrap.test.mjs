@@ -630,11 +630,10 @@ for (const dirty of [true, false]) test(`real git bootstrap preserves dirty tree
     assert.match(logText(fix), /skip:dirty worktree preserved/);
     assert.doesNotMatch(logText(fix), /ok:origin\/main/);
     assert.equal(readFileSync(join(fix.repo, 'untracked'), 'utf8'), 'precious');
-    const branch = git(fix.repo, ['branch', '--show-current']).trim();
-    assert.match(branch, /^rescue\/auto-session-/);
-    assert.equal(git(remote, ['show', `${branch}:tracked`]), 'changed');
-    assert.equal(git(remote, ['show', `${branch}:untracked`]), 'precious');
-    assert.match(readFileSync(join(fix.home, '.claude', 'next-session.md'), 'utf8'), /レビューが必要/);
+    assert.equal(readFileSync(join(fix.repo, 'tracked'), 'utf8'), 'changed');
+    // An older checkout without the recovery helper must never publish dirty work.
+    assert.equal(git(fix.repo, ['branch', '--show-current']).trim(), 'main');
+    assert.equal(git(remote, ['for-each-ref', '--format=%(refname)', 'refs/heads/rescue/']).trim(), '');
   } else {
     assert.match(commands, /reset --hard/);
     assert.match(commands, /clean -qfd/);

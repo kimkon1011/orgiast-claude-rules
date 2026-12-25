@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { withRescueLock, excludedDirectory as excluded } from './nightly-tree-recover.mjs';
 import { syncEol } from './nightly-eol.mjs';
 import { notifyKim } from './notify-kim.mjs';
 import { listItems } from './kim-inbox.mjs';
@@ -18,12 +19,7 @@ export { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 
 const RETRY_MS = 6 * 60 * 60 * 1000;
 const RESCUE_REVIEW_KEY = 'rescue-branch-review';
-export const WORK_DIRECTORY_EXCLUDES = ['scratch/', '.work/', '.work-*/', '.fleet-mail-work/'];
-const excluded = name => WORK_DIRECTORY_EXCLUDES.some(pattern => {
-  const root = name.split('/')[0];
-  const directory = pattern.slice(0, -1);
-  return directory.endsWith('*') ? root.startsWith(directory.slice(0, -1)) : root === directory;
-});
+export { WORK_DIRECTORY_EXCLUDES } from './nightly-tree-recover.mjs';
 
 function git(tree, args, input, env = process.env) {
   const r = spawnSync('git', ['-C', tree, ...args], { input, env, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
@@ -169,12 +165,7 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'nightly-rescue-state.json');
   // Different repository mutexes can share this state file. Fail closed on contention.
-  const lock = `${file}.lock`;
-  let fd;
-  try { fd = fs.openSync(lock, 'wx'); } catch {
-    log('DIRTY_WORKTREE_SKIP', 'rescue state locked; tree preserved');
-    return { clean: false, dirtyCount, events };
-  }
+  const result = await withRescueLock(file, log, async () => {
   try {
     let state = { attempts: {}, notifications: {}, failures: [] };
     if (fs.existsSync(file)) state = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -359,9 +350,7 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
   } catch (e) {
     log('DIRTY_WORKTREE_SKIP', redactSecrets(e.message));
     return { clean: false, dirtyCount, events };
-  } finally {
-    fs.closeSync(fd);
-    fs.unlinkSync(lock);
   }
+  });
+  return { dirtyCount, events, ...result };
 }
-

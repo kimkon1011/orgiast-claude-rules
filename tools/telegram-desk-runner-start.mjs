@@ -89,11 +89,27 @@ export function installCopy(io, app, payload) {
   }
 }
 
-function executable(io, home, env) {
+export function executable(io, home, env) {
   const paths = (env.PATH || env.Path || '').split(path.delimiter).map(s => s.replace(/^"|"$/g, ''));
-  return [path.join(home, '.local/bin'), ...paths.filter(p => path.isAbsolute(p))]
+  const absolutePaths = paths.filter(p => path.isAbsolute(p));
+  // (1) ~/.local/bin (2) PATH の各絶対パス（従来どおり）
+  const found = [path.join(home, '.local/bin'), ...absolutePaths]
     .map(dir => path.join(dir, 'claude.exe'))
     .find(file => io.statSync(file, { throwIfNoEntry: false })?.isFile());
+  if (found) return found;
+  // (3) PATH の各絶対パス配下の node_modules/@anthropic-ai/claude-code/bin/claude.exe
+  const npmBin = path.join('node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+  const fromPath = absolutePaths
+    .map(dir => path.join(dir, npmBin))
+    .find(file => io.statSync(file, { throwIfNoEntry: false })?.isFile());
+  if (fromPath) return fromPath;
+  // (4) env.APPDATA が絶対パスなら APPDATA/npm/node_modules/.../claude.exe
+  const appData = env.APPDATA;
+  if (appData && path.isAbsolute(appData)) {
+    const fromAppData = path.join(appData, 'npm', npmBin);
+    if (io.statSync(fromAppData, { throwIfNoEntry: false })?.isFile()) return fromAppData;
+  }
+  return undefined;
 }
 
 const forbidden = /^(WORKER_SECRET|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN)$/i;

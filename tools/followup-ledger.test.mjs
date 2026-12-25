@@ -1875,3 +1875,164 @@ test('check は最後の点検が古い行（未点検が最優先）から処�
     assert.deepEqual(store().items.map((r) => r.id), Object.keys(at));
   });
 });
+
+const sampleRoom = '!sampleRoom:beeper.local';
+function routeFixture(dir) {
+  const calls = [];
+  const adapterDeps = {
+    resolveBeeperTarget: () => ({ token: 'fake' }),
+    listMessages: async id => { calls.push(['beeper', id]); return { items: [] }; },
+    resolveDiscordBotToken: () => 'fake',
+    fetchImpl: async url => {
+      calls.push(['discord', decodeURIComponent(new URL(url).pathname.split('/').at(-2))]);
+      return { ok: true, json: async () => [] };
+    },
+  };
+  const ctx = { config: baseConfig(dir), adapterDeps, pcMap: {}, spawn: () => { throw Error('unexpected spawn'); } };
+  const env = baseEnv(dir, writeMock(dir, {}), { FOLLOWUP_ADAPTER: '', FOLLOWUP_NO_SCAN: '1' });
+  const args = (id, channel, chat) => addArgs(id, { channel, chat, requestedAt: env.FOLLOWUP_NOW, due: '2099-01-01' });
+  return { calls, ctx, env, args };
+}
+
+test('経路判定は部屋IDで読み分け、元のチャネルを保つ', async () => {
+  const dir = tmpDir('route');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    const routes = [['discord', sampleRoom], ['line', '!sampleRoom:beeper.com'], ['messenger', sampleRoom], ['discord', '123456']];
+    for (const [i, route] of routes.entries()) await main(args('route-' + i, ...route), ctx);
+    assert.equal(await main(['check', '--no-nudge'], ctx), 0);
+    assert.deepEqual(calls, routes.map(([channel, id], i) => [i === 3 ? channel : 'beeper', id]));
+    assert.deepEqual(loadLocalStore().items.map(r => [r.channel, r.chatId]), routes);
+  });
+});
+
+test('経路判定は旧シートの誤取得停止だけを次の見張りで復旧する', async () => {
+  const dir = tmpDir('recover');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    const { sheets, rows } = fleetSheet();
+    const reasons = ['Discord取得 HTTP 400', 'Discord取得 HTTP 404', '手動停止', 'Discord取得 HTTP 404'];
+    for (const [i, reason] of reasons.entries()) {
+      const flags = parseArgs(args('old-' + i, 'discord', i === 3 ? '123456' : sampleRoom)).flags;
+      rows.push(rowToValues(rowFromArgs({ ...flags, status: '止まった', reason, 'next-check-at': '2099-01-01' })));
+    }
+    ctx.config.spreadsheetId = 'fake';
+    assert.equal(await main(['check', '--no-nudge'], { ...ctx, sheets }), 0);
+    assert.deepEqual(calls, [['beeper', sampleRoom], ['beeper', sampleRoom]]);
+    assert.deepEqual(rows.map(v => valuesToRow(v).status), ['依頼中', '依頼中', '止まった', '止まった']);
+    assert.ok(rows.every(v => valuesToRow(v).channel === 'discord'));
+  });
+});
+
+test('経路判定のupsertは返信を待たず、シートの再試行に上限を設ける', async () => {
+  const dir = tmpDir('budget');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    const { sheets, rows } = fleetSheet();
+    const argv = args('budget', 'discord', sampleRoom);
+    argv[2] = 'sheet';
+    ctx.config.spreadsheetId = 'fake';
+    assert.equal(await main(argv, { ...ctx, sheets }), 0);
+    let budget;
+    const createClient = ({ signal }) => { budget = signal; return sheets; };
+    const result = await main([...argv, '--upsert', '--task', '更新'], { ...ctx, createClient });
+    assert.ok(budget instanceof AbortSignal);
+    assert.equal(result, 0);
+    assert.equal(valuesToRow(rows[0]).task, '更新');
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('経路判定は社内一覧の一意な完全一致だけを補完する', () => {
+  const config = { beeperInternalChats: [{ name: '担当A', chatId: sampleRoom }, { name: '担当B', chatId: sampleRoom },
+    { name: '担当B', chatId: '!anotherRoom:beeper.com' }] };
+  const row = (to, channel = 'discord', chat = '') => rowFromArgs({ to, channel, chat, 'tema-check': 'sample' }, { config });
+  assert.equal(row('担当A').chatId, sampleRoom);
+  assert.equal(row('担当A', 'beeper').status, '依頼中');
+  assert.equal(row('担当B').status, '止まった');
+  assert.equal(row('担当Aほか').status, '止まった');
+  assert.equal(row('担当A', 'discord', '123456').chatId, '123456');
+});
+
+test('経路判定で部屋不明なら担当PCに表示し、受信箱へ送らない', async () => {
+  const dir = tmpDir('owner');
+  const mock = writeMock(dir, {});
+  const config = baseConfig(dir, { beeperInternalChats: [] });
+  await withEnv(baseEnv(dir, mock), async () => {
+    await main(addArgs('missing-room', { chat: '' }), { config });
+    await main(['check', '--no-nudge'], { config });
+    assert.match(fs.readFileSync(config.alertFile, 'utf8'), /missing-room.*test-pc.*部屋のIDが無いので見張れない/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(mock)).spawns || [], []);
+    const report = await capture(() => main(['report', '--kim-inbox', '--json', '--out', path.join(dir, 'report.md')], { config }));
+    assert.doesNotMatch(report.output, /missing-room/);
+  });
+});
+
+test('経路判定は既存の部屋不明を担当PCだけで補完する', async () => {
+  const dir = tmpDir('resolve-old');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    ctx.config.beeperInternalChats = [];
+    await main([...args('resolve-old', 'discord', ''), '--to', '担当A'], ctx);
+    ctx.config.beeperInternalChats.push({ name: '担当A', chatId: sampleRoom });
+    await withEnv({ FOLLOWUP_PC: 'other-pc' }, async () => {
+      await main(['check', '--no-nudge'], ctx);
+      assert.doesNotMatch(fs.readFileSync(ctx.config.alertFile, 'utf8'), /resolve-old/);
+      assert.equal(loadLocalStore().items[0].chatId, '');
+    });
+    await main(['check', '--no-nudge'], ctx);
+    assert.deepEqual(calls, [['beeper', sampleRoom]]);
+    assert.equal(loadLocalStore().items[0].chatId, sampleRoom);
+    assert.equal(loadLocalStore().items[0].status, '依頼中');
+  });
+});
+
+test('経路判定のupsertはシート混雑時に再試行を中断し未同期を返す', async () => {
+  const { createSheetsClient } = await import('./lib/sheets-dwd.mjs');
+  const dir = tmpDir('busy');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    let attempts = 0;
+    const createClient = ({ signal }) => createSheetsClient({
+      signal, getToken: async () => 'fake',
+      fetchImpl: async () => { attempts++; return { ok: false, status: 429 }; },
+    });
+    ctx.config.spreadsheetId = 'fake';
+    const argv = args('busy', 'discord', sampleRoom);
+    argv[2] = 'sheet';
+    const result = await capture(() => main([...argv, '--upsert'], { ...ctx, createClient, addTimeoutMs: 40 }));
+    assert.equal(result.code, 3);
+    assert.equal(JSON.parse(result.output).ok, false);
+    assert.equal(attempts, 1);
+    assert.equal(loadLocalStore().items[0]._pendingSheet, true);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('経路判定後の催促は送信前照合を守り、通過時だけ同じ部屋で送信確認する', async () => {
+  const dir = tmpDir('nudge-route');
+  const { calls, ctx, env, args } = routeFixture(dir);
+  await withEnv(env, async () => {
+    let allow = false;
+    const sent = [];
+    Object.assign(ctx.adapterDeps, {
+      preSendCheck: async () => ({ ok: allow }),
+      consistencyCheck: async () => ({}),
+      writePreSendPass: () => {},
+      cleanup: async () => {},
+      sendMessage: async id => { sent.push(id); return { id: 'sample-message' }; },
+      listMessages: async id => {
+        calls.push(['beeper', id]);
+        return { items: sent.length ? [{ id: 'sample-message', isSelf: true }] : [] };
+      },
+    });
+    for (const id of ['blocked', 'allowed']) {
+      await main([...args(id, 'discord', sampleRoom), '--escalate', 'alert-file-only'], ctx);
+      await main(['nudge', '--id', id], ctx);
+      assert.deepEqual(sent, allow ? [sampleRoom] : []);
+      allow = true;
+    }
+    assert.deepEqual(calls, Array(3).fill(['beeper', sampleRoom]));
+    assert.deepEqual(loadLocalStore().items.map(r => r.status), ['止まった', '催促済み']);
+  });
+});

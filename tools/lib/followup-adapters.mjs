@@ -53,6 +53,16 @@ function chatKey(row) {
   return String(row.chatId || row.chatID || '');
 }
 
+export function isBeeperRoomId(id) {
+  return /^![^:\s]+:beeper\.(?:local|com)$/i.test(String(id || ''));
+}
+
+export function getReplyAdapter(row, deps) {
+  const channel = String(row.channel || '').toLowerCase();
+  const viaBeeper = ['discord', 'line', 'messenger'].includes(channel) && isBeeperRoomId(chatKey(row));
+  return getAdapter(viaBeeper ? 'beeper' : channel, deps);
+}
+
 function normalizeBeeperMessage(m) {
   return {
     id: String(m.id || m.messageID || ''),

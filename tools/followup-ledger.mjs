@@ -19,7 +19,8 @@ import { redactSecrets } from './redact-secrets.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { ensureKimEditor } from './lib/kim-editor.mjs';
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
-import { getAdapter, recordMockSpawn } from './lib/followup-adapters.mjs';
+import { loadInternalSenders } from './lib/internal-senders.mjs';
+import { getAdapter, getReplyAdapter, isBeeperRoomId, recordMockSpawn } from './lib/followup-adapters.mjs';
 import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
@@ -573,19 +574,40 @@ export function saveLocalStore(store, file = localLedgerPath()) {
   return next;
 }
 
+function lookupChat({ to, channel, scope }, config) {
+  const name = String(to || '').trim();
+  if (!name || !['beeper', 'discord'].includes(channel) || (scope || 'internal') !== 'internal') return '';
+  const chats = config.beeperInternalChats ?? loadInternalSenders().beeperInternalChats;
+  if (!Array.isArray(chats)) return '';
+  const ids = new Set(chats.filter(c => String(c?.name || '').trim() === name).map(c => String(c.chatId || '').trim()));
+  const [id] = ids;
+  if (ids.size !== 1) return '';
+  return isBeeperRoomId(id) || (channel === 'beeper' && /^\d+$/.test(id)) ? id : '';
+}
+
+function missingRoom(row) {
+  return row.status === '止まった' && row.statusReason === 'chatID不明' && isMissingChatId(row.chatId);
+}
+
+function retryBeeperRoute(row) {
+  return row.status === '止まった' && row.channel === 'discord' && isBeeperRoomId(row.chatId)
+    && /^Discord取得 HTTP (400|404)$/.test(row.statusReason);
+}
+
 export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG } = {}) {
   // PowerShell `--chat ''` often drops the empty arg → parseArgs sets true.
   const rawChat = flags.chat;
-  const chatId = (rawChat == null || rawChat === true) ? '' : String(rawChat);
   const channel = String(flags.channel || 'manual');
-  const chatMissing = isMissingChatId(chatId);
+  const needsRoom = channel === 'beeper' || channel === 'discord';
+  const chatId = needsRoom && isMissingChatId(rawChat)
+    ? lookupChat(flags, config)
+    : (rawChat == null || rawChat === true) ? '' : String(rawChat);
   let status = flags.status ? String(flags.status) : '依頼中';
   let statusReason = flags.reason ? String(flags.reason) : '';
   const person = resolvePerson(flags.to, config);
-  if (chatMissing && (channel === 'beeper' || channel === 'discord')) {
+  if (needsRoom && !chatId) {
     status = '止まった';
     statusReason = 'chatID不明';
-    // Persist empty rather than the boolean-coerced "true".
   }
   const intervalMin = Number(flags.interval ?? 15);
   const requestedAt = flags['requested-at'] || toIsoJst(now);
@@ -608,7 +630,7 @@ export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG }
     id: String(flags.id || ''),
     to: String(flags.to || ''),
     channel,
-    chatId: chatMissing && (channel === 'beeper' || channel === 'discord') ? '' : chatId,
+    chatId,
     scope: String(flags.scope || 'internal'),
     task: String(flags.task || ''),
     requestedAt,
@@ -933,12 +955,16 @@ function columnLetter(n) {
   return s || 'A';
 }
 
-export async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true }) {
+export async function loadStore({
+  storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true,
+  createClient = createSheetsClient, signal,
+}) {
   if (storeMode === 'local' || !config.spreadsheetId) {
     return { mode: 'local', store: loadLocalStore(), sheetError: config.spreadsheetId ? null : 'spreadsheetId 未設定' };
   }
   try {
-    const sheets = suppliedSheets || createSheetsClient({
+    const sheets = suppliedSheets || createClient({
+      signal,
       getToken: (opts) => getDriveToken({ ...opts, impersonate: config.owner || DEFAULT_CONFIG.owner }),
     });
     if (!readOnly) await ensureTabs(sheets, config.spreadsheetId, config.owner || DEFAULT_CONFIG.owner);
@@ -1147,7 +1173,9 @@ export function renderAlert({
     lines.push('| 依頼ID | 依頼先 | 担当者区分 | 居住地・最寄り | 状態 | 理由 | 次回確認 |');
     lines.push('| --- | --- | --- | --- | --- | --- | --- |');
     for (const r of tableRows) {
-      const reason = r._alertReason || r.statusReason || '';
+      const reason = missingRoom(r)
+        ? `${r.ownerAi} / ${r.ownerPc || '担当PC未指定'} 部屋のIDが無いので見張れない（--chat を指定）`
+        : r._alertReason || r.statusReason || '';
       lines.push(`| ${r.id || ''} | ${r.to || ''} | ${r.assigneeRole || ''} | ${r.assigneeLocation || ''} | ${r.status || ''} | ${reason} | ${r.nextCheckAt || ''} |`);
     }
   }
@@ -1452,7 +1480,12 @@ export async function cmdAdd(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : 'sheet';
   const dryRun = Boolean(flags['dry-run']);
-  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets, readOnly: dryRun, loadHistory: false });
+  // ヘッダー確認・行更新・履歴追記の再試行で共通の制限時間を使う。
+  const loaded = await loadStore({
+    storeMode, config, sheets: ctxBase.sheets, readOnly: dryRun, loadHistory: false,
+    createClient: ctxBase.createClient,
+    signal: storeMode === 'sheet' ? AbortSignal.timeout(ctxBase.addTimeoutMs ?? 120_000) : undefined,
+  });
   const store = loaded.store;
   const historyStart = store.history.length;
   const persistAdd = async (row, upsert = false) => {
@@ -1499,7 +1532,7 @@ export async function cmdAdd(flags, ctxBase = {}) {
   }
   store.items.push(row);
   appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason || 'add', ai: row.ownerAi, pc: currentPcName() });
-  if (row.status === '止まった') {
+  if (row.status === '止まった' && !missingRoom(row)) {
     await escalate(row, row.statusReason, {
       config, store, dryRun, alerts: [],
       adapterDeps: ctxBase.adapterDeps, spawn: ctxBase.spawn, escalations: [],
@@ -1580,7 +1613,7 @@ async function performNudge(row, ctx) {
 
   const body = String(defaultNudgeText(row)).trimEnd();
   const text = dryRun ? body : await withTemaRecord(body, row, ctx);
-  const adapter = getAdapter(row.channel, ctx.adapterDeps);
+  const adapter = getReplyAdapter(row, ctx.adapterDeps);
 
   // Pre-read: duplicate prevention
   const sinceIso = row.lastSentAt || row.requestedAt;
@@ -1605,14 +1638,16 @@ async function performNudge(row, ctx) {
     return { skipped: true, reason: dryRun ? 'dry-run' : 'no-nudge', text };
   }
 
-  const sent = await adapter.send(row, text, { now });
+  // LINE / Messenger の手動送信は自動化しない。
+  const sender = ['line', 'messenger'].includes(row.channel.toLowerCase()) ? getAdapter(row.channel, ctx.adapterDeps) : adapter;
+  const sent = await sender.send(row, text, { now });
   if (!sent.ok) {
     setRowStatus(row, '止まった', sent.error || '送信失敗');
     await escalate(row, sent.error || '送信失敗', ctx);
     return { skipped: true, reason: 'send-fail' };
   }
 
-  const read = await adapter.readBack(row, text, sent.messageId);
+  const read = await sender.readBack(row, text, sent.messageId);
   if (!read.ok) {
     setRowStatus(row, '止まった', '送信未確認');
     await escalate(row, '送信未確認', ctx);
@@ -1692,7 +1727,7 @@ export async function loadConditionalData(row, spec, ctx) {
   const kinds = new Set((spec.detect || []).map((d) => d.kind));
   const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
   if (kinds.has('message_match')) {
-    const fetched = await getAdapter(row.channel, ctx.adapterDeps).fetchReplies(row, row.requestedAt);
+    const fetched = await getReplyAdapter(row, ctx.adapterDeps).fetchReplies(row, row.requestedAt);
     if (fetched.ok) data.messages = fetched.messages; else data.errors.push(`message: ${fetched.error}`);
   }
   if (kinds.has('calendar_event')) {
@@ -1806,7 +1841,7 @@ async function processRow(row, ctx) {
     await persistRow(ctx, row, { previousUpdatedAt });
     return;
   }
-  const adapter = getAdapter(row.channel, ctx.adapterDeps);
+  const adapter = getReplyAdapter(row, ctx.adapterDeps);
 
   if (row.status === '承認待ち') {
     await checkApproval(row, ctx);
@@ -1827,6 +1862,10 @@ async function processRow(row, ctx) {
     return;
   }
 
+  if (retryBeeperRoute(row)) {
+    setRowStatus(row, '依頼中', 'Beeperで取得再開');
+    appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason, at: toIsoJst(now) });
+  }
   const decision = decideAction(row, fetched.messages, now);
 
   if (decision.action === 'complete') {
@@ -2015,7 +2054,9 @@ async function cmdReport(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
-  const { store } = loaded;
+  const store = flags['kim-inbox']
+    ? { ...loaded.store, items: loaded.store.items.filter(r => !missingRoom(r)) }
+    : loaded.store;
   const scheduleFindings = auditScheduleDeferrals(store.items);
   const now = resolveNow(ctxBase.now);
   const missingOwner = missingOwnerRows(store, now, currentPcName({ hostname: ctxBase.hostname }), {
@@ -2135,10 +2176,19 @@ async function cmdCheck(flags, ctxBase = {}) {
     pcAliases: config.pcAliases || DEFAULT_CONFIG.pcAliases,
   };
 
+  const resolvedRooms = new Map();
+  let roomConfig = config;
   const dueRows = store.items.filter((r) => {
     if (!hasLedgerId(r) || isClosedStatus(r.status)) return false;
-    if (['止まった', 'エスカレーション'].includes(r.status) && !/^(前提欠落:|成果ゼロ:)/.test(r.statusReason)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
+    if (retryBeeperRoute(r)) return true;
+    if (missingRoom(r)) {
+      if (!roomConfig.beeperInternalChats) roomConfig = { beeperInternalChats: loadInternalSenders().beeperInternalChats || [] };
+      const chatId = lookupChat(r, roomConfig);
+      if (chatId) resolvedRooms.set(r, chatId);
+      return Boolean(chatId);
+    }
+    if (['止まった', 'エスカレーション'].includes(r.status) && !/^(前提欠落:|成果ゼロ:)/.test(r.statusReason)) return false;
     const next = Date.parse(r.nextCheckAt || 0);
     if (!Number.isFinite(next) || next <= now.getTime()) return true;
     // nextCheckAt が先でも、返答期限超過かつ未確認なら即処理（add 直後の取りこぼし防止）
@@ -2153,7 +2203,7 @@ async function cmdCheck(flags, ctxBase = {}) {
   const watchRows = store.items.filter((r) => {
     if (!hasLedgerId(r) || isClosedStatus(r.status)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
-    if (allPcs) return false;
+    if (allPcs || missingRoom(r)) return false;
     return !isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts);
   });
 
@@ -2193,6 +2243,12 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
     const previousUpdatedAt = row.updatedAt;
     try {
+      if (resolvedRooms.has(row)) {
+        row.chatId = resolvedRooms.get(row);
+        row.status = '依頼中';
+        row.statusReason = '社内一覧から部屋IDを補完';
+        appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason, at: toIsoJst(now) });
+      }
       await processRow(row, ctx);
     } catch (error) {
       signal.throwIfAborted();
@@ -2255,7 +2311,8 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
 
-  const stalled = store.items.filter((r) => r.status === '止まった');
+  const stalled = store.items.filter(r => r.status === '止まった'
+    && (!missingRoom(r) || allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts)));
   const escalated = store.items.filter((r) => r.status === 'エスカレーション');
   const awaitingApproval = store.items.filter((r) => r.status === '承認待ち');
   const alertRows = [...new Map(

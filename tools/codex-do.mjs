@@ -2124,10 +2124,13 @@ function execute(command, commandArgs, options = {}) {
         for (const stream of [child.stdin, child.stdout, child.stderr]) { try { stream?.destroy(); } catch { /* 既に閉じている */ } }
         settle({ status: 124, outputChars, output, stderr, timedOut, aborted: abortedReason });
       }, timeoutKillGraceMs(process.env));
-      forceTimer.unref?.();
+      // forceTimer は unref しない。kill 後に孫が pipe を握ったままだと
+      // 'close' が発火せず、unref されたタイマーはイベントループに参照が無いと
+      // 発火しない（2026-12-15〜22 実測: WSL codex の主経路が timeoutSecs+10〜55秒）。
+      // ref されたタイマーは常に発火し、予算+猶予内で打ち切る。
       killProcessTree(child);
     }, callTimeoutSeconds * 1000);
-    timer.unref?.();
+    timer.unref?.(); // timer は unref（子プロセスのイベントリスナーがループを生かす）
     // 拒否が閾値秒より前に出尽くして以後 stderr が静かになる停滞（2026-10-23 実測: gemini が拒否3回後に
     // 無音で600秒）は chunk 到着時の判定では再評価されないため、周期タイマーでも同じ判定を回す。
     const checkPolicyStall = () => {
@@ -2154,7 +2157,7 @@ function execute(command, commandArgs, options = {}) {
           for (const stream of [child.stdin, child.stdout, child.stderr]) { try { stream?.destroy(); } catch {} }
           settle({ status: 3, outputChars, output, stderr, timedOut: false, aborted: abortedReason });
         }, timeoutKillGraceMs(process.env));
-        forceTimer.unref?.();
+        // forceTimer は unref しない。主経路の timeout と同じ理由（2026-12-15〜22 実測）。
       }
       killProcessTree(child);
     };

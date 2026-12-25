@@ -3355,6 +3355,56 @@ test('timeout 行の試行秒数は予算+kill猶予に収まる（kill で締�
   }
 });
 
+// 2026-12-15〜22 実測: 主経路 codex-cli/gpt-5.6-sol が timeoutSecs+10〜55秒まで伸びた。
+// forceTimer を ref にすることで、kill 後に孫が pipe を握っていても予算+猶予内で打ち切る。
+test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer ref 版）', () => {
+  const dir = workDir();
+  const pathDirs = [];
+  if (process.platform === 'win32') {
+    // resolveNativeCodex が APPDATA/npm/node_modules/@openai/codex/bin/codex.js を探すため、
+    // そのパスに無出力で生き続ける fake codex を置く。
+    const codexJsDir = path.join(dir, 'npm', 'node_modules', '@openai', 'codex', 'bin');
+    fs.mkdirSync(codexJsDir, { recursive: true });
+    fs.writeFileSync(path.join(codexJsDir, 'codex.js'), 'setInterval(() => {}, 1000);', 'utf8');
+  } else {
+    // Linux: resolveNativeCodex は { command: 'codex', prefixArgs: [] } を返すので、
+    // PATH に無出力で生き続ける fake codex を置く。
+    const binDir = path.join(dir, 'bin');
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(binDir, 'codex'), '#!/bin/sh\nsleep 10\n', { mode: 0o755 });
+    pathDirs.push(binDir);
+  }
+  const timeoutSecs = 3;
+  const graceMs = 1000;
+  const home = workDir();
+  const started = Date.now();
+  const result = spawnSync(process.execPath, [tool, '--force-native', '--cwd', workDir(), '--timeout', String(timeoutSecs), '--no-fallback', '--lane', 'sol', '指示内容'], {
+    encoding: 'utf8',
+    cwd: home,
+    timeout: 20000,
+    env: {
+      ...process.env,
+      ORGIAST_HOME: home,
+      APPDATA: dir,
+      PATH: pathDirs.length ? pathDirs.join(path.delimiter) + path.delimiter + (process.env.PATH || '') : undefined,
+      CODEX_DO_NATIVE_PROBE: 'present',
+      CODEX_DO_TIMEOUT_KILL_GRACE_MS: String(graceMs),
+      CODEX_DO_AUTH_MODE: 'apikey',
+      CODEX_DO_WSL_PROBE: 'absent',
+      CODEX_DO_CHEAP_FIRST: '0',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      CURSOR_API_KEY: '',
+      CODEX_DO_NO_AUTOINSTALL: '1',
+    },
+  });
+  const elapsed = (Date.now() - started) / 1000;
+  const allowed = timeoutSecs + (graceMs / 1000) + 2; // timeout + grace(1s) + jitter(2s)
+  assert.ok(result.status === 124 || result.timedOut || /timedOut|timeout/.test(result.stderr || ''),
+    `codex が timeout しなかった: status=${result.status}, stderr=${(result.stderr || '').slice(-200)}`);
+  assert.ok(elapsed < allowed,
+    `timeout が ${elapsed} 秒かかり、許容 ${allowed} 秒を超えた`);
+});
+
 test('gemini が拒否3回の後に無音で停滞しても周期判定で打ち切り次のバックエンドへ進む', () => {
   const { result, elapsedSecs } = runFakeGemini(silentAfter(DENY.repeat(3)));
   assert.equal(result.status, 0, result.stderr);

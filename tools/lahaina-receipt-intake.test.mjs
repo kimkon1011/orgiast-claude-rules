@@ -229,6 +229,21 @@ test('normalizeExtraction: 正常な値', () => {
   assert.equal(result.confidence, 'high');
 });
 
+test('normalizeExtraction: 単一税率の消費税額を税込対象額に補正', () => {
+  const result = normalizeExtraction({ amount: 890, tax10Percent: 81, tax8Percent: 0 });
+  assert.equal(result.tax10Percent, 890);
+  assert.equal(result.tax8Percent, 0);
+});
+
+test('normalizeExtraction: 混在税率の不一致は要確認、2円差は許容', () => {
+  const base = { transactionDate: '2024-01-15', payee: 'A', amount: 890, tax10Percent: 500, tax8Percent: 300 };
+  const mismatch = normalizeExtraction(base);
+  assert.ok(needsReview(mismatch));
+  assert.equal(mismatch.tax10Percent, 500);
+  assert.equal(mismatch.tax8Percent, 300);
+  assert.equal(needsReview(normalizeExtraction({ ...base, tax8Percent: 388 })), false);
+});
+
 test('normalizeExtraction: 不明な値はデフォルト', () => {
   const result = normalizeExtraction({
     documentType: '不明',
@@ -456,7 +471,7 @@ test('Gemini 402 falls back to OpenRouter with PDF and image payloads', async t 
       return { ok: true, json: async () => ({ choices: [{ message: { content: '{"amount":1100,"confidence":"high"}' } }] }) };
     } });
     assert.equal(extracted.ocrProvider, 'openrouter'); assert.equal(extracted.amount, 1100);
-    const body = JSON.parse(requests[1].body); assert.equal(body.model, 'google/gemini-2.5-flash');
+    const body = JSON.parse(requests[1].body); assert.equal(body.model, 'google/gemini-3.8-flash');
     const attachment = body.messages[0].content[1];
     if (mime === 'application/pdf') assert.deepEqual(attachment, { type: 'file', file: { filename: 'test.pdf', file_data: 'data:application/pdf;base64,YWJj' } });
     else assert.deepEqual(attachment, { type: 'image_url', image_url: { url: 'data:image/png;base64,YWJj' } });

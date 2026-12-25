@@ -240,13 +240,13 @@ export const EXTRACT_PROMPT = `あなたは日本の領収書・レシート・�
 - 金額は税込の整数円（消費税を含む総額）。数字が読めない・曖昧な場合は null。
 - 日付は YYYY-MM-DD 形式。読めない場合は null。
 - 税率が不明な場合は10%扱い。
-- 適格請求書登録番号は T+13桁の形式。無ければ空文字。
+- T+13桁の適格請求書登録番号が記載されていれば必ず抽出する。無ければ空文字。
 - 摘要は40字以内。但し書き・品目を簡潔に。
 - 推定勘定科目は「消耗品費」「旅費交通費」「通信費」「水道光熱費」「仕入高」「修繕費」「支払手数料」「接待交際費」「会議費」「雑費」のどれか。
 - 信頼度は high(全て確実)/medium(一部推測)/low(多くの情報が不確か) のどれか。
 - 書類種別は「レシート」「領収書」「請求書」「その他」のどれか。
 - 取引日が読めない場合、書類に記載された最も関連する日付を使ってください。
-- 消費税の内訳（10%対象額・8%対象額）が書かれていればその値を、書かれていなければ税込金額から推測して記入。
+- 税率別の対象額（tax10Percent・tax8Percent）は、その税率が適用される税込金額の合計であり、消費税額ではない。記載がなければ税込金額から推測して記入。
 
 出力は以下のJSONのみ。余計な説明は不要。
 {
@@ -254,7 +254,7 @@ export const EXTRACT_PROMPT = `あなたは日本の領収書・レシート・�
   "transactionDate": "2024-01-15",
   "payee": "株式会社サンプル",
   "amount": 1100,
-  "tax10Percent": 100,
+  "tax10Percent": 1100,
   "tax8Percent": 0,
   "invoiceRegNumber": "T1234567890123",
   "description": "文房具購入",
@@ -327,7 +327,7 @@ export async function extractReceiptWithFallback(buffer, mimeType, options = {})
     try {
       response = await (options.fetchImpl || globalThis.fetch)('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: process.env.LAHAINA_OCR_OPENROUTER_MODEL || 'google/gemini-2.5-flash', messages: [{ role: 'user', content: [{ type: 'text', text: EXTRACT_PROMPT }, attachment] }], temperature: 0.1, max_tokens: 1024 }),
+        body: JSON.stringify({ model: process.env.LAHAINA_OCR_OPENROUTER_MODEL || 'google/gemini-3.8-flash', messages: [{ role: 'user', content: [{ type: 'text', text: EXTRACT_PROMPT }, attachment] }], temperature: 0.1, max_tokens: 1024 }),
         signal: options.signal || AbortSignal.timeout(60000),
       });
     } catch { throw new Error('OpenRouter network error'); }
@@ -344,7 +344,7 @@ export async function extractReceiptWithFallback(buffer, mimeType, options = {})
 }
 
 export function normalizeExtraction(raw) {
-  return {
+  const result = {
     documentType: ['レシート', '領収書', '請求書', 'その他'].includes(raw.documentType) ? raw.documentType : 'その他',
     transactionDate: typeof raw.transactionDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.transactionDate) ? raw.transactionDate : null,
     payee: String(raw.payee || '').trim() || null,
@@ -356,10 +356,18 @@ export function normalizeExtraction(raw) {
     estimatedAccount: ['消耗品費', '旅費交通費', '通信費', '水道光熱費', '仕入高', '修繕費', '支払手数料', '接待交際費', '会議費', '雑費'].includes(raw.estimatedAccount) ? raw.estimatedAccount : '雑費',
     confidence: ['high', 'medium', 'low'].includes(raw.confidence) ? raw.confidence : 'low',
   };
+  const positive10 = result.tax10Percent > 0;
+  const positive8 = result.tax8Percent > 0;
+  if (result.amount !== null && Math.abs((result.tax10Percent ?? 0) + (result.tax8Percent ?? 0) - result.amount) > 2) {
+    if (positive10 && positive8) result.taxAmountsMismatch = true;
+    else if (positive10) result.tax10Percent = result.amount;
+    else if (positive8) result.tax8Percent = result.amount;
+  }
+  return result;
 }
 
 export function needsReview(extracted) {
-  return !extracted.transactionDate || !extracted.amount || !extracted.payee;
+  return !extracted.transactionDate || !extracted.amount || !extracted.payee || !!extracted.taxAmountsMismatch;
 }
 
 // ─── 状態管理 ───────────────────────────────────────

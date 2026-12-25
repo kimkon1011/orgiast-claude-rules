@@ -153,6 +153,56 @@ test('縮小ガード対象は絶対パス・~ 展開・cwd直下の名前を抽
   assert.equal(restoreShrunkFiles([], {}).length, 0);
 });
 
+test('findShrinkGuardFiles: .git ファイルは .gitignore 言及で対象に入らない（名前全体照合＋.git除外）', () => {
+  const cwd = workDir();
+  fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: ../../.git/worktrees/rules-fix14');
+  const found = findShrinkGuardFiles('.gitignore を直す', { cwd });
+  assert.equal(found.length, 0);
+});
+
+test('findShrinkGuardFiles: README.md は "README.md" 言及で一致し "README.md.bak" だけでは一致しない', () => {
+  const cwd = workDir();
+  fs.writeFileSync(path.join(cwd, 'README.md'), '# Readme');
+  const found1 = findShrinkGuardFiles('README.md を更新', { cwd });
+  assert.equal(found1.length, 1);
+  assert.equal(found1[0], path.join(cwd, 'README.md'));
+  const found2 = findShrinkGuardFiles('README.md.bak を削除', { cwd });
+  assert.equal(found2.length, 0);
+});
+
+test('restoreShrunkFiles: EPERM 読み取り失敗は skipped: unreadable で飛ばす', () => {
+  const snapshots = [{ file: '/test/file.txt', content: Buffer.from('original'), bytes: 8, lines: 1 }];
+  const readFileImpl = () => { const err = new Error('permission denied'); err.code = 'EPERM'; throw err; };
+  const result = restoreShrunkFiles(snapshots, { readFileImpl });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].file, '/test/file.txt');
+  assert.equal(result[0].skipped, 'unreadable');
+  assert.equal(result[0].code, 'EPERM');
+});
+
+test('restoreShrunkFiles: EPERM 書き戻し失敗は skipped: unwriteable で記録し例外を投げない', () => {
+  const snapshots = [{ file: '/test/file.txt', content: Buffer.from('original'), bytes: 8, lines: 1 }];
+  const readFileImpl = () => Buffer.from('x');
+  const writeFileImpl = () => { const err = new Error('permission denied'); err.code = 'EPERM'; throw err; };
+  const result = restoreShrunkFiles(snapshots, { readFileImpl, writeFileImpl });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].file, '/test/file.txt');
+  assert.equal(result[0].skipped, 'unwriteable');
+  assert.equal(result[0].code, 'EPERM');
+});
+
+test('restoreShrunkFiles: ENOENT 読み取りは従来どおり書き戻す（Buffer.alloc(0)扱い）', () => {
+  const snapshots = [{ file: '/test/file.txt', content: Buffer.from('original'), bytes: 8, lines: 1 }];
+  let writeCalled = false;
+  const readFileImpl = () => { const err = new Error('not found'); err.code = 'ENOENT'; throw err; };
+  const writeFileImpl = (f, c) => { writeCalled = true; };
+  const result = restoreShrunkFiles(snapshots, { readFileImpl, writeFileImpl });
+  assert.equal(writeCalled, true);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].file, '/test/file.txt');
+  assert.equal(result[0].afterBytes, 0);
+});
+
 test('指示本文が --help だけのときも usage を出してエージェントを起動しない', () => {
   const home = workDir();
   const promptFile = path.join(home, 'help-only.txt');
@@ -4345,4 +4395,72 @@ test('failed Codex health probe is attempted once and its real failure stays in 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].category, 'health_probe');
   assert.equal(rows[0].status, 'error');
+});
+
+test('縮小ガードは明記された .git と配下を除外し .gitignore は保護する', () => {
+  const cwd = workDir();
+  const marker = path.join(cwd, '.git');
+  const ignore = path.join(cwd, '.gitignore');
+  const config = path.join(cwd, 'nested', '.git', 'config');
+  fs.mkdirSync(path.dirname(config), { recursive: true });
+  for (const file of [marker, ignore, config]) fs.writeFileSync(file, 'original');
+  assert.deepEqual(findShrinkGuardFiles(`".git" "${marker}" "${config}" ~/nested/.git/config .gitignore`, { cwd, home: cwd }), [ignore]);
+});
+
+test('縮小ガードは読み取り拒否のファイルに書かず、後続の消失ファイルを復元する', () => {
+  const cwd = workDir();
+  const snapshots = ['locked', 'missing'].map(name => ({
+    file: path.join(cwd, name), content: Buffer.from('original'), bytes: 8, lines: 1,
+  }));
+  const writes = [];
+  const results = restoreShrunkFiles(snapshots, {
+    readFileImpl(file) {
+      if (file === snapshots[0].file) throw Object.assign(new Error(), { code: 'EPERM' });
+      return fs.readFileSync(file);
+    },
+    writeFileImpl(file, content) {
+      writes.push(file);
+      fs.writeFileSync(file, content);
+    },
+  });
+  assert.deepEqual(writes, [snapshots[1].file]);
+  assert.equal(results[0].skipped, 'unreadable');
+  assert.deepEqual(fs.readFileSync(snapshots[1].file), snapshots[1].content);
+});
+
+test('CLI は復元できないファイルごとに一度だけ警告し、作業の終了コードを保つ', () => {
+  const home = workDir();
+  const preload = path.join(home, 'deny.cjs');
+  fs.writeFileSync(preload, `
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = fs.readFileSync;
+    const write = fs.writeFileSync;
+    const locked = path.resolve('locked.txt');
+    const blocked = path.resolve('blocked.txt');
+    const deny = () => { throw Object.assign(new Error(), { code: 'EPERM' }); };
+    let edited = false;
+    fs.readFileSync = (file, ...args) => edited && file === locked ? deny() : read(file, ...args);
+    fs.writeFileSync = (file, ...args) => {
+      if (file === blocked && edited) deny();
+      write(file, ...args);
+      if (file === blocked) edited = true;
+    };
+  `);
+  for (const status of [0, 1]) {
+    for (const name of ['locked.txt', 'blocked.txt']) fs.writeFileSync(path.join(home, name), 'original');
+    const result = run(['--cwd', home, '--lane', 'astra', '--no-fallback', 'locked.txt と blocked.txt を更新'], {
+      home,
+      env: {
+        NODE_OPTIONS: `--require="${preload.replaceAll('\\', '/')}"`,
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status, output: 'done', writeFiles: { 'blocked.txt': 'x' } }]),
+      },
+    });
+    assert.equal(result.status, status, result.stderr);
+    const warnings = result.stderr.split(/\r?\n/).filter(line => line.includes('shrink_guard_skipped:'));
+    assert.equal(warnings.length, 2, result.stderr);
+    assert.match(result.stderr, /locked\.txt \(unreadable: EPERM\)/);
+    assert.match(result.stderr, /blocked\.txt \(unwriteable: EPERM\)/);
+    assert.doesNotMatch(result.stderr, /shrink_guard_restored:/);
+  }
 });

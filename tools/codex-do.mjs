@@ -76,12 +76,22 @@ export function findShrinkGuardFiles(instruction, { cwd, home = os.homedir(), ex
     if (resolved) candidates.add(resolved);
   }
   try {
+    const textLower = text.toLowerCase();
     for (const entry of readdirImpl(cwd, { withFileTypes: true })) {
-      if (entry.isFile() && text.toLowerCase().includes(entry.name.toLowerCase())) candidates.add(path.join(cwd, entry.name));
+      if (!entry.isFile()) continue;
+      const nameLower = entry.name.toLowerCase();
+      // 名前全体で照合：前後にファイル名文字（英数字 _ - .）が無い位置で出現するときだけ一致
+      const escaped = nameLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const wholeName = new RegExp(`(?:^|[^a-z0-9_.-])${escaped}(?:[^a-z0-9_.-]|$)`);
+      if (wholeName.test(textLower)) candidates.add(path.join(cwd, entry.name));
     }
   } catch {}
   return [...candidates].filter((file) => {
-    try { return existsImpl(file) && statImpl(file).isFile(); } catch { return false; }
+    try {
+      // パスの途中に .git を含むものは対象から外す
+      if (/(?:^|[\\/])\.git(?:[\\/]|$)/i.test(file)) return false;
+      return existsImpl(file) && statImpl(file).isFile();
+    } catch { return false; }
   });
 }
 
@@ -114,17 +124,27 @@ export function snapshotShrinkGuardFiles(instruction, options = {}) {
 
 export function restoreShrunkFiles(snapshots, { allowShrink = false, readFileImpl = fs.readFileSync, writeFileImpl = fs.writeFileSync } = {}) {
   if (allowShrink) return [];
-  const restored = [];
+  const outcomes = [];
   for (const before of snapshots || []) {
     let after;
-    try { after = readFileImpl(before.file); } catch { after = Buffer.alloc(0); }
+    try { after = readFileImpl(before.file); } catch (e) {
+      if (e.code === 'ENOENT') {
+        after = Buffer.alloc(0);
+      } else {
+        outcomes.push({ file: before.file, skipped: 'unreadable', code: e.code });
+        continue;
+      }
+    }
     const afterBytes = after.length;
     const afterLines = lineCount(after);
     if (!(before.bytes > 0 && afterBytes < before.bytes * 0.6) && !(before.lines > 0 && afterLines < before.lines * 0.6)) continue;
-    writeFileImpl(before.file, before.content);
-    restored.push({ file: before.file, beforeLines: before.lines, afterLines, beforeBytes: before.bytes, afterBytes });
+    try { writeFileImpl(before.file, before.content); } catch (e) {
+      outcomes.push({ file: before.file, skipped: 'unwriteable', code: e.code });
+      continue;
+    }
+    outcomes.push({ file: before.file, beforeLines: before.lines, afterLines, beforeBytes: before.bytes, afterBytes });
   }
-  return restored;
+  return outcomes;
 }
 
 // argv の --help だけでなく、指示本文（--prompt-file や前後空白付き argv）が
@@ -2747,11 +2767,27 @@ if (quotaCheck.matched && selectedLane.slug !== ASTRA) {
     try { writeCodexCooldownFile(claudeFile(home, 'codex-cooldown.json'), parseUsageLimitUntil(limitText)); } catch {}
   }
 }
+// フォールバック前と最終検査で復元を再試行し、同じ警告は一度だけ出す。
+const shrinkWarnings = new Set();
+function checkShrinkGuard() {
+  let firstRestoreReason;
+  for (const item of restoreShrunkFiles(shrinkSnapshots, { allowShrink })) {
+    if (item.skipped) {
+      const warning = `shrink_guard_skipped: ${item.file} (${item.skipped}: ${item.code})`;
+      if (!shrinkWarnings.has(warning)) console.error(`[codex-do] ${warning}`);
+      shrinkWarnings.add(warning);
+      continue;
+    }
+    const reason = `shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`;
+    console.error(`[codex-do] ${reason}`);
+    firstRestoreReason ??= reason;
+  }
+  return firstRestoreReason;
+}
+
 // Codex 本体が縮小した直後に失敗・上限扱いになった場合も、フォールバックへ渡す前に復元する。
 // 最終検査まで待つと安いレーンが壊れた内容を引き継いで再編集してしまう。
-let shrinkRestored = restoreShrunkFiles(shrinkSnapshots, { allowShrink });
-if (shrinkRestored.length) {
-  for (const item of shrinkRestored) console.error(`[codex-do] shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`);
+if (checkShrinkGuard()) {
   result.status = 1;
   noFallback = true;
 }
@@ -3037,11 +3073,10 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
   }
 }
 
-shrinkRestored = restoreShrunkFiles(shrinkSnapshots, { allowShrink });
-if (shrinkRestored.length) {
-  for (const item of shrinkRestored) console.error(`[codex-do] shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`);
+const restoreReason = checkShrinkGuard();
+if (restoreReason) {
   result.status = 1;
-  ledgerReason = `shrink_guard_restored: ${shrinkRestored[0].file} ${shrinkRestored[0].beforeLines}→${shrinkRestored[0].afterLines} 行`;
+  ledgerReason = restoreReason;
 }
 
 // 実行後の作業ツリー（git diff HEAD ＋ 未追跡ファイル全行）を unified diff 文字列へ合成する。

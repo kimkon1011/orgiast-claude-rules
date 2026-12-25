@@ -99,3 +99,4 @@
 - 型: 文書・台帳で確かめられる事実を探さずに「未確認」と書き、第三者（税理士など）への確認文に入れようとした（2026-12-12 事故26 個人財務）→ unverified-checkable-fact-gate で、未確認・第三者確認の行に Drive/Gmail の実検索記録（探した場所: 行の検索語が transcript の tool_use に実在）を必須化。横展開: Gmail 下書き本文も同じ判定。ゲート: tools/unverified-checkable-fact-gate.test.mjs
 - 型: 状態ファイルを fsync せずに一時ファイル→rename で置換し、停電で全バイト NUL になって読込側が例外で停止（2026-12-22 000 で429件、自動返信が77分停止）→ tools/lib/durable-write.mjs（fsync 後に rename）へ統一し、読込は NUL だけのファイルを .corrupt-* へ退避して続行。横展開: discord-autoreply・kim-inbox・fleet-mail・stuck-dialog-state（stalled-session-resume は別 PR）。ゲート: tools/lib/durable-write.test.mjs
 - 型: 中身を読まずにキーワードと経過時間だけで一括処理 → unread-shortcut-check で最終応答・result.json を差し戻し、llm-ask --batch-file で全件の本文を確認（2026-12-24）。
+- 型: 見張りが「終わった」を確かめる手段を持たず、期限超過を毎日そのまま金さんに聞く（完了判定は返信と支払だけ・超過は全件 kim 宛・台帳IDは完了アーカイブ後に再利用。2026-12-24 阡周会の施工は11/29と12/2に完了済みなのに25日間通知、超過で開いた行936件）→ 期限超過はメールで完了を照合してから（done は根拠 message id 必須）。証拠が無い超過は法務・支払等を除き金さんに聞かない。採番はアーカイブ込み。横展開: 超過の全行。ゲート: tools/deadline-completion.test.mjs

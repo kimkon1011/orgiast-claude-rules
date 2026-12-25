@@ -693,12 +693,6 @@ function appendHistory(store, { id, status, reason, messageId = '', pc = '', ai 
   });
 }
 
-function withAiFooter(text) {
-  const body = String(text || '').trimEnd();
-  if (body.includes(AI_FOOTER)) return body;
-  return `${body}\n\n${AI_FOOTER}`;
-}
-
 async function withTemaRecord(text, row, ctx) {
   const combined = row.temaCheck ? `${String(text).trimEnd()}\n\n${row.temaCheck}` : String(text);
   return (await prepareTemaSend(combined, { home: ctx.adapterDeps?.home, channel: row.channel, to: row.to, source: 'followup-ledger', dryRun: ctx.dryRun || ctx.noNudge, addItemImpl: ctx.adapterDeps?.addItemImpl })).trim();
@@ -1584,7 +1578,8 @@ async function performNudge(row, ctx) {
     return { skipped: true, reason: 'quiet-hours', nextCheckAt: next };
   }
 
-  const text = dryRun ? withAiFooter(defaultNudgeText(row)) : await withTemaRecord(withAiFooter(defaultNudgeText(row)), row, ctx);
+  const body = String(defaultNudgeText(row)).trimEnd();
+  const text = dryRun ? body : await withTemaRecord(body, row, ctx);
   const adapter = getAdapter(row.channel, ctx.adapterDeps);
 
   // Pre-read: duplicate prevention

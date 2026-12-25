@@ -18,14 +18,14 @@ function fixture() {
   return { calls, output, opts, run, json };
 }
 
-test('同版なら版だけ確認し、変更時と強制時に全タブを各1回更新', async () => {
+test('同版なら版と2タブを確認し、変更時と強制時に全タブを各1回更新', async () => {
   const { calls, opts, run, json } = fixture();
   await run('refresh');
   const before = json('meta');
   calls.length = 0;
   opts.now = new Date(+opts.now + 1000);
   await run('refresh');
-  assert.deepEqual(calls, ["'必読'!A1:B1"]);
+  assert.deepEqual(calls, ["'必読'!A1:B1", "'業務の目次'", "'決まり'"]);
   assert.deepEqual(json('meta'), { ...before, lastCheckAt: opts.now.toISOString() });
   const read = opts.read;
   opts.read = async (...args) => { await read(...args); return [['版: 2']]; };
@@ -101,4 +101,90 @@ test('途中のrename失敗時も書き換え済みタブを旧版に戻す', as
   assert.equal(json('meta').version, '版: 1');
   assert.equal(json('meta').ok, false);
   for (const tab of json('meta').tabs) assert.deepEqual(json(tab), [[`'${tab}'`]]);
+});
+
+for (const [tab, rows] of [
+  ['決まり', [["'決まり'"], ['追加の行']]],
+  ['業務の目次', [['更新した文']]],
+]) {
+  test('同版でも' + tab + 'の変更で全タブを各1回取得する', async () => {
+    const { calls, opts, run, json } = fixture();
+    await run('refresh');
+    const before = json('meta');
+    const read = opts.read;
+    opts.read = async (id, range) => {
+      const original = await read(id, range);
+      return range === `'${tab}'` ? rows : original;
+    };
+    calls.length = 0;
+    opts.now = new Date(+opts.now + 1000);
+    await run('refresh');
+    assert.deepEqual(calls.sort(), ["'必読'!A1:B1", ...before.tabs.map(t => `'${t}'`)].sort());
+    assert.deepEqual(json(tab), rows);
+    assert.equal(json('meta').fetchedAt, opts.now.toISOString());
+    assert.notEqual(json('meta').hashes[tab], before.hashes[tab]);
+  });
+
+  test('同版で' + tab + 'が読めないときは失敗を記録し、写しを保持する', async () => {
+    const { opts, run, json } = fixture();
+    await run('refresh');
+    const before = json('meta');
+    const read = opts.read;
+    opts.read = async (id, range) => {
+      if (range === `'${tab}'`) throw new Error('読み取り失敗');
+      return range === "'業務の目次'" ? [['変更あり']] : read(id, range);
+    };
+    opts.now = new Date(+opts.now + 1000);
+    for (let i = 1; i <= 2; i++) {
+      await run('refresh');
+      assert.deepEqual(json('meta'), { ...before, ok: false, lastError: '読み取り失敗',
+        lastAttemptAt: opts.now.toISOString(), consecutiveFailures: i });
+      for (const t of before.tabs) assert.deepEqual(json(t), [[`'${t}'`]]);
+    }
+  });
+}
+
+for (const legacy of [true, false]) {
+  test(legacy ? 'ハッシュのない写しは1回だけ更新する' : '強制更新の次は確認だけで済む', async () => {
+    const { calls, opts, run, json } = fixture();
+    if (legacy) {
+      await run('refresh');
+      const old = json('meta');
+      delete old.hashes;
+      fs.writeFileSync(path.join(opts.dir, 'meta.json'), JSON.stringify(old));
+    }
+    calls.length = 0;
+    opts.now = new Date(+opts.now + 1000);
+    await run('refresh', ...(legacy ? [] : ['--force']));
+    const saved = json('meta');
+    assert.equal(calls.length, saved.tabs.length + 1);
+    assert.equal(saved.fetchedAt, opts.now.toISOString());
+    for (const tab of ['業務の目次', '決まり']) assert.match(saved.hashes[tab], /^[a-f0-9]{64}$/);
+    calls.length = 0;
+    opts.now = new Date(+opts.now + 1000);
+    await run('refresh');
+    assert.deepEqual(calls, ["'必読'!A1:B1", "'業務の目次'", "'決まり'"]);
+    assert.deepEqual(json('meta'), { ...saved, lastCheckAt: opts.now.toISOString() });
+  });
+}
+
+test('同版で変更を検知した後に最終タブが失敗しても、次回に変更を再検知できる', async () => {
+  const { opts, run, json } = fixture();
+  await run('refresh');
+  const before = json('meta');
+  const read = opts.read;
+  let fail = true;
+  opts.read = async (id, range) => {
+    if (range === "'決まり'") return [['変更後']];
+    if (fail && range === `'${before.tabs.at(-1)}'`) throw new Error('取得失敗');
+    return read(id, range);
+  };
+  await run('refresh');
+  assert.equal(json('meta').ok, false);
+  assert.deepEqual(json('meta').hashes, before.hashes);
+  for (const tab of before.tabs) assert.deepEqual(json(tab), [[`'${tab}'`]]);
+  fail = false;
+  await run('refresh');
+  assert.equal(json('meta').ok, true);
+  assert.deepEqual(json('決まり'), [['変更後']]);
 });

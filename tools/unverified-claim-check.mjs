@@ -78,7 +78,8 @@ export function main(argv = process.argv.slice(2), io = {}) {
   const text = fs.readFileSync(argv[i + 1], 'utf8');
   const r = judge(text);
   const capability = judgeCapabilityDenial(text);
-  const record = ok => track({ ...cliTarget(argv), check:'unverified-claim-check', home:io.home, text,
+  const target = cliTarget(argv);
+  const record = ok => target.to && track({ ...target, check:'unverified-claim-check', home:io.home, text,
     reasons:[...r.reasons,...capability.reasons], manualOnly:capability.verdict !== 'pass' }, ok, io.stderr);
   if (r.verdict === 'pass' && capability.verdict === 'pass') { record(true); (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
   const blocks = [];

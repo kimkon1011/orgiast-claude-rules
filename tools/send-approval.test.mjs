@@ -108,3 +108,12 @@ test('type REACTIONの金さんの返事は承認にならない', () => {
   const reaction = { ...message('reaction', '14:51:12', kim, ''), type: 'REACTION' };
   assert.equal(find([message('show', '14:50:00', fuwa, shown()), reaction]).code, 'NOT_APPROVED');
 });
+
+test('提示側・送信側の注記行だけを照合から除く', () => {
+  const annotated = bodyB + '\n\n※本返信はAIが作成しています。';
+  const messages = granted();
+  messages[0].text = shown(annotated);
+  assert.equal(find(messages).ok, true);
+  assert.equal(find(granted(), { body: annotated }).ok, true);
+  assert.equal(find(messages, { body: bodyB + '。' }).code, 'BODY_MISMATCH');
+});

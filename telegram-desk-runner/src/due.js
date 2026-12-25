@@ -47,10 +47,22 @@ export function parseDueAt(text, receivedAt = new Date()) {
   return new Date(due).toISOString().slice(0, 19) + '+09:00';
 }
 
-// 分類できない場合も、明示的な「まで」や日付だけの発言から原文を拾う。
-// 複数の候補、予定の説明、URL 中の数字から期限を推測しない。
-export function explicitDeadline(text) {
-  const pattern = /(?<![\d/年月])(?:明後日|明日|今日中?|本日中?|(?:今週の?|来週の?)?[月火水木金土日]曜日?|(?:\d{4}年)?\d{1,2}月\d{1,2}日|(?:\d{4}\/)?\d{1,2}\/\d{1,2})(?:の?\s*(?:午前|午後)?\d{1,2}(?:時(?:\d{1,2}分|半)?|[:：]\d{2}))?(?=\s*まで|\s*$)/gu;
-  const candidates = [...text.matchAll(pattern)];
-  return candidates.length === 1 ? candidates[0][0] : '';
+// 日時と隣接する期限語だけを採用する。日付順は日本時間の受信日を基準にする。
+export function deadlineCandidates(text, receivedAt) {
+  const pattern = /(?<![\d/年月])(?:明後日|明日|今日中?|本日中?|(?:今週の?|来週の?)?[月火水木金土日]曜日?|(?:\d{4}年)?\d{1,2}月\d{1,2}日|(?:\d{4}\/)?\d{1,2}\/\d{1,2}(?![\d/]))(?:の?\s*(?:午前|午後)?\d{1,2}(?:時(?:\d{1,2}分|半)?|:\d{2}))?/gu;
+  const input = text.normalize('NFKC').replace(/https?:\/\/[^\s）)]+/gi, ' ');
+  const dates = new Map();
+  for (const m of input.matchAll(pattern)) {
+    const before = input.slice(0,m.index);
+    const after = input.slice(m.index + m[0].length);
+    if (!/^\s*(?:まで|締め?切り?|〆切|必着|$)/.test(after)
+        && !/(?:期限|納期|締め?切り?|〆切|必着)\s*(?:は|:)?\s*$/.test(before)) continue;
+    const at = parseDueAt(m[0], receivedAt);
+    if (at) dates.set(at, m[0]);
+  }
+  return [...dates].sort(([a],[b]) => a.localeCompare(b));
+}
+
+export function explicitDeadline(text, receivedAt) {
+  return deadlineCandidates(text, receivedAt)[0]?.[1] ?? '';
 }

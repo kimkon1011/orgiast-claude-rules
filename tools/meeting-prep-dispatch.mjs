@@ -17,7 +17,8 @@ import { resolveClaudeExecutableFromDisk, isUnspawnable } from './claude-exe.mjs
 import { readEnvValue } from './env-kv.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 import { setupCueDocument } from './lib/meet-cue-doc.mjs';
-import { appendCueUrlToDescription } from './meet-cue-scheduler.mjs';
+import { extractCueDocIds, extractMeetInfo, fetchEventCopies, resolveCueDoc, sameMeeting } from './lib/meet-cue-resolve.mjs';
+import { appendCueUrlToDescription, loadSchedulerState } from './meet-cue-scheduler.mjs';
 import { filterPcsFor, nonEventFallbackPcs, normalizePc, taskCategory } from './lib/account-scope.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,8 +30,6 @@ const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DOCS = 'https://docs.googleapis.com/v1/documents';
 const execFileAsync = promisify(execFile);
 const KANPE_MARKER = '【事前メモ（この打合せで聞くこと・決めること・注意）】';
-// 説明欄が HTML（<a href>・<br>）に変換されていても既存カンペを拾う
-const CUE_URL_RE = /📝カンペ（社内用）\s*[:：]\s*(?:<a\b[^>]*>)?\s*(https:\/\/docs\.google\.com\/document\/d\/([\w-]+)\/[^\s"<]*)/u;
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const enc = encodeURIComponent;
 const quote = value => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -327,7 +326,7 @@ function kanpeDocText(doc) {
 function caseNote(match, casesFailed) {
   if (casesFailed) return `案件一覧の読込失敗（${casesFailed}）`;
   if (match.case?.ambiguousId) return '案件ID重複';
-  if (match.reason === '複数候補・要確認') return '案件候補が複数';
+  if (match.reason === '複数候補・要確認') return '案件候補が複数のため未確定';
   return match.case ? '案件一致' : '案件未特定';
 }
 async function defaultInquiryLookup(customer, { signal } = {}) {
@@ -335,14 +334,23 @@ async function defaultInquiryLookup(customer, { signal } = {}) {
     { timeout: 120000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, signal });
   return JSON.parse(stdout).hits || [];
 }
-function renderKanpeMemo({ event, match, cases, casesFailed, inquiry, inquiryError }) {
-  const c = match.case;
+function cleanInquiry(value) {
+  return String(value ?? '').replace(/<[^>]*>/g, '').replace(/&(?:#x[\da-f]+|#\d+|[a-z]\w*);/gi, ' ')
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/gu, ' ').trim();
+}
+
+export function renderKanpeMemo({ event, match, casesFailed, inquiry = [], inquiryError }) {
+  const c = match.reason === '複数候補・要確認' ? null : match.case;
   const customer = c?.client || customerFromTitle(event.summary);
-  let note = caseNote(match, casesFailed);
-  if (!casesFailed && match.reason === '複数候補・要確認') {
-    const candidates = cases.filter(x => normalize(`${event.summary || ''} ${event.description || ''}`).includes(normalize(x.name)) || normalize(`${event.summary || ''} ${event.description || ''}`).includes(normalize(x.client))).slice(0, 5);
-    if (candidates.length) note += `（候補: ${candidates.map(x => `${x.id} ${x.name}`).join(' / ')}）`;
-  }
+  const note = caseNote(match, casesFailed);
+  const name = cleanInquiry(customer).replace(/(?:御中|様|さま|殿|氏|さん)\s*$/u, '').trim();
+  const companyName = name.match(/^(?:(?:株式会社|合同会社|有限会社)\s*\S+|.+?(?:株式会社|合同会社|有限会社))/u)?.[0];
+  const company = normalize(companyName || name.replace(/\s+[一-龠々]{2,5}$/u, ''));
+  inquiry = inquiry.map(hit => ({
+    date: cleanInquiry(hit.date), source: cleanInquiry(hit.source),
+    title: cleanInquiry(hit.title), excerpt: cleanInquiry(hit.excerpt),
+  })).filter(hit => company && !/^calendar:/i.test(hit.source) && !/^通知\s*[:：]/.test(hit.title) &&
+    [hit.title, hit.excerpt].some(value => normalize(value).includes(company)));
   const lines = ['', KANPE_MARKER, `- お客様名: ${customer}`, `- 備考: ${note}`];
   if (c) lines.push(`- 案件名: ${c.name}`, `- 案件ID: ${c.id}`,
     `- 実施計画書URL: ${c.planId ? `https://docs.google.com/a/orgiast.jp/spreadsheets/d/${c.planId}/edit` : '未登録'}`,
@@ -356,52 +364,82 @@ function renderKanpeMemo({ event, match, cases, casesFailed, inquiry, inquiryErr
 }
 export async function ensureKanpe({ events, cases = [], meetEvents = [], dates, casesError, google, dryRun = false, signal,
   setupDoc = setupCueDocument, appendUrl = appendCueUrlToDescription, inquiryLookup = defaultInquiryLookup,
-  getToken = getDriveToken } = {}) {
+  getToken = getDriveToken, fetchImpl = globalThis.fetch, fetchCopies = fetchEventCopies,
+  home, schedulerState = loadSchedulerState(home) } = {}) {
   const results = [], seen = new Set();
   for (const event of events) {
     signal?.throwIfAborted();
-    const date = dates.find(d => isKanpeMeeting(event, d));
-    if (!date || seen.has(event.iCalUID || `${event.calendarId}/${event.id}`)) continue;
-    seen.add(event.iCalUID || `${event.calendarId}/${event.id}`);
-    const match = matchCase(event, cases, meetEvents);
-    const existing = (event.description || '').match(CUE_URL_RE);
-    let docId = existing?.[2], docUrl = existing?.[1], created = false, patched = false;
-    if (dryRun) {
-      results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId, docUrl: docUrl || null,
-        action: docId ? 'reused' : 'created', note: `dry-run: ${caseNote(match, casesError)}` });
-      continue;
-    }
-    if (!docId) {
-      const info = await setupDoc({ title: event.summary || '打合せ', impersonate: 'seisaku-team@orgiast.jp' });
-      docId = info.docId; docUrl = info.staffUrl.replace(/\?authuser=.*$/, ''); created = true;
-      const token = await getToken({ impersonate: USER, scope: `${AUTH}calendar.events`, signal });
-      const [cueLink] = filterStaleMaterialLinks([{ label: 'カンペ（社内用）', url: docUrl }]);
-      if (cueLink) {
-        const patch = await appendUrl({ token, calendarId: event.calendarId, event, docUrl: cueLink.url, signal });
-        patched = patch.appended;
+    if (!event?.start?.dateTime) continue;
+    let date;
+    try {
+      date = dates.find(d => isKanpeMeeting(event, d));
+      if (!date) continue;
+      const code = extractMeetInfo(event)?.conferenceCode;
+      const start = new Date(event.start.dateTime).toISOString();
+      const key = `${code || event.iCalUID || event.calendarId + '/' + event.id}_${start}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const match = matchCase(event, cases, meetEvents);
+      const organizer = event.organizer?.email?.toLowerCase();
+      const internal = /^[^@\s]+@orgiast\.jp$/.test(organizer);
+      const fetched = code && !dryRun ? await fetchCopies({ event, getToken, fetchImpl, signal,
+        calendars: internal ? [organizer, USER] : [USER] }) : [];
+      const copies = [...fetched, ...events];
+      const resolved = resolveCueDoc({ event, copies, stateDocId: code && schedulerState[key]?.docId });
+      let docId = resolved.docId, docUrl = docId && `https://docs.google.com/document/d/${docId}/edit`;
+      let created = false, patched = false;
+      if (dryRun) {
+        results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId, docUrl: docUrl || null,
+          action: docId ? 'reused' : 'created', note: `dry-run: ${caseNote(match, casesError)}` });
+        continue;
       }
-    }
-    const doc = await google.request('documents', `${DOCS}/${enc(docId)}`);
-    if (kanpeDocText(doc).includes(KANPE_MARKER)) {
+      if (!docId) {
+        const info = await setupDoc({ title: event.summary || '打合せ', impersonate: 'seisaku-team@orgiast.jp',
+          start: event.start.dateTime, end: event.end?.dateTime });
+        docId = info.docId;
+        docUrl = info.staffUrl.split('?')[0];
+        created = true;
+      }
+      const calendarId = internal ? organizer : event.calendarId;
+      let target = internal ? copies.find(copy => copy.calendarId?.toLowerCase() === organizer && sameMeeting(event, copy)) : event;
+      if (!target && (event.organizer?.self || event.calendarId === organizer || (organizer === USER && event.calendarId === 'primary'))) target = event;
+      if (!target && internal && !code) {
+        [target] = await fetchCopies({ event, calendars: [organizer], getToken, fetchImpl, signal });
+      }
+      if (target && (internal || !organizer || calendarId === USER || calendarId === 'primary') && !extractCueDocIds(target.description).includes(docId)) {
+        const token = await getToken({ impersonate: internal ? organizer : USER, scope: `${AUTH}calendar.events`, signal });
+        const [cueLink] = filterStaleMaterialLinks([{ label: 'カンペ（社内用）', url: docUrl }]);
+        if (cueLink) {
+          const patch = await appendUrl({ token, calendarId, event: target, docUrl: cueLink.url, fetchImpl, signal });
+          patched = patch.appended;
+        }
+      }
+      const doc = await google.request('documents', `${DOCS}/${enc(docId)}`);
+      if (kanpeDocText(doc).includes(KANPE_MARKER)) {
+        results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId, docUrl,
+          action: created ? 'created' : 'unchanged', note: caseNote(match, casesError) });
+        continue;
+      }
+      let inquiry = [], inquiryError;
+      const memoBase = renderKanpeMemo({ event, match, cases, casesFailed: casesError, inquiry });
+      try { inquiry = await inquiryLookup(memoBase.customer, { signal }); } catch (error) { inquiryError = error.message; }
+      const memo = renderKanpeMemo({ event, match, cases, casesFailed: casesError, inquiry, inquiryError });
+      const endIndex = Math.max(1, doc.body?.content?.at(-1)?.endIndex - 1 || 1);
+      await google.request('documents', `${DOCS}/${enc(docId)}:batchUpdate`, 'POST', { requests: [{ insertText: { location: { index: endIndex }, text: memo.text } }] });
       results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId, docUrl,
-        action: created ? 'created' : 'unchanged', note: caseNote(match, casesError) });
-      continue;
+        action: created ? 'created' : 'memoAdded', note: `${caseNote(match, casesError)}${patched ? '・説明欄追記' : ''}` });
+    } catch (error) {
+      signal?.throwIfAborted();
+      results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId,
+        action: 'error', error: error.message, note: error.message });
     }
-    let inquiry = [], inquiryError;
-    const memoBase = renderKanpeMemo({ event, match, cases, casesFailed: casesError, inquiry });
-    try { inquiry = await inquiryLookup(memoBase.customer, { signal }); } catch (error) { inquiryError = error.message; }
-    const memo = renderKanpeMemo({ event, match, cases, casesFailed: casesError, inquiry, inquiryError });
-    const endIndex = Math.max(1, doc.body?.content?.at(-1)?.endIndex - 1 || 1);
-    await google.request('documents', `${DOCS}/${enc(docId)}:batchUpdate`, 'POST', { requests: [{ insertText: { location: { index: endIndex }, text: memo.text } }] });
-    results.push({ date, title: event.summary, eventId: event.id, calendarId: event.calendarId, docUrl,
-      action: created ? 'created' : 'memoAdded', note: `${caseNote(match, casesError)}${patched ? '・説明欄追記' : ''}` });
   }
   return results;
 }
-export async function ensureKanpeAfterCaseLoad({ caseResult, events, meetEvents = [], dates, google, dryRun = false, signal, ensure = ensureKanpe }) {
+export async function ensureKanpeAfterCaseLoad({ home, caseResult, events, meetEvents = [], dates, google, dryRun = false, signal, ensure = ensureKanpe }) {
   const cases = caseResult.status === 'fulfilled' ? caseResult.value : [];
   const casesError = caseResult.status === 'rejected' ? caseResult.reason.message : null;
-  return ensure({ events, cases, meetEvents, dates, casesError, google, dryRun, signal });
+  return ensure({ home, events, cases, meetEvents, dates, casesError, google, dryRun, signal });
 }
 export async function loadMeetEvents(g, config) {
   if (!config.meetCalendarId) return [];
@@ -1439,7 +1477,7 @@ export async function main(argv = process.argv.slice(2)) {
       const casesError = settled[1].status === 'rejected' ? settled[1].reason.message : null;
       report.errors.push(...(settled[0].status === 'rejected' ? [{ source: 'calendar', error: settled[0].reason.message }] : []), ...calendar.errors,
         ...(casesError ? [{ source: 'cases', error: casesError }] : []), ...(settled[2].status === 'rejected' ? [{ source: 'meet', error: settled[2].reason.message }] : []));
-      if (settled[0].status === 'fulfilled') report.kanpe = await ensureKanpeAfterCaseLoad({ caseResult: settled[1], events: calendar.events, meetEvents: settled[2].status === 'fulfilled' ? settled[2].value : [], dates: [date], google, dryRun });
+      if (settled[0].status === 'fulfilled') report.kanpe = await ensureKanpeAfterCaseLoad({ home, caseResult: settled[1], events: calendar.events, meetEvents: settled[2].status === 'fulfilled' ? settled[2].value : [], dates: [date], google, dryRun });
       return finish(report.errors.length ? 1 : 0);
     }
     const fleet = await inspectFleet(home, config, { skipBeacon: !!options['--collect'] });
@@ -1457,7 +1495,7 @@ export async function main(argv = process.argv.slice(2)) {
           const cases = settled[1].status === 'fulfilled' ? settled[1].value : [];
           const casesError = settled[1].status === 'rejected' ? settled[1].reason.message : null;
           report.errors.push(...calendar.errors, ...(settled[0].status === 'rejected' ? [{ source: 'kanpe-calendar', error: settled[0].reason.message }] : []), ...(casesError ? [{ source: 'kanpe-cases', error: casesError }] : []));
-          if (settled[0].status === 'fulfilled') report.kanpe = await ensureKanpeAfterCaseLoad({ caseResult: settled[1], events: calendar.events, dates: [today, tomorrow], google: kg, signal: controller.signal });
+          if (settled[0].status === 'fulfilled') report.kanpe = await ensureKanpeAfterCaseLoad({ home, caseResult: settled[1], events: calendar.events, dates: [today, tomorrow], google: kg, signal: controller.signal });
         } catch (error) { report.errors.push({ source: 'kanpe', error: error.message }); }
         finally { clearTimeout(timer); }
       }
@@ -1499,7 +1537,7 @@ export async function main(argv = process.argv.slice(2)) {
       beacon: { ok: fleet.ok, count: fleet.beacons.length },
       warnings: [hub.warning, !fleet.ok ? `beacon未確認: ${fleet.reason}` : null].filter(Boolean), errors };
     if (settled[0].status === 'fulfilled') {
-      try { report.kanpe = await ensureKanpeAfterCaseLoad({ caseResult: settled[1], events: calendar.events, meetEvents, dates, google, dryRun }); }
+      try { report.kanpe = await ensureKanpeAfterCaseLoad({ home, caseResult: settled[1], events: calendar.events, meetEvents, dates, google, dryRun }); }
       catch (error) { report.errors.push({ source: 'kanpe', error: error.message }); }
     }
     if (errors.length) return finish(1); // Partial calendar/case inventories must not silently dispatch wrong assignments.

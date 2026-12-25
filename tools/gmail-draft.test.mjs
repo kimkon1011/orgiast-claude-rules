@@ -717,25 +717,33 @@ test('送信 API の失敗は再試行せず秘密を出さない', async () => 
   assert.equal(result.output[0].includes('SECRET'), false);
 });
 
-test('--send の重複は exit 4、--allow-repeat 理由付きなら成功後に台帳へ記録する', async t => {
+test('正当な仕事が通る: gmail-draft は別本文の2通目を許可し、同文は理由なしで exit 4', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gmail-dedupe-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const ledgerFile = path.join(home, '.claude', 'send-ledger.jsonl');
-  fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
-  fs.writeFileSync(ledgerFile, `${JSON.stringify({ sentAt: new Date().toISOString(), to: ['customer@example.com'], bodyHash: 'old' })}\n`);
   let calls = 0;
-  const duplicate = await cli(['--send', 'd', '--json'], { home, acquireDedupe: undefined, getToken: async () => 't', fetchImpl: async () => { calls++; return response(draftHeaders([])); } });
+  const send = (id, text, ...flags) => cli(['--send', id, '--json', ...flags], {
+    home, acquireDedupe: undefined, getToken: async () => 't', fetchImpl: async url => {
+      if (url.endsWith('/drafts/send')) { calls++; return response({ id: 'sent', threadId: 'thread' }); }
+      const draft = draftHeaders([]);
+      Object.assign(draft.message.payload, { mimeType: 'text/plain', body: { data: Buffer.from(text).toString('base64url') } });
+      return response(draft);
+    },
+  });
+  assert.equal((await send('first', '資料をお送りします。')).code, 0);
+  const followup = '追加で会場の地図をお送りします。';
+  assert.equal((await send('second', followup)).code, 0);
+  const duplicate = await send('third', followup);
   assert.equal(duplicate.code, 4);
-  assert.equal(calls, 1);
-  assert.match(JSON.parse(duplicate.output[0]).error, /同じ宛先へ/u);
-  calls = 0;
-  const allowed = await cli(['--send', 'd', '--allow-repeat', '訂正版', '--json'], { home, acquireDedupe: undefined, getToken: async () => 't', fetchImpl: async () => ++calls === 1 ? response(draftHeaders([])) : response({ id: 'sent', threadId: 'thread' }) });
+  assert.equal(calls, 2);
+  assert.match(JSON.parse(duplicate.output[0]).error, /同じ宛先へ同じ本文を/u);
+  const allowed = await send('third', followup, '--allow-repeat', '訂正版');
   assert.equal(allowed.code, 0);
   assert.equal(JSON.parse(fs.readFileSync(ledgerFile, 'utf8').trim().split(/\r?\n/u).at(-1)).allowRepeatReason, '訂正版');
 });
 
 test('--send の getLatest は DRAFT メッセージを最新履歴から除外し、threadId 無し時の検索クエリに -in:drafts を指定する', async () => {
-  let capturedLatest = null;
+  let capturedLatest = null, finalReadAt;
   let searchedUrl = null;
   const result = await cli(['--send', 'draft-123', '--json'], {
     skipContextCheck: false,
@@ -743,6 +751,11 @@ test('--send の getLatest は DRAFT メッセージを最新履歴から除外�
     inspectDraft: async () => ({ ok: true, findings: [] }),
     assertContextApproved: async (opts) => {
       capturedLatest = await opts.getLatest();
+      return { checkedAt: '2026-11-27T10:00:00Z' };
+    },
+    consistencyCheck: async input => {
+      finalReadAt = input.draftReadAt;
+      return { ok: true };
     },
     fetchImpl: async (url) => {
       if (url.includes('/drafts/draft-123')) {
@@ -776,6 +789,7 @@ test('--send の getLatest は DRAFT メッセージを最新履歴から除外�
     },
   });
   assert.equal(result.code, 0);
+  assert.equal(finalReadAt, '2026-11-27T10:00:00Z');
   assert.ok(searchedUrl.includes(encodeURIComponent('(from:customer@example.com OR to:customer@example.com) -in:drafts')));
   assert.deepEqual(capturedLatest, { id: 'msg-1', at: new Date(1700000000000).toISOString() });
 });

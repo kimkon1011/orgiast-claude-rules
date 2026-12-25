@@ -18,9 +18,9 @@ const beeperSend = (args, deps) => realBeeperSend(args, { preSendCheck, ...deps 
 const createBeeperAdapter = deps => realBeeperAdapter({ preSendCheck, ...deps });
 import { writeContextMarker } from './lib/send-context.mjs';
 const now='2026-11-27T12:00:00+09:00';
-const check = extra => input => assertSendConsistency(input,{readRecentSent:async()=>[],collect:async()=>({...input,now,draftReadAt:now,...extra})});
-const blocked=check({unverified:['sentHistory']});
-const pass=check({});
+const check = (home, extra) => input => assertSendConsistency(input,{home,readRecentSent:async()=>[],collect:async()=>({...input,now,draftReadAt:now,...extra})});
+const blocked = home => check(home, {unverified:['sentHistory']});
+const pass = home => check(home, {});
 const cleanup=async()=>({ok:true});
 const res=(data,status=200)=>new Response(JSON.stringify(data),{status});
 function temp(t){const home=fs.mkdtempSync(path.join(os.tmpdir(),'send-integration-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
@@ -28,12 +28,13 @@ test('Gmail共通入口: NGでPOSTゼロ、合格後だけ送信・後始末',as
  const home=temp(t);let posts=0,cleaned=0;
  const draft={message:{threadId:'thread',payload:{mimeType:'text/plain',headers:[{name:'To',value:'a@example.com'},{name:'Subject',value:'ご案内'}],body:{data:Buffer.from('本文').toString('base64url')}}}};
  const args={id:'draft',home,draft,ledger:{domains:[],addresses:[]},getToken:async()=> 'mock-token',fetchImpl:async()=>{posts++;return res({id:'message',threadId:'thread'});},acquireDedupe:async()=>({recordSuccess(){},release(){}}),cleanup:async()=>{cleaned++;return{ok:true};}};
- await assert.rejects(sendDraft({...args,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);assert.equal(cleaned,0);
- assert.equal((await sendDraft({...args,consistencyCheck:pass})).sentMessageId,'message');assert.equal(posts,1);assert.equal(cleaned,1);
+ await assert.rejects(sendDraft({...args,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);assert.equal(cleaned,0);
+ assert.equal((await sendDraft({...args,consistencyCheck:pass(home)})).sentMessageId,'message');assert.equal(posts,1);assert.equal(cleaned,1);
 });
-test('Gmail --ack-consistencyでも新ゲートNGを迂回しない',async()=>{
+test('Gmail --ack-consistencyでも新ゲートNGを迂回しない',async t=>{
+ const home=temp(t);
  let sent=0,old=0;const output=[];
- const result=await runCli({argv:['--send','draft','--ack-consistency','旧検査の承認','--json'],deps:{stdout:v=>output.push(v),getToken:async()=> 'mock-token',fetchImpl:async(url)=>{if(url.endsWith('/send'))sent++;return res({message:{payload:{headers:[{name:'To',value:'a@example.com'}]}}});},consistencyCheck:blocked,inspectDraft:async()=>{old++;return{ok:true};}}});
+ const result=await runCli({argv:['--send','draft','--ack-consistency','旧検査の承認','--json'],deps:{stdout:v=>output.push(v),getToken:async()=> 'mock-token',fetchImpl:async(url)=>{if(url.endsWith('/send'))sent++;return res({message:{payload:{headers:[{name:'To',value:'a@example.com'}]}}});},consistencyCheck:blocked(home),inspectDraft:async()=>{old++;return{ok:true};}}});
  assert.notEqual(result,0);assert.equal(sent,0);assert.equal(old,0);
 });
 test('Gmail CLI: otherPcState の理由付き承認が事前・送信直前の両検査に届く',async t=>{
@@ -75,22 +76,22 @@ test('otherPcState の承認は空理由・混在エラー・監査記録失敗�
  await assert.rejects(assertSendConsistency({...input,ackConsistency:'確認済み'},{...deps,appendLedger:()=>{throw Error('ledger unavailable');}}),/ledger unavailable/);
 });
 test('Discord: 社内自動許可でも新検査NGは送信しない',async t=>{
- let posts=0;const options={home:temp(t),token:'mock',resolve:async()=>({id:'staff',label:'社内担当'}),noCopyKim:true,noReplyFooter:true,internalOptIn:true,assertContextApproved:async()=>{},cleanup,fetchImpl:async url=>{if(url.endsWith('/messages')){posts++;return res({id:'m1'});}return res({id:'dm1'});}};
- await assert.rejects(sendDiscordDm('staff','本文',{...options,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);
+ const home=temp(t);let posts=0;const options={home,token:'mock',resolve:async()=>({id:'staff',label:'社内担当'}),noCopyKim:true,noReplyFooter:true,internalOptIn:true,assertContextApproved:async()=>{},cleanup,fetchImpl:async url=>{if(url.endsWith('/messages')){posts++;return res({id:'m1'});}return res({id:'dm1'});}};
+ await assert.rejects(sendDiscordDm('staff','本文',{...options,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);
  const dedupeKey='job-refresh:work_1111111:2026-11-27';
- const duplicate=check({sentHistory:[{to:'dm1',dedupeKey,text:'更新前のお知らせ',at:new Date().toISOString()}]});
+ const duplicate=check(home,{sentHistory:[{to:'dm1',dedupeKey,text:'更新前のお知らせ',at:new Date().toISOString()}]});
  await assert.rejects(sendDiscordDm('staff','本文',{...options,dedupeKey,consistencyCheck:duplicate}),/DUP_ALREADY_SENT/);
  assert.equal(posts,0);
- await sendDiscordDm('staff','本文',{...options,consistencyCheck:pass});assert.equal(posts,1);
+ await sendDiscordDm('staff','本文',{...options,consistencyCheck:pass(home)});assert.equal(posts,1);
 });
 test('LINE channel/group: 検査NGならpushゼロ、成功後に後始末',async t=>{
  const home=temp(t),file=path.join(home,'body.txt');fs.writeFileSync(file,'本文');let pushes=0,cleaned=0;
  const request=async(_channel,opts)=>opts.query?{contacts:[{id:'C1',name:'group',active:true}]}:(pushes++,{ok:true,sentMessages:[{id:'m'}]});
- await assert.rejects(lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(pushes,0);
- await lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:pass,cleanup:async()=>{cleaned++;}});assert.equal(pushes,1);
+ await assert.rejects(lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(pushes,0);
+ await lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:pass(home),cleanup:async()=>{cleaned++;}});assert.equal(pushes,1);
  const deps={home,loadSecrets:async()=>({LINE_CHANNEL_ACCESS_TOKEN:'mock'}),resolveGroup:async()=> 'C1',assertContextApproved:async()=>{},cleanup:async()=>{cleaned++;},fetchImpl:async url=>url.endsWith('/summary')?res({groupName:'group'}):url.includes('/message/push')?(pushes++,res({sentMessages:[{id:'m'}]})):res([])};
- await assert.rejects(groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(pushes,1);
- await groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:pass});assert.equal(pushes,2);assert.equal(cleaned,2);
+ await assert.rejects(groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(pushes,1);
+ await groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:pass(home)});assert.equal(pushes,2);assert.equal(cleaned,2);
 });
 test('Beeper: 承認済みキューでもNGはsendゼロ、成功受付を先に記録',async t=>{
  const home=temp(t),file=path.join(home,'body.txt'),time=new Date().toISOString();fs.writeFileSync(file,'本文');
@@ -100,19 +101,21 @@ test('Beeper: 承認済みキューでもNGはsendゼロ、成功受付を先に
  let sends=0,cleaned=0;const deps={readMessages:async()=>({items:[]}),send:async()=>{sends++;return{pendingMessageID:'pending1'};},cleanup:async()=>{cleaned++;},readbackMs:0,
   premiseJudge:async()=>'{"verdict":"PASS"}',premiseLogger:()=>{}};
  const options={home,chatID:'chat',bodyFile:file,queueID:'q1',receiptID:'rc1'};
- await assert.rejects(beeperSend(options,{...deps,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(sends,0);
- const result=await beeperSend(options,{...deps,consistencyCheck:pass});assert.equal(result.uncertain,true);assert.equal(sends,1);assert.equal(cleaned,1);
+ await assert.rejects(beeperSend(options,{...deps,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(sends,0);
+ const result=await beeperSend(options,{...deps,consistencyCheck:pass(home)});assert.equal(result.uncertain,true);assert.equal(sends,1);assert.equal(cleaned,1);
 });
-test('再催促アダプタの直接送信も必須検査を通る',async()=>{
+test('再催促アダプタの直接送信も必須検査を通る',async t=>{
+ const home=temp(t);
  let sends=0;
- const b=createBeeperAdapter({resolveBeeperTarget:()=>({token:'mock',via:'test'}),sendMessage:async()=>{sends++;return{id:'m'};},consistencyCheck:blocked,cleanup});
+ const b=createBeeperAdapter({resolveBeeperTarget:()=>({token:'mock',via:'test'}),sendMessage:async()=>{sends++;return{id:'m'};},consistencyCheck:blocked(home),cleanup});
  assert.equal((await b.send({chatId:'chat',id:'row'},'本文')).ok,false);
- const d=createDiscordAdapter({resolveDiscordBotToken:()=> 'mock',fetchImpl:async()=>{sends++;return res({id:'m'});},consistencyCheck:blocked,cleanup});
+ const d=createDiscordAdapter({resolveDiscordBotToken:()=> 'mock',fetchImpl:async()=>{sends++;return res({id:'m'});},consistencyCheck:blocked(home),cleanup});
  assert.equal((await d.send({chatId:'chat',id:'row'},'本文')).ok,false);assert.equal(sends,0);
 });
-test('承認ゲートも整合性NGの箇所を返す',async()=>{
+test('承認ゲートも整合性NGの箇所を返す',async t=>{
+ const home=temp(t);
  const result=await judgeLive({tool_name:'mcp__claude_ai_Gmail__send_message',tool_input:{to:'a@example.com',body:'本文'},
   transcript:[{type:'assistant',content:'本文'},{type:'user',content:'送って'}]},
-  {requireContext:false,consistencyCheck:blocked});
+  {requireContext:false,consistencyCheck:blocked(home)});
  assert.equal(result.decision,'block');assert.match(result.reason,/UNVERIFIED_sentHistory/);
 });

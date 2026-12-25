@@ -25,13 +25,18 @@ function parseAck(text, pc) {
 }
 
 async function measure(pc, io, previous, now) {
+  const safeRead = async name => {
+    try { return await io.read(name); }
+    catch (error) { return { text: '', modifiedMs: null, unreadable: true, error: error?.message ?? String(error), name }; }
+  };
   const [order, latest, ackFile, summary, usageFile] = await Promise.all([
-    io.read(`order-${pc}.md`), io.read(`latest-order-poll-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`),
-    io.read(`summary-${pc}.md`), io.read(`usage-${pc}.md`),
+    safeRead(`order-${pc}.md`), safeRead(`latest-order-poll-${pc}.md`), safeRead(`order-pickup-ack-${pc}.json`),
+    safeRead(`summary-${pc}.md`), safeRead(`usage-${pc}.md`),
   ]);
-  const inactive = Boolean(order.missing && latest.missing);
+  const unreadableFiles = [order, latest, ackFile, summary].filter(file => file.unreadable);
+  const inactive = !unreadableFiles.length && Boolean(order.missing && latest.missing);
   const ack = parseAck(ackFile.text, pc);
-  const measurable = !inactive && ack !== null;
+  const measurable = !inactive && !unreadableFiles.length && ack !== null;
   const entries = parseOrderEntries(order.text)
     .filter(e => e.kind === 'task' && e.placedAt !== null && now - e.placedAt <= config.lookbackHours * 60 * MINUTE)
     .filter(e => !/(?:-to\d{3})?-r\d+$/.test(e.id))
@@ -65,7 +70,10 @@ async function measure(pc, io, previous, now) {
   const heartbeatAgeMin = age(latest.modifiedMs);
   const usageAgeMin = age(usageFile.modifiedMs);
   const issues = {};
-  if (!inactive && !ack) {
+  if (unreadableFiles.length) {
+    const failures = unreadableFiles.map(file => `${file.name}: ${file.error}`).join('／');
+    issues.unreadable = `受領記録や指示の取得に失敗（${failures}）で点検できない`;
+  } else if (!inactive && !ack) {
     issues.noack = `受領記録 order-pickup-ack-${pc}.json が Drive に無く、未実行件数を正確に数えられない（推定${pending}件）`;
   }
   if (measurable && pending > config.pendingMax) issues.count = `未実行${pending}件（上限${config.pendingMax}件）`;
@@ -93,7 +101,7 @@ async function measure(pc, io, previous, now) {
   const due = [];
   let needsAction = false;
   for (const [type, reason] of Object.entries(issues)) {
-    const repeat = type === 'noack' ? config.noackRepeatMinutes : config.repeatAlertMinutes;
+    const repeat = type === 'noack' || type === 'unreadable' ? config.noackRepeatMinutes : config.repeatAlertMinutes;
     if (!lastAlertAt[type] || now - Date.parse(lastAlertAt[type]) >= repeat * MINUTE) {
       due.push(reason);
       if (type !== 'noack') needsAction = true;
@@ -124,7 +132,9 @@ function renderStatus(pcs, now) {
       lines.push(`| ${r.pc} | - | - | - | - | - | 未稼働 |`);
       continue;
     }
-    const status = r.measurable ? r.reasons.join('／') || '正常' : `受領記録なし（推定${r.pending}件・計測不能）`;
+    const status = r.reasons.some(reason => reason.includes('取得に失敗'))
+      ? r.reasons.join('／')
+      : r.measurable ? r.reasons.join('／') || '正常' : `受領記録なし（推定${r.pending}件・計測不能）`;
     const oldest = r.measurable && r.pending ? `${r.oldestPendingId}（${r.oldestPendingMin}分前）` : '-';
     const last = r.lastExecAt ? formatJst(Date.parse(r.lastExecAt)) : '不明';
     const beat = r.heartbeatAgeMin === null ? '心拍ファイルなし' : `${r.heartbeatAgeMin}分`;
@@ -134,7 +144,7 @@ function renderStatus(pcs, now) {
   return lines.join('\n') + '\n';
 }
 
-export async function runCli(args = process.argv.slice(2)) {
+export async function runCli(args = process.argv.slice(2), injected = {}) {
   const { values } = parseArgs({ args, options: {
     'dry-run': { type: 'boolean' }, 'fixture-dir': { type: 'string' }, 'summary-file': { type: 'string' },
     now: { type: 'string' }, pcs: { type: 'string' },
@@ -143,7 +153,7 @@ export async function runCli(args = process.argv.slice(2)) {
   const measuredAt = new Date(now).toISOString();
   const targets = new Set(values.pcs?.split(',') ?? config.pcs);
   for (const pc of targets) if (!/^\d{3}$/.test(pc)) throw new Error(`不正なPC番号: ${pc}`);
-  const io = values['fixture-dir'] !== undefined ? fixtureDeps(values['fixture-dir']) : await driveDeps();
+  const io = injected.io ?? (values['fixture-dir'] !== undefined ? fixtureDeps(values['fixture-dir'], injected) : await driveDeps(injected));
   const state = JSON.parse((await io.read(STATE)).text || '{}');
   state.pcs ??= {};
   const pcs = [];

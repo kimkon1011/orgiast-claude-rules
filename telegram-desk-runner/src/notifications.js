@@ -78,49 +78,79 @@ export async function notify(store, items, env, now = Date.now()) {
   },{ buckets:['noticeKeys','noticeStats','noticeRates','noticeQueue','outbox'], noticeKeys:keys });
 }
 
+function preview(chars) {
+  if (chars.length <= 200) return chars.join('');
+  const end = chars.lastIndexOf('。',199);
+  return chars.slice(0,end >= 99 ? end + 1 : 199).join('') + '…（続きあり）';
+}
+
 function render(items, omitted, failed) {
   const groups = new Map();
   for (const i of items.sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt))) {
     if (!groups.has(i.source)) groups.set(i.source,[]);
     groups.get(i.source).push(i);
   }
-  const lines = ['報告のまとめ（' + items.length + '件）'];
+  const title = '報告のまとめ（' + items.length + '件）';
   const full = [];
-  let left = items.length;
-  const limit = 25 - Number(!!omitted) - Number(!!failed);
+  const entries = [];
   for (const [source,group] of groups) {
     const header = source + '（' + group.length + '件）';
     full.push(header);
     const rows = [];
+    const seen = new Map();
     const overflow = group.filter(i => i.overflow).length;
     let added = false;
     for (const i of group) {
-      full.push(dueLabel(i) + i.text);
       if (i.overflow) {
+        full.push(dueLabel(i) + i.text);
         if (!added) rows.push({ line:'ほか' + overflow + '件の急ぎ（' + source + '）', count:overflow });
         added = true;
         continue;
       }
-      const key = Array.from(i.text.replace(/[\p{Nd}\s]/gu,'')).slice(0,80).join('');
-      if (rows.at(-1)?.key === key) rows.at(-1).count++;
-      else rows.push({ key, count:1, line:dueLabel(i) + Array.from(i.text.replace(/\s+/g,' ')).slice(0,60).join('') });
+      const chars = Array.from(i.text.replace(/\s+/g,' '));
+      const normalized = chars.slice(0,60).join('')
+        .replace(/(?<![\d-])(?:\d{4}[-/])?\d{1,2}\/\d{1,2}(?!\d)|(?<![\d-])\d{4}-\d\d-\d\d(?!\d)/g,'<日付>')
+        .replace(/(?<!\d)\d{1,2}:\d\d(?::\d\d)?(?!\d)/g,'<時刻>')
+        .replace(/(?<![-\p{Nd}]) ?\p{Nd}+(?=件|回|時間|分|日|通|人)/gu,'<数>');
+      const key = JSON.stringify([i.due || '',normalized]);
+      const row = seen.get(key);
+      if (row) {
+        row.count++;
+        full[row.index] = row.body + '（同じ内容 ×' + row.count + '回・最新を表示）';
+      } else {
+        const latest = { line:dueLabel(i) + preview(chars), shortened:chars.length > 200,
+          count:1, body:dueLabel(i) + i.text, index:full.length };
+        seen.set(key,latest);
+        rows.push(latest);
+        full.push(latest.body);
+      }
     }
-    if (lines.length + 2 + Number(left > rows[0].count) > limit) continue;
-    lines.push(header);
     for (const row of rows) {
-      if (lines.length + 1 + Number(left > row.count) > limit) break;
-      lines.push(row.line + (row.key !== undefined && row.count > 1 ? ' ×' + row.count + '回' : ''));
-      left -= row.count;
+      if (entries.length >= 24) break;
+      const line = row.line + (row.body !== undefined && row.count > 1 ? ' ×' + row.count + '回' : '');
+      entries.push({ lines:row === rows[0] ? [header,line] : [line], count:row.count, shortened:row.shortened });
     }
   }
-  if (left) lines.push('ほか' + left + '件');
-  if (omitted) lines.push('自動の記録 ' + omitted + '件は省きました');
+  const notes = [];
+  if (omitted) notes.push('自動の記録 ' + omitted + '件は省きました');
   if (failed) {
     const line = '送れなかった連絡 ' + failed + '件';
-    lines.push(line);
+    notes.push(line);
     full.push(line);
   }
-  return { text:lines.join('\n'), full:full.join('\n') };
+
+  // 出どころの見出しは最初の報告と一緒に外し、残件数と案内も含めて判定する。
+  let left = items.length - entries.reduce((sum,row) => sum + row.count,0);
+  for (;;) {
+    const lines = [title,...entries.flatMap(row => row.lines)];
+    if (left) lines.push('ほか' + left + '件');
+    lines.push(...notes);
+    if (left || entries.some(row => row.shortened))
+      lines.push('続きと全部の文は、このまとめに「くわしく」と返信すると出ます');
+    const text = lines.join('\n');
+    if (lines.length <= 25 && Array.from(text).length <= 3500) return { text, full:full.join('\n') };
+    left += entries.pop().count;
+  }
 }
 
 export function summarySlot(now) {

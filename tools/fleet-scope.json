@@ -2362,6 +2362,12 @@
       "reason": "ドキュメントで実行体なし（~/.claude 設定名の記載による誤検出を許容）"
     },
     {
+      "path": "tools/register-nyukin-reconcile.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "入金突合の日次タスクは承認後に000だけで登録・実行する（複数PCで動くと通知が重複し、振込名義の対応表と freee の認証も000にしか無い）"
+    },
+    {
       "path": "tools/register-freee-token-health.ps1",
       "scope": "kim-only",
       "step": null,
@@ -2568,6 +2574,18 @@
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
     },
     {
+      "path": "tools/lib/beeper-newer.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の新着判定の実行時依存"
+    },
+    {
+      "path": "tools/lib/newer-inbound.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の新着判定の実行時依存"
+    },
+    {
       "path": "tools/lib/send-consistency.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -2686,6 +2704,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "手間・整合性チェックの全PC共通設定"
+    },
+    {
+      "path": "config/send-context-llm.json",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前の文脈判定の共通設定"
     },
     {
       "path": "config/send-directives.json",
@@ -2961,6 +2985,24 @@
       "scope": "fleet",
       "step": "nightly-reload-vscode",
       "reason": "nightly-reload-vscode.ps1 の RC 保護・復帰テスト"
+    },
+    {
+      "path": "tools/local-rules-inventory.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "各PCの設定と定期タスクを読むだけの棚卸し。設定の変更もタスクの登録もしない（各PCの定期実行に配線するときは別の変更で fleet に変える）"
+    },
+    {
+      "path": "tools/lib/desk-approvals.mjs",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "受付の承認カードを問い合わせる共通依存"
+    },
+    {
+      "path": "docs/send-approval-gate.md",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "送信の承認の門の説明文書"
     },
     {
       "path": "tools/register-booth-pipeline-check.ps1",

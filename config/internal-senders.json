@@ -37,6 +37,16 @@
   ],
   "beeperInternalChats": [
     {
+      "chatId": "2816",
+      "name": "岡崎友里恵（LINE yurie）",
+      "source": "社内スタッフ: config/staff-locations.json の okazaki-yurie。未登録のため社外扱いになり送信が止まった（2026-12-24）"
+    },
+    {
+      "chatId": "!0gxpYLXyZnakfyQ3q5sp:beeper.local",
+      "name": "岡崎友里恵（LINE yurie）",
+      "source": "社内スタッフ: config/staff-locations.json の okazaki-yurie。未登録のため社外扱いになり送信が止まった（2026-12-24）"
+    },
+    {
       "chatId": "!BOwKKifdLGec7wJCYH5d:beeper.local",
       "name": "西田直哉",
       "email": "nishi@orgiast.jp"

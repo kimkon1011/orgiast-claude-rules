@@ -23,7 +23,7 @@ export function visible(text, fallback = '受付の発言をご確認くださ�
   if (sensitive(text)) return fallback;
   return text.split('\n').map(line => {
     const plain = line.replace(/https?:\/\/[^\s]+/gi, '');
-    return /(?:^|[\s(「])(?:[~/]|\.\.?[\\/]|\\\\)|[a-z]:[\\/]|file:\/\/|\b(?:[a-f0-9]{8}-[a-f0-9]{4}-|[a-f0-9]{16,}\b|T-\d+\b|\w+_ID\b)|^\s*(?:at\s|\w*Error:|Traceback)|内部フック/i.test(plain)
+    return /(?:^|[\s(「])(?:~|\/(?=\S)|\.\.?[\\/]|\\\\)|[a-z]:[\\/]|file:\/\/|\b(?:[a-f0-9]{8}-[a-f0-9]{4}-|[a-f0-9]{16,}\b|T-\d+\b|\w+_ID\b)|^\s*(?:at\s|\w*Error:|Traceback)|内部フック/i.test(plain)
       ? fallback : line;
   }).join('\n');
 }

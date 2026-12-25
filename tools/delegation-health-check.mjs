@@ -436,6 +436,7 @@ export function emptyOutputReason(row) {
   // 旧行は終了コードが status の数値に載り exitCode が無いことがあるため、両方を同じレンジで見る。
   const signalCode = Number(row?.exitCode ?? row?.status);
   if (Number.isFinite(signalCode) && signalCode >= 129 && signalCode <= 192) return 'signal_killed';
+  if (row?.fastFail === true) return 'fast_fail';
   const status = Number(row?.status);
   if (Number.isFinite(status) && status !== 0) return `exit_${status}`;
   // exitCode が非零の数値なら exit_N で分類（new-executor 形式では status が 'error' などの

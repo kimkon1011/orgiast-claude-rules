@@ -5,6 +5,7 @@
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
 import { cachedProbe, rememberProbe } from './lib/llm-model-health.mjs';
 import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { DECISION_GOAL } from './lib/decision-goal.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
@@ -189,12 +190,20 @@ export function parseCodexOutput(output) {
 
 // 実機の auth.json を覗く側。CODEX_DO_WSL_PROBE と同じ流儀で CODEX_DO_AUTH_MODE
 // (chatgpt|apikey|unknown) から注入できるようにし、実機 WSL の無い CI では probe しない。
-// 読めない・判定できない場合は null を返し、呼び出し側は従来どおり sol/astra を試す(安全側)。
+// WSL 不在の PC ではネイティブ起動に落ちるため Windows 側 auth.json をフォールバックとして
+// 読む。2026-12-23 実測: WSL 不在の HP で auto_neon が ChatGPT アカウントのネイティブ codex
+// に 400 で拒否された（probe が null を返し続けていた）。
 export function probeChatGptAuth({ forceNative = false, env = process.env, spawnImpl = spawnSync, readFileImpl, homeDir, platform = process.platform } = {}) {
   const override = env.CODEX_DO_AUTH_MODE;
   if (override === 'chatgpt') return true;
   if (override === 'apikey') return false;
   if (override === 'unknown') return null;
+  const read = readFileImpl || fs.readFileSync;
+  const home = homeDir || os.homedir();
+  const readNativeAuth = () => {
+    try { return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8')); }
+    catch { return null; }
+  };
   try {
     if (platform === 'win32' && !forceNative) {
       // launchCodex の WSL 起動確認と同じ WSL_PROBE_TIMEOUT_MS を使う。短い固定値だと
@@ -203,18 +212,22 @@ export function probeChatGptAuth({ forceNative = false, env = process.env, spawn
       // 3000ms 固定にしていた版は初回だけ間に合わず誤フォールバックした)。
       // WSL2 のディストリのみ auth.json 読み取り対象とする（WSL1 は bubblewrap 非対応で
       // codex 自体が動かないため、auth.json を読んでも意味がない）。
+      // WSL 側の探査が失敗した場合は Windows 側 auth.json をフォールバックとして読む
+      // （WSL 不在の PC ではネイティブ起動に落ちるため、Windows 側が実効アカウント）。
       const listed = spawnImpl('wsl', ['-l', '-v'], { windowsHide: true, encoding: 'utf16le', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (listed.status !== 0) return null;
+      if (listed.status !== 0) return readNativeAuth();
       const parsed = parseWslDistros(listed.stdout);
       const distro = parsed.wsl2.find((x) => x.toLowerCase() === 'ubuntu') || parsed.wsl2[0];
-      if (!distro) return null;
+      if (!distro) return readNativeAuth();
       const probe = spawnImpl('wsl', ['-d', distro, '--', 'bash', '-lc', 'cat "$HOME/.codex/auth.json" 2>/dev/null'], { windowsHide: true, encoding: 'utf8', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (probe.status !== 0) return null;
-      return detectChatGptAuth(probe.stdout);
+      if (probe.status !== 0) return readNativeAuth();
+      const wslResult = detectChatGptAuth(probe.stdout);
+      // WSL 側が true（ChatGPT 確定）ならそれでよい。false/null のときは Windows 側 auth.json を
+      // 優先する（WSL 側の API キー認証より、Windows ネイティブの実効アカウントが正本）。
+      if (wslResult === true) return true;
+      return readNativeAuth() ?? wslResult;
     }
-    const read = readFileImpl || fs.readFileSync;
-    const home = homeDir || os.homedir();
-    return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8'));
+    return readNativeAuth();
   } catch { return null; }
 }
 
@@ -224,7 +237,7 @@ export function probeChatGptAuth({ forceNative = false, env = process.env, spawn
 //   neon(Gemini 2.5 Pro) → 計画・大規模読み
 //   sol(GPT-5.6) → 標準実装
 //   astra(GPT-6.3) → アーキレビュー・デバッグ
-export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth = null } = {}) {
+export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth } = {}) {
   let slug = SOL, reason = 'default_sol';
   if (model) { slug = normalizeCodexModel(model); reason = 'explicit_model'; }
   else if (lane !== 'auto') {
@@ -263,7 +276,7 @@ export function decideCodexLane({ lane = 'auto', model, promptText = '', timeout
   const effort = slug === ASTRA ? 'high' : undefined;
   // 明示指定(--model)は尊重し、auto 判定で選んだ結果だけを既定モデルへ倒す
   // (--lane sol/astra の明示指定も、切り分け目的で意図的に選んでいる可能性があるため尊重する)。
-  if (chatgptAuth === true && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
+  if ((chatgptAuth === true || chatgptAuth === null) && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
   return { slug, effort, reason };
 }
 
@@ -1912,7 +1925,7 @@ if (mainMemory || related.length || claudeMd) {
 // 必ず先頭に付ける（app-llm-cost-gate は Claude Code の PreToolUse でしか効かないため、
 // 委譲先の指示としてここで強制する。ONBOARDING §2.8.0）。
 const GLOBAL_PROHIBITION = '## 全プロジェクト共通の禁止事項\n- アプリ（デプロイ済み・GitHub Actions・cron・GAS・スクリプト）が呼ぶ LLM/検索に Claude API（@anthropic-ai/sdk・api.anthropic.com・claude-* モデル）を新しく使わない。他AI（Gemini・Groq・DeepSeek・OpenRouter・Perplexity・Grok・Kimi 等）を既定にし、Claude へ自動フォールバックする分岐も書かない（ONBOARDING §2.8.0）。';
-const prompt = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
+const promptBody = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
 // WSL 実機に触るのは auto かつ明示指定が無い時だけ。--dry-run も実際の実行計画を見せる
 // ものなので probe 自体はする(モデルだけ変わって中身は実行しないので副作用は無い)。
 const chatgptAuth = (!model && lane === 'auto') ? probeChatGptAuth({ forceNative }) : null;
@@ -1933,9 +1946,12 @@ const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'im
 const isT3CheapOrNeon = (selectedLane.slug === MISTRAL || selectedLane.slug === NEON)
   && !(explicitKind && CODEX_KINDS.has(explicitKind));
 const useCodex = CODEX_KINDS.has(taskKind) && !isT3CheapOrNeon;
+const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
+const goal = healthCall ? '' : `${DECISION_GOAL}\n\n`;
+const prompt = goal + promptBody;
+const guardedPrompt = goal + GEMINI_CWD_GUARD + promptBody;
 let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}${isT3CheapOrNeon ? ` lane=${selectedLane.reason}` : ''}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
-const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
 const isCliHealthProbe = useCodex && healthCall && noFallback && /^(?:Reply with exactly: PONG(?:\. Do not modify any files\.)?|Reply with (?:exactly: ok|OK only)|OK とだけ返答。ファイルを変更しない)$/i.test(instruction.trim());
 const stateDir = path.join(home, '.claude');
 const healthCandidate = { provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}` };
@@ -2308,7 +2324,7 @@ async function executeCursorAgent(backend, { timeoutSecs, promptText, cwd: runCw
     env: cursorAgentChildEnv(home, process.env),
     shell: process.platform === 'win32',
     timeoutSecs,
-    promptText: `${GEMINI_CWD_GUARD}${promptText}`,
+    promptText: probeOnly ? GEMINI_CWD_GUARD + promptText : guardedPrompt,
   });
 }
 
@@ -2341,11 +2357,11 @@ async function tryCheapFirstFallback() {
     lastBackend = backend;
     console.log(`[codex-do] cheap-first: ${backend.name} model=${backend.model}`);
     const res = backend.kind === 'gemini'
-      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: `${GEMINI_CWD_GUARD}${prompt}` })
+      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: guardedPrompt })
       : backend.kind === 'cheap-code'
         ? await executeCheapCode(backend, bt)
         : backend.kind === 'cursor-agent'
-          ? await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt })
+          ? await executeCursorAgent(backend, { timeoutSecs: bt })
           : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: bt, model: backend.model }), {
             cwd,
             env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),
@@ -2408,7 +2424,7 @@ async function tryCursorDefaultFirst() {
   const as = Date.now();
   const backendTreeBefore = treeSnapshot();
   console.log(`[codex-do] cursor-default: cursor-agent を既定の担当として起動します（${bt}秒）`);
-  const res = await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt });
+  const res = await executeCursorAgent(backend, { timeoutSecs: bt });
   if (res.status === null) res.status = 1;
   const invalid = res.timedOut || res.status !== 0
     ? ''
@@ -2899,12 +2915,12 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
               shell: process.platform === 'win32',
               timeoutSecs: backendTimeout,
               abortPolicyStall: true,
-              promptText: `${GEMINI_CWD_GUARD}${prompt}`
+              promptText: guardedPrompt
             })
           : backend.kind === 'cheap-code'
             ? await executeCheapCode(backend, backendTimeout)
             : backend.kind === 'cursor-agent'
-              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout, promptText: prompt })
+              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout })
               : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: backendTimeout, model: backend.model }), {
                 cwd,
                 env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),

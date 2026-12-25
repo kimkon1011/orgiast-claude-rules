@@ -6,6 +6,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withAbort, budgetMs } from './lib/deadline-budget.mjs';
+import { checkCompletion, validateCompletion } from './lib/deadline-completion.mjs';
 import { migrate } from './deadline-ledger-migrate.mjs';
 import { appendMobilePush } from './lib/mobile-push-queue.mjs';
 import { resolveOwner } from './lib/fleet-owner.mjs';
@@ -18,7 +19,7 @@ import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { reportHeartbeat } from './lib/heartbeat.mjs';
 import { calendarBase, calendarOptions, calendarIds, readableEvent, isKimTask, listCalendarEvents, deadlineEventId, isDeadlineOwnedEvent, isDeletableDeadlineEvent, moveCalendarEvent, timedDuplicates, findDuplicateEvents, canonicalTwin, eventDeletedNote, messageIdOf, mailEventId } from './lib/deadline-calendar.mjs';
-import { DEFAULT_CONFIG, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, sheetUrl, googleClient, withLedgerLock, parseSheetDate, jstDate, daysUntil, isDuplicate, initialize, parseRows } from './deadline-ledger.mjs';
+import { DEFAULT_CONFIG, uniqueRow, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, sheetUrl, googleClient, withLedgerLock, parseSheetDate, jstDate, daysUntil, isDuplicate, initialize, parseRows } from './deadline-ledger.mjs';
 const exec = promisify(execFile);
 const inboxScript = fileURLToPath(new URL('./kim-inbox.mjs', import.meta.url));
 const inboxWorker = fileURLToPath(new URL('./lib/deadline-inbox-worker.mjs', import.meta.url));
@@ -56,7 +57,24 @@ export function startPlan(row, config = DEFAULT_CONFIG) {
   const d = new Date(`${due}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - total);
   return { startBy: d.toISOString().slice(0, 10), leadDays: lead, totalDays: total, method: extras[0]?.method || '最安の方法（オンライン・郵送を優先）' };
 }
-export function evaluate(row, today, config = DEFAULT_CONFIG) {
+const alwaysNotify = new Set(['訴訟・法務', '支払', '行政・消防', '契約更新', '補助金・申請']);
+function completionKeys(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    const key = row.sourceId || row.id;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return row => {
+    const key = row.sourceId || row.id;
+    return counts.get(key) > 1 ? JSON.stringify([key, row.title, row.due, row.kind, row.detectedAt]) : key;
+  };
+}
+function recentCheck(check, today) {
+  if (!['open', 'unknown'].includes(check?.status)) return;
+  const age = daysUntil(String(check.at).slice(0, 10), today);
+  if (age >= 0 && age < 7) return check;
+}
+export function evaluate(row, today, config = DEFAULT_CONFIG, check) {
   const due = effectiveDue(row), remainingDays = due ? daysUntil(today, due) : null;
   const stages = STAGES[row.kind] || STAGES.default;
   const eligible = !closed(row) && row.status !== '候補' && remainingDays !== null;
@@ -64,10 +82,14 @@ export function evaluate(row, today, config = DEFAULT_CONFIG) {
   const startDays = plan ? daysUntil(today, plan.startBy) : null;
   // 未着手は着手期限の3日前・当日・超過（毎日）で知らせる。期限日の段階通知も残す。
   const startAlert = !!plan && remainingDays >= 0 && (startDays <= 0 || [3, 0].includes(startDays));
-  return { due, remainingDays, startBy: plan?.startBy || null, startDays, leadDays: plan?.totalDays ?? null, method: plan?.method || null,
+  const overdue = eligible && remainingDays < 0;
+  const waiting = overdue && !row.readOnly && !alwaysNotify.has(row.kind) && check?.status !== 'open';
+  const completionNote = !overdue || waiting ? '' : check?.status === 'open'
+    ? `未完了: ${String(check.reason || '').slice(0, 80)}` : check ? '完了の記録は自動照合で見つかっていません' : '未照合';
+  return { ...(overdue ? { waiting, completionNote } : {}), due, remainingDays, startBy: plan?.startBy || null, startDays, leadDays: plan?.totalDays ?? null, method: plan?.method || null,
     startOverdue: !!plan && startDays < 0,
     stage: eligible && (remainingDays < 0 || stages.includes(remainingDays) || startAlert),
-    kim: eligible && (config.kimNames.includes(String(row.assignee || '')) || remainingDays <= 3 || (startAlert && startDays <= 0)) };
+    kim: eligible && !waiting && (config.kimNames.includes(String(row.assignee || '')) || remainingDays <= 3 || (startAlert && startDays <= 0)) };
 }
 export function notificationLine(row, decision, config) {
   const n = decision.remainingDays;
@@ -76,11 +98,13 @@ export function notificationLine(row, decision, config) {
   const start = !sb || n < 0 ? '' : decision.startDays < 0 ? `【着手期限超過 ${sb}・安い方法が間に合わない恐れ】` : decision.startDays === 0 ? `【本日着手 ${sb}】` : `【着手期限 ${sb}】`;
   const when = `${start}${n < 0 ? `期限切れ ${decision.due.slice(5).replace('-', '/')}` : `あと${n}日 ${decision.due.slice(5).replace('-', '/')}`}`;
   const url = String(row.quote || '').match(/https?:\/\/[^\s<>]+/)?.[0] || sheetUrl(config);
-  return `${color} ${row.id} ${when}｜${row.title}（担当 ${row.assignee || 'kim'}）→ ${row.action || '対応状況を確認'}｜根拠: ${url}`.replace(/[\r\n]+/g, ' ');
+  return `${color} ${row.id} ${when}｜${row.title}（担当 ${row.assignee || 'kim'}）→ ${row.action || '対応状況を確認'}${decision.completionNote ? '｜' + decision.completionNote : ''}｜根拠: ${url}`.replace(/[\r\n]+/g, ' ');
 }
-export function formatDigest(rows, today, config) {
-  const entries = rows.map(row => ({ row, ...evaluate(row, today, config) })).filter(x => !closed(x.row) && x.row.status !== '候補' && x.remainingDays !== null && (x.remainingDays <= 14 || (x.startDays !== null && x.startDays <= 7))).sort((a, b) => (a.startDays ?? a.remainingDays) - (b.startDays ?? b.remainingDays));
-  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}`), entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
+export function formatDigest(rows, today, config, state = {}) {
+  const keyOf = completionKeys(rows);
+  const entries = rows.map(row => ({ row, ...evaluate(row, today, config, row.readOnly ? undefined : recentCheck(state.completionChecks?.[keyOf(row)], today)) })).filter(x => !closed(x.row) && x.row.status !== '候補' && x.remainingDays !== null && (x.remainingDays <= 14 || (x.startDays !== null && x.startDays <= 7))).sort((a, b) => (a.startDays ?? a.remainingDays) - (b.startDays ?? b.remainingDays));
+  const waiting = entries.filter(x => x.waiting).length;
+  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.filter(x => !x.waiting).map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}${x.completionNote ? '｜' + x.completionNote : ''}`), waiting ? `期限超過でAI照合待ち ${waiting}件（台帳で確認）` : '', entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
 }
 export function vehicleRows(values, config) {
   return parseVehicles(values).map(v => ({ id: v.id, vehicleName: v.name, plate: v.plate, title: `${v.name} 車検`, kind: '車検', company: v.company, assignee: v.assignee || 'kim', due: v.expiry,
@@ -140,14 +164,17 @@ export async function runInboxBatch(ops, { home, signal, execImpl = exec, batchI
 }
 export function queueSheetWrite(pending, row, changes) {
   if (!row || row.readOnly) return;
-  const current = pending.get(row.id) || { id: row.id, changes: {} };
-  if (row.rowNumber && row.header) {
+  const pendingRowNumber = pending.get(row.id)?.rowNumber;
+  const key = pendingRowNumber && row.rowNumber && pendingRowNumber !== row.rowNumber
+    ? `${row.id}#${row.rowNumber}` : row.id;
+  const current = pending.get(key) || { id: row.id, changes: {} };
+  if (row.rowNumber) {
     current.rowNumber = row.rowNumber;
     current.header = row.header;
     current.tab = row.tab;
   }
   Object.assign(current.changes, changes);
-  pending.set(row.id, current);
+  pending.set(key, current);
 }
 export function sourceMetadata(row) {
   try { return JSON.parse(String(row.notes || '{}').split('\n')[0]); } catch { return {}; }
@@ -328,7 +355,7 @@ export async function manualOperation({ operation, id, until, note, ledger, home
     }
     return actions;
   }
-  const row = (await ledger.read()).find(r => r.id === id);
+  const row = uniqueRow(await ledger.read(), id);
   if (!row) throw new Error('期限台帳にIDがありません（車両は車検台帳で更新）');
   const changes = operation === 'done' ? { status: '完了', completedAt: today } : operation === 'drop' ? { status: '不要' } : { status: '延期', notes: `${row.notes || ''}`.replace(/(?:延期先|延期|until)\s*[:：=]?\s*\d{4}-\d{2}-\d{2}/g, '').trim() + `\n延期先: ${until}`, lastNotified: '' };
   if (note) changes.notes = `${changes.notes ?? row.notes ?? ''}\n${note}`.trim();
@@ -353,6 +380,7 @@ export function watchRuntime(home, { stderr = console.error, totalMs = 45 * 60_0
   const fail = (name, error) => { const message = `${name}: ${error.message}`; log('WARN', message); stderr(`deadline-watch: ${message}`); };
   let active = 'startup';
   const timeout = name => Object.assign(new Error(`${name} timeout`), { code: 'DEADLINE_TIMEOUT' });
+  const deadline = Date.now() + totalMs;
   const timer = setTimeout(() => {
     const error = timeout('overall watchdog (45min)');
     fail(active, error); global.abort(error);
@@ -369,9 +397,16 @@ export function watchRuntime(home, { stderr = console.error, totalMs = 45 * 60_0
     catch (error) { fail(name, error); throw error; }
     finally { clearTimeout(local); log('END', name); active = previous; }
   }
-  return { step, log, filename, currentSignal: () => context.getStore() || global.signal, signal: global.signal, inboxMs, lockMs, httpMs, finish: () => clearTimeout(timer) };
+  return { step, log, deadline, filename, currentSignal: () => context.getStore() || global.signal, signal: global.signal, inboxMs, lockMs, httpMs, finish: () => clearTimeout(timer) };
 }
-export async function runWatch({ home, config, ledger, sheets, request, today, dryRun = false, rows: suppliedRows, state = {}, notify = inboxAction, heartbeat = reportHeartbeat, stderr = console.error, runtime, readInbox = readInboxKeys, inboxBatch }) {
+async function withAbortTimeout(run, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('完了照合タイムアウト')), ms);
+  try { return await withAbort(controller.signal, () => run(controller.signal)); }
+  finally { clearTimeout(timer); }
+}
+export async function runWatch({ home, config, ledger, sheets, request, today, dryRun = false, rows: suppliedRows, state = {}, notify = inboxAction, heartbeat = reportHeartbeat, stderr = console.error, runtime, readInbox = readInboxKeys, inboxBatch, completionCheck = checkCompletion }) {
+  const checkUntil = Math.min(Date.now() + 30 * 60_000, (runtime?.deadline ?? Infinity) - 5 * 60_000);
   const perform = runtime?.step || ((name, fn) => fn());
   let rows = suppliedRows;
   const errors = [], warnings = [], pushLines = [];
@@ -397,8 +432,10 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
   const persist = () => saveJson(dataPath(home, 'state.json'), state);
   const decisions = [];
   const pendingSheet = new Map();
-  const inboxOps = [];
-  const rowById = new Map();
+  const inboxByKey = new Map();
+  const keyOf = completionKeys(rows);
+  const checks = state.completionChecks || {};
+  const checkLimit = Math.max(0, Math.floor(config.completionCheckLimit ?? 60));
   // The canonical ledger is read once per run; an unreadable one falls back to event matching only.
   let canonicalLoad;
   const canonicalRows = () => canonicalLoad ||= (async () => {
@@ -413,33 +450,59 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
     pendingSheet.clear();
     if (typeof ledger.batchPatch === 'function') return attempt('ledger', phase, () => ledger.batchPatch(entries));
     for (const entry of entries) {
-      const result = await attempt(entry.id, phase, () => ledger.patch(entry.id, entry.changes));
+      const result = await attempt(entry.id, phase, () => {
+        uniqueRow(rows, entry.id);
+        return ledger.patch(entry.id, entry.changes);
+      });
       if (!result.ok) return result;
     }
     return { ok: true };
   };
   try {
-    for (const original of rows) {
+    const candidates = [];
+    const complete = (row, check) => {
+      const changes = { status: '完了', completedAt: row.completedAt || today };
+      if (check) changes.notes = `${row.notes || ''}\n自動照合で完了: ${check.reason} (根拠 ${check.evidenceIds.join(', ')})`;
+      if (!dryRun) queueSheetWrite(pendingSheet, row, changes);
+      Object.assign(row, changes);
+    };
+    for (const row of rows) {
       runtime?.signal.throwIfAborted();
-      let row = { ...original };
+      if (!dryRun && !row.readOnly) queueSheetWrite(pendingSheet, row, { remainingDays: evaluate(row, today, config).remainingDays ?? '' });
+      if (closed(row) || row.readOnly) continue;
+      if (row.kind === '支払' && row.completedAt) { complete(row); continue; }
+      const checked = await attempt(row.id, 'auto-close', () => hasSentReply(row, request, () => warnings.push({ id: row.id, phase: 'auto-close', warning: '元メールが見つからない(404)' }), config.mailboxes));
+      if (checked.value) { complete(row); continue; }
+      const due = effectiveDue(row);
+      if (dryRun || !due || due >= today || row.status === '候補') continue;
+      const key = keyOf(row);
+      if (!recentCheck(checks[key], today)) candidates.push({ row, key, due, at: String(checks[key]?.at || '') });
+    }
+    // 未照合を先にし、再照合は古いものから。後続の通知・書き込み時間を確保する。
+    candidates.sort((a, b) => a.at.localeCompare(b.at));
+    for (const { row, key, due } of candidates.slice(0, checkLimit)) {
+      const ms = Math.min(125_000, checkUntil - Date.now());
+      if (ms <= 0) break;
+      let check;
       try {
-        let completionEvidence = row.kind === '支払' && row.completedAt;
-        if (!closed(row) && !row.readOnly && !completionEvidence) {
-          const checked = await attempt(row.id, 'auto-close', () => hasSentReply(row, request, () => warnings.push({ id: row.id, phase: 'auto-close', warning: '元メールが見つからない(404)' }), config.mailboxes));
-          completionEvidence = checked.value;
-        }
-        // An unavailable completion check must not suppress an outstanding deadline.
-        if (!closed(row) && !row.readOnly && completionEvidence) {
-          const changes = { status: '完了', completedAt: row.completedAt || today };
-          if (dryRun) Object.assign(row, changes);
-          else {
-            queueSheetWrite(pendingSheet, row, changes);
-            Object.assign(row, changes);
-          }
-        }
-        Object.assign(original, row);
-        rowById.set(row.id, row);
-        const decision = evaluate(row, today, config);
+        const run = signal => completionCheck(row, { due, home, config, request, signal });
+        const raw = runtime ? await perform(`${row.id} 完了照合`, run, ms)
+          : await withAbortTimeout(run, ms);
+        check = validateCompletion(raw);
+      } catch (error) {
+        runtime?.signal.throwIfAborted();
+        warnings.push({ id: row.id, phase: 'completion', warning: error.message });
+        check = { status: 'unknown', reason: '照合失敗', evidenceIds: [] };
+      }
+      state.completionChecks = checks;
+      checks[key] = { at: today, ...check };
+      if (check.status === 'done') complete(row, check);
+    }
+    for (const row of rows) {
+      runtime?.signal.throwIfAborted();
+      try {
+        const check = row.readOnly ? undefined : recentCheck(checks[keyOf(row)], today);
+        const decision = evaluate(row, today, config, check);
         if (!dryRun && !row.readOnly) queueSheetWrite(pendingSheet, row, { remainingDays: decision.remainingDays ?? '' });
         const priorDate = row.readOnly ? state.vehicles?.[row.id]?.lastNotified : row.lastNotified;
         const shouldNotify = decision.stage && decision.kim && priorDate !== today;
@@ -447,11 +510,21 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
         if (!dryRun) {
           // 期限の知らせはチャットへのプッシュ（カレンダー予定は作らない・2026-12-07 金さん決定）
           if (shouldNotify && !row.readOnly) pushLines.push(notificationLine(row, decision, config));
-          if ((closed(row) || !decision.kim) && openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, config, close: true }));
-          else if (shouldNotify || openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, decision, config, markNotified: shouldNotify }));
+          // 旧IDの共有キーは通知対象が一つでもあれば閉じず、対象行の本文をまとめる。
+          const group = inboxByKey.get(row.id);
+          if (!decision.kim && openKeys.has(row.id) && !group) {
+            inboxByKey.set(row.id, { op: buildInboxOp({ row, config, close: true }), row, notified: [] });
+          } else if (decision.kim && (shouldNotify || openKeys.has(row.id))) {
+            const op = buildInboxOp({ row, decision, config, markNotified: shouldNotify });
+            if (group?.op.type === 'add') {
+              group.op.text += '\n' + op.text;
+              group.op.markNotified ||= shouldNotify;
+              if (shouldNotify) group.notified.push(row);
+            } else inboxByKey.set(row.id, { op, row, decision, notified: shouldNotify ? [row] : [] });
+          }
           const synced = await attempt(row.id, 'Calendar sync', async () => syncCalendar(row, { config, state, request, persist, log: stderr, warnings, canonical: await canonicalRows() }));
           const note = skipNote(row, synced.value, today);
-          if (note) { queueSheetWrite(pendingSheet, row, { notes: note }); row.notes = original.notes = note; }
+          if (note) { queueSheetWrite(pendingSheet, row, { notes: note }); row.notes = note; }
         }
       } catch (e) { runtime?.signal.throwIfAborted(); errors.push({ id: row.id, error: e.message, ...(isTimeout(e) ? { timeout: true } : {}) }); }
     }
@@ -462,14 +535,15 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
         appendMobilePush(home, { owner: resolveOwner({ home }), title: `【期限】本日の知らせ ${pushLines.length}件`, body: [...shown, ...(rest > 0 ? [`ほか ${rest}件: ${sheetUrl(config)}`] : [])].join('\n').slice(0, 900) });
       } catch (e) { warnings.push({ id: 'mobile-push', phase: 'mobile-push', warning: e.message }); }
     }
+    const inboxOps = [...inboxByKey.values()].map(group => group.op);
     if (!dryRun && inboxOps.length) {
       const batch = await attempt('inbox', 'batch', signal => {
         if (inboxBatch) return inboxBatch(inboxOps, { home, signal });
         if (notify !== inboxAction) {
           return Promise.all(inboxOps.map(async op => {
-            const row = rowById.get(op.key) || { id: op.key };
+            const { row, decision } = inboxByKey.get(op.key);
             try {
-              await notify({ home, row, decision: op.type === 'add' ? { due: op.due, remainingDays: op.remainingDays } : undefined, config, close: op.type === 'close', signal });
+              await notify({ home, row, decision, config, close: op.type === 'close', signal });
               return { key: op.key, ok: true, markNotified: !!op.markNotified, readOnly: !!op.readOnly, notifyCount: op.notifyCount };
             } catch (error) {
               return { key: op.key, ok: false, error: error.message, markNotified: false };
@@ -484,12 +558,13 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
           continue;
         }
         if (!result.markNotified) continue;
-        const row = rowById.get(result.key);
-        if (result.readOnly || row?.readOnly) {
-          state.vehicles ||= {};
-          state.vehicles[result.key] = { lastNotified: today };
-          persist();
-        } else if (row) queueSheetWrite(pendingSheet, row, { lastNotified: today, notifyCount: Number(result.notifyCount ?? row.notifyCount ?? 0) + 1 });
+        for (const row of inboxByKey.get(result.key)?.notified || []) {
+          if (row.readOnly) {
+            state.vehicles ||= {};
+            state.vehicles[result.key] = { lastNotified: today };
+            persist();
+          } else queueSheetWrite(pendingSheet, row, { lastNotified: today, notifyCount: Number(row.notifyCount || 0) + 1 });
+        }
       }
     }
   } finally {
@@ -498,7 +573,7 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
   }
   if (!dryRun && loaded) await attempt('state', 'persist digest', () => {
     state.lastWatchAt = new Date().toISOString(); persist();
-    saveJson(dataPath(home, 'digest.json'), { at: state.lastWatchAt, today, text: formatDigest(rows, today, config) });
+    saveJson(dataPath(home, 'digest.json'), { at: state.lastWatchAt, today, text: formatDigest(rows, today, config, state) });
   });
   return { today, dryRun, decisions, errors, warnings };
 }
@@ -507,7 +582,7 @@ export async function readDigest({ home = defaultHome(), today = jstDate(), ...d
   if (!config.sheetId) return '';
   const sheets = deps.sheets || createSheetsClient({ fetchImpl: gwsFetch });
   const ledger = deps.ledger || createLedger({ config, sheets });
-  return formatDigest(await loadRows({ config, ledger, sheets }), today, config);
+  return formatDigest(await loadRows({ config, ledger, sheets }), today, config, deps.state || readJson(dataPath(home, 'state.json'), {}));
 }
 export function parseArgs(argv) {
   const args = {}; const values = ['--now','--fixture','--done','--defer','--drop','--approve','--until','--note'];
@@ -558,10 +633,10 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     const request = fixture ? (deps.request || (async () => ({ messages: [] }))) : boundedRequest;
     const operation = ['done','defer','drop','approve'].find(k => args[k]);
     const work = async () => {
-      if (args.digest) { stdout(formatDigest(rows || await loadRows({ config, ledger, sheets }), today, config)); return { errors: [] }; }
+      if (args.digest) { stdout(formatDigest(rows || await loadRows({ config, ledger, sheets }), today, config, fixture ? {} : readJson(dataPath(home, 'state.json'), {}))); return { errors: [] }; }
       let result;
       if (operation) result = { actions: await manualOperation({ operation, id: args[operation], until: args.until, note: args.note, ledger, home, today, config, notify: args => runtime.step('kim-inbox manual', signal => (deps.notify || inboxAction)({ ...args, signal }), runtime.inboxMs), dryRun: !!args['dry-run'] }), errors: [] };
-      else result = await runWatch({ home, config, ledger, sheets, request, today, dryRun: !!args['dry-run'], rows, state: fixture ? {} : readJson(dataPath(home, 'state.json'), {}), notify: deps.notify, stderr, runtime, readInbox: deps.readInbox, inboxBatch: deps.inboxBatch });
+      else result = await runWatch({ home, config, ledger, sheets, request, today, dryRun: !!args['dry-run'], rows, state: fixture ? {} : readJson(dataPath(home, 'state.json'), {}), notify: deps.notify, stderr, runtime, readInbox: deps.readInbox, inboxBatch: deps.inboxBatch, completionCheck: deps.completionCheck });
       // 完了行は「完了アーカイブ」へ移す（進行中は1シートに統一・2026-12-07 金さん決定）。失敗しても本処理は止めない。
       if (!operation && !fixture && !deps.ledger && !args['dry-run']) await runtime.step('archive done', () => migrate({ target: config.sheetId, from: [], apply: true, sheets }).then(r => { if (r.archived) stderr(`deadline-watch: 完了${r.archived}件をアーカイブへ移動`); }).catch(e => { result.warnings = [...(result.warnings || []), { id: 'archive', phase: 'archive', warning: e.message }]; }));
       stdout(JSON.stringify(result, null, 2)); return result;

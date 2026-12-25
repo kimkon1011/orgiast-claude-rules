@@ -353,3 +353,14 @@ test('事故23：送信入口は承認だけの入稿依頼を止め、実行失
     assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
   });
 });
+
+test('承認文と依頼本文はどちらに注記があっても一致し、ほかの変更は拒否する', () => {
+  const annotated = F1 + '\n※AIが作成しております。';
+  const check = (text, approvedText) => {
+    const tickets = asks.map((ask, index) => goodTicket(ask, 'note-' + index, {}, approvedText));
+    return validateAsk({ text, chatID: CHAT, tickets, routesConfig, now: NOW, env: {} });
+  };
+  assert.equal(check(F1, annotated).decision, 'pass');
+  assert.equal(check(annotated, F1).decision, 'pass');
+  assert.ok(codes(check(F1 + '。', annotated)).includes('NO_KIM_APPROVAL'));
+});

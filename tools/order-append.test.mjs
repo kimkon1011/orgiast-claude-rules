@@ -43,6 +43,32 @@ test('既存と同じIDの追記は拒否する', () => {
   assert.throws(() => appendOrder(f, '指示ID: A-1\n内容: 重複'), /既に存在/);
 });
 
+test('最大出力の語があるブロックは effort 検査で拒否する', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-')), 'order-011.md');
+  fs.writeFileSync(f, BEFORE);
+  assert.throws(() => appendOrder(f, '指示ID: C-3\n最大出力で実行'), /effort 未指定/);
+});
+
+test('最大出力の語があっても effort: max があれば通る', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-')), 'order-011.md');
+  fs.writeFileSync(f, BEFORE);
+  const r = appendOrder(f, '指示ID: C-3\n最大出力で実行\neffort: max');
+  assert.deepEqual(r.problems, []);
+});
+
+test('effort-check-off で上書きできる（理由10文字以上）', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-')), 'order-011.md');
+  fs.writeFileSync(f, BEFORE);
+  const r = appendOrder(f, '指示ID: C-3\n最大出力で実行', { effortCheckOff: 'この指示だけは上書きが必要な理由' });
+  assert.deepEqual(r.problems, []);
+});
+
+test('effort-check-off の理由が10文字未満は拒否', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-')), 'order-011.md');
+  fs.writeFileSync(f, BEFORE);
+  assert.throws(() => appendOrder(f, '指示ID: C-3\n最大出力で実行', { effortCheckOff: '短い' }), /10文字以上/);
+});
+
 test('見出しにしか指示IDがない新指示はCLIがexit 1で拒否する', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-'));
   const file = path.join(dir, 'order.md');

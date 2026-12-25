@@ -39,6 +39,28 @@ function mockDrive({ files = [{ id: 'latest' }], lost, initial = oldBody } = {})
   return { deps, calls, body: () => body };
 }
 
+test('最大出力の語があるブロックは effort 検査で拒否する', async () => {
+  const mock = mockDrive();
+  await assert.rejects(appendDriveOrder({ pc: '011', block: `指示ID: ${orderId}\n最大出力で実行`, deps: mock.deps }), /effort 未指定/);
+});
+
+test('最大出力の語があっても effort: max があれば通る', async () => {
+  const mock = mockDrive();
+  const result = await appendDriveOrder({ pc: '011', block: `指示ID: ${orderId}\n最大出力で実行\neffort: max`, deps: mock.deps });
+  assert.equal(result.orderId, orderId);
+});
+
+test('drive effort-check-off で上書きできる（理由10文字以上）', async () => {
+  const mock = mockDrive();
+  const result = await appendDriveOrder({ pc: '011', block: `指示ID: ${orderId}\n最大出力で実行`, deps: mock.deps, effortCheckOff: 'この指示だけは上書きが必要な理由' });
+  assert.equal(result.orderId, orderId);
+});
+
+test('drive effort-check-off の理由が10文字未満は拒否', async () => {
+  const mock = mockDrive();
+  await assert.rejects(appendDriveOrder({ pc: '011', block: `指示ID: ${orderId}\n最大出力で実行`, deps: mock.deps, effortCheckOff: '短い' }), /10文字以上/);
+});
+
 test('同名ファイルの最新に追記し、既存と新規の指示を読み戻す', async () => {
   const mock = mockDrive({ files: [{ id: 'latest', modifiedTime: '2026-12-12' }, { id: 'older', modifiedTime: '2026-12-11' }] });
   const result = await appendDriveOrder({ pc: '011', block, deps: mock.deps });

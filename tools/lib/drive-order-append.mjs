@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { buildAppended, extractIds, verifyAppend } from '../order-append.mjs';
+import { checkEffortMax } from './effort-utils.mjs';
 import { DRIVE_SCOPE, driveApi, getDriveToken } from './drive-auth.mjs';
 
 const folderId = '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -28,10 +29,16 @@ export async function findOrderDriveFile({ name, token, deps = {} }) {
   } while (true);
 }
 
-export async function appendDriveOrder({ pc, block, deps = {} }) {
+export async function appendDriveOrder({ pc, block, deps = {}, effortCheckOff } = {}) {
   const ids = extractIds(block);
   if (ids.length !== 1) throw new Error(`新指示には「指示ID:」がちょうど1つ必要(検出 ${ids.length})`);
   const [orderId] = ids;
+  const effort = checkEffortMax(block);
+  if (!effort.ok && !effortCheckOff) throw new Error(`effort 未指定: ${effort.reason}`);
+  if (!effort.ok && effortCheckOff) {
+    if (effortCheckOff.length < 10) throw new Error(`effort-check-off の理由は10文字以上必要(現在 ${effortCheckOff.length}文字)`);
+    console.error(`INFO: effort 検査を上書き: ${effortCheckOff}（見つけた語: ${effort.words.join(', ')}）`);
+  }
   const token = await getOrderDriveToken(deps);
   const api = deps.driveApi ?? driveApi;
   const name = `order-${pc}.md`;

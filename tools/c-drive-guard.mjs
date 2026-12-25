@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { freeBytes, GiB, LOW_DISK, RELIEF_DISK } from './lib/disk-space.mjs';
+import { launchDetachedWin } from './lib/launch-detached-win.mjs';
 
 const HOUR = 3600000;
 const MINUTE = 60000;
@@ -351,14 +352,11 @@ export function register(body, directory) {
   return Boolean(JSON.parse(output).id);
 }
 
-// --- detach 起動（relief / 集計） ---
+// --- 独立起動（relief / 集計）。guard が終わっても生き残り、窓も出さない ---
 
 export function launchRelief(args = [], reliefScript = RELIEF_SCRIPT) {
   realEffect('launchRelief');
-  const child = spawn(process.execPath, [reliefScript, ...args], {
-    detached: true, stdio: 'ignore', windowsHide: true,
-  });
-  child.unref();
+  launchDetachedWin(process.execPath, [reliefScript, ...args]);
 }
 
 // --- Main ---

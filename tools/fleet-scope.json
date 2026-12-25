@@ -2022,6 +2022,12 @@
       "reason": "fleet-mail v2 の提示・通知・初回移行を全PCへ配布"
     },
     {
+      "path": "tools/lib/launch-detached-win.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "fleet-mail.mjs が読み込む、窓を出さない独立起動の部品"
+    },
+    {
       "path": "tools/fleet-mail.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

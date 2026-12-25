@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { launchDetachedWin } from './lib/launch-detached-win.mjs';
 import { redactForShare } from './lib/share-secrets.mjs';
 import { parseEnvText } from './env-kv.mjs';
 import { machineIdentity } from './machine-identity.mjs';
@@ -205,15 +206,7 @@ export function missingClaudeMessage(executable, candidates = []) {
   const list = Array.isArray(candidates) && candidates.length ? candidates.join(' / ') : '(候補0件)';
   return `実行失敗: claude CLI が見つかりません（実行ファイル: ${resolved} / 候補: ${list}）。受信側PCで CLAUDE_CLI_PATH を設定するか claude を再インストールしてください`;
 }
-// Windows: Win32_Process.Create でジョブオブジェクトの外に起動する。ShowWindow=0 で可視コンソールを出さない。
-export function launchDetachedWin(file, args, spawnSyncImpl = spawnSync) {
-  const quote = s => (/[\s"]/.test(s) ? `"${String(s).replace(/"/g, '\\"')}"` : String(s));
-  const commandLine = [file, ...args].map(quote).join(' ').replace(/'/g, "''");
-  const ps = `$s = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='${commandLine}'; ProcessStartupInformation=$s}; exit [int]$r.ReturnValue`;
-  const result = spawnSyncImpl('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, stdio: 'ignore', timeout: 60_000 });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`Win32_Process.Create failed: ${result.status}`);
-}
+export { launchDetachedWin };
 // 受信タスク(2分ごと・全PC)に相乗りする1日1回の自己修復。夜間ジョブが無いPCでも熱監視が入る
 // （2026-10-10 cr-PC・カフェ用015 で OrgiastThermalGuard 未登録のまま。nightly の自己修復は fleet-poller があるPCだけ）。
 export function dailySelfHeal({ dir, now = Date.now, platform = process.platform, spawnSyncImpl = spawnSync, repo = ownRepo }) {

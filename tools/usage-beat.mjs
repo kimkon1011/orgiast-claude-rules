@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeInPlace, buildUsageMdContent, findGbReportsDesktopDir, isUsageNewer, parseUsageMd, parseUsageTime, readUsageBeatState, writeUsageBeatState, valueAgeMinutes, readOrderPollLastRun, usageFromPlanResult } from './lib/usage-beat-core.mjs';
+import { writeInPlace, buildUsageMdContent, mergeUsageIntoMd, hasUsageSections, findGbReportsDesktopDir, isUsageNewer, parseUsageMd, parseUsageTime, readUsageBeatState, writeUsageBeatState, valueAgeMinutes, readOrderPollLastRun, usageFromPlanResult } from './lib/usage-beat-core.mjs';
 import { publishFleetHeartbeatRows } from './lib/stalled-session-hourly.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { getClaudeAccountEmail } from './machine-identity.mjs';
@@ -144,9 +144,32 @@ async function runUsageBeat({ home = process.env.ORGIAST_HOME || os.homedir(), p
         const syncedUsageFile = path.join(desktopDir, `usage-${pcClean}.md`);
         const syncedUsage = parseUsageMd(syncedUsageFile);
         if (isUsageNewer(usageValue, syncedUsage)) {
-          let content;
-          try { content = fs.readFileSync(usageFile, 'utf8'); } catch { content = buildUsageMdContent(usageValue); }
-          writeInPlace(syncedUsageFile, content);
+          // Read Drive side first (it may have detailed ## sections), then local as fallback
+          let driveContent;
+          try { driveContent = fs.readFileSync(syncedUsageFile, 'utf8'); } catch { driveContent = null; }
+          let localContent;
+          try { localContent = fs.readFileSync(usageFile, 'utf8'); } catch { localContent = null; }
+
+          if (usageSource === 'file') {
+            // 'file' source: if local has no sections but Drive has, merge into Drive
+            if (driveContent && hasUsageSections(driveContent) && localContent && !hasUsageSections(localContent)) {
+              const merged = mergeUsageIntoMd(driveContent, usageValue);
+              writeInPlace(syncedUsageFile, merged);
+            } else {
+              writeInPlace(syncedUsageFile, localContent || buildUsageMdContent(usageValue));
+            }
+          } else {
+            // collector/api source: merge into the content that has ## sections
+            // Prefer Drive side as the base (it typically has the sections);
+            // fall back to local if Drive is absent.
+            const base = (driveContent && hasUsageSections(driveContent))
+              ? driveContent
+              : (localContent && hasUsageSections(localContent))
+                ? localContent
+                : null;
+            const merged = mergeUsageIntoMd(base, usageValue);
+            writeInPlace(syncedUsageFile, merged);
+          }
         }
       }
       routeB = 'ok';

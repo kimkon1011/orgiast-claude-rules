@@ -117,6 +117,134 @@ export function isUsageNewer(source, destination) {
   return Number.isFinite(sourceAt) && (!Number.isFinite(destinationAt) || sourceAt > destinationAt);
 }
 
+/** Check if text has usage sections (marked by '## ' at start of a line). */
+export function hasUsageSections(text) {
+  if (!text) return false;
+  return /^## /m.test(text);
+}
+
+/**
+ * Merge a usage value into an existing usage md text, preserving sections after the first '## '.
+ * - If existing has no '## ' section (empty, undefined, or minimal header-only), returns buildUsageMdContent(value).
+ * - If existing has '## ' sections, only text before the first '## ' is updated and the tail is
+ *   preserved byte-for-byte (no split/join, so BOM/CRLF/mixed line endings are untouched).
+ * - Lines matching known usage fields (週間使用率, 5時間枠, 取得時刻, リセット日時等) are updated.
+ * - Lines like 理由, 取得結果, 次に取得できる時刻 are kept.
+ * - 理由 line is set to "理由: なし" if it exists.
+ * - 使用量の判定 line is removed entirely (old judgment for stale values).
+ * - 5時間枠 line is only added if already present in the header; weekPct and valueTakenAt
+ *   are added only when missing.
+ * - The result, when re-parsed with parseUsageMd, yields weekPct and valueTakenAt matching `value`.
+ */
+export function mergeUsageIntoMd(existing, value) {
+  if (!existing || !hasUsageSections(existing)) {
+    return buildUsageMdContent(value);
+  }
+
+  // Find first '## ' at start of a line — this is the section boundary
+  const at = existing.search(/^## /m);
+  if (at < 0) return buildUsageMdContent(value);
+
+  const head = existing.slice(0, at);
+  const tail = existing.slice(at); // preserved byte-for-byte
+
+  // Parse header lines (split only the head)
+  const headerLines = head.split(/\r?\n/);
+  const newHeaderLines = [];
+  const usedFields = new Set();
+  const hasExistingFiveHour = headerLines.some(l =>
+    /^\s*-\s*5時間枠[：:]/.test(l.replace(/^\s*-\s*/, '')) || /^5時間枠[：:]/.test(l));
+
+  for (const line of headerLines) {
+    const trimmed = line.replace(/^\s*-\s*/, '');
+    const cleaned = trimmed.replace(/（直近成功値.*$/, '').trim();
+
+    // 使用量の判定 — remove entirely
+    if (/^使用量の判定/.test(cleaned)) {
+      continue;
+    }
+
+    const fieldMatch = /^(週間使用率|週間全体|7日枠)[：:]/.exec(cleaned);
+    if (fieldMatch && value.weekPct != null) {
+      const prefix = line.startsWith('- ') ? '- ' : '';
+      const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+      newHeaderLines.push(`${prefix}${fieldMatch[1]}${colon} ${value.weekPct}%`);
+      usedFields.add('weekPct');
+      continue;
+    }
+    const weekResetMatch = /^(リセット日時)[：:]/.exec(cleaned);
+    if (weekResetMatch && value.weekResetAt) {
+      const prefix = line.startsWith('- ') ? '- ' : '';
+      const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+      newHeaderLines.push(`${prefix}${weekResetMatch[1]}${colon} ${value.weekResetAt}`);
+      usedFields.add('weekResetAt');
+      continue;
+    }
+    const fivePctMatch = /^(5時間枠)[：:]/.exec(cleaned);
+    if (fivePctMatch && value.fiveHourPct != null) {
+      const prefix = line.startsWith('- ') ? '- ' : '';
+      const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+      const resetPart = value.fiveHourResetAt ? `（リセット ${value.fiveHourResetAt}）` : '';
+      newHeaderLines.push(`${prefix}${fivePctMatch[1]}${colon} ${value.fiveHourPct}%${resetPart}`);
+      usedFields.add('fiveHourPct');
+      continue;
+    }
+    const fiveResetMatch = /^(5時間枠リセット|7日枠リセット)[：:]/.exec(cleaned);
+    if (fiveResetMatch) {
+      const key = fiveResetMatch[1];
+      const val = key.startsWith('5') ? value.fiveHourResetAt : value.weekResetAt;
+      if (val) {
+        const prefix = line.startsWith('- ') ? '- ' : '';
+        const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+        newHeaderLines.push(`${prefix}${key}${colon} ${val}`);
+        usedFields.add(key === '5時間枠リセット' ? 'fiveHourResetAt' : 'weekResetAt');
+        continue;
+      }
+      newHeaderLines.push(line);
+      continue;
+    }
+    const takenMatch = /^(値の)?取得時刻[：:]/.exec(cleaned);
+    if (takenMatch && value.valueTakenAt) {
+      const prefix = line.startsWith('- ') ? '- ' : '';
+      const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+      newHeaderLines.push(`${prefix}${takenMatch[1] || ''}取得時刻${colon} ${value.valueTakenAt}`);
+      usedFields.add('valueTakenAt');
+      continue;
+    }
+    // 理由 line — set to "理由: なし"
+    const reasonMatch = /^理由[：:]/.exec(cleaned);
+    if (reasonMatch) {
+      const prefix = line.startsWith('- ') ? '- ' : '';
+      const colon = /[：:]/.exec(cleaned)?.[0] || ':';
+      newHeaderLines.push(`${prefix}理由${colon} なし`);
+      usedFields.add('reason');
+      continue;
+    }
+    // Preserve other non-usage-value lines
+    newHeaderLines.push(line);
+  }
+
+  while (newHeaderLines.length && newHeaderLines.at(-1) === '') newHeaderLines.pop();
+
+  // Add weekPct only if missing
+  if (value.weekPct != null && !usedFields.has('weekPct')) {
+    newHeaderLines.push(`- 週間使用率: ${value.weekPct}%`);
+  }
+  // Add valueTakenAt only if missing
+  if (value.valueTakenAt && !usedFields.has('valueTakenAt')) {
+    newHeaderLines.push(`- 取得時刻: ${value.valueTakenAt}`);
+  }
+  // 5時間枠: only add if already present in the header (not if missing)
+  if (value.fiveHourPct != null && !usedFields.has('fiveHourPct') && hasExistingFiveHour) {
+    const resetPart = value.fiveHourResetAt ? `（リセット ${value.fiveHourResetAt}）` : '';
+    newHeaderLines.push(`- 5時間枠: ${value.fiveHourPct}%${resetPart}`);
+  }
+
+  const eol = head.includes('\r\n') ? '\r\n' : '\n';
+  const blank = /\r?\n\r?\n$/.test(head) ? eol : '';
+  return newHeaderLines.join(eol) + eol + blank + tail;
+}
+
 // 2026-12-22 指示 20261222-1939: DriveFS 障害や強制終了で一時ファイルが残るため直接更新する。
 export function writeInPlace(file, content, { fsImpl = fs } = {}) {
   const data = Buffer.from(content);

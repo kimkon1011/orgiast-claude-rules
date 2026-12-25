@@ -746,3 +746,78 @@ test('複数の記録節を合算し、間の無関係な節を除いて元の�
   const prev = daily + '## 別の節\n- その他\n' + table + row;
   assert.ok(preserveUsageRecords(one, prev).endsWith(daily + table + row));
 });
+
+// ── buildModelUsageSection cheapSkipReason tests ──
+
+test('buildModelUsageSection: cheapAI あり行は「安いAIに回した:」かつ未記載にカウントされない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-cheap-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-25T10:00:00+09:00","model":"opus","cheapAI":"deepseek/deepseek-v4-flash（summarize）","reason":"要約作業"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回した: deepseek/deepseek-v4-flash（summarize）'), 'cheapAI 行が出る');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0件');
+  assert.ok(result.includes('安いAIへ回した割合: 1/1件（100.0%）'), '割合100%');
+});
+
+test('buildModelUsageSection: cheapSkipReason のみの行は「安いAIに回さなかった:」かつ未記載にカウントされない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-skip-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-25T10:00:00+09:00","model":"opus","cheapSkipReason":"回さない: 実装のためClaudeが担当","category":"implement","reason":"実装作業"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回さなかった: 回さない: 実装のためClaudeが担当'), 'cheapSkipReason 行が出る');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0件');
+  assert.ok(result.includes('安いAIへ回した割合: 0/1件（0.0%）'), '割合0%');
+});
+
+test('buildModelUsageSection: cheapAI と cheapSkipReason どちらも無い旧形式の行は従来どおり未記載としてカウントされる', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-old-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-25T10:00:00+09:00","model":"opus","reason":"旧形式"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '旧形式は未記載行');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件');
+  assert.ok(result.includes('安いAIへ回した割合: 0/1件（0.0%）'), '割合0%');
+});
+
+test('buildModelUsageSection: 混在行で正しく集計される', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-mix-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-25T10:00:00+09:00","model":"opus","cheapAI":"deepseek（summarize）","reason":"A"}',
+    '{"ts":"2026-12-25T11:00:00+09:00","model":"opus","cheapSkipReason":"回さない: Claude担当","reason":"B"}',
+    '{"ts":"2026-12-25T12:00:00+09:00","model":"opus","reason":"C（旧形式）"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回した: deepseek（summarize）'), 'routed 行が出る');
+  assert.ok(result.includes('安いAIに回さなかった: 回さない: Claude担当'), 'skip 行が出る');
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載行が出る');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件');
+  assert.ok(result.includes('安いAIへ回した割合: 1/3件（33.3%）'), '割合33.3%');
+});
+
+test('buildModelUsageSection: count が 0 のとき割合行は 0/0件（0.0%）', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-zero-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-24T10:00:00+09:00","model":"opus","cheapAI":"deepseek","reason":"昨日"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
+  assert.ok(result.includes('- 件数: 0'), '件数0');
+  assert.ok(result.includes('- 安いAIへ回した割合: 0/0件（0.0%）'), '割合0/0');
+});

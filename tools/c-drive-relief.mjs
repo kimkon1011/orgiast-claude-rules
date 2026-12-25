@@ -155,7 +155,8 @@ function compressible(f) {
   }
 }
 
-function getCompressionTargets(home, compressedState, now) {
+// 中身の走査は重いので、ここでは候補を古い順に並べるだけ。着手時に compressionTarget で1つずつ確かめる。
+function listCompressionDirs(home) {
   const dirs = [];
   const clones = path.join(home, 'pr-clones');
   if (fs.existsSync(clones)) {
@@ -178,17 +179,15 @@ function getCompressionTargets(home, compressedState, now) {
     try { entries = fs.readdirSync(reports, { withFileTypes: true }); } catch { entries = null; }
     if (entries) for (const e of entries) if (e.isDirectory()) dirs.push(path.join(reports, e.name));
   }
-  const cutoff = now - 7 * DAY;
-  const result = [];
-  for (const dir of dirs) {
-    if (!safePath(dir)) continue;
-    const info = treeInfo(dir);
-    if (info.newest >= cutoff) continue;
-    if (compressedState[dir] === info.newest) continue;
-    result.push({ dir, newest: info.newest });
-  }
-  result.sort((a, b) => a.newest - b.newest);
-  return result;
+  const own = dir => { try { return fs.lstatSync(dir).mtimeMs; } catch { return Infinity; } };
+  return dirs.map(dir => ({ dir, own: own(dir) })).sort((a, b) => a.own - b.own).map(d => d.dir);
+}
+
+function compressionTarget(dir, compressedState, now) {
+  if (!safePath(dir)) return null;
+  const { newest } = treeInfo(dir);
+  if (newest >= now - 7 * DAY || compressedState[dir] === newest) return null;
+  return { dir, newest };
 }
 
 // 再帰で全ファイルを集めて compact。中断したら completed=false。
@@ -441,7 +440,7 @@ export async function runRelief({ home = os.homedir(), dryRun = false, deps = {}
   if (dryRun) {
     const prCandidates = await buildPrCandidates(home, { ...deps, gh, git, tempDir }, now);
     const tempCandidates = buildTempCandidates({ ...deps, tempDir }, now);
-    const compressionTargets = getCompressionTargets(home, {}, now);
+    const compressionTargets = listCompressionDirs(home).filter(d => compressionTarget(d, {}, now));
     return {
       dryRun: true, free: readFree(),
       prCandidates, tempCandidates, compressionTargets: compressionTargets.length,
@@ -492,36 +491,22 @@ export async function runRelief({ home = os.homedir(), dryRun = false, deps = {}
 
     const deleteEnabled = readStandingDelete(home);
 
-    // --- 候補一覧（許可オフは6時間に1回だけ・許可オンは毎回） ---
-    let prCandidates = [], tempCandidates = [];
-    if (deleteEnabled) {
-      prCandidates = await buildPrCandidates(home, fullDeps, now);
-      tempCandidates = buildTempCandidates(fullDeps, now);
-    } else {
-      const cached = readCandidates(candidatesFile);
-      if (cached && now - cached.time < 6 * HOUR) {
-        prCandidates = cached.pr;
-        tempCandidates = cached.temp;
-      } else {
-        prCandidates = await buildPrCandidates(home, fullDeps, now);
-        tempCandidates = buildTempCandidates(fullDeps, now);
-        writeCandidates(candidatesFile, { time: now, pr: prCandidates, temp: tempCandidates });
-      }
-    }
-
     // --- 削除（許可オン時のみ・RELIEF_DISK 未満の間だけ） ---
-    const allCandidates = [...prCandidates, ...tempCandidates];
-    const deleted = deleteEnabled && readFree() < RELIEF_DISK
-      ? await executeDeletion(allCandidates, fullDeps, now)
-      : allCandidates.map(c => ({ ...c, status: 'skipped-permission' }));
+    let allCandidates = [];
+    let deleted = [];
+    if (deleteEnabled && readFree() < RELIEF_DISK) {
+      allCandidates = [...await buildPrCandidates(home, fullDeps, now), ...buildTempCandidates(fullDeps, now)];
+      deleted = await executeDeletion(allCandidates, fullDeps, now);
+    }
 
     // --- 圧縮 ---
     let compressedFolders = 0;
     let compressedFiles = 0;
     let compressionInterrupted = false;
-    const compressionTargets = getCompressionTargets(home, compressedState, now);
-    for (const target of compressionTargets) {
+    for (const dirToCompress of listCompressionDirs(home)) {
       if (readFree() < 5 * GiB || Date.now() - startTime >= TIMEOUT || readFree() >= RELIEF_DISK) { compressionInterrupted = true; break; }
+      const target = compressionTarget(dirToCompress, compressedState, now);
+      if (!target) continue;
       const res = await compressDirectory(target.dir, fullDeps, now, startTime);
       if (res.completed) {
         if (res.done > 0) { compressedFolders++; compressedFiles += res.done; }
@@ -532,6 +517,16 @@ export async function runRelief({ home = os.homedir(), dryRun = false, deps = {}
     }
     const tmpState = compressedStateFile + '.' + process.pid + '.tmp';
     try { fs.writeFileSync(tmpState, JSON.stringify(compressedState), { mode: 0o600 }); fs.renameSync(tmpState, compressedStateFile); } catch { /* ignore */ }
+
+    // --- 候補一覧（許可オフのときの参考。重いので圧縮の後・6時間に1回だけ） ---
+    if (!deleteEnabled && readFree() < RELIEF_DISK) {
+      let cached = readCandidates(candidatesFile);
+      if (!cached || now - cached.time >= 6 * HOUR) {
+        cached = { time: now, pr: await buildPrCandidates(home, fullDeps, now), temp: buildTempCandidates(fullDeps, now) };
+        writeCandidates(candidatesFile, cached);
+      }
+      allCandidates = [...cached.pr, ...cached.temp];
+    }
 
     // --- 集計（直近から24時間以上たっているときだけ・scan.lock が取れれば実行） ---
     const sizesRows = readHistory(path.join(dir, 'sizes.jsonl'));

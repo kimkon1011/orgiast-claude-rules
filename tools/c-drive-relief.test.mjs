@@ -275,3 +275,20 @@ test('relief logs a running entry with freeBefore at start', async t => {
   assert.ok(running, 'running entry should be logged first');
   assert.equal(typeof running.freeBefore, 'number');
 });
+
+test('permission off compresses before the slow candidate listing', async t => {
+  const home = tmpHome(t);
+  const big = path.join(oldClone(home, 123, 8), 'big.txt');
+  fs.writeFileSync(big, 'x'.repeat(20000));
+  setOld(big, 8);
+  setOld(path.dirname(big), 8);
+  const order = [];
+  const r = makeRelief(home, t, { deps: {
+    gh: () => { order.push('list'); return JSON.stringify({ state: 'MERGED', headRefOid: '0'.repeat(40) }); },
+    compact: async () => { order.push('compact'); return true; },
+  } });
+  r.setFree(20 * GiB);
+  await r.run();
+  assert.equal(order[0], 'compact');
+  assert.ok(order.includes('list'));
+});

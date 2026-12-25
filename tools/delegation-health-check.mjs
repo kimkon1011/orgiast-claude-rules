@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { wslInstalled } from './lib/wsl-present.mjs';
-import { wslListQuiet } from './lib/wsl-list.mjs';
 // 委譲台帳の症状を実測と照合し、即時修復と次回 auto-session への根本修正起票を行う。
 import fs from 'node:fs';
 import { writeHandoff } from './next-session-rotate.mjs';
@@ -57,24 +56,6 @@ export function metricFromLaterWindow(limitRows, metric) {
   return windowStart > Math.max(...detectedTimes) + HOUR;
 }
 
-// 測定値の窓リセットが上限検出より前に完了していれば、その使用率は上限とは別の古い窓の値で
-// あり、codex_false_usage_limit の反証にならない。
-// 2026-12-18 実測: 7日窓(resets_at=1797495923 = Dec 17 ~11:25Z)の used_percent 0 が
-// Dec 18 ~22:20Z の上限検出の後に現れ、windowResetsAfterLimit も metricFromLaterWindow(長窓対象外)も
-// 弾けず偽陽性(codex_false_usage_limit)を生成した。
-export function metricFromPriorWindow(limitRows, metric) {
-  if (!metric || metric.resetsAt === null || metric.resetsAt === undefined) return false;
-  // resetsAt は Unix 秒（例: 2026-12 = 1797495923）。1970年〜2023年相当の値は誤ったデータで判定不可。
-  if (metric.resetsAt < 1_700_000_000) return false;
-  const detectedTimes = limitRows.map((row) => Date.parse(row.t)).filter((time) => Number.isFinite(time));
-  if (!detectedTimes.length) return false;
-  const windowResetAt = Number(metric.resetsAt) * 1000;
-  const oldestDetection = Math.min(...detectedTimes);
-  // 窓リセットが最も古い上限検出より1時間以上前なら、その窓は上限検出前にリセット済みで
-  // その低い使用率は上限検出時の窓の値ではない。
-  return windowResetAt + HOUR < oldestDetection;
-}
-
 // 同じ1回の上限検出は usage_limit と usage_limit_no_fallback の2行になる。until が同じなら1件と数える。
 export function dedupeLimitEvents(limitRows) {
   const seen = new Set();
@@ -129,7 +110,7 @@ export function authRestoredAfter(home, failures, options = {}) {
   // Only check WSL when home matches the real user home (avoids test interference).
   if (checkWsl) {
     try {
-      const listed = wslListQuiet(spawnImpl);
+      const listed = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 15000 });
       const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
       if (distro) {
         const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
@@ -282,14 +263,6 @@ export function isDeferredSkippedRow(row = {}) {
   return String(row?.status ?? '').toLowerCase() === 'deferred';
 }
 
-// pending(queued)の行は「ふわキューへ投入・結果待ち」で、失敗ではない
-// (llm-ask.mjs が status:'queued' で記録する)。呼び出しの成否ではなくキューイング済みの記録であり、
-// 全滅の分母に入れるとふわボットの応答を待っているだけで lane_outage_unrepaired(high)になる
-// (2026-12-23 実測: 直近24h 284件が queued / 実失敗は11件のみ)。
-export function isPendingRow(row = {}) {
-  return String(row?.status ?? '').toLowerCase() === 'queued';
-}
-
 // quota-sweep は終了状態をそのまま status に書く(final/exhausted/ceiling/deadline/no-goal/failed)。
 // exhausted は「累積上限まで走り切った」＝レーンは動いている。トークンを消費した行を成功証拠に
 // 数えないと、8 tick 走った翌晩も 24h 窓の過去失敗だけで「全滅」の high 起票が続く
@@ -412,12 +385,7 @@ export function emptyOutputReason(row) {
   // 出力ゼロの実体は「codex が走って何も出さなかった」ではなく「そもそも起動できていない」ので
   // no_output に混ぜてはならない（2026-10-04 診断: 直近24hの no_output 3件は全てこれ）。
   // status を欠く旧行・部分行(undefined)は spawn_failed にしない。
-  // 1秒以上経過している行は spawn 自体は成功している（プロセスが起動・実行された証拠）。
-  // secs が欠けている行（undefined/NaN）は従来どおり spawn_failed に分類する。
-  // 2026-12-17 実測: claude-cli プローブの secs=6〜26 行が launched/exitCode 欠落で
-  // spawn_failed に誤分類され lane_outage_unrepaired を生成した。
-  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)
-    && !(Number.isFinite(Number(row?.secs)) && Number(row?.secs) >= 1)) return 'spawn_failed';
+  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)) return 'spawn_failed';
   if (/Not inside a trusted directory/.test(String(row?.stderrTail || ''))) return 'untrusted_cwd';
   if (CODEX_AUTH_FAILED.test(String(row?.stderrTail || ''))) return 'auth_failed';
   if (CODEX_MODEL_AUTH_MISMATCH.test(String(row?.stderrTail || ''))) return 'model_auth_mismatch';
@@ -454,13 +422,8 @@ export function emptyOutputReason(row) {
   // 旧行は終了コードが status の数値に載り exitCode が無いことがあるため、両方を同じレンジで見る。
   const signalCode = Number(row?.exitCode ?? row?.status);
   if (Number.isFinite(signalCode) && signalCode >= 129 && signalCode <= 192) return 'signal_killed';
-  if (row?.fastFail === true) return 'fast_fail';
   const status = Number(row?.status);
   if (Number.isFinite(status) && status !== 0) return `exit_${status}`;
-  // exitCode が非零の数値なら exit_N で分類（new-executor 形式では status が 'error' などの
-  // 文字列でも exitCode に数値が残る。これを no_output に落とすと codex_empty_output が
-  // 毎晩起票される — 2026-12-05 実測）。
-  if (Number.isFinite(Number(row?.exitCode)) && Number(row.exitCode) !== 0) return `exit_${Number(row.exitCode)}`;
   return 'no_output';
 }
 
@@ -536,7 +499,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   //  「偽陽性」と誤判定し、生きていた cooldown を解除していた)。
   const metric = measured(codexUsedPercent);
   // 上限後に別の窓へ進んでいたら、その低い使用率は反証にならない（windowResetsAfterLimit の説明を参照）。
-  const supersededWindow = windowResetsAfterLimit(limitRows, metric) || metricFromLaterWindow(limitRows, metric) || metricFromPriorWindow(limitRows, metric);
+  const supersededWindow = windowResetsAfterLimit(limitRows, metric) || metricFromLaterWindow(limitRows, metric);
   const findings = [];
   // #773(600→900秒＋連鎖予算)以降の timeout が上限を超えて秒数を捨てたかは、
   // Claude セッションを待たず夜間で判定する。判定器は台帳全体（配備前を含む）を見る必要が
@@ -632,13 +595,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  // llm-fallback's Codex adapter returns a synthetic OpenAI-compatible response
-  // with usage:{} after it has read a non-empty --output-last-message file.  Its
-  // ledger row is therefore status:"ok", in:0, out:0 even though both the prompt
-  // and final response existed.  Token counters are unavailable for this path;
-  // status:"ok" is the completion evidence (runCodex rejects an empty final
-  // message).  Do not turn those successful calls into codex_empty_output.
-  const realEmpty = empty.filter((item) => !['ok', 'no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');
@@ -668,15 +625,11 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   for (const [provider, state] of Object.entries(cooldown)) if (state?.reason === 'http_402' && Number(state.until) > nowMs) findings.push({ id: 'provider_balance_exhausted', severity: 'low', title: `${provider} の残高切れ`, evidence: [`provider ${provider}`, CLAUDE_FALLBACK_RULE] });
   const providers = new Map();
   for (const row of usageRows) {
-    if (!row.provider || row.provider === 'none') continue;
+    if (!row.provider) continue;
     const rows = providers.get(row.provider) || [];
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
-    // provider:'none' は llm-ask がカテゴリ分類不能/run_cap/probe_budget の管理記録で、実際の
-    // LLM 呼出ではない。レーン全滅の判定に入れると lane_outage_unrepaired が誤起票される
-    // (2026-12-17 実測: no_category 29件 + probe_budget 2件が24hで high になった)。
-    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;
@@ -733,7 +686,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !isPendingRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが
@@ -744,9 +697,6 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
       if (allNonSkipped.length && allNonSkipped.every((row) => emptyOutputReason(row) === 'ok')) continue;
       // quota-sweep の正常停止は cooldown ではないので、cooldown の low 表示も付けない。
       if (rows.every((row) => isQuotaSweepBenignRow(row) || skippedRepairedByCodex(row))) continue;
-      // 結果待ち(pending/queued)だけで埋まった行は、キュー投入は成功しているが外部AI(ふわ)が未応答。
-      // レーン障害ではなく待ち状態なので finding を出さない（2026-12-23 実測: fuwa 284件 queued）。
-      if (rows.every((row) => isPendingRow(row))) continue;
       // 窓が「代替は応答したが1行も変えなかった」行だけで埋まった場合も、レーン障害ではない。
       // 止まっている事実は low で可視化し、修理タスク(high)にはしない。
       if (emptyDiffRows.length === rows.length && rows.length >= 3) {

@@ -3039,6 +3039,36 @@
       "scope": "kim-only",
       "step": null,
       "reason": "018 の営業パイプライン点検タスク登録。登録は kim の承認後に 018 でのみ実行"
+    },
+    {
+      "path": "tools/public-text-check.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "公開リポジトリ向けの機密情報検査ツール。CIで手動実行するだけで定期タスクは不要"
+    },
+    {
+      "path": "tools/public-text-check.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "public-text-check.mjs のテスト。CIで実行する"
+    },
+    {
+      "path": "tools/board-to-github.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "作戦ボードの書き出しから決まり・目次を公開リポジトリ用に生成する。移行時に手で実行するだけ"
+    },
+    {
+      "path": "tools/board-to-github.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "board-to-github.mjs のテスト。CIで実行する"
+    },
+    {
+      "path": "tools/public-kimari-scan.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "kimari/ と INDEX.md に名前・番号が入っていないかを CI で検査する"
     }
   ]
 }

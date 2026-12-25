@@ -251,22 +251,17 @@ async function buildPrCandidates(home, deps, now) {
       const prDir = path.join(repoPath, prEntry.name);
       const prNum = parseInt(prEntry.name, 10);
       if (!safePath(prDir) || !isRealPath(prDir) || hasLinkInPath(prDir)) continue;
-      const info = treeInfo(prDir);
-      if (!info.complete) continue;
-      if (now - info.newest < DAY) continue;
-
       const verified = await verifyPr({ owner, repo, prNum, dir: prDir }, deps, now);
       if (!verified) continue;
-      candidates.push({ kind: 'pr', owner, repo, prNum, dir: prDir, size: info.size, reason: 'merged-or-closed' });
+      candidates.push({ kind: 'pr', owner, repo, prNum, dir: prDir, size: verified.size, reason: 'merged-or-closed' });
     }
   }
   return candidates;
 }
 
+// 軽い照会（PR の状態）を先に行い、開いている PR のフォルダは走査しない。
 async function verifyPr(c, deps, now) {
   if (!safePath(c.dir) || !isRealPath(c.dir) || hasLinkInPath(c.dir)) return false;
-  const info = treeInfo(c.dir);
-  if (!info.complete || now - info.newest < DAY) return false;
   let prState, headRefOid;
   try {
     const raw = deps.gh(['pr', 'view', String(c.prNum), '--repo', `${c.owner}/${c.repo}`, '--json', 'state,headRefOid']);
@@ -283,7 +278,17 @@ async function verifyPr(c, deps, now) {
   } catch {
     return false;
   }
-  return localHead === headRefOid;
+  if (!/^[0-9a-f]{40}$/.test(localHead)) return false;
+  // PR の最終版より古い HEAD でも、GitHub にあるコミットなら失われない。無いものは残す。
+  if (localHead !== headRefOid) {
+    try {
+      if (JSON.parse(deps.gh(['api', `repos/${c.owner}/${c.repo}/commits/${localHead}`, '--jq', '{sha}'])).sha !== localHead) return false;
+    } catch {
+      return false;
+    }
+  }
+  const info = treeInfo(c.dir);
+  return info.complete && now - info.newest >= DAY ? info : false;
 }
 
 function buildTempCandidates(deps, now) {

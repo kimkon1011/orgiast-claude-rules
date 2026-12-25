@@ -95,11 +95,13 @@ test('permission off variants (missing/corrupt/string-true/false) delete nothing
   }
 });
 
-test('permission on deletes only merged/closed, HEAD-matching, ≥24h clones', async t => {
+test('permission on deletes only merged/closed, pushed, ≥24h clones', async t => {
   const home = tmpHome(t);
+  const head = 'a'.repeat(40), unpushed = 'b'.repeat(40), older = 'c'.repeat(40);
   oldClone(home, 123, 8); // MERGED + match -> delete
   oldClone(home, 124, 8); // OPEN -> keep
-  oldClone(home, 125, 8); // MERGED + mismatch -> keep
+  oldClone(home, 125, 8); // MERGED + local commit missing on GitHub -> keep
+  oldClone(home, 128, 8); // CLOSED + older commit that exists on GitHub -> delete
   oldClone(home, 126, 0.3); // MERGED + match + recent -> keep
   oldClone(home, 127, 8); // gh throws -> keep
 
@@ -110,19 +112,24 @@ test('permission on deletes only merged/closed, HEAD-matching, ≥24h clones', a
   const r = makeRelief(home, t, {
     deps: {
       gh: args => {
+        if (args[0] === 'api') {
+          const sha = args[1].split('/').at(-1);
+          if (sha === unpushed) throw new Error('HTTP 422: No commit found');
+          return JSON.stringify({ sha });
+        }
         const num = String(args[2]);
-        if (num === '124') return JSON.stringify({ state: 'OPEN', headRefOid: 'h' });
-        if (num === '127') throw new Error('fetf');
-        return JSON.stringify({ state: 'MERGED', headRefOid: 'h' });
+        if (num === '124') return JSON.stringify({ state: 'OPEN', headRefOid: head });
+        if (num === '127') throw new Error('fetch failed');
+        return JSON.stringify({ state: num === '128' ? 'CLOSED' : 'MERGED', headRefOid: head });
       },
-      git: (args, opts) => (opts.cwd.endsWith('125') ? 'different' : 'h'),
+      git: (args, opts) => (opts.cwd.endsWith('125') ? unpushed : opts.cwd.endsWith('128') ? older : head),
     },
   });
   r.setFree(10 * GiB);
   await r.run();
 
   const deletedNames = r.removed.map(d => path.basename(d));
-  assert.deepEqual(deletedNames, ['123']);
+  assert.deepEqual(deletedNames.sort(), ['123', '128']);
   assert.ok(fs.existsSync(path.join(home, 'pr-clones', 'owner--repo', '124')));
   assert.ok(fs.existsSync(path.join(home, 'pr-clones', 'owner--repo', '125')));
 });

@@ -3059,6 +3059,18 @@
       "reason": "018 の営業パイプライン点検タスク登録。登録は kim の承認後に 018 でのみ実行"
     },
     {
+      "path": "tools/rules-generalize.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "止めた決まりの行を安いAIで一般化し、board-to-github.mjs の overrides として出力する。移行時に手で実行するだけ"
+    },
+    {
+      "path": "tools/rules-generalize.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "rules-generalize.mjs のテスト。CIで実行する"
+    },
+    {
       "path": "tools/public-text-check.mjs",
       "scope": "kim-only",
       "step": null,

@@ -1,6 +1,11 @@
 {
   "gmailExcludeRecipients": ["saiyo@", "hospital@", "web23@", "info@toho-kogyo.com"],
-  "gmailPersonalRecipients": ["satou@", "shirakawa.e@", "assing@", "coordinate@"],
+  "gmailPersonalRecipients": ["satou@", "shirakawa.e@", "assing@", "coordinate@", "kim@orgiast.jp"],
+  "gmailInternalSenders": [],
+  "gmailSeparateLanes": [
+    { "label": "学会コーディネート宛", "recipients": ["coordinate@"] },
+    { "label": "アサイン宛", "recipients": ["assing@"], "subjectRegex": ["（[^（）]*株式会社オージャスト）\\s*$", "1日\\s*[\\d,]+円】", "業務確定のご連絡", "仮押さえ"] }
+  ],
   "gmailExcludeSenders": [
     "newsletter", "mailmag", "magazine", "bizreach", "ipros", "synergy",
     "skypce", "prdaily", "pro-fukugyo", "elw.co", "hr-team", "atpress",
@@ -9,8 +14,17 @@
   ],
   "gmailExcludeSubjectRegex": [
     "^(招待|承諾|辞退|仮承諾|更新された招待状?)(\\s*-\\s*更新)?\\s*[:：]",
-    "^(Invitation|Updated invitation|Accepted|Declined|Tentatively Accepted)\\s*:"
+    "^(Invitation|Updated invitation|Accepted|Declined|Tentatively Accepted)\\s*:",
+    "(認証|確認)コード|ワンタイムパスワード|ログインするにはコード|メールアドレスを認証",
+    "^(?!\\s*(re|fw|fwd)\\s*[:：]).*(お問い?合わせ(いただき)?ありがとうございま|お問い?合わせ登録確認|受付確認|登録確認メール)",
+    "^\\s*(auto(matic)?[ -]?reply|自動返信|自動応答|out of office)",
+    "^\\s*(撤回|recall)\\s*[:：]",
+    "メールマガジン|メルマガ|ニュース\\s*No[.．]?\\s*[0-9０-９]|通信」?を(お送り|お届け)",
+    "(年末年始|夏季|冬季|臨時).{0,8}休業|休業日?のお知らせ",
+    "(注文|入稿|発送|決済)完了|ご注文の確認|データ受領のご連絡",
+    "ご?来場(の)?(御礼|お礼)|ご来場ありがとうございま"
   ],
+  "gmailExcludeFromRegex": [],
   "beeperExcludeBodyPatterns": [
     "認証コード", "認証番号", "確認コード", "ワンタイムパスワード", "パスワード：", "パスワード:",
     "【パスワード】", "本人認証", "ご利用確認", "不審な場合は", "着信あり", "留守電を設定", "クーポン",

@@ -10,6 +10,49 @@ import { isEntry } from './is-entry.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CONFIG = path.join(ROOT, 'config', 'booth-pipeline-check.json');
+
+const union = (base, local) => [...new Set([...base, ...local])];
+
+export function mergeConfig(base, local) {
+  const config = { ...base };
+  if (!local || typeof local !== 'object' || Array.isArray(local)) return config;
+  for (const [key, value] of Object.entries(local)) {
+    if (key === 'gmailSeparateLanes' && Array.isArray(value)) {
+      const lanes = [...(base[key] || [])];
+      for (const lane of value) {
+        const index = lanes.findIndex(item => item.label === lane.label);
+        if (index < 0) {
+          lanes.push(lane);
+          continue;
+        }
+        const current = lanes[index];
+        lanes[index] = {
+          ...current,
+          recipients:union(current.recipients || [], lane.recipients || []),
+          subjectRegex:union(current.subjectRegex || [], lane.subjectRegex || []),
+        };
+      }
+      config[key] = lanes;
+    } else {
+      config[key] = Array.isArray(base[key]) && Array.isArray(value) ? union(base[key], value) : value;
+    }
+  }
+  return config;
+}
+
+export function loadConfig({ configPath = CONFIG, localPath } = {}) {
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  if (localPath === undefined) return { config, local:undefined };
+  const file = path.basename(localPath);
+  try {
+    const settings = JSON.parse(fs.readFileSync(localPath, 'utf8'));
+    return { config:mergeConfig(config, settings), local:{ file, status:'読み込み済み' } };
+  } catch (error) {
+    if (error.code === 'ENOENT') return { config, local:{ file, status:'なし' } };
+    const reason = error.message.replaceAll(path.resolve(localPath), file).replaceAll(localPath, file);
+    return { config, local:{ file, status:'読めなかった', reason } };
+  }
+}
 const MAILBOX = 'seisaku-team@orgiast.jp';
 const GMAIL_CONCURRENCY = 4;
 const GMAIL_BUDGET_MS = 12 * 60 * 1000;
@@ -91,22 +134,119 @@ export function classifyCases(rows, today) {
 }
 
 const when = message => Number(message.internalDate) || Date.parse(message.date || message.receivedAt || 0) || 0;
-export function classifyGmail(inbound, outbound, config) {
+export function classifyGmailDetailed(inbound, outbound, config) {
+  const internalSenders = (config.gmailInternalSenders || []).map(norm);
+  const subjectRegexes = (config.gmailExcludeSubjectRegex || []).map(p => new RegExp(p, 'i'));
+  const fromRegexes = (config.gmailExcludeFromRegex || []).map(p => new RegExp(p, 'i'));
+  const separateLanes = (config.gmailSeparateLanes || []).map(lane => ({
+    label:lane.label, recipients:(lane.recipients || []).map(norm),
+    subjects:(lane.subjectRegex || []).map(pattern => new RegExp(pattern, 'i')),
+  }));
+
+  // 1. Internal sender messages → outbound for timing
+  const allOutbound = [...outbound];
+  const externalInbound = [];
+  for (const msg of inbound) {
+    if (internalSenders.some(s => norm(msg.from).includes(s))) {
+      allOutbound.push(msg);
+    } else {
+      externalInbound.push(msg);
+    }
+  }
+
+  // Latest outbound time per thread
   const latestOut = new Map();
-  for (const message of outbound) latestOut.set(message.threadId, Math.max(latestOut.get(message.threadId) || 0, when(message)));
+  for (const msg of allOutbound) {
+    const t = when(msg);
+    const existing = latestOut.get(msg.threadId) || 0;
+    if (t > existing) latestOut.set(msg.threadId, t);
+  }
+
+  // Latest external inbound per thread
   const latestIn = new Map();
-  for (const message of inbound) if (!latestIn.has(message.threadId) || when(message) > when(latestIn.get(message.threadId))) latestIn.set(message.threadId, message);
-  const subjectRegexes = (config.gmailExcludeSubjectRegex || []).map(pattern => new RegExp(pattern, 'i'));
-  return [...latestIn.values()].filter(message => {
-    const haystack = norm(`${message.from} ${message.to} ${message.cc}`);
-    if ((config.gmailExcludeRecipients || []).some(value => haystack.includes(norm(value)))) return false;
-    if ((config.gmailExcludeSenders || []).some(value => norm(message.from).includes(norm(value)))) return false;
-    if (subjectRegexes.some(regex => regex.test(text(message.subject)))) return false;
-    return (latestOut.get(message.threadId) || 0) <= when(message);
-  }).map(message => {
-    const receivedAt = new Date(when(message)).toISOString();
-    return { threadId:message.threadId, from:text(message.from), to:text(message.to), subject:text(message.subject) || '(件名なし)', receivedAt, receivedAtJst:jst(receivedAt), status:(config.gmailPersonalRecipients || []).some(value => norm(`${message.to} ${message.cc}`).includes(norm(value))) ? '個人メールの返信は未確認' : '未返信', nextAction:'返信' };
-  }).sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+  for (const msg of externalInbound) {
+    if (!latestIn.has(msg.threadId) || when(msg) > when(latestIn.get(msg.threadId))) {
+      latestIn.set(msg.threadId, msg);
+    }
+  }
+
+  // A later company reply already closes the thread without the internal rule.
+  const latestInAll = new Map();
+  for (const msg of inbound) {
+    if (!latestInAll.has(msg.threadId) || when(msg) > when(latestInAll.get(msg.threadId))) {
+      latestInAll.set(msg.threadId, msg);
+    }
+  }
+  let internalSenderLatest = 0;
+  for (const msg of latestInAll.values()) {
+    if (latestOut.get(msg.threadId) > when(msg)) continue;
+    if (internalSenders.some(s => norm(msg.from).includes(s))) {
+      internalSenderLatest++;
+    }
+  }
+
+  // Candidates: threads where latest outbound <= latest external inbound
+  const candidates = [...latestIn.values()].filter(msg =>
+    (latestOut.get(msg.threadId) || 0) <= when(msg)
+  );
+
+  // Exclude by rules
+  const excluded = {};
+  const rows = [];
+
+  for (const msg of candidates) {
+    const haystack = norm(`${msg.from} ${msg.to} ${msg.cc}`);
+
+    // a) Exclude recipients
+    if ((config.gmailExcludeRecipients || []).some(v => haystack.includes(norm(v)))) {
+      excluded['対象外の宛先'] = (excluded['対象外の宛先'] || 0) + 1;
+      continue;
+    }
+
+    // b) Exclude senders / subject / from regex
+    const fromNorm = norm(msg.from);
+    const fromNfkc = text(msg.from).normalize('NFKC');
+    if ((config.gmailExcludeSenders || []).some(v => fromNorm.includes(norm(v))) ||
+        subjectRegexes.some(r => r.test(text(msg.subject))) ||
+        fromRegexes.some(r => r.test(fromNfkc))) {
+      excluded['配信・通知'] = (excluded['配信・通知'] || 0) + 1;
+      continue;
+    }
+
+    // c) Separate lanes
+    const toCc = norm(`${text(msg.to)} ${text(msg.cc)}`);
+    const lane = separateLanes.find(item => item.recipients.some(r => toCc.includes(r)) ||
+      item.subjects.some(r => r.test(text(msg.subject))));
+    if (lane) {
+      excluded[lane.label] = (excluded[lane.label] || 0) + 1;
+      continue;
+    }
+
+    // Passed all filters
+    const receivedAt = new Date(when(msg)).toISOString();
+    const isPersonal = (config.gmailPersonalRecipients || []).some(v => toCc.includes(norm(v)));
+    rows.push({
+      threadId: msg.threadId, from: text(msg.from), to: text(msg.to),
+      subject: text(msg.subject) || '(件名なし)',
+      receivedAt, receivedAtJst: jst(receivedAt),
+      status: isPersonal ? '個人メールの返信は未確認' : '未返信',
+      nextAction: '返信',
+    });
+  }
+
+  // Sort: 未返信 first, then 個人メールの返信は未確認; within each, newest first
+  rows.sort((a, b) => {
+    const aRank = a.status === '未返信' ? 0 : 1;
+    const bRank = b.status === '未返信' ? 0 : 1;
+    return aRank - bRank || Date.parse(b.receivedAt) - Date.parse(a.receivedAt);
+  });
+
+  if (internalSenderLatest > 0) excluded['こちら側の送信'] = internalSenderLatest;
+  const order = ['配信・通知', ...separateLanes.map(lane => lane.label), 'こちら側の送信', '対象外の宛先'];
+  return { rows, excluded:Object.fromEntries(order.filter(key => excluded[key] > 0).map(key => [key, excluded[key]])) };
+}
+export function classifyGmail(inbound, outbound, config) {
+  return classifyGmailDetailed(inbound, outbound, config).rows;
 }
 
 export function cleanBeeperBody(value) {
@@ -144,8 +284,10 @@ const gmailWindows = [
   { name:'45d', days:45, query:'newer_than:45d older_than:14d' },
 ];
 const timeoutFailure = error => error?.code === 'GMAIL_BUDGET' || error?.name === 'AbortError' || /aborted|timeout|上限時間|budget exceeded/i.test(error?.message || '');
-const gmailReason = (error, budgetMinutes) => timeoutFailure(error)
-  ? `Gmail の取得が上限時間（${budgetMinutes}分）を超えた`
+const gmailReason = (error, budgetMinutes, deadlineReached) => timeoutFailure(error)
+  ? (error?.code === 'GMAIL_BUDGET' || deadlineReached
+    ? `Gmail の取得が上限時間（${budgetMinutes}分）を超えた`
+    : 'Gmail の検索1回が上限（120秒）を超えた')
   : rateLimited(error) ? 'Gmail の割当超過（やり直し3回でも解消せず）' : `Gmail の取得に失敗: ${error?.message || error}`;
 
 async function segmentedGmail(baseQuery, window, direction, deadline, dependencies) {
@@ -189,12 +331,21 @@ export async function loadGmail(inboundQuery, dependencies = {}) {
       verifiedDays = window.days;
     } catch (error) {
       if (error.gmailStat) stats.push(error.gmailStat);
-      const reason = gmailReason(error, Math.round(budgetMs / 60000));
+      const reason = gmailReason(error, Math.round(budgetMs / 60000), now() >= deadline - 1000);
       console.error(`[gmail] 中断: ${reason}`);
       return { inbound, outbound, verifiedDays, complete:false, reason, stats };
     }
   }
   return { inbound, outbound, verifiedDays, complete:true, reason:'', stats };
+}
+export function gmailSourceState(gmail) {
+  const state = gmail.complete
+    ? { status: '確認済み', verifiedDays: 45 }
+    : gmail.verifiedDays > 0
+      ? { status: '一部確認', verifiedDays: gmail.verifiedDays, reason: gmail.reason }
+      : { status: '未確認', reason: gmail.reason };
+  state.stats = gmail.stats || [];
+  return state;
 }
 
 function runBeeper(outFile) {
@@ -208,8 +359,8 @@ function runBeeper(outFile) {
 }
 async function loadInputs(fixtures, dependencies = {}) {
   if (fixtures) {
-    const sources = { Sheet:{status:'確認済み'}, Gmail:{status:'確認済み'}, Beeper:{status:'確認済み'}, ...dependencies.fixtureSources };
     const fixtureGmail = dependencies.fixtureGmail || {};
+    const sources = { Sheet:{status:'確認済み'}, Gmail:gmailSourceState({ complete:true, ...fixtureGmail }), Beeper:{status:'確認済み'}, ...dependencies.fixtureSources };
     return { cases:JSON.parse(fs.readFileSync(path.join(fixtures, 'cases.json'))), inbound:fixtureGmail.inbound || JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-inbound.json'))), outbound:fixtureGmail.outbound || JSON.parse(fs.readFileSync(path.join(fixtures, 'gmail-outbound.json'))), beeper:JSON.parse(fs.readFileSync(path.join(fixtures, 'beeper.json'))), sources };
   }
   const data = { cases:[], inbound:[], outbound:[], beeper:[], sources:{} };
@@ -226,11 +377,9 @@ async function loadInputs(fixtures, dependencies = {}) {
     const gmail = await loadGmail('-from:orgiast.jp -category:promotions -category:updates -category:social -from:tldv.io -from:noreply -from:no-reply -from:notifications@github.com', dependencies);
     data.inbound = gmail.inbound;
     data.outbound = gmail.outbound;
-    data.sources.Gmail = gmail.complete ? { status:'確認済み', verifiedDays:45 }
-      : gmail.verifiedDays > 0 ? { status:'一部確認', verifiedDays:gmail.verifiedDays, reason:gmail.reason }
-        : { status:'未確認', reason:gmail.reason };
+    data.sources.Gmail = gmailSourceState(gmail);
   } catch (error) {
-    data.sources.Gmail = { status:'未確認', reason:error.message };
+    data.sources.Gmail = gmailSourceState({ reason:error.message });
   }
   try {
     data.beeper = await runBeeper(tmp);
@@ -243,7 +392,7 @@ async function loadInputs(fixtures, dependencies = {}) {
 }
 
 const sumAmount = rows => rows.reduce((total, row) => total + row.amount, 0);
-function makeSummary(sections, sources) {
+function makeSummary(sections, sources, excluded) {
   const sourceFor = { A:'Sheet', B:'Sheet', C:'Sheet', D:'Sheet', E:'Gmail', F:'Beeper' };
   return Object.fromEntries(Object.keys(sourceFor).map(key => {
     const source = sources[sourceFor[key]];
@@ -263,7 +412,11 @@ function makeSummary(sections, sources) {
     }
     if (key === 'E') {
       const partial = source?.status === '一部確認';
-      return [key, { count:rows.length, amount:null, unverified:false, partial, verifiedDays:source?.verifiedDays || 45, breakdown:partial ? `直近${source.verifiedDays}日分だけ確認（それより前は未確認）` : '' }];
+      const pending = rows.filter(row => row.status === '未返信').length;
+      breakdown = `未返信 ${pending}件 / 返信未確認（個人宛） ${rows.length - pending}件`;
+      if (partial) breakdown += ` / 直近${source.verifiedDays}日分だけ確認（それより前は未確認）`;
+      const excludedTotal = Object.values(excluded).reduce((sum, count) => sum + count, 0);
+      return [key, { count:rows.length, amount:null, unverified:false, partial, verifiedDays:source?.verifiedDays || 45, breakdown, excluded, excludedTotal }];
     }
     return [key, { count:rows.length, amount:['A', 'B', 'C', 'D'].includes(key) ? sumAmount(rows) : null, unverified:false, breakdown }];
   }));
@@ -281,16 +434,29 @@ export function renderMarkdown(result) {
   }
   lines.push(`## ${NAMES.E}`, '');
   if (result.sources.Gmail?.status === '一部確認') lines.push(`> Gmail: 直近${result.sources.Gmail.verifiedDays}日分だけ確認。それより前は未確認（${result.sources.Gmail.reason}）`, '');
+  if (result.localConfig && result.localConfig.status !== '読み込み済み') {
+    lines.push(`> 非公開の除外設定（${result.localConfig.file}）: ${result.localConfig.status}。公開設定だけで判定したため、配信・通知が多く残る`, '');
+  }
+  const { excluded, excludedTotal } = result.summary.E;
+  if (excludedTotal > 0) {
+    const reasons = Object.entries(excluded).map(([label, count]) => `${label} ${count}件`);
+    lines.push(`> 一覧から外した ${excludedTotal}件: ${reasons.join(' / ')}`, '');
+  }
   lines.push(...table(['日時', '差出人', '宛先', '件名', '状態', '次の一手'], result.sections.E.map(row => [row.receivedAtJst, row.from, row.to, row.subject, row.status, row.nextAction])), '');
   lines.push(`## ${NAMES.F}`, '', ...table(['日時', '媒体', '差出人', '本文', '状態', '次の一手'], result.sections.F.map(row => [row.receivedAtJst, row.channel, row.from, row.body.slice(0, 120), '未返信', row.nextAction])), '');
   return `${lines.join('\n')}\n`;
 }
 
 export async function run({ today, out, fixtures, kimInbox = false, dependencies = {} }) {
+  const localPath = dependencies.localConfigPath ?? (fixtures ? undefined :
+    process.env.BOOTH_PIPELINE_LOCAL_CONFIG || path.join(os.homedir(), '.claude', 'booth-pipeline-check.local.json'));
+  const { config, local } = loadConfig({ localPath });
+  if (!fixtures) console.error(`[config] 非公開の除外設定: ${local.status}（${local.file}）`);
   const input = await loadInputs(fixtures, dependencies);
-  const config = JSON.parse(fs.readFileSync(CONFIG));
-  const sections = { ...classifyCases(input.cases, today), E:classifyGmail(input.inbound, input.outbound, config), F:classifyBeeper(input.beeper, config) };
-  const result = { date:today, generatedAt:new Date().toISOString(), sources:input.sources, summary:makeSummary(sections, input.sources), sections };
+  const { rows, excluded } = classifyGmailDetailed(input.inbound, input.outbound, config);
+  const sections = { ...classifyCases(input.cases, today), E:rows, F:classifyBeeper(input.beeper, config) };
+  const result = { date:today, generatedAt:new Date().toISOString(), sources:input.sources, summary:makeSummary(sections, input.sources, excluded), sections };
+  if (local !== undefined) result.localConfig = local;
   fs.mkdirSync(out, { recursive:true });
   const base = path.join(out, today);
   const jsonPath = `${base}.json`;

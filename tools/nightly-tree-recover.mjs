@@ -203,14 +203,15 @@ function writeWorking(file, bytes, mode, created, root) {
 // Git owns the real index lock. read-tree publishes the target index atomically
 // as the last fallible operation. Earlier failures leave both index layers intact.
 function publish(tree, { git, run, head, target, ref, original, index, plan, verify }) {
-  const main = git('for-each-ref', '--format=%(objectname)', 'refs/heads/main');
+  const detached = ref !== 'main' &&
+    git('worktree', 'list', '--porcelain').split('\n').includes('branch refs/heads/main');
+  const main = detached ? null : git('for-each-ref', '--format=%(objectname)', 'refs/heads/main');
   // A local main can itself contain work. Retain its history in the same ref transaction.
   const savedMain = main && git('rev-list', '--max-count=1', target + '..' + main)
     ? 'refs/heads/rescue/local-main-' + randomUUID() : null;
-  if (ref !== 'main' && git('worktree', 'list', '--porcelain').split('\n').includes('branch refs/heads/main'))
-    throw new Error('main in use');
   const written = [], created = [];
-  let advanced = false, attached = false;
+  let advanced = false, headChanged = false;
+  let stage = 'verify';
   const check = () => {
     if (!original.equals(fs.readFileSync(index)) || git('rev-parse', 'HEAD') !== head ||
         git('branch', '--show-current') !== ref || git('rev-parse', 'origin/main') !== target)
@@ -219,6 +220,7 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
   try {
     check();
     verify();
+    stage = 'checkout';
     for (const [name, item] of plan) {
       if (same(item.local, item.after)) continue;
       const file = path.join(tree, name);
@@ -229,20 +231,29 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
     check();
     for (const [file, item] of written)
       if (!same(fileBytes(file), item.after)) throw new Error('concurrent edit during checkout');
-    if (savedMain) run(['update-ref', '--stdin'], {
-      input: 'create ' + savedMain + ' ' + main + '\nupdate refs/heads/main ' + target + ' ' + main + '\n',
-    });
-    else git('update-ref', 'refs/heads/main', target, main);
-    advanced = true;
-    if (ref !== 'main') {
-      git('symbolic-ref', 'HEAD', 'refs/heads/main');
-      attached = true;
+    stage = 'update-ref';
+    if (detached) {
+      git('update-ref', '--no-deref', 'HEAD', target, head);
+      headChanged = true;
+    } else {
+      if (savedMain) run(['update-ref', '--stdin'], {
+        input: 'create ' + savedMain + ' ' + main + '\nupdate refs/heads/main ' + target + ' ' + main + '\n',
+      });
+      else git('update-ref', 'refs/heads/main', target, main);
+      advanced = true;
+      if (ref !== 'main') {
+        git('symbolic-ref', 'HEAD', 'refs/heads/main');
+        headChanged = true;
+      }
     }
+    stage = 'read-tree';
     if (!original.equals(fs.readFileSync(index))) throw new Error('index changed during recovery');
     git('read-tree', target);
+    return detached;
   } catch (error) {
+    error.stage = stage;
     try {
-      if (attached) {
+      if (headChanged) {
         if (ref) git('symbolic-ref', 'HEAD', 'refs/heads/' + ref);
         else git('update-ref', '--no-deref', 'HEAD', head);
       }
@@ -371,11 +382,11 @@ export function recover(tree, home, { apply = false, reset = false, push = false
         return same(item.local, item.after);
       })))) return result;
   const patch = saveCarry(home, { ...state, plan, groups, take, staged });
-  publish(tree, { ...state, plan, verify() {
+  const detached = publish(tree, { ...state, plan, verify() {
     for (const [name, item] of plan)
       if (!same(fileBytes(path.join(tree, name)), item.local)) throw new Error('concurrent edit: ' + name);
   } });
-  return { ...result, head: target, patch };
+  return { ...result, head: target, patch, ...(detached && { detached }) };
 }
 
 function resetRecover(tree, home, state) {
@@ -415,7 +426,7 @@ function resetRecover(tree, home, state) {
   }
   const result = { groups, excluded, clean: false, head };
   if ([...upstream].some(runtime)) throw new Error('origin/main still tracks runtime files');
-  if (head === target && !records.length && git('branch', '--show-current') === 'main') return { ...result, clean: true };
+  if (head === target && !records.length && (!state.ref || state.ref === 'main')) return { ...result, clean: true };
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-'));
   const privateIndex = path.join(temp, 'snapshot');
@@ -478,16 +489,17 @@ function resetRecover(tree, home, state) {
         after: mode ? blob(target + ':' + name) : null });
     }
     const ordinary = rows => rows.filter(r => !runtime(r.slice(3)));
-    publish(tree, { ...state, plan, verify() {
+    const detached = publish(tree, { ...state, plan, verify() {
       if (JSON.stringify(ordinary(status())) !== JSON.stringify(ordinary(records)) ||
           safe.some(name => !same(files.get(name), fileBytes(path.join(tree, name)))))
         throw new Error('tree changed during rescue');
     } });
-    return { ...result, clean: true, head: target };
+    return { ...result, clean: true, head: target, ...(detached && { detached }) };
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
 export function reportCarry(result, log) {
+  if (result.detached) log('RESCUE_CARRIED_DETACHED', result.head);
   if (result.held && !result.clean) log('RESCUE_HELD_CONFLICT',
     [result.held.length, ...result.held.slice(0, 5).map(p => p.replace(/[\r\n]/g, ' '))].join(' '));
   else if (result.clean) log('RESCUE_CARRIED', String(result.groups.local_keep.length + result.groups.three_way_merge.length));
@@ -519,7 +531,8 @@ if (isEntry(import.meta.url)) {
       if (!result.clean) process.exitCode = 1;
     }
   } catch (error) {
-    console.error(error.code || (error.status ? 'git failed: ' + error.status : error.message));
+    const reason = error.code || (error.status ? 'git failed: ' + error.status : error.message);
+    console.error((error.stage || 'recover') + ': ' + reason);
     process.exitCode = 1;
   }
 }

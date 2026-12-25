@@ -196,6 +196,83 @@ test('bootstrap helper protects previously tracked journals during upstream remo
   assert.equal(git('status', '--porcelain'), ' M work');
 });
 
+function occupiedMain(t) {
+  const f = fixture(t);
+  const { home, git, write } = f;
+  const other = path.join(home, 'other');
+  git('worktree', 'add', other, 'main');
+  const elsewhere = (...args) => git('-C', other, ...args);
+  const work = path.join(other, 'work');
+  fs.writeFileSync(work, 'only on main');
+  elsewhere('commit', '-am', 'local main work');
+  fs.writeFileSync(work, 'staged elsewhere');
+  elsewhere('add', 'work');
+  fs.writeFileSync(work, 'unstaged elsewhere');
+  const dir = elsewhere('rev-parse', '--absolute-git-dir');
+  const snapshot = () => ({
+    main: git('rev-parse', 'refs/heads/main'),
+    head: fs.readFileSync(path.join(dir, 'HEAD')),
+    index: fs.readFileSync(path.join(dir, 'index')),
+    files: fs.readdirSync(other).map(name => [name, fs.readFileSync(path.join(other, name))]),
+    remote: git('ls-remote', 'origin'),
+  });
+  const before = snapshot();
+  write('work', 'keep here');
+  return { ...f, unchanged() {
+    assert.deepEqual(snapshot(), before);
+    assert.equal(git('for-each-ref', '--format=%(refname)', 'refs/heads/rescue/local-main-*'), '');
+  } };
+}
+
+test('apply detaches once when another worktree owns divergent main', t => {
+  const { git, cli, read, unchanged } = occupiedMain(t);
+  const output = cli('--apply').trimEnd().split(/\r?\n/);
+  const result = JSON.parse(output.pop());
+  assert.equal(result.clean, true);
+  assert.equal(result.detached, true);
+  assert.ok(output.includes('RESCUE_CARRIED 1'));
+  assert.deepEqual(result.groups.local_keep, ['work']);
+  assert.equal(git('branch', '--show-current'), '');
+  assert.equal(git('rev-parse', 'HEAD'), git('rev-parse', 'origin/main'));
+  assert.equal(read('work'), 'keep here');
+  assert.equal(read('landed'), 'after');
+  unchanged();
+  const again = JSON.parse(cli('--apply').trimEnd().split('\n').at(-1));
+  assert.equal(again.clean, true);
+  assert.equal(again.patch, undefined);
+  assert.equal(again.detached, undefined);
+  assert.equal(read('work'), 'keep here');
+  unchanged();
+});
+
+test('reset detaches without moving occupied main and skips an already clean detached HEAD', t => {
+  const { git, reset, unchanged } = occupiedMain(t);
+  assert.equal(reset().detached, true);
+  assert.equal(git('branch', '--show-current'), '');
+  assert.equal(git('rev-parse', 'HEAD'), git('rev-parse', 'origin/main'));
+  const again = reset();
+  assert.equal(again.clean, true);
+  assert.equal(again.detached, undefined);
+  unchanged();
+});
+
+for (const detached of [false, true]) {
+  test('index change before read-tree restores ' + (detached ? 'detached HEAD' : 'original branch'), t => {
+    const { git, hook, apply, read, unchanged } = occupiedMain(t);
+    if (detached) git('switch', '--detach');
+    const head = git('rev-parse', 'HEAD');
+    const before = ['work', 'landed', 'sample'].map(read);
+    // Stage a concurrent edit after detaching, before the final index check.
+    hook('reference-transaction', 'if test "$1" = committed && grep -q " HEAD$"; then git add work; fi');
+    assert.throws(apply, /index changed during recovery/);
+    assert.equal(git('branch', '--show-current'), detached ? '' : 'rescue/local');
+    assert.equal(git('rev-parse', 'HEAD'), head);
+    assert.deepEqual(['work', 'landed', 'sample'].map(read), before);
+    assert.equal(git('show', ':work'), 'keep here');
+    unchanged();
+  });
+}
+
 test('late ref lock failure restores the branch, index and working bytes', t => {
   const { tree, write, apply, git, hook } = fixture(t, { 'fresh/dir/new': 'added' });
   write('work', 'staged');

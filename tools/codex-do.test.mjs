@@ -2784,7 +2784,7 @@ test('decideCodexLane: chatgptAuth 未提供(undefined)は従来動作を維持'
 const expectedDisableArgs = [
   'browser_use', 'browser_use_external', 'browser_use_full_cdp_access',
   'computer_use', 'image_generation', 'in_app_browser', 'in_app_dictation',
-  'in_app_voice', 'sleep_tool', 'view_image',
+  'sleep_tool', 'view_image',
 ].flatMap(feature => ['--disable', feature]);
 
 test('buildCodexExecArgs: model, effort, sandbox and stdin without spaces', () => {

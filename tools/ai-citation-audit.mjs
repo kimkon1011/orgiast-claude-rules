@@ -65,11 +65,11 @@ function loadQuestions(filePath) {
 
 // ─── AI呼び出し ──────────────────────────────────────────────
 
-function askAI(provider, question) {
-  const result = spawnSync(process.execPath, [
+export function askAI(provider, question, run = spawnSync) {
+  const result = run(process.execPath, [
     LLM_ASK,
     '--provider', provider,
-    '--prompt', question,
+    '--category', 'general', '--prefer-provider', '--no-fallback', question,
   ], {
     env: { ...process.env, ORGIAST_CALLER: 'ai-citation-audit.mjs' }, encoding: 'utf-8',
     timeout: 60000,

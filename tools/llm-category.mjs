@@ -27,6 +27,11 @@ export function resolveCategory({ flag, prompt = '', env = process.env, getParen
 // Shared by direct ledger writers as well as the CLI. Unknown callers stay visible.
 export function usageCategory({ category, prompt, caller, env = process.env } = {}) {
   const meta = resolveCategory({ flag: category, prompt, env: { ...env, ORGIAST_CALLER: env.ORGIAST_CALLER || caller }, getParent: () => '' });
+  if (!meta.category && env.ORGIAST_CALLER && caller) {
+    const fallback = resolveCategory({ env: { ORGIAST_CALLER: caller }, getParent: () => '' });
+    meta.category = fallback.category;
+    meta.categorySource = fallback.categorySource;
+  }
   return { ...meta, caller: caller || meta.callerScript || 'unknown', ...usageOrigin({ env, callerScript: meta.callerScript }) };
 }
 

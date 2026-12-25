@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCategory, parentCommand, scriptName } from './llm-category.mjs';
+import { resolveCategory, parentCommand, scriptName, usageCategory } from './llm-category.mjs';
+
+test('未知の起動元を保持して呼び出し元の既定分類を使う', () => {
+  const env = { ORGIAST_CALLER: 'auto-session.mjs' };
+  const meta = usageCategory({ env, caller: 'cheap-code.mjs' });
+  assert.equal(meta.callerScript, env.ORGIAST_CALLER);
+  assert.equal(meta.category, 'code_routine');
+  assert.equal(meta.categorySource, 'caller-default');
+  const unknown = usageCategory({ env, caller: 'unknown.mjs' });
+  assert.equal(unknown.category, '');
+  assert.equal(unknown.categorySource, 'none');
+});
 
 test('category precedence: flag, env, exact probe, caller default, unknown', () => {
   let parents = 0;

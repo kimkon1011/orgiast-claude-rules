@@ -6,11 +6,21 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   analyzeCitation,
+  askAI,
   generateReport,
   formatTextReport,
   DEFAULT_QUESTIONS,
   DEFAULT_TARGET,
 } from './ai-citation-audit.mjs';
+
+it('比較先を固定し質問は位置引数で渡す', () => {
+  let args;
+  askAI('groq', '質問 A', (_, argv) => {
+    args = argv.slice(1);
+    return { status: 0, stdout: '回答' };
+  });
+  assert.deepEqual(args, ['--provider', 'groq', '--category', 'general', '--prefer-provider', '--no-fallback', '質問 A']);
+});
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_FILE = resolve(__dirname, 'ai-citation-audit.mjs');

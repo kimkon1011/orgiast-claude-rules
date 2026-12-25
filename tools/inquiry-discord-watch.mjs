@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { INQUIRY_SHEET, INQUIRY_TAB, readSheet, excludedInquiry } from './lib/inquiry-sheet.mjs';
 import { isEntry } from './is-entry.mjs';
+import { reportHeartbeat } from './lib/heartbeat.mjs';
 
 export const CHANNEL_ID = '1382885390138216549';
 export const WEBHOOK_ID = '1514143367154630696';
@@ -125,12 +126,14 @@ export async function runNormal({ fetchImpl = globalThis.fetch, readSheetImpl = 
   catch (error) {
     warnImpl(`問い合わせDiscord見張り: 通知済み行の取得失敗\n${error.message}`, `inquiry-discord-watch-no-history-${now.toISOString().slice(0, 10)}`);
     writeState({ lastNotifiedRow: null, lastRunAt: now.toISOString(), lastPostedAt: null, lastError: error.message }, home);
+    reportHeartbeat({ job: 'inquiry-discord-watch', startedAt: now.toISOString(), finishedAt: new Date().toISOString(), ok: false, summary: `history-fetch-error: ${error.message}`, cycleMinutes: 30 }, { home, localOnly: true }).catch(() => {});
     return { exitCode: 1, posted: 0, error };
   }
   const values = await readInquiryRows(readSheetImpl);
   const targets = selectTargetRows({ values, headers: values[0] || [], notifiedRows: history.notifiedRows, lastNotifiedRow: history.lastNotifiedRow, limit });
   if (dryRun) {
     for (const target of targets) console.log(`${target.rowNumber}\t${notificationContent(target.rowNumber).split('\n')[0]}`);
+    reportHeartbeat({ job: 'inquiry-discord-watch', startedAt: now.toISOString(), finishedAt: new Date().toISOString(), ok: true, summary: `dry-run targets=${targets.length}`, cycleMinutes: 30 }, { home, localOnly: true }).catch(() => {});
     return { exitCode: 0, posted: 0, targets };
   }
   let secret;
@@ -156,7 +159,12 @@ export async function runNormal({ fetchImpl = globalThis.fetch, readSheetImpl = 
     warnImpl(`問い合わせDiscord見張り: GAS停止の疑い\nDiscord上の最終通知から6時間以上空いた後、第2系統が${posted}件投稿しました。`, `inquiry-discord-watch-gas-down-${now.toISOString().slice(0, 10)}`);
   }
   writeState({ lastNotifiedRow: postedRows.length ? Math.max(history.lastNotifiedRow, ...postedRows) : history.lastNotifiedRow, lastRunAt: now.toISOString(), lastPostedAt, lastError }, home);
-  return { exitCode: lastError ? 1 : 0, posted, postedRows, targets };
+  const exitCode = lastError ? 1 : 0;
+  reportHeartbeat({
+    job: 'inquiry-discord-watch', startedAt: now.toISOString(), finishedAt: new Date().toISOString(),
+    ok: exitCode === 0, summary: `posted=${posted}${lastError ? ` error=${lastError}` : ''}`, cycleMinutes: 30,
+  }, { home, localOnly: true }).catch(() => {});
+  return { exitCode, posted, postedRows, targets };
 }
 
 export function parseArgs(args) {

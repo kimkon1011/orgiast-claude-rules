@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { run, advisoryOnlyReason, RETRY_INSTRUCTION, LIGHT_GATES } from './stop-gate-runner.mjs';
 import { writeCard } from './lib/ai-account-ledger.mjs';
 
+process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-stop-tests-missing-keep-deny.json');
+
 test('tool-stall-park-gateは実runnerでwarn・block・経路証拠による解除まで動く', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-tool-stall-'));
   const previous = { home: process.env.ORGIAST_HOME, mode: process.env.TOOL_STALL_PARK_GATE };

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseHandoff } from './auto-session.mjs';
-import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
+import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isPendingRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
 import { TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -121,6 +121,29 @@ test('timeout で打ち切られた出力ゼロは codex_empty_output に数え�
     write(dir, 'executor-usage.jsonl', row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, ...details }));
     assert.equal(collectFindings({ home: dir, now: NOW, codexUsedPercent: null })[0].id, 'healthy');
   }
+});
+
+test('discord-autoreply の実測 Codex 成功行は usage がゼロでも空出力扱いしない', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","category":"jp_reply_draft","categorySource":"flag","callerScript":"discord-autoreply","cwd":"C:\\WINDOWS\\system32","caller":"discord-autoreply","job":"bg:discord-autoreply","origin":"discord-autoreply","originSource":"caller","tool":"discord-autoreply","provider":"codex","model":"codex-cli/default","status":"ok","attempt":0,"failover":true,"ok":true,"secs":7.876,"in":0,"out":0};
+  write(dir, 'executor-usage.jsonl', row(measured));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') });
+  assert.equal(emptyOutputReason(measured), 'ok');
+  assert.equal(findings.some((finding) => finding.id === 'codex_empty_output'), false);
+});
+
+test('成功ゼロ usage の除外後も認証・上限・spawn 失敗は名前付き finding に残る', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","provider":"codex","model":"codex-cli/default","status":"ok","ok":true,"secs":7.876,"in":0,"out":0};
+  const auth = { t: '2026-12-16T06:23:00Z', provider: 'codex', status: 1, out: 0, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
+  const limit = { t: '2026-12-16T06:24:00Z', provider: 'codex', status: 1, out: 0, stderrTail: "You've hit your usage limit" };
+  const spawn = { t: '2026-12-16T06:25:00Z', provider: 'codex', status: 'error', exitCode: null, launched: true, out: 0, stderrTail: 'spawn ENOENT' };
+  write(dir, 'executor-usage.jsonl', [measured, auth, limit, spawn].map(row).join(''));
+  const ids = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') }).map((finding) => finding.id);
+  assert.ok(ids.includes('codex_auth_failed'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_usage_limit'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_spawn_failed'), JSON.stringify(ids));
+  assert.equal(ids.includes('codex_empty_output'), false, JSON.stringify(ids));
 });
 
 test('打ち切りでない出力ゼロは原因付きで起票する', () => {
@@ -268,6 +291,27 @@ test('emptyOutputReason は U+2019 と U+0027 の両方の usage limit 行を us
   // 対照群: stderrTail なしの status:1 は従来どおり exit_1、{secs:0} は no_output（張りすぎ検出）
   assert.equal(emptyOutputReason({ status: 1 }), 'exit_1');
   assert.equal(emptyOutputReason({ secs: 0 }), 'no_output');
+});
+
+// 2026-11-07 実測: codex escalation(gpt-6-astra)が exitCode=143(SIGTERM)・status='error'・fastFail=true で kill され、
+// catch-all の 'no_output' に分類されていた。プロセス kill は出力異常ではない。
+test('exitCode=143(SIGTERM) は fastFail より signal_killed を優先する', () => {
+  assert.equal(emptyOutputReason({
+    status: 'error', exitCode: 143, launched: true, timedOut: false, secs: 39, stderrTail: '',
+  }), 'signal_killed');
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 143, fastFail: true }), 'signal_killed');
+});
+
+test('シグナル終了以外の fastFail=true は fast_fail に分類する', () => {
+  assert.equal(emptyOutputReason({
+    status: 'error', exitCode: 1, fastFail: true, launched: true, timedOut: false, secs: 10, stderrTail: 'unknown error',
+  }), 'fast_fail');
+});
+
+test('fastFail=true でも既知のパターン（usage_limit）は先に分類される', () => {
+  assert.equal(emptyOutputReason({
+    status: 'error', exitCode: 1, fastFail: true, launched: true, timedOut: false, secs: 39, stderrTail: 'You have hit your usage limit',
+  }), 'usage_limit');
 });
 
 // 2026-10-21T00:32Z 実測: stderrTail は末尾200字の切り詰め(codex-do.mjs の slice(-200))なので、
@@ -466,7 +510,6 @@ test('Windows 側 auth.json が最後の auth 失敗より後に更新されて�
 test('失敗より古い / トークン無し / 壊れた JSON / ファイル無し は従来どおり high で出る', () => {
   const failure = { t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
   for (const [name, contents, mtime] of [
-    ['古い', '{"tokens":{"id_token":"x"}}', '2026-09-09T09:00:00Z'],
     ['トークン無し', '{"tokens":{}}', '2026-09-09T11:00:00Z'],
     ['壊れた JSON', '{', '2026-09-09T11:00:00Z'],
     ['ファイル無し', null, null],
@@ -482,6 +525,17 @@ test('失敗より古い / トークン無し / 壊れた JSON / ファイル無
     const finding = collectFindings({ home: dir, now: NOW }).find((item) => item.id === 'codex_auth_failed');
     assert.equal(finding?.severity, 'high', name);
   }
+});
+
+test('Windows に valid token があれば mtime が失敗より古くても codex_auth_failed を出さない', () => {
+  const failure = { t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', row(failure));
+  fs.mkdirSync(path.join(dir, '.codex'));
+  const authFile = path.join(dir, '.codex', 'auth.json');
+  fs.writeFileSync(authFile, '{"tokens":{"id_token":"x"}}');
+  fs.utimesSync(authFile, new Date('2026-09-09T09:00:00Z'), new Date('2026-09-09T09:00:00Z'));
+  assert.equal(collectFindings({ home: dir, now: NOW }).some((item) => item.id === 'codex_auth_failed'), false);
 });
 
 test('codex_auth_failed の fixTask は WSL 無し PC ではコピー不要で人の codex login だけが手段と案内する', () => {
@@ -513,7 +567,7 @@ test('authRestoredAfter は有効な t が無ければ false、statImpl 注入�
   assert.equal(authRestoredAfter('unused', [{ t: '2026-09-09T10:00:00Z' }], {
     statImpl: () => ({ mtimeMs: Date.parse('2026-09-09T09:00:00Z') }),
     readFile: () => '{"tokens":{"id_token":"x"}}',
-  }), false);
+  }), true);
 });
 
 test('authRestoredAfter は Windows auth.json が古くても WSL に新しい auth があれば true を返す', () => {
@@ -535,7 +589,7 @@ test('authRestoredAfter は Windows auth.json が古くても WSL に新しい a
   assert.equal(spawnCalls.length, 2);
   assert.equal(spawnCalls[0].args[0], '-l');
   assert.equal(spawnCalls[1].args[0], '-d');
-  // WSL mtime older than failure → false
+  // WSL mtime older than failure → Windows stale token fallback
   spawnCalls = [];
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
@@ -546,21 +600,135 @@ test('authRestoredAfter は Windows auth.json が古くても WSL に新しい a
       return { status: 0, stdout: `${Math.floor(Date.parse('2026-09-09T00:00:00Z') / 1000)}\n${JSON.stringify({ tokens: { id_token: 'old-wsl-token' } })}` };
     },
     checkWsl: true,
-  }), false);
-  // No WSL distro → false
+  }), true);
+  // No WSL distro → Windows stale token fallback
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
     readFile: () => '{"tokens":{"id_token":"old-token"}}',
     spawnImpl: () => ({ status: 0, stdout: '' }),
     checkWsl: true,
-  }), false);
-  // WSL cat fails → false
+  }), true);
+  // WSL cat fails → Windows stale token fallback
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
     readFile: () => '{"tokens":{"id_token":"old-token"}}',
     spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
     checkWsl: true,
+  }), true);
+});
+
+test('authRestoredAfter は Windows に auth.json が無くても WSL に新しい auth があれば true を返す', () => {
+  const failureTime = '2026-12-21T12:00:00Z';
+  const recentSec = Math.floor(Date.parse('2026-12-22T01:45:00Z') / 1000);
+  // statImpl と readFile が ENOENT 相当の throw をする＝Windows に auth.json が無い
+  const noWindowsAuth = () => { throw new Error('ENOENT'); };
+  let spawnCalls = [];
+  const spawnImpl = (cmd, args) => {
+    spawnCalls.push({ cmd, args });
+    if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+    return { status: 0, stdout: `${recentSec}\n${JSON.stringify({ tokens: { id_token: 'valid-wsl-token' } })}` };
+  };
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl,
+    checkWsl: true,
+  }), true);
+  assert.equal(spawnCalls.length, 2);
+  // WSL に新しい auth が無い場合（古い mtime）でも valid token があれば WSL stale token fallback で true
+  const oldSec = Math.floor(Date.parse('2026-12-20T00:00:00Z') / 1000);
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: (cmd, args) => {
+      if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+      return { status: 0, stdout: `${oldSec}\n${JSON.stringify({ tokens: { id_token: 'old-wsl-token' } })}` };
+    },
+    checkWsl: true,
+  }), true);
+  // WSL も無い場合 → false
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: () => ({ status: 0, stdout: '' }),
+    checkWsl: true,
   }), false);
+});
+
+test('authRestoredAfter は Windows に auth.json が無く WSL にも無ければ false', () => {
+  const noWindowsAuth = () => { throw new Error('ENOENT'); };
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-12-21T12:00:00Z' }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
+    checkWsl: true,
+  }), false);
+});
+
+test('Windows auth.json が古くても valid token があれば checkWsl=false で authRestoredAfter は true（WSL 無し PC でも検出）', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+  // access_token のみでも同様
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"access_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+  // BOM 付きでも同様
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '﻿{"tokens":{"id_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+});
+
+test('Windows auth.json が古く valid token があっても WSL チェックが有効なら WSL を先に確認する', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  const failureTime = '2026-11-21T12:00:00Z';
+  // WSL stat が失敗 → Windows の token で true
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"valid-token"}}',
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
+    checkWsl: true,
+  }), true);
+  // WSL に新しい auth → WSL 優先
+  const recentSec = Math.floor(Date.parse('2026-11-22T01:45:00Z') / 1000);
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 0, stdout: `${recentSec}\n${JSON.stringify({ tokens: { id_token: 'wsl-token' } })}` },
+    checkWsl: true,
+  }), true);
+});
+
+test('Windows auth.json が古く token が空なら authRestoredAfter は false', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  for (const content of ['{}', '{"tokens":{}}', '{"tokens":{"id_token":"","access_token":""}}', '{"tokens":{"refresh_token":"x"}}']) {
+    assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+      statImpl: () => ({ mtimeMs: oldMtime }),
+      readFile: () => content,
+      checkWsl: false,
+    }), false, content);
+  }
+});
+
+test('Windows auth.json が古くても valid token があれば codex_auth_failed を出さない（collectFindings 統合）', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' })
+    + row({ t: '2026-09-09T10:01:00Z', provider: 'codex', out: 0, status: 1, stderrTail: 'Failed to refresh token' }));
+  // Windows auth.json が古い mtime だが valid token を持つ → authRestoredAfter が true を返す
+  const authFile = path.join(dir, '.codex', 'auth.json');
+  fs.mkdirSync(path.dirname(authFile), { recursive: true });
+  fs.writeFileSync(authFile, '{"tokens":{"id_token":"still-valid-token"}}');
+  fs.utimesSync(authFile, new Date('2026-09-08T00:00:00Z'), new Date('2026-09-08T00:00:00Z'));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.ok(!findings.some((item) => item.id === 'codex_auth_failed'), `unexpected codex_auth_failed in ${JSON.stringify(findings.map(f => f.id))}`);
 });
 
 test('認証失敗と本物の出力ゼロが混在しても codex_empty_output は本物だけを数える', () => {
@@ -1841,6 +2009,35 @@ test('isGeminiBillingProbeRow は gemini の予算ガード行のみ true にす
   assert.equal(isGeminiBillingProbeRow(null), false);
 });
 
+test('provider:none の管理用記録（no_category/run_cap）は lane_outage_unrepaired にしない', () => {
+  const dir = home();
+  // llm-ask.mjs 等が残す管理用行: provider:'none', status:'no_category' / 'run_cap' など
+  const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((i) => ({
+    t: `2026-09-09T10:${String(i).padStart(2, '0')}:00.000Z`, provider: 'none', model: 'none',
+    category: '', categorySource: 'none', status: 'no_category',
+  }));
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired'), false, JSON.stringify(findings.map((f) => f.id)));
+  // provider:none は集計対象外なので healthy になる
+  assert.equal(findings.some((f) => f.provider === 'none'), false);
+});
+
+test('provider:none 以外の通常のレーンは従来どおり全滅検出される', () => {
+  const dir = home();
+  // none 行が混ざっても他のレーン（gemini）の全滅は従来どおり検出する
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T10:00:00.000Z', provider: 'none', model: 'none', status: 'no_category' },
+    { t: '2026-09-09T10:01:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:02:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:03:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const outage = findings.find((f) => f.id === 'lane_outage_unrepaired');
+  assert.equal(outage?.provider, 'gemini');
+  assert.equal(outage?.severity, 'high');
+});
+
 test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage_unrepaired でなく low の可視化にする', () => {
   const dir = home();
   // gemini 予算ガード行2件 + http_402 12件（実測 2026-11-21〜11-22 の再現）
@@ -1856,4 +2053,58 @@ test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage
   assert.ok(limitFinding, 'provider_usage_limit が出ること');
   assert.equal(limitFinding.severity, 'low');
   assert.equal(limitFinding.fixTask, undefined);
+});
+
+test('provider:none の管理記録行(no_category/probe_budget)は lane_outage_unrepaired を出さない', () => {
+  const dir = home();
+  const rows = [
+    // llm-ask がカテゴリ分類不能で記録する行
+    ...Array.from({length: 5}, (_, i) => ({
+      t: `2026-12-17T10:0${i}:00.000Z`, provider: 'none', model: 'none', status: 'no_category',
+    })),
+    // health-probe-budget の予算上限行
+    ...Array.from({length: 2}, (_, i) => ({
+      t: `2026-12-17T10:1${i}:00.000Z`, provider: 'none', model: 'none', status: 'probe_budget',
+    })),
+  ];
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-17T12:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'none'),
+    `none の lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'none'),
+    'none に関する finding 自体を出さないこと');
+});
+
+test('isPendingRow は status queued の行を pending と判定する', () => {
+  assert.equal(isPendingRow({ status: 'queued' }), true);
+  assert.equal(isPendingRow({ status: 'Queued' }), true);
+  assert.equal(isPendingRow({ status: 'ok' }), false);
+  assert.equal(isPendingRow({ status: 'failed' }), false);
+  assert.equal(isPendingRow({}), false);
+  assert.equal(isPendingRow({ status: 'queued', provider: 'fuwa' }), true);
+  assert.equal(isPendingRow({ status: 'queued', provider: 'openrouter' }), true);
+});
+
+test('fuwa の queued 行は lane_outage_unrepaired にならない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-12-23T10:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T11:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T12:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-23T13:00:00Z') });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fuwa'),
+    `queued のみの fuwa で lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'fuwa'),
+    'fuwa queued のみの finding は出さない');
+});
+
+test('fuwa に queued と実失敗が混在しても実失敗だけを lane_outage_unrepaired の対象にする', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-12-23T10:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T11:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T12:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'error', out: 0, secs: 5, launched: false }));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-23T13:00:00Z') });
+  // 実失敗が3件未満（1件のみ）なので lane_outage_unrepaired にならない
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fuwa'));
 });

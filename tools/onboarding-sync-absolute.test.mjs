@@ -108,3 +108,30 @@ test('applyOnboardingDocuments rejects an oversized common-rule index', () => {
   const huge = chunk.repeat(Math.ceil(COMMON_INDEX_MAX_BYTES / 100) + 10);
   assert.throws(() => applyOnboardingDocuments('small', huge, '2026-11-27'), /index too large/);
 });
+
+test('大阪の割り振りを絶対ルール・配布文で統一し、再発事例を保存する', async (t) => {
+  const { readRuleSource, convergeRuleNotices } = await import('./rules-canon.mjs');
+  const rules = extractAbsoluteRules(readRuleSource('ONBOARDING.md'));
+  const mirror = readRuleSource('rules/absolute-rules.md');
+  for (const text of [rules, mirror, ABSOLUTE_RULES_SYSTEM, extractAbsoluteRules(onboarding)]) {
+    assert.match(text, /大阪の作業は原則カフェスタッフへ。.*なっちゃん（野村那津子）には店を離れる作業.*だけ頼む。郵送は岡崎さん・澤口さんへ。/);
+  }
+  assert.match(rules, /再発事例: 2026-11-27.*なっちゃんだけ、という前提/);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'location-rules-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const only = ['.claude/CLAUDE.md'];
+  const file = path.join(home, only[0]);
+  convergeRuleNotices({ home });
+  const fresh = fs.readFileSync(file, 'utf8');
+  const previous = fresh.split('大阪のカフェ・事務所・東邦鋼業')[0];
+  const old = fs.readFileSync(new URL('../RULES-MASTER.md', import.meta.url), 'utf8').match(/^- 大阪のカフェ、大阪事務所、東邦鋼業は同じ場所.*$/m)[0];
+  for (const body of [previous, ABSOLUTE_BEGIN + '\n' + old + '\n' + previous + ABSOLUTE_END + '\n個別の指示\n']) {
+    fs.writeFileSync(file, body);
+    convergeRuleNotices({ home, only });
+    const updated = fs.readFileSync(file, 'utf8');
+    assert.equal(updated.split('大阪の作業は原則カフェスタッフへ').length, 2);
+    assert.ok(!updated.includes(old));
+    if (body.includes(ABSOLUTE_BEGIN)) assert.ok(updated.endsWith('個別の指示\n'));
+    assert.deepEqual(convergeRuleNotices({ home, only }).changed, []);
+  }
+});

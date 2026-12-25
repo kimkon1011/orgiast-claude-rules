@@ -160,6 +160,32 @@ export function appendUsageSections(markdown, pc, sectionsDir) {
   return result;
 }
 
+const retainedHeading = '## 直前版の記録（今回の取得では作れなかったため保持）';
+const recordHeading = /^## (?:実行モデル記録（当日）|実行ごとの使用モデルと振り分け|モデル使用記録)/;
+const tableDivider = /^\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/;
+
+function usageRecords(markdown) {
+  const sections = markdown.split(/(?=^#{1,6}[ \t])/m).filter(section => recordHeading.test(section));
+  let count = 0;
+  for (const section of sections) {
+    const lines = section.split(/\r?\n/);
+    for (const [i, line] of lines.entries()) {
+      if (/^- (?!件数:|安いAI欄の未記載:)/.test(line)) count++;
+      // 表の区切り行と、その直前の列見出しを除く。
+      if (line.startsWith('|') && !tableDivider.test(line) && !tableDivider.test(lines[i + 1])) count++;
+    }
+  }
+  return { sections, count };
+}
+
+export function preserveUsageRecords(nextMarkdown, prevMarkdown) {
+  if (!prevMarkdown || nextMarkdown.split(/\r?\n/).includes(retainedHeading)) return nextMarkdown;
+  const prev = usageRecords(prevMarkdown);
+  if (usageRecords(nextMarkdown).count >= prev.count) return nextMarkdown;
+  const gap = nextMarkdown.endsWith('\n') ? '\n' : '\n\n';
+  return nextMarkdown + gap + retainedHeading + '\n' + prev.sections.join('');
+}
+
 async function buildUsageMarkdownRaw(fallbackReason, pc) {
   // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
@@ -735,7 +761,15 @@ async function main() {
 
   // 通常実行: usage 取得 + summary/latest 同期 + data-011 同期
   const usagePath = join(SRC_DIR, `usage-${args.pc}.md`);
-  writeFileSync(usagePath, await buildUsageMarkdown(args.reason, args.pc), 'utf8');
+  // 収集処理も同じファイルに書き込むため、実行前に直前版を確保する。
+  let prevMarkdown;
+  try {
+    prevMarkdown = readFileSync(usagePath, 'utf8');
+  } catch {
+    // 初回や読み取り失敗時は取得した本文をそのまま使う。
+  }
+  const nextMarkdown = await buildUsageMarkdown(args.reason, args.pc);
+  writeFileSync(usagePath, preserveUsageRecords(nextMarkdown, prevMarkdown), 'utf8');
   // summary の見出し・usage生成行を更新
   const summarySrc = join(SRC_DIR, existsSync(join(SRC_DIR, `summary-${args.pc}.md`)) ? `summary-${args.pc}.md` : 'summary.md');
   refreshSummaryHeader(summarySrc, usagePath, args.pc);

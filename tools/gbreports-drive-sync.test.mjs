@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot, formatRate } from './gbreports-drive-sync.mjs';
+import { preserveUsageRecords, syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot, formatRate } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -699,4 +699,50 @@ test('formatRate は 1 以下の数値もパーセント値として表示する
   assert.equal(formatRate(''), null);
   assert.equal(formatRate('12%'), '12%');
   assert.equal(formatRate('abc'), 'abc');
+});
+
+const retainedHeading = '## 直前版の記録（今回の取得では作れなかったため保持）';
+const stub = '# usage-014\n- 週間: 未取得\n- 理由: 失敗\n## 実行モデル記録（当日）\n- 件数: 0\n- 安いAI欄の未記載: 0件\n';
+const table = '## 実行ごとの使用モデルと振り分け（詳細）\r\n| 実行時刻 | 使用モデル |\r\n|:---|---:|\r\n';
+const row = '| 2026-12-25 09:10 | Gemini |\r\n';
+const one = '## モデル使用記録\n- 実行1\n';
+
+test('約120バイトのスタブでも約27KBの直前版の記録節全文を保持する', () => {
+  const records = table + row.repeat(900);
+  const prev = '# usage-014\n' + records + '## ディスク\n- 空き容量\n';
+  assert.equal(preserveUsageRecords(stub, prev), stub + '\n' + retainedHeading + '\n' + records);
+});
+
+test('記録が増えたときは新しい本文をそのまま返す', () => {
+  const next = one + '- 実行2\n- 実行3\n';
+  assert.equal(preserveUsageRecords(next, one + '- 実行2\n'), next);
+});
+
+test('初回と空ファイルでは本文を変更しない', () => {
+  assert.equal(preserveUsageRecords(stub), stub);
+  assert.equal(preserveUsageRecords(stub, ''), stub);
+});
+
+test('表と箇条書きが同数なら列見出し・区切り・集計行を数えず変更しない', () => {
+  assert.equal(preserveUsageRecords(one, stub + table + row), one);
+});
+
+test('表の実データが1行多ければ保持し、別の節は数えない', () => {
+  assert.ok(preserveUsageRecords(one, table + row.repeat(2)).includes(retainedHeading));
+  assert.equal(preserveUsageRecords(one, table + row + '### 注記\n- その他'), one);
+});
+
+test('保持済みの本文に再適用しても保持見出しを重複させない', () => {
+  const saved = preserveUsageRecords(stub, one);
+  assert.equal(saved.split(retainedHeading).length, 2);
+  assert.equal(preserveUsageRecords(saved, one + '- 追加\n'), saved);
+  const retry = preserveUsageRecords(stub, saved);
+  assert.equal(retry.split(retainedHeading).length, 2);
+  assert.ok(retry.endsWith(one));
+});
+
+test('複数の記録節を合算し、間の無関係な節を除いて元の順で保持する', () => {
+  const daily = stub.slice(stub.indexOf('##')) + '- 実行A\n';
+  const prev = daily + '## 別の節\n- その他\n' + table + row;
+  assert.ok(preserveUsageRecords(one, prev).endsWith(daily + table + row));
 });

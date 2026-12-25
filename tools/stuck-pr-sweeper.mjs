@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import os from 'node:os';
-import { freeBytes, LOW_DISK } from './lib/disk-space.mjs';
+import { freeBytes, RELIEF_DISK } from './lib/disk-space.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -440,7 +440,7 @@ export async function sweep({ home = process.env.ORGIAST_HOME || os.homedir(), n
           rec.reasons = reasons.length ? reasons : rec.reasons; rec.lastSeenAt = new Date(now).toISOString();
           const skipNewClone = () => {
             if (fs.existsSync(path.join(clonePath(pr, home), '.git'))) return false;
-            if ((io.freeBytes || freeBytes)(newRoot) >= LOW_DISK) return false;
+            if ((io.freeBytes || freeBytes)(newRoot) >= RELIEF_DISK) return false;
             rec.status = 'low-disk';
             Object.assign(items.at(-1), { status: rec.status, reasons: [...reasons, 'low-disk'] });
             persist();

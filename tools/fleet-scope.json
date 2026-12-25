@@ -74,6 +74,18 @@
       "reason": "000 の C: 空き容量の監視。タスク登録は 000 で --install を手動実行するだけで、全PCへは配らない（2026-12-24）"
     },
     {
+      "path": "tools/c-drive-relief.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "C: 空き容量が 40GiB を下回ったときの自動圧縮・削除処理。c-drive-guard から切り離し起動される。全PCへは配らない"
+    },
+    {
+      "path": "tools/c-drive-guard-watch.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "C-Drive-Guard の見張り。10分ごとに履歴を確認し、30分以上止まっていたら起動し直す。全PCへは配らない"
+    },
+    {
       "path": "tools/beeper-send.mjs",
       "scope": "kim-only",
       "step": null,

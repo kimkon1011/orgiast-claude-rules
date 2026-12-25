@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export const GiB = 1024 ** 3;
 export const LOW_DISK = 15 * GiB;
+export const RELIEF_DISK = 40 * GiB;
 
 // A first clone may not have a root yet. Use the nearest existing ancestor.
 export function freeBytes(directory) {

@@ -13,7 +13,7 @@ function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-pr-test-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const state = { version: 1, prs: {} }; let pr = failure(), repairs = 0, notifications = 0;
-  const io = { label: 'kim-PC', freeBytes: () => 15 * 1024 ** 3, readState: () => state, saveState: () => {}, list: async () => pr.state === 'OPEN' ? [pr] : [], view: async () => pr, logs: () => 'test failed',
+  const io = { label: 'kim-PC', freeBytes: () => 40 * 1024 ** 3, readState: () => state, saveState: () => {}, list: async () => pr.state === 'OPEN' ? [pr] : [], view: async () => pr, logs: () => 'test failed',
     repair: () => { repairs++; return { exitCode: 0, result: 'attempted; CI must verify' }; }, notify: () => { notifications++; return 'notification-1'; } };
   return { state, io, home, run: (opts = {}) => sweep({ home, now, config, io, ...opts }), setPr: p => pr = p, counts: () => ({ repairs, notifications }) };
 }
@@ -242,7 +242,7 @@ test('low disk skips new repair and merge clones without charging attempts or st
   const root = cloneRoot(f.home);
   fs.mkdirSync(path.join(root, 'owner--other/3'), { recursive: true });
   f.io.stateOf = () => 'OPEN';
-  f.io.freeBytes = dir => { assert.equal(dir, root); return 15 * 1024 ** 3 - 1; };
+  f.io.freeBytes = dir => { assert.equal(dir, root); return 40 * 1024 ** 3 - 1; };
   const first = await f.run();
   assert.deepEqual(first.errors, []);
   assert.ok(first.items[0].reasons.includes('low-disk'));

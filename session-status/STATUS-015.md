@@ -1,7 +1,7 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-25 13:06 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-25 14:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 244
+- 案件数: 250
 
 - 015・better-place-recurring-1203-015-finish・金さん待ち・このPCでは freee に入れない（API設定なし・Chromeにログインなし）・期限2026-12-10・次:金さんがどのPCのChromeで freee にログインするか決める→そのPCで定期を1件登録
 - 015・big-tohoku-venue-1125・金さん待ち・会場費報告文 v2・ビッグパレット空室照会文・川村さん共有文は完成（すべて未送信）。2/23〜24 の空き・宿の実料金・バスと料理の見積もりは問い合わせが必要で、社外送信のため未実施。楡井直哉様へは 11/24 以降メール0件、電話・LINE・Beeper・Discord は未確認（Discord は015から接続失敗）。kim-inbox に ki-202・期限2026-12-10 18:00（12/17 11:00 の打合せまでに空きと総額比較をそろえるための着手期限）・次:ビッグパレットへの空室照会を送ってよいか（kim-inbox ki-20261126231652-39e6）を金さんに決めてもらう。Discord が戻り次第、川村さんへ共有文を送る
@@ -11,7 +11,7 @@
 - 015・data-015・停止・最終更新 12/08 10:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-directive-gh006・停止・最終更新 12/01 19:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-inbound-router-lahaina・進行中・kim-PC からの fleet-mail 催促2件（inbound-router lahaina）には返信済み（status=done を読み戻し済み）。恒久修正の PR #2873（fleet-chase の再送で旧 execCwd を @rules-repo へ置き換え）は automerge で CI 待ち・期限なし・次:PR #2873 が MERGED になったことを gh pr view で読み戻す。CI が失敗したら Codex に修正を戻す
-- 015・followup-ledger・停止・最終更新 12/25 13:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・followup-ledger・停止・最終更新 12/25 14:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fuwa-lane・停止・最終更新 12/25 12:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gb478・停止・最終更新 12/05 16:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gemini-usage-202611・停止・最終更新 11/26 06:09、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -27,12 +27,13 @@
 - 015・lahaina-daily-post-consistency・金さん待ち・修正 PR #3089 はマージ済みだが、本番の作業コピー（rescue ブランチ・未コミット差分あり）へ反映するには承認が要る（kim-inbox ki-20261202023401-b8a6）・期限2026-12-03 08:50（12/3 09:00 の本番より前）・次:「可」なら git -C C:\Users\kimko\.claude\nightly-repo checkout origin/main -- tools/line-group-send.mjs tools/send-consistency-check.mjs を実行し、12/3 09:00 の runs.jsonl を確認する
 - 015・lahaina-daily-post-tema・金さん待ち・原因確定・応急で12/2分は通過見込み。配布コピーをリポ正規版へ入れ替える（本番反映）は無人では実行しない・期限2026-12-02 09:00 の定時実行結果を auto-progress が確認・次:承認なら node C:\Users\kimko\.claude\nightly-repo\tools\install-lahaina-daily-post.mjs を実行し dry-run で確認。金さんに決めてほしいこと: 配布コピーを正規版に入れ替えてよいか（kim-inbox ki-20261201182847-84a0）
 - 015・lahaina-fb-find-1204-ledger・停止・最終更新 12/04 01:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・lahaina-homework-1225・停止・最終更新 12/25 13:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・lahaina-ig-015-1203・金さん待ち・015 に Instagram トークン(.env)が未登録で、この席にブラウザ操作手段が無い・期限なし・次:金さんがトークン登録 .cmd を実行しトークンを貼る。完了後に当日分1件を投稿し公開ページで確認
 - 015・lahaina-ig-015-1204c・停止・最終更新 12/04 00:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・lahaina-ig-015-1204d・金さん待ち・lahaina.env の LAHAINA_FB_ID がFacebookに認められずログイン停止（12/4 03:52・指示どおり再試行なし）・期限なし・次:正しいFB IDに直すか／別の資格情報を使うか／打ち切るかを決めてほしい（kim-inbox ki-20261208132128-e175）
 - 015・lahaina-ig-1128・停止・最終更新 11/28 10:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・lahaina-manual・金さん待ち・マニュアル下書きはDoc反映済み。河本さん宛LINEは照合OKだが委譲ハードブロックで送信未実施。伊藤さん宛LINE文面の承認待ち・期限2026-11-26 18:00・次:kim在席時に reply-queue→receipt→beeper-send を一括実行して河本さん宛を送信、伊藤さん宛は承認後に同手順
-- 015・lahaina-ota-1224・停止・最終更新 12/25 12:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・lahaina-ota-1224・停止・最終更新 12/25 13:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・lahaina-xmas-015・停止・最終更新 12/17 02:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・local-seo-1125・停止・最終更新 11/25 16:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・loop-check-1125・停止・最終更新 11/25 15:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -222,7 +223,12 @@
 - 015・order-015-20261225-1126-015-inbound-lahaina-464bec・停止・最終更新 12/25 12:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261225-1130-015-triangle-sale-a-approved・停止・最終更新 12/25 12:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261225-1141-015-inbound-lahaina-814ebc・停止・最終更新 12/25 12:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-poll-state-015・停止・最終更新 12/25 12:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261225-1156-015-inbound-lahaina-15b987・停止・最終更新 12/25 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261225-1211-015-inbound-lahaina-f5fc12・停止・最終更新 12/25 13:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261225-1226-015-inbound-lahaina-cd03c0・停止・最終更新 12/25 13:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261225-1243-015-lahaina-yayoi-folder-autoreg・停止・最終更新 12/25 14:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261225-1311-015-inbound-lahaina-3d52ab・停止・最終更新 12/25 13:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-poll-state-015・停止・最終更新 12/25 13:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・primix-proposal-1125・金さん待ち・提案書の原稿 v2 と送付文 v2 は完成（未送信）。【要確認】は差出人名だけ。送付期限 12/4 が金さんの不在（11/27〜12/5）と重なるため、送ってよいかと差出人を kim-inbox ki-20261126231652-745d に登録済み。Google スライド化は未着手（社内に作成ツールがなく、design-deck は PDF 出力）。案件・期限2026-12-03 18:00（12/4 の送付に間に合わせるための判断期限）・次:金さんか佐藤さんが送付を決めたら、原稿を PDF 化して添付し seisaku-team@ から送る。並行して、スライド化と案件一覧への登録（仮ID 270417PRMX）を進める
 - 015・reply-wait-collect-1125・停止・最終更新 11/25 09:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・resume-154-155-1127・停止・最終更新 11/27 08:17、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
@@ -241,7 +247,7 @@
 - 015・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・t706u-1125・停止・最終更新 11/25 11:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・tasks・停止・最終更新 11/23 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・usage-beat・停止・最終更新 12/25 13:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・usage-beat・停止・最終更新 12/25 14:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・x0034-linen・停止・最終更新 11/26 07:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_archived-handoff-008・停止・最終更新 11/27 08:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_scripts_015・停止・最終更新 12/25 07:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

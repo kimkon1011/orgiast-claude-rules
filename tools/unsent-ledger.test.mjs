@@ -63,6 +63,15 @@ test('ingest は id 重複を除外し done へ移す', () => {
   assert.equal(l.items.length, 1);
   assert.ok(fs.existsSync(path.join(inbox, 'done', 'a.json')));
   assert.equal(l.items[0].status, '承認待ち');
+
+  // 次回の定期実行で同じ依頼を再取得しても、送信済みの記録を維持する。
+  l.items[0].status = '送信済み';
+  fs.copyFileSync(path.join(inbox, 'done', 'a.json'), path.join(inbox, 'a.json'));
+  assert.equal(ingest(l, inbox), 0);
+  assert.equal(l.items.length, 1);
+  assert.equal(l.items[0].status, '送信済み');
+  assert.equal(fs.existsSync(path.join(inbox, 'a.json')), false);
+  assert.equal(fs.readdirSync(path.join(inbox, 'done')).length, 2);
 });
 
 test('check は件名条件に合う送信済みだけを更新する', async () => {

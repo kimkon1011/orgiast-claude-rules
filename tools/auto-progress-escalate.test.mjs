@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { escalateKimDecisions, escalationRowKey, escalationText, isNoKimAction, sweepDuplicateEscalations, sweepStaleEscalations } from './auto-progress-escalate.mjs';
+import { isReferenceOnly, escalateKimDecisions, escalationRowKey, escalationText, isNoKimAction, sweepDuplicateEscalations, sweepStaleEscalations } from './auto-progress-escalate.mjs';
 import { ledgerFile, writeLedger } from './auto-progress-ledger.mjs';
 import { addItem, readInboxItem, updateInboxItem } from './kim-inbox.mjs';
-import { escalationDedupeKey, parseLedgerRef } from './lib/escalation-answer-sync.mjs';
+import { escalationDedupeKey, parseEscalation, parseLedgerRef, syncEscalationAnswer } from './lib/escalation-answer-sync.mjs';
 const H = 3600000;
 const now = Date.parse('2026-11-04T10:00:00Z');
 const row = (hours, extra = {}) => ({ ts: new Date(now - hours * H).toISOString(), sessionId: `session-${hours}`, status: 'waiting_user', nextKim: 'kim の承認が必要です', promise: '返信を確認して報告', pc: 'test-PC', ...extra });
@@ -183,8 +183,9 @@ test('sweepDuplicateEscalations: 同じ台帳参照の最新1件を残し、異�
 });
 
 test('message includes ask and nextClaude with capped lengths', () => {
-  const text = escalationText(row(60, { ask: '問'.repeat(201), nextClaude: '次'.repeat(151) }), now);
-  assert.ok(text.includes(`（ask: ${'問'.repeat(200)}）`));
+  const text = escalationText(row(60, { ask: '問'.repeat(1501), nextClaude: '次'.repeat(151) }), now);
+  assert.equal(text.split('\n')[1], '問'.repeat(1500));
+  assert.doesNotMatch(text, /（ask:/);
   assert.ok(text.includes(`（次の手: ${'次'.repeat(150)}）`));
   assert.doesNotMatch(escalationText(row(60), now), /（ask:|（次の手:/);
 });
@@ -249,5 +250,98 @@ test('sweepStaleEscalations: 継続中の行はスキップする', async t => {
     const { opts, home, item } = await setupSweep(t, status);
     assert.deepEqual(sweepStaleEscalations(opts).dropped, []);
     assert.equal(readInboxItem(home, item.id).status, 'open');
+  }
+});
+
+const pointer = '上の承認に「はい」か「いいえ」で答える。';
+const decision = 'アプリを自動で公開し直している仕組み（ウォッチドッグ）を止め、所有者の kim@orgiast.jp で公開し直してよいか。';
+const body = [
+  '起きたこと: バーコードアプリが 12/18 から倉庫で開けません。…',
+  '判断してほしいこと: ' + decision,
+  '「はい」の場合の金さんの操作: …',
+  '返事の例: 「はい」／「いいえ、別の直し方で」',
+].join('\n');
+const report = ['【kim 確認用の全文】', body, '', '次に kim がすること: ' + pointer].join('\n');
+const waiting = extra => row(60, { sessionId: '35ac50b5-test', pc: os.hostname(), owner: 'kim-PC', nextKim: pointer, ...extra });
+const statePath = home => path.join(home, '.claude/auto-progress-escalated.json');
+
+test('参照だけの指示と具体的な依頼を区別する', () => {
+  for (const text of [pointer, '上記の確認事項に答える', '先ほどの質問に回答', '前の承認待ち']) {
+    assert.equal(isReferenceOnly(text), true, text);
+  }
+  for (const text of ['上記の確認事項に倉庫の担当者名を記入', '前の承認を取り消す', '再公開を承認する', '上の承認に答える。対象は倉庫アプリ']) {
+    assert.equal(isReferenceOnly(text), false, text);
+  }
+});
+
+test('質問1021の再現: 最後の報告から全文を補い、台帳参照と回答の書き戻しを保つ', async t => {
+  const target = waiting(), opts = setup(t, [target]);
+  const dir = path.join(opts.home, '.claude/projects/project');
+  fs.mkdirSync(dir, { recursive: true });
+  const assistant = text => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  fs.writeFileSync(path.join(dir, target.sessionId + '.jsonl'), [assistant('古い報告'), assistant(report), '{}'].join('\n'));
+  const result = await escalateKimDecisions(opts);
+  assert.equal(result.sent, 1);
+  const { text } = result.targets[0];
+  assert.ok(text.startsWith('【要対応・kim の判断待ち 2日】' + pointer + '\n' + body + '\n（元の約束: '));
+  const item = { id: 'test', text, status: 'answered', answer: 'はい' };
+  const ref = { session: '35ac50b5', ts: target.ts };
+  assert.deepEqual(parseEscalation(item), ref);
+  assert.deepEqual(parseLedgerRef(text), ref);
+  writeLedger(ledgerFile(opts.home), [target]);
+  assert.equal(syncEscalationAnswer(opts.home, item, { now }), true);
+  const saved = JSON.parse(fs.readFileSync(ledgerFile(opts.home), 'utf8'));
+  assert.equal(saved.kimAnswer, 'はい');
+  assert.equal(saved.nextKim, 'なし');
+});
+
+for (const reason of ['別PC', 'ファイルなし', '全文なし']) {
+  test(reason + 'なら参照だけの問いを保留してstateを残さない', async t => {
+    const target = waiting(), opts = setup(t, [target]);
+    if (reason === '別PC') {
+      target.pc += '-other';
+      opts.io.readSessionText = () => assert.fail('別PCの記録は読まない');
+    }
+    if (reason === '全文なし') opts.io.readSessionText = () => '報告のみ';
+    const result = await escalateKimDecisions(opts);
+    assert.equal(result.suppressed[0].reason, 'no-substance');
+    assert.deepEqual(result.targets, []);
+    assert.equal(fs.existsSync(statePath(opts.home)), false);
+    target.ask = body;
+    assert.equal((await escalateKimDecisions(opts)).sent, 1);
+  });
+}
+
+test('具体的な指示は単独でも送る。補完できれば1500文字まで追加する', async t => {
+  const target = waiting({ nextKim: '倉庫アプリの再公開を承認する' }), opts = setup(t, [target]);
+  opts.io.readSessionText = () => '';
+  assert.equal((await escalateKimDecisions({ ...opts, dryRun: true })).targets[0].text, escalationText(target, now));
+  opts.io.readSessionText = () => '【kim 確認用の全文】\n' + '文'.repeat(1600);
+  assert.equal((await escalateKimDecisions(opts)).targets[0].text.split('\n')[1], '文'.repeat(1500));
+});
+
+for (const status of ['open', 'dropped', 'answered']) {
+  test('別の項目の判断文が一致する場合 ' + status, async t => {
+    const target = waiting({ ask: body }), opts = setup(t, [target]);
+    opts.io.readSessionText = () => assert.fail('askを優先');
+    opts.io.listInbox = () => [{ id: 'other', kind: 'ask', source: 'other', status, text: '別の説明 ' + decision.replaceAll(' ', '\n　 ') }];
+    const result = await escalateKimDecisions(opts);
+    assert.deepEqual(result.targets, []);
+    assert.equal(result.suppressed[0].reason, status === 'open' ? 'same-question-open' : 'same-question-closed');
+    if (status === 'open') assert.equal(fs.existsSync(statePath(opts.home)), false);
+    else {
+      assert.equal(JSON.parse(fs.readFileSync(statePath(opts.home)))[escalationRowKey(target)], new Date(now).toISOString());
+      assert.deepEqual((await escalateKimDecisions(opts)).suppressed, []);
+    }
+  });
+}
+
+test('短い判断文は先頭一致に切り替えず、判断文なしでは30〜60文字で照合する', async t => {
+  const target = waiting(), opts = setup(t, [target]);
+  for (const [ask, suppress] of [['長'.repeat(70) + '\n判断してほしいこと：' + '短'.repeat(19), false],
+    ['文'.repeat(29), false], ['文'.repeat(30), true], ['文'.repeat(60) + '末尾', true]]) {
+    target.ask = ask;
+    opts.io.listInbox = () => [{ kind: 'ask', status: 'open', text: ask.replace('末尾', '違い') }];
+    assert.equal((await escalateKimDecisions({ ...opts, dryRun: true })).suppressed.length, Number(suppress));
   }
 });

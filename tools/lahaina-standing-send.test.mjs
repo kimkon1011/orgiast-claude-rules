@@ -236,3 +236,27 @@ test('installer pins runtime helpers and preserves revocation/calendar/task file
   assert.deepEqual(JSON.parse(fs.readFileSync(policyPath(f.home))), JSON.parse(fs.readFileSync('config/lahaina-standing-approval.json')));
   assert.equal(fs.readFileSync(entry + '.before-free-route', 'utf8'), '// original entry\n');
 });
+
+for (const side of ['queue', 'file', 'edited']) test(`常設承認の注記行だけを照合から除く ${side}`, async t => {
+  const f = fixture(t);
+  const original = f.exec;
+  const note = '\n\n※本連絡はAIが作成しています。';
+  f.exec = async (node, args) => {
+    if (args[0].endsWith('beeper-send.mjs')) {
+      if (side === 'file') fs.appendFileSync(args[args.indexOf('--body-file') + 1], note);
+      else {
+        const file = path.join(f.home, '.claude', 'reply-queue', 'queue.json');
+        const queue = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const item = queue.items[args[args.indexOf('--queue-id') + 1]];
+        item.body += note;
+        item.draft.text += note;
+        item.decision.finalText += (side === 'edited' ? '。' : '') + note;
+        fs.writeFileSync(file, JSON.stringify(queue));
+      }
+    }
+    return original(node, args);
+  };
+  const result = await sendStandingDaily(f);
+  if (side === 'edited') assert.equal(result.state, 'blocked');
+  assert.equal(f.sends(), side === 'edited' ? 0 : 1);
+});

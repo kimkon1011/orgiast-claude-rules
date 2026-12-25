@@ -5,6 +5,7 @@
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
 import { cachedProbe, rememberProbe } from './lib/llm-model-health.mjs';
 import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { DECISION_GOAL } from './lib/decision-goal.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
@@ -40,6 +41,9 @@ const GEMINI_CWD_GUARD = '\n作業ディレクトリ(cwd)の中だけで作業�
 
 const ASTRA = 'gpt-6-astra';
 const SOL = 'gpt-5.6-sol';
+// T3 Code 3階層ルーティング: Mistral 5(安い)→Neon(計画)→Astra(検証)
+const MISTRAL = 'mistralai/mistral-medium-3-5';
+const NEON = 'gemini-2.5-pro';
 export const CHEAP_LANE_PROTECTED_FILES = ['next-session.md', 'MEMORY.md', 'CLAUDE.md'];
 
 export function mentionsProtectedFile(text, protectedFiles = CHEAP_LANE_PROTECTED_FILES) {
@@ -81,12 +85,30 @@ export function findShrinkGuardFiles(instruction, { cwd, home = os.homedir(), ex
   });
 }
 
-const lineCount = (buffer) => buffer.length === 0 ? 0 : buffer.toString('utf8').split(/\r?\n/).length;
+// 指示書が巨大ファイル（バックアップ zip 等）のパスに触れていると、ここで丸ごと読んで
+// toString した瞬間に ERR_STRING_TOO_LONG で codex-do ごと落ちる。shrink guard が守りたいのは
+// ソース・設定が縮むことなので、閾値を超えたファイルはスナップショットの対象外にする。
+const SHRINK_GUARD_MAX_BYTES = 8 * 1024 * 1024;
+
+const lineCount = (buffer) => {
+  if (buffer.length === 0) return 0;
+  // 編集後に上限を超えても、文字列化せず LF を数える（CRLF も1改行）。
+  let lines = 1;
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i] === 0x0a) lines++;
+  }
+  return lines;
+};
 
 export function snapshotShrinkGuardFiles(instruction, options = {}) {
-  return findShrinkGuardFiles(instruction, options).map((file) => {
-    const content = fs.readFileSync(file);
-    return { file, content, bytes: content.length, lines: lineCount(content) };
+  const { statImpl = fs.statSync, readFileImpl = fs.readFileSync } = options;
+  return findShrinkGuardFiles(instruction, options).flatMap((file) => {
+    let size;
+    try { size = statImpl(file).size; } catch { return []; }
+    if (size > SHRINK_GUARD_MAX_BYTES) return [];
+    let content;
+    try { content = readFileImpl(file); } catch { return []; }
+    return [{ file, content, bytes: content.length, lines: lineCount(content) }];
   });
 }
 
@@ -113,7 +135,11 @@ export function isHelpInstruction(text) {
 }
 
 export function normalizeCodexModel(model) {
-  return model === 'astra' ? ASTRA : model === 'sol' ? SOL : model;
+  if (model === 'astra') return ASTRA;
+  if (model === 'sol') return SOL;
+  if (model === 'mistral' || model === 'cheap') return MISTRAL;
+  if (model === 'neon') return NEON;
+  return model;
 }
 
 export function validateCwd(rawArg, {
@@ -164,12 +190,20 @@ export function parseCodexOutput(output) {
 
 // 実機の auth.json を覗く側。CODEX_DO_WSL_PROBE と同じ流儀で CODEX_DO_AUTH_MODE
 // (chatgpt|apikey|unknown) から注入できるようにし、実機 WSL の無い CI では probe しない。
-// 読めない・判定できない場合は null を返し、呼び出し側は従来どおり sol/astra を試す(安全側)。
+// WSL 不在の PC ではネイティブ起動に落ちるため Windows 側 auth.json をフォールバックとして
+// 読む。2026-12-23 実測: WSL 不在の HP で auto_neon が ChatGPT アカウントのネイティブ codex
+// に 400 で拒否された（probe が null を返し続けていた）。
 export function probeChatGptAuth({ forceNative = false, env = process.env, spawnImpl = spawnSync, readFileImpl, homeDir, platform = process.platform } = {}) {
   const override = env.CODEX_DO_AUTH_MODE;
   if (override === 'chatgpt') return true;
   if (override === 'apikey') return false;
   if (override === 'unknown') return null;
+  const read = readFileImpl || fs.readFileSync;
+  const home = homeDir || os.homedir();
+  const readNativeAuth = () => {
+    try { return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8')); }
+    catch { return null; }
+  };
   try {
     if (platform === 'win32' && !forceNative) {
       // launchCodex の WSL 起動確認と同じ WSL_PROBE_TIMEOUT_MS を使う。短い固定値だと
@@ -178,36 +212,63 @@ export function probeChatGptAuth({ forceNative = false, env = process.env, spawn
       // 3000ms 固定にしていた版は初回だけ間に合わず誤フォールバックした)。
       // WSL2 のディストリのみ auth.json 読み取り対象とする（WSL1 は bubblewrap 非対応で
       // codex 自体が動かないため、auth.json を読んでも意味がない）。
+      // WSL 側の探査が失敗した場合は Windows 側 auth.json をフォールバックとして読む
+      // （WSL 不在の PC ではネイティブ起動に落ちるため、Windows 側が実効アカウント）。
       const listed = spawnImpl('wsl', ['-l', '-v'], { windowsHide: true, encoding: 'utf16le', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (listed.status !== 0) return null;
+      if (listed.status !== 0) return readNativeAuth();
       const parsed = parseWslDistros(listed.stdout);
       const distro = parsed.wsl2.find((x) => x.toLowerCase() === 'ubuntu') || parsed.wsl2[0];
-      if (!distro) return null;
+      if (!distro) return readNativeAuth();
       const probe = spawnImpl('wsl', ['-d', distro, '--', 'bash', '-lc', 'cat "$HOME/.codex/auth.json" 2>/dev/null'], { windowsHide: true, encoding: 'utf8', timeout: WSL_PROBE_TIMEOUT_MS });
-      if (probe.status !== 0) return null;
-      return detectChatGptAuth(probe.stdout);
+      if (probe.status !== 0) return readNativeAuth();
+      const wslResult = detectChatGptAuth(probe.stdout);
+      // WSL 側が true（ChatGPT 確定）ならそれでよい。false/null のときは Windows 側 auth.json を
+      // 優先する（WSL 側の API キー認証より、Windows ネイティブの実効アカウントが正本）。
+      if (wslResult === true) return true;
+      return readNativeAuth() ?? wslResult;
     }
-    const read = readFileImpl || fs.readFileSync;
-    const home = homeDir || os.homedir();
-    return detectChatGptAuth(read(path.join(home, '.codex', 'auth.json'), 'utf8'));
+    return readNativeAuth();
   } catch { return null; }
 }
 
 // I/O を持たない判定。クールダウン残時間・ChatGPT認証有無は呼び出し側で読み取って注入する。
-export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth = null } = {}) {
+// T3 Code 3階層ルーティング:
+//   cheap(Mistral 5) → 抽出・分類・初稿(volume安価)
+//   neon(Gemini 2.5 Pro) → 計画・大規模読み
+//   sol(GPT-5.6) → 標準実装
+//   astra(GPT-6.3) → アーキレビュー・デバッグ
+export function decideCodexLane({ lane = 'auto', model, promptText = '', timeoutSecs = 1800, review = false, astraCooldownMs = 0, chatgptAuth } = {}) {
   let slug = SOL, reason = 'default_sol';
   if (model) { slug = normalizeCodexModel(model); reason = 'explicit_model'; }
-  else if (lane !== 'auto') { slug = lane === 'astra' ? ASTRA : SOL; reason = `lane_${lane}`; }
+  else if (lane !== 'auto') {
+    if (lane === 'astra') { slug = ASTRA; reason = 'lane_astra'; }
+    else if (lane === 'cheap') { slug = MISTRAL; reason = 'lane_cheap'; }
+    else if (lane === 'neon') { slug = NEON; reason = 'lane_neon'; }
+    else { slug = SOL; reason = `lane_${lane}`; }
+  }
   else {
     const header = String(promptText).split(/\r?\n/).slice(0, 40).join('\n');
-    const marker = header.match(/<!--\s*lane:\s*(astra|sol)\s*-->|^Lane:\s*(astra|sol)\s*$/im);
-    if (marker) { const selected = marker[1] || marker[2]; slug = selected.toLowerCase() === 'astra' ? ASTRA : SOL; reason = `header_${selected.toLowerCase()}`; }
+    const marker = header.match(/<!--\s*lane:\s*(astra|sol|cheap|neon)\s*-->|^Lane:\s*(astra|sol|cheap|neon)\s*$/im);
+    if (marker) {
+      const selected = marker[1] || marker[2];
+      if (selected.toLowerCase() === 'astra') { slug = ASTRA; reason = 'header_astra'; }
+      else if (selected.toLowerCase() === 'cheap') { slug = MISTRAL; reason = 'header_cheap'; }
+      else if (selected.toLowerCase() === 'neon') { slug = NEON; reason = 'header_neon'; }
+      else { slug = SOL; reason = 'header_sol'; }
+    }
     else if (review) reason = 'review_sol';
     else if (timeoutSecs >= 2700) { slug = ASTRA; reason = 'long_timeout'; }
     else {
-      const keywords = /マイグレーション|migration|E2E|Playwright|リファクタ|refactor|横断|全ファイル|複数リポ|調査して実装|根本原因/gi;
-      if (new Set((String(promptText).match(keywords) || []).map((word) => word.toLowerCase())).size >= 2) {
+      const complexKeywords = /マイグレーション|migration|E2E|Playwright|リファクタ|refactor|横断|全ファイル|複数リポ|調査して実装|根本原因/gi;
+      if (new Set((String(promptText).match(complexKeywords) || []).map((word) => word.toLowerCase())).size >= 2) {
         slug = ASTRA; reason = 'complex_task';
+      } else {
+        // T3 Code auto-routing: 分類/抽出/要約は cheap(Mistral)、計画/調査は neon(Gemini)
+        const cheapPattern = /分類|抽出|要約|タグ|ラベル|仕分け|パース|parse|extract|classif|summari/i;
+        const neonPattern = /計画|設計|アーキテクチャ|全体像|調査|リサーチ|比較|分析|analyz|research|architecture|overview|plan/i;
+        const body = String(promptText).slice(0, 500);
+        if (cheapPattern.test(body)) { slug = MISTRAL; reason = 'auto_cheap'; }
+        else if (neonPattern.test(body)) { slug = NEON; reason = 'auto_neon'; }
       }
     }
   }
@@ -215,7 +276,7 @@ export function decideCodexLane({ lane = 'auto', model, promptText = '', timeout
   const effort = slug === ASTRA ? 'high' : undefined;
   // 明示指定(--model)は尊重し、auto 判定で選んだ結果だけを既定モデルへ倒す
   // (--lane sol/astra の明示指定も、切り分け目的で意図的に選んでいる可能性があるため尊重する)。
-  if (chatgptAuth === true && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
+  if ((chatgptAuth === true || chatgptAuth === null) && !model && lane === 'auto') return { slug: undefined, effort, reason: `chatgpt_auth_default:${reason}` };
   return { slug, effort, reason };
 }
 
@@ -223,8 +284,27 @@ export function decideCodexLane({ lane = 'auto', model, promptText = '', timeout
 // -c splits keys on dots, so a quoted "makeloop@makeloop" key is not addressable; override the table as TOML.
 export const DISABLE_MAKELOOP = ['-c', 'plugins={"makeloop@makeloop"={enabled=false}}'];
 
+// X-0046: Codex の不要機能を --disable で除外し、システムプロンプトの肥大化を防いでトークンを節約する。
+// ➀ブラウザ操作（browser_use）➁画面操作（computer_use）➂画像生成（image_generation）
+// ➃画像表示（view_image）➄音声（in_app_voice / in_app_dictation）➅アプリ内ブラウザ（in_app_browser）
+// ➆sleep_tool（ブース自動化やイベント資料生成のコード実装には不要）。
+// shell_tool, plugins, code_mode, incremental_tools 等の実装に必要な機能は維持する。
+// このリストは codex features list から抽出した stable かつ不要なもの。
+export const DISABLE_UNUSED_FEATURES = [
+  '--disable', 'browser_use',
+  '--disable', 'browser_use_external',
+  '--disable', 'browser_use_full_cdp_access',
+  '--disable', 'computer_use',
+  '--disable', 'image_generation',
+  '--disable', 'in_app_browser',
+  '--disable', 'in_app_dictation',
+  '--disable', 'in_app_voice',
+  '--disable', 'sleep_tool',
+  '--disable', 'view_image',
+];
+
 export function buildCodexExecArgs({ slug, effort, review = false } = {}) {
-  return ['exec', ...(slug ? ['-m', slug] : []), ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []), ...DISABLE_MAKELOOP, '-s', review ? 'read-only' : 'workspace-write', '-'];
+  return ['exec', ...(slug ? ['-m', slug] : []), ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []), ...DISABLE_MAKELOOP, ...DISABLE_UNUSED_FEATURES, '-s', review ? 'read-only' : 'workspace-write', '-'];
 }
 
 // Windows ネイティブの codex は `-s workspace-write` を渡しても必ず read-only に倒れ、
@@ -1654,8 +1734,8 @@ const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--p
   --prompt-file <file> 指示をファイルから読む（推奨。DONE_CRITERIA 必須）
   --cwd <path>         作業ディレクトリ（この中だけで作業する）
   --kind <kind>        implement|verify|investigate|classify|summarize
-  --lane <lane>        sol|astra|auto（既定: auto）
-  --model <slug>       astra|sol|任意スラッグ
+  --lane <lane>        sol|astra|cheap|neon|auto（既定: auto）
+  --model <slug>       astra|sol|cheap|neon|mistral|任意スラッグ
   --effort <level>     low|medium|high|xhigh|max
   --timeout <秒>       タイムアウト秒（既定: 1800）
   --dry-run            実行せずプロンプト等を表示
@@ -1744,7 +1824,7 @@ if (timeoutIndex >= 0) { omitted.add(timeoutIndex); omitted.add(timeoutIndex + 1
 
 if ((modelIndex >= 0 && (!model || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(model))) ||
     (effortIndex >= 0 && !['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) ||
-    !['sol', 'astra', 'auto'].includes(lane) ||
+    !['sol', 'astra', 'cheap', 'neon', 'auto'].includes(lane) ||
     !['unattended', 'interactive'].includes(origin) ||
     (kindIndex >= 0 && !TASK_KINDS.includes(explicitKind))) {
   console.error(`--model / --effort / --lane / --origin / --kind の指定が不正です\n${usage}`);
@@ -1845,7 +1925,7 @@ if (mainMemory || related.length || claudeMd) {
 // 必ず先頭に付ける（app-llm-cost-gate は Claude Code の PreToolUse でしか効かないため、
 // 委譲先の指示としてここで強制する。ONBOARDING §2.8.0）。
 const GLOBAL_PROHIBITION = '## 全プロジェクト共通の禁止事項\n- アプリ（デプロイ済み・GitHub Actions・cron・GAS・スクリプト）が呼ぶ LLM/検索に Claude API（@anthropic-ai/sdk・api.anthropic.com・claude-* モデル）を新しく使わない。他AI（Gemini・Groq・DeepSeek・OpenRouter・Perplexity・Grok・Kimi 等）を既定にし、Claude へ自動フォールバックする分岐も書かない（ONBOARDING §2.8.0）。';
-const prompt = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
+const promptBody = `${GLOBAL_PROHIBITION}\n\n${context.join('\n')}\n\n## 実装指示\n${instruction}`.trim();
 // WSL 実機に触るのは auto かつ明示指定が無い時だけ。--dry-run も実際の実行計画を見せる
 // ものなので probe 自体はする(モデルだけ変わって中身は実行しないので副作用は無い)。
 const chatgptAuth = (!model && lane === 'auto') ? probeChatGptAuth({ forceNative }) : null;
@@ -1853,15 +1933,25 @@ let selectedLane = decideCodexLane({ lane, model, promptText: instruction, timeo
 if (effort) selectedLane.effort = effort;
 if (selectedLane.reason.includes('astra_cooldown')) console.error('[codex-do] astra_cooldown: Astra クールダウン中のため Sol へ退避');
 if (selectedLane.reason.startsWith('chatgpt_auth_default')) console.error('[codex-do] chatgpt_auth_default: ChatGPTアカウント認証のため sol/astra を使わず codex 既定モデルで実行します');
+if (selectedLane.reason.startsWith('lane_cheap') || selectedLane.reason.startsWith('header_cheap') || selectedLane.reason.startsWith('auto_cheap')) console.error('[codex-do] T3 Code: cheap lane (Mistral 5) を選択しました — 抽出・分類・初稿の安価処理');
+if (selectedLane.reason.startsWith('lane_neon') || selectedLane.reason.startsWith('header_neon') || selectedLane.reason.startsWith('auto_neon')) console.error('[codex-do] T3 Code: neon lane (Gemini 2.5 Pro) を選択しました — 計画・大規模読み込み');
 const logCodex = () => console.log(`[codex-do] executor=codex model=${selectedLane.slug || '既定(codexのデフォルト)'} effort=${selectedLane.effort || 'default'} lane=${selectedLane.reason}`);
 // 作業の種類。明示 --kind を最優先。--model/--lane/--review の明示は「Codex で」という意思なので自動判定しない。
 // 長い --prompt-file(仕様書)は文面から判定すると誤爆するため、1500字未満のときだけ自動判定する。
 const kindAuto = !explicitKind && !model && lane === 'auto' && !review && (promptFileIndex < 0 || instruction.length < 1500);
 const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'implement');
-const useCodex = CODEX_KINDS.has(taskKind);
-let shrinkSnapshots = [];
-if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
+// T3 Code: cheap(Mistral)とneon(Gemini)は Codex ではなく llm-ask 経路へ回す。
+// ただし明示 --kind implement/verify は「Codex で実行」の意思なので T3 の自動キーワード判定より優先する
+// （2026-12-23: session 6 の T3 導入で「調査」等のキーワードが --kind implement を llm-ask へ倒す回帰を修正）。
+const isT3CheapOrNeon = (selectedLane.slug === MISTRAL || selectedLane.slug === NEON)
+  && !(explicitKind && CODEX_KINDS.has(explicitKind));
+const useCodex = CODEX_KINDS.has(taskKind) && !isT3CheapOrNeon;
 const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
+const goal = healthCall ? '' : `${DECISION_GOAL}\n\n`;
+const prompt = goal + promptBody;
+const guardedPrompt = goal + GEMINI_CWD_GUARD + promptBody;
+let shrinkSnapshots = [];
+if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}${isT3CheapOrNeon ? ` lane=${selectedLane.reason}` : ''}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
 const isCliHealthProbe = useCodex && healthCall && noFallback && /^(?:Reply with exactly: PONG(?:\. Do not modify any files\.)?|Reply with (?:exactly: ok|OK only)|OK とだけ返答。ファイルを変更しない)$/i.test(instruction.trim());
 const stateDir = path.join(home, '.claude');
 const healthCandidate = { provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}` };
@@ -2171,16 +2261,22 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
     fs.appendFileSync(ledger, `${JSON.stringify(row)}\n`, 'utf8');
   } catch {}
 }
-// investigate / classify / summarize は Codex を使わず llm-ask(gemini → deepseek → groq)へ回す。
-async function runLlmAsk() {
+// investigate / classify / summarize は Codex を使わず llm-ask へ回す。
+// T3 Code: cheap(Mistral 5)は mistral を先頭に、neon(Gemini)は gemini を先頭に試す。
+async function runLlmAsk({ preferredProviders } = {}) {
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
   const category = codexCategory(taskKind, instruction);
   const chain = [];
   let last = null;
-  for (const provider of ['gemini', 'deepseek', 'groq']) {
+  const providers = preferredProviders || ['gemini', 'deepseek', 'groq'];
+  for (const provider of providers) {
     const attemptStarted = Date.now();
-    console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}`);
-    const res = await execute(process.execPath, [llmAsk, '--provider', provider, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
+    const extraArgs = [];
+    // T3 Code: cheap は Mistral モデルを明示、neon は Gemini 2.5 Pro を明示
+    if (provider === 'mistral') extraArgs.push('--model', 'mistralai/mistral-medium-3-5');
+    if (provider === 'gemini' && selectedLane.slug === NEON) extraArgs.push('--model', 'gemini-2.5-pro');
+    console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}${extraArgs.length ? ` model=${extraArgs[1]}` : ''}`);
+    const res = await execute(process.execPath, [llmAsk, '--provider', provider, ...extraArgs, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
     propagateChildProbe(res);
     last = res;
     if (res.status === EX_TEMPFAIL && /daily-cap/.test(res.stderr || '')) return { result: res, provider, chain };
@@ -2205,10 +2301,16 @@ if (!useCodex) {
     if (cursorFirst?.chainResult?.length) console.error('[codex-do] cursor-agent が既定担当として失敗したため llm-ask へ控えます');
   }
   console.log(llmAskWarning);
-  const routed = await runLlmAsk();
+  // T3 Code: cheap は mistral 優先、neon は gemini 優先、他は既存順(gemini→deepseek→groq)
+  const t3Providers = selectedLane.slug === MISTRAL
+    ? ['mistral', 'gemini', 'deepseek', 'groq']
+    : selectedLane.slug === NEON
+      ? ['gemini', 'deepseek', 'groq']
+      : undefined;
+  const routed = await runLlmAsk({ preferredProviders: t3Providers });
   const routedStatus = irreversible ? (routed.result.status ?? 1) : (routed.provider ? 0 : (routed.result.status || 1));
   recordUsage({ ...routed.result, status: routedStatus }, `llm-ask/${routed.provider || 'none'}`, (Date.now() - started2) / 1000, 'llm-ask', routed.chain.length, routed.chain);
-  if (!routed.provider) console.error(`[codex-do] llm-ask(gemini/deepseek/groq)がすべて失敗しました。Codex が必要な作業なら --kind implement を付けて再実行してください`);
+  if (!routed.provider) console.error(`[codex-do] llm-ask(${(t3Providers || ['gemini', 'deepseek', 'groq']).join('/')})がすべて失敗しました。Codex が必要な作業なら --kind implement を付けて再実行してください`);
   console.log(`[codex-do] executor=llm-ask${routed.provider ? `:${routed.provider}` : ''} kind=${taskKind}`);
   console.log(llmAskWarning);
   process.exit(routedStatus);
@@ -2222,7 +2324,7 @@ async function executeCursorAgent(backend, { timeoutSecs, promptText, cwd: runCw
     env: cursorAgentChildEnv(home, process.env),
     shell: process.platform === 'win32',
     timeoutSecs,
-    promptText: `${GEMINI_CWD_GUARD}${promptText}`,
+    promptText: probeOnly ? GEMINI_CWD_GUARD + promptText : guardedPrompt,
   });
 }
 
@@ -2255,11 +2357,11 @@ async function tryCheapFirstFallback() {
     lastBackend = backend;
     console.log(`[codex-do] cheap-first: ${backend.name} model=${backend.model}`);
     const res = backend.kind === 'gemini'
-      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: `${GEMINI_CWD_GUARD}${prompt}` })
+      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: guardedPrompt })
       : backend.kind === 'cheap-code'
         ? await executeCheapCode(backend, bt)
         : backend.kind === 'cursor-agent'
-          ? await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt })
+          ? await executeCursorAgent(backend, { timeoutSecs: bt })
           : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: bt, model: backend.model }), {
             cwd,
             env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),
@@ -2322,7 +2424,7 @@ async function tryCursorDefaultFirst() {
   const as = Date.now();
   const backendTreeBefore = treeSnapshot();
   console.log(`[codex-do] cursor-default: cursor-agent を既定の担当として起動します（${bt}秒）`);
-  const res = await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt });
+  const res = await executeCursorAgent(backend, { timeoutSecs: bt });
   if (res.status === null) res.status = 1;
   const invalid = res.timedOut || res.status !== 0
     ? ''
@@ -2813,12 +2915,12 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
               shell: process.platform === 'win32',
               timeoutSecs: backendTimeout,
               abortPolicyStall: true,
-              promptText: `${GEMINI_CWD_GUARD}${prompt}`
+              promptText: guardedPrompt
             })
           : backend.kind === 'cheap-code'
             ? await executeCheapCode(backend, backendTimeout)
             : backend.kind === 'cursor-agent'
-              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout, promptText: prompt })
+              ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout })
               : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: backendTimeout, model: backend.model }), {
                 cwd,
                 env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),

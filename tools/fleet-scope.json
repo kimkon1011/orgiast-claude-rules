@@ -2362,6 +2362,12 @@
       "reason": "ドキュメントで実行体なし（~/.claude 設定名の記載による誤検出を許容）"
     },
     {
+      "path": "tools/register-nyukin-reconcile.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "入金突合の日次タスクは承認後に000だけで登録・実行する（複数PCで動くと通知が重複し、振込名義の対応表と freee の認証も000にしか無い）"
+    },
+    {
       "path": "tools/register-freee-token-health.ps1",
       "scope": "kim-only",
       "step": null,

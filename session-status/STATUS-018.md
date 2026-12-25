@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-25 22:05 JST
+# session-status  PC=018  host=018  updated 2026-12-25 23:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 309
@@ -37,7 +37,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/25 21:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/25 22:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-lane・停止・最終更新 12/21 09:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS（学会獲得AI 見直しと改善設計書 → 改善の実行）・金さん待ち・2026-12-25 16:38 に金さんが「すべてはい」（①設計書の順で直し始める ②11/12〜12/10 の郵送物もさかのぼって登録 ③一時ファイル2つを消す）。第0段の3件は本番反映まで完了（AI秘書の復旧 PR #100・通知先URLの移設 PR #103・架電管理アプリの保護 PR #14 と #15＋AUTH_REQUIRED を 19:09 ・期限2026-12-26 15:00（Supabase 招待は 12/26 16:06 ごろ失効。失効したら金さんに出し直しを頼む）・次:金さんに決めてほしいこと＝cr@ の受信トレイにある招待メール（Supabase・12/25 16:06）から、cr568 で GitHub にログインして参加のボタンを押す（1回）。承認を検知したら（見張り bf0zpcask が2分おき）0007 適用 → 読み戻し → since_at を 2026-11-11 00:00 JST に設定 → 定期実行
 - 018・gakkai-kaiji-rule-20261225・完了・回次確認ルール変更（PR #99）を本番反映し、2学会で判定・通知抑止・記録を確認済み・期限なし・次:金さん待ちは、未使用ファイル round-predict.ts と一時の秘密値ファイル prod.env の削除可否（はい・いいえ）
@@ -300,7 +300,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 12/25 22:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 12/25 23:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS（倉庫アプリ 全体見直し・実装）・進行中・金さんの「全部実装していって」（2026-12-25 16時台）を受けて実装中。PR #18〜#26 を合流し、本番は @108（commit 2f459ea・17:56 公開）。チェックリストの固定ID移行も本番で完了。残りは Codex で実装中の3本: 本人確認（D:/worktrees/wh-auth）、チェックリスト高速化（D:/worktrees・期限2026-12-26 12:00・次:3本を差分レビュー → Windows で再検証 → main へ合流 → HEAD 反映 → /dev 確認 → 公開。その後、スタッフID列の追加 → 画面ファイルの分割 → 操作マニュアル作り直し → 設計書（md と Google Doc）へ訂正と実装状況を反映。
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

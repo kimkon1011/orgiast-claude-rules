@@ -340,3 +340,70 @@ test('事故71: 解除の重複6件は試行せず一度だけ記録し、offな
   fs.appendFileSync(file, '\n## 指示 20261215-1620-000-inbound-014\n014のロック解除');
   assert.match(dry('on'), /1620-000-inbound-014: dry-run launch/);
 });
+
+// ── 再発行指示の完了済み検出 ──
+function runReissue({executed, failed}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'reissue-'));
+  const X = '20261224-1830-000-dist-whystop';
+  const Y = X + '-r1';
+  const orderBody = [
+    '## 指示 '+X,
+    '指示ID: '+X,
+    '- 内容: 配布',
+    '---',
+    '## 再発行指示 '+Y+'（order-pickup-watch・元ID '+X+'）',
+    '指示ID: '+Y,
+    '元の指示 '+X+' が拾われていません',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'order.md'), orderBody);
+  if (executed) {
+    fs.writeFileSync(path.join(dir, 'executed-order-ids-019.json'), JSON.stringify(executed));
+  }
+  if (failed) {
+    fs.writeFileSync(path.join(dir, 'failed-order-ids-019.json'), JSON.stringify(failed));
+  }
+  const out = runPoll({ file: path.join(dir, 'order.md'), dir });
+  const lines = out.split('\n');
+  const executedAfter = JSON.parse(fs.readFileSync(path.join(dir, 'executed-order-ids-019.json'), 'utf8'));
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { lines, executed: executedAfter };
+}
+
+test('再発行指示: 元の指示が実行済みのときは再発行を実行せず、再発行IDをexecutedに入れる', () => {
+  const { lines, executed } = runReissue({ executed: ['20261224-1830-000-dist-whystop'] });
+  const Y = '20261224-1830-000-dist-whystop-r1';
+  const line = lines.find(l => l.startsWith(Y + ':'));
+  assert.ok(line, '再発行指示の結果行が見つかりません');
+  assert.ok(line.includes('元の指示が実行済み: 20261224-1830-000-dist-whystop'), line);
+  assert.ok(executed.includes(Y));
+});
+
+test('再発行指示: 元の指示が失敗済みのときは通常実行されcompletedになる', () => {
+  const { lines } = runReissue({ failed: ['20261224-1830-000-dist-whystop'] });
+  const Y = '20261224-1830-000-dist-whystop-r1';
+  const line = lines.find(l => l.startsWith(Y + ':'));
+  assert.ok(line, '再発行指示の結果行が見つかりません');
+  assert.ok(line.includes('completed'), line);
+});
+
+test('再発行指示: 元の指示が未実行（executed/failedどちらにもない）のときは元指示が実行され、再発行は実行済みとしてスキップされる', () => {
+  const { lines, executed } = runReissue({});
+  const X = '20261224-1830-000-dist-whystop';
+  const Y = X + '-r1';
+  const xLine = lines.find(l => l.startsWith(X + ':'));
+  const yLine = lines.find(l => l.startsWith(Y + ':'));
+  assert.ok(xLine, '元の指示の結果行が見つかりません');
+  assert.ok(xLine.includes('completed'), xLine);
+  assert.ok(yLine, '再発行指示の結果行が見つかりません');
+  assert.ok(yLine.includes('元の指示が実行済み'), yLine);
+  assert.ok(executed.includes(Y));
+});
+
+test('再発行指示: 再発行自身がexecutedに入っているときは元の指示だけ実行される', () => {
+  const { lines } = runReissue({ executed: ['20261224-1830-000-dist-whystop-r1'] });
+  const X = '20261224-1830-000-dist-whystop';
+  const xLine = lines.find(l => l.startsWith(X + ':'));
+  assert.ok(xLine, '元の指示の結果行が見つかりません');
+  assert.ok(xLine.includes('completed'), xLine);
+});

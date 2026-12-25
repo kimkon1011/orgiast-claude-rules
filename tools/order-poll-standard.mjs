@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { checkNewOrder, isInboundOrder, placedAtFromId, readResolved } from './remedy-repeat-guard.mjs';
 import { parseOrders, headingOrderId, normalizeToStandardBlocks } from './lib/order-parse.mjs';
+import { settledSibling } from './lib/order-reissue.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const args = process.argv.slice(2);
@@ -101,6 +102,13 @@ function main() {
     if ((attempts[order.id] || 0) >= MAX_ATTEMPTS) {
       failed.add(order.id);
       results.push(`${order.id}: attempts>=${MAX_ATTEMPTS} -> failure flag, move on`);
+      continue;
+    }
+    // 再発行: 元の指示が実行済みなら再発行も起動しない
+    const settledId = settledSibling(order, orders, executed);
+    if (settledId !== null) {
+      executed.add(order.id);
+      results.push(`${order.id}: skip (元の指示が実行済み: ${settledId})`);
       continue;
     }
     if (guard && !inboundOrder) {

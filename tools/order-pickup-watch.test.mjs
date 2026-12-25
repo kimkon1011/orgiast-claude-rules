@@ -728,3 +728,46 @@ test('既存タスクではWatchの後だけ000用監査を実行し、Ackは増
   assert.match(script, /\$action = @\(\s+New-ScheduledTaskAction .* -Argument \$arguments .*\s+if \(\$Mode -eq 'Watch'\) \{\s+New-ScheduledTaskAction .* -Argument \$auditArguments /);
   assert.equal(script.match(/Register-ScheduledTask /g).length, 1);
 });
+
+test('完了済み指示の再発行IDはdone送りでstate.actionsにundefined、counts.picked増', async t => {
+  const dir = copyFixture(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const id = '20261212-0730-004-lahaina-beds24-apply';
+  const args = ['--fixture-dir', dir, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act'];
+  // done=[id] で起動
+  fs.writeFileSync(path.join(dir, 'order-pickup-ack-011.json'), JSON.stringify({ pc: '011', done: [id], launched: [], executed: [] }));
+  const result1 = await runCli(args);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'order-pickup-state.json'), 'utf8'));
+  assert.equal(state.actions[id], undefined);
+  // done=[] の別 dir で baseline
+  const dirBase = copyFixture(); t.after(() => fs.rmSync(dirBase, { recursive: true, force: true }));
+  const baseResult = await runCli(['--fixture-dir', dirBase, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act']);
+  assert.equal(result1.counts.picked, baseResult.counts.picked + 1);
+});
+
+test('order-011.mdに同じ指示IDがあってもdone送りでstate.actionsはundefined', async t => {
+  const dir = copyFixture(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const id = '20261212-0730-004-lahaina-beds24-apply';
+  const dummy = '\n## 指示 ' + id + '\n指示ID: ' + id + '\n- 内容: 同じ指示\n';
+  fs.appendFileSync(path.join(dir, 'order-011.md'), dummy, 'utf8');
+  const args = ['--fixture-dir', dir, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act'];
+  fs.writeFileSync(path.join(dir, 'order-pickup-ack-011.json'), JSON.stringify({ pc: '011', done: [id], launched: [], executed: [] }));
+  await runCli(args);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'order-pickup-state.json'), 'utf8'));
+  assert.equal(state.actions[id], undefined);
+});
+
+test('長いIDの途中一致でpickedが誤増しない', async t => {
+  const dir = copyFixture(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const a = '20261212-0731-004-' + 'x'.repeat(50) + '-one';
+  const b = '20261212-0731-004-' + 'x'.repeat(50) + '-two';
+  const append = `\n## 指示 ${a}\n指示ID: ${a}\n- 内容: 甲\n` + `\n## 指示 ${b}\n指示ID: ${b}\n- 内容: 乙\n`;
+  fs.appendFileSync(path.join(dir, 'order-004.md'), append, 'utf8');
+  const args = ['--fixture-dir', dir, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act'];
+  // done=[a.slice(0,60)] ではaの全体IDと一致しない
+  fs.writeFileSync(path.join(dir, 'order-pickup-ack-011.json'), JSON.stringify({ pc: '011', done: [a.slice(0, 60)], launched: [], executed: [] }));
+  const result1 = await runCli(args);
+  const dirBase = copyFixture(); t.after(() => fs.rmSync(dirBase, { recursive: true, force: true }));
+  fs.appendFileSync(path.join(dirBase, 'order-004.md'), append, 'utf8');
+  const baseResult = await runCli(['--fixture-dir', dirBase, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act']);
+  assert.equal(result1.counts.picked, baseResult.counts.picked);
+});

@@ -71,6 +71,23 @@ test('inboundと対策に該当しない指示は数えない', () => {
   assert.ok(check(entries, { id: '20261215-1500-000-inbound-014', body: '014のロック解除' }).ok);
 });
 
+test('機械による再発行文の見出しは findRepeats で検出されない', () => {
+  const body = `## 再発行指示 X-r1（order-pickup-watch・元ID X）\n何かの処理`;
+  const entries2 = entries.map((e, i) => ({ ...e, id: 'work-' + i, body }));
+  assert.deepEqual(findRepeats(entries2, { now }), []);
+});
+
+test('人手の再依頼（IDに -retry、本文に再発行、対象PC同じ）は従来どおり検出', () => {
+  const base = { id: '20261215-1300-000-unlock-014', body: '014のロック解除' };
+  const retry = { id: '20261215-1310-000-unlock-014-retry', body: '再発行：014のロック解除' };
+  const entries2 = [base, retry];
+  const repeats = findRepeats(entries2, { now: '2026-12-15T14:00:00+09:00' });
+  assert.equal(repeats.length, 1);
+  assert.equal(repeats[0].id, retry.id);
+  assert.equal(repeats[0].target, '014');
+  assert.equal(repeats[0].kind, 'unlock-request');
+});
+
 test('CLIのcheck・scan・resolveは状態を共有し、MarkdownとJSONで同じ6件を出す', t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

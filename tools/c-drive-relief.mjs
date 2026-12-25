@@ -484,7 +484,7 @@ export async function runRelief({ home = os.homedir(), dryRun = false, deps = {}
   const fullDeps = { gh, git, compact, remove, tempDir, readFree };
 
   try {
-    try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
+    // 優先度は下げない。CPU 100% の夜間に BELOW_NORMAL だと約30分の1の速さになり、空ける前に満杯になる（2026-12-26 実測）。
 
     let compressedState = {};
     try { compressedState = JSON.parse(fs.readFileSync(compressedStateFile, 'utf8')); } catch { /* ignore */ }

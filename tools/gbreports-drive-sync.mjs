@@ -87,19 +87,57 @@ export function buildModelUsageSection(acquired, jsonlPath) {
   lines.push('## 実行モデル記録（当日）');
   let count = 0; let blankCount = 0;
   if (existsSync(jsonl)) {
+    const allRows = [];
     for (const line of readFileSync(jsonl, 'utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
       let row;
-      try { row = JSON.parse(line.replace(/^﻿/, '').replace(/"case":"[^"]*"/g, '"case":""')); } catch { continue; }
+      try { row = JSON.parse(line.replace(/^﻿/, '')); } catch { try { row = JSON.parse(line.replace(/^﻿/, '').replace(/"case":"[^"]*"/g, '"case":""')); } catch { continue; } }
+      allRows.push(row);
+    }
+    const normCase = (c) => c == null ? '' : String(c).replace(/[\\/]/g, '').toLowerCase().trim();
+    const delegsByCase = {};
+    const startsByCase = {};
+    for (const row of allRows) {
+      const nc = normCase(row.case);
+      if (row.kind === 'delegation' && nc) { if (!delegsByCase[nc]) delegsByCase[nc] = []; delegsByCase[nc].push(row); }
+      if ((row.kind === 'start' || (!row.kind && row.case)) && nc) { if (!startsByCase[nc]) startsByCase[nc] = []; startsByCase[nc].push(row); }
+    }
+    const sortTs = (a, b) => new Date(a.ts) - new Date(b.ts);
+    for (const k of Object.keys(delegsByCase)) delegsByCase[k].sort(sortTs);
+    for (const k of Object.keys(startsByCase)) startsByCase[k].sort(sortTs);
+    const delegMatch = new Map();
+    for (const nc of Object.keys(startsByCase)) {
+      const starts = startsByCase[nc];
+      const delegs = delegsByCase[nc] || [];
+      for (let i = 0; i < starts.length; i++) {
+        const st = starts[i];
+        const stTs = new Date(st.ts).getTime();
+        const nxTs = i + 1 < starts.length ? new Date(starts[i + 1].ts).getTime() : Infinity;
+        const match = delegs.find(d => { const dTs = new Date(d.ts).getTime(); return Number.isFinite(dTs) && dTs >= stTs && dTs < nxTs; });
+        if (match) delegMatch.set(st, match);
+      }
+    }
+    for (const row of allRows) {
       const dt = row.ts ? nowJst(new Date(row.ts)) : '';
       if (!dt.startsWith(today)) continue;
       count += 1;
       const model = row.model || '不明';
-      const cheap = row.cheapAI || row.delegatedTo || row.cheap;
-      if (!cheap || String(cheap).trim() === '') blankCount++;
-      const cheapText = cheap ? `安いAIに回した: ${String(cheap).slice(0, 80)}` : '安いAIに回したか: この記録には未記載';
+      let cheapValue;
+      if (row.kind === 'start' || (!row.kind && row.case)) {
+        const deleg = delegMatch.get(row);
+        cheapValue = deleg ? (deleg.cheapAI || deleg.delegatedTo || deleg.cheap) : (row.cheapAI || row.delegatedTo || row.cheap);
+      } else {
+        cheapValue = row.cheapAI || row.delegatedTo || row.cheap;
+      }
+      const cheapStr = cheapValue ? String(cheapValue).trim() : '';
       const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
-      lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
+      if (!cheapStr || cheapStr.startsWith('未記載')) {
+        blankCount++;
+        lines.push(`- ${dt} モデル=${model} 安いAIに回したか: この記録には未記載${why}`);
+      } else {
+        const prefix = /^(回した|回す|回さない|回したか不明)/.test(cheapStr) ? '安いAI: ' : '安いAIに回した: ';
+        lines.push(`- ${dt} モデル=${model} ${prefix}${cheapStr.slice(0, 80)}${why}`);
+      }
     }
   }
   lines.push(`- 件数: ${count}`);

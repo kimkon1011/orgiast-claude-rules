@@ -262,6 +262,109 @@ test('buildModelUsageSection: 前日の記録は当日の節に出ない', async
   assert.ok(result.includes('- 件数: 0'), '件数0で行が出る');
 });
 
+test('buildModelUsageSection: delegation行がstart行のcheapAIを補完する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","kind":"start","case":"task-1","reason":"開始"}',
+    '{"ts":"2026-12-14T10:05:00+09:00","model":"codex","kind":"delegation","case":"task-1","cheapAI":"DeepSeek","reason":"委譲"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回した: DeepSeek'), '委譲行のcheapAIがstart行を補完');
+  assert.ok(result.includes('- 件数: 2'), '2行（start+delegation）');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0');
+});
+
+test('buildModelUsageSection: start行自身にcheapAIがあればそれを表示', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","kind":"start","case":"task-1","cheapAI":"はい: DeepSeek","reason":"開始"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回した: はい: DeepSeek'), 'start行自身のcheapAI');
+  assert.ok(result.includes('- 件数: 1'), '1行');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0');
+});
+
+test('buildModelUsageSection: 委譲もcheapAIも無ければ未記載1件', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","kind":"start","case":"task-1","reason":"開始"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載表示');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件');
+});
+
+test('buildModelUsageSection: 同じcaseの再起動2回がそれぞれ正しい委譲行に対応', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","kind":"start","case":"task-1","reason":"開始"}',
+    '{"ts":"2026-12-14T10:05:00+09:00","model":"codex","kind":"delegation","case":"task-1","cheapAI":"DeepSeek","reason":"委譲"}',
+    '{"ts":"2026-12-14T10:10:00+09:00","model":"opus","kind":"start","case":"task-1","reason":"再開"}',
+    '{"ts":"2026-12-14T10:15:00+09:00","model":"codex","kind":"delegation","case":"task-1","cheapAI":"Gemini","reason":"委譲"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  const cheapLines = result.split('\n').filter(l => l.includes('安いAI'));
+  assert.ok(cheapLines.some(l => l.includes('DeepSeek')), '最初のstartはDeepSeek');
+  assert.ok(cheapLines.some(l => l.includes('Gemini')), '2回目のstartはGemini');
+  assert.ok(result.includes('- 件数: 4'), '4行');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0');
+});
+
+test('buildModelUsageSection: 日またぎでstart行が翌日の委譲行を参照する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-13T23:50:00+09:00","model":"opus","kind":"start","case":"task-1","reason":"夜間開始"}',
+    '{"ts":"2026-12-14T00:10:00+09:00","model":"codex","kind":"delegation","case":"task-1","cheapAI":"DeepSeek","reason":"委譲"}',
+    '',
+  ].join('\n'), 'utf8');
+  // 12/13の視点: start行(23:50)が翌日0:10の委譲行を参照できる
+  const result = buildModelUsageSection('2026-12-13 23:55:00 JST', jsonlPath);
+  assert.ok(result.includes('DeepSeek'), '翌日の委譲行を参照');
+  assert.ok(result.includes('- 件数: 1'), '1行（start行のみ）');
+  assert.ok(result.includes('安いAI欄の未記載: 0件'), '未記載0');
+});
+
+test('buildModelUsageSection: cheapAIが「未記載」で始まる行は未記載に数える', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"未記載（何らかの理由）","reason":"テスト"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載表示');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件');
+});
+
+test('buildModelUsageSection: 「回した」で始まる値は接頭辞が「安いAI:」になる', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"回した: DeepSeek","reason":"テスト"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAI: 回した: DeepSeek'), '接頭辞が「安いAI:」');
+  assert.ok(!result.includes('安いAIに回した'), '旧接頭辞は出現しない');
+});
+
 test('insertModelUsageSection: 理由行がない場合も実行モデル記録を末尾に残す', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -325,13 +325,15 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
 // ── 主処理 ──
 export function generalize(inputDir, heldDir, outDir, options = {}) {
   const {
-    limit = Infinity,
+    limit: rawLimit = Infinity,
     only = null,
     dryRun = false,
     provider = 'deepseek',
     force = false,
     aiCall = null,
   } = options;
+  // null・NaN・0以下は「上限なし」（CLI で --limit を省くと null が来る）
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : Infinity;
 
   // 出力ディレクトリ
   fs.mkdirSync(outDir, { recursive: true });
@@ -394,8 +396,16 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
       if (config && config.idIndex !== null) {
         const found = findRowById(tabName, rows, id);
         if (found) rowFields = found.fields;
+      } else if (tabName === '運用ナレッジ' && !/^row-\d+$/.test(id)) {
+        // 運用ナレッジの held の id は board-to-github と同じく「項目、なければ領域」
+        const rowIdx = rows.findIndex(r => Array.isArray(r)
+          && (String(r[1] || '').trim() || String(r[0] || '').trim()) === id);
+        if (rowIdx >= 0) {
+          const extracted = extractRowFields(tabName, rows[rowIdx], rowIdx);
+          if (extracted) rowFields = extracted.fields;
+        }
       } else {
-        // idIndex が null（運用ナレッジ・業務の目次）は行番号で引く
+        // idIndex が null（業務の目次など）は行番号で引く
         const rowIdx = parseInt(id.replace('row-', ''), 10);
         if (!isNaN(rowIdx) && rows[rowIdx]) {
           const extracted = extractRowFields(tabName, rows[rowIdx], rowIdx);

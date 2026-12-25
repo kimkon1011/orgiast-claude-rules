@@ -404,6 +404,52 @@ test('rules-generalize: --limit で処理数を制限する', () => {
   assert.equal(report.done.length, 2);
 });
 
+// ── 運用ナレッジは「項目（なければ領域）」の id で行を探す ──
+test('rules-generalize: 運用ナレッジは項目名の id で行を探す', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+  createBoardInput(inputDir);
+  fs.writeFileSync(path.join(inputDir, 'tab-運用ナレッジ.json'), JSON.stringify([
+    ['注記'],
+    ['領域', '項目', '内容'],
+    ['連絡', '発注の窓口', '窓口は test@example.com'],
+    ['連絡', '', '領域だけの行 000-0000-0000'],
+  ]));
+  fs.mkdirSync(heldDir, { recursive: true });
+  fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([
+    { tab: '運用ナレッジ', id: '発注の窓口', kinds: ['email'], count: 1 },
+    { tab: '運用ナレッジ', id: '連絡', kinds: ['phone'], count: 1 },
+  ]));
+  const seen = [];
+  const mockAi = (promptText) => {
+    seen.push(promptText);
+    return { stdout: JSON.stringify({ area: '連絡', item: '発注の窓口', content: '窓口は会社の共通アドレス' }) };
+  };
+  const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
+  assert.equal(report.skipped.length, 0);
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every(p => !p.includes('test@example.com') && !p.includes('000-0000-0000')));
+});
+
+// ── --limit 省略（CLI は null を渡す）で全件を処理する ──
+test('rules-generalize: limit が null なら上限なしで処理する', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+  createBoardInput(inputDir);
+  createHeldJson(heldDir);
+  let callCount = 0;
+  const mockAi = () => {
+    callCount++;
+    return { stdout: JSON.stringify({ name: '一般化', body: '一般化した本文', usage: '全業務共通' }) };
+  };
+  generalize(inputDir, heldDir, outDir, { limit: null, aiCall: mockAi });
+  assert.ok(callCount > 2, `limit:null で ${callCount} 件しか処理されなかった`);
+});
+
 // ── ボードデータに行がない場合 ──
 test('rules-generalize: ボードデータに行がない行は skipped', () => {
   const tmpDir = makeTempDir();

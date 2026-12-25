@@ -101,7 +101,7 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
     try {
       // Open the folder window first
       const psScript = `& '${cli.replace(/'/g, "''")}' --reuse-window '${session.cwd.replace(/'/g, "''")}'`;
-      const r1 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+      const r1 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
       if (r1.error) throw Error(`code --reuse-window failed: ${r1.error.message}`);
       await wait(2000);
 
@@ -109,7 +109,7 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
       const uri = 'vscode://anthropic.claude-code/open?session=' + encodeURIComponent(id);
       const r2 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
         `& '${cli.replace(/'/g, "''")}' --reuse-window --open-url '${uri.replace(/'/g, "''")}'`],
-        { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+        { encoding: 'utf8', windowsHide: true, timeout: 60000 });
       if (r2.error) throw Error(`code --open-url failed: ${r2.error.message}`);
       await wait(1000);
 
@@ -127,7 +127,7 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
         // Retry once: open URI again
         const r3 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
           `& '${cli.replace(/'/g, "''")}' --reuse-window --open-url '${uri.replace(/'/g, "''")}'`],
-          { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+          { encoding: 'utf8', windowsHide: true, timeout: 60000 });
         if (r3.error) throw Error(`retry code --open-url failed: ${r3.error.message}`);
         await wait(1000);
 

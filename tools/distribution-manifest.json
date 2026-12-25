@@ -22,7 +22,8 @@
     "seo",
     "portable-knowhow",
     "recurrence-prevention",
-    "telegram-desk-runner"
+    "telegram-desk-runner",
+    "kimari"
   ],
   "files": [
     "HANDOVER.md",
@@ -35,7 +36,8 @@
     "RULES-MASTER.md",
     "RULES-INDEX.md",
     "AGENTS.md.template",
-    "GEMINI.md.template"
+    "GEMINI.md.template",
+    "INDEX.md"
   ],
   "notDistributed": {
     "samples": { "reason": "このリポジトリの PostToolUse と単体テスト用の匿名レポート例。各PCには配布しない", "runtimeRefOk": true },

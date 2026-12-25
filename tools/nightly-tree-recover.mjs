@@ -168,13 +168,29 @@ function protectedParent(tree, name) {
   return false;
 }
 
-function writeWorking(file, bytes, mode, created) {
+// The recursive mkdir result can differ in form from path.dirname on Windows
+// (a \\?\ prefix or another letter case), so compare normalized paths.
+function samePath(a, b) {
+  const norm = p => {
+    const resolved = path.resolve(String(p).replace(/^\\\\\?\\/, ''));
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  };
+  return norm(a) === norm(b);
+}
+
+function strictlyInside(root, dir) {
+  const rel = path.relative(root, dir);
+  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function writeWorking(file, bytes, mode, created, root) {
   if (bytes === null) { fs.unlinkSync(file); return; }
   const first = fs.mkdirSync(path.dirname(file), { recursive: true });
   if (first && created) {
-    for (let dir = path.dirname(file); ; dir = path.dirname(dir)) {
+    // Record only directories this call created, never the tree itself or anything above it.
+    for (let dir = path.dirname(file); root ? strictlyInside(root, dir) : dir !== path.dirname(dir); dir = path.dirname(dir)) {
       created.push(dir);
-      if (dir === first || dir === path.dirname(dir)) break;
+      if (samePath(dir, first)) break;
     }
   }
   const temp = file + '.carry-' + randomUUID();
@@ -207,7 +223,7 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
       if (same(item.local, item.after)) continue;
       const file = path.join(tree, name);
       if (protectedParent(tree, name) || !same(fileBytes(file), item.local)) throw new Error('concurrent edit: ' + name);
-      writeWorking(file, item.after, item.mode === '100755' ? 0o755 : 0o644, created);
+      writeWorking(file, item.after, item.mode === '100755' ? 0o755 : 0o644, created, tree);
       written.push([file, item]);
     }
     check();
@@ -243,7 +259,8 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
       }
       for (const dir of created.sort((a, b) => b.length - a.length)) {
         try { fs.rmdirSync(dir); }
-        catch (e) { if (!['ENOTEMPTY', 'ENOENT', 'EEXIST'].includes(e.code)) throw e; }
+        // A directory left behind is harmless; keep the original error visible.
+        catch (e) { if (!['ENOTEMPTY', 'ENOENT', 'EEXIST', 'EBUSY', 'EPERM'].includes(e.code)) throw e; }
       }
     }
     throw error;

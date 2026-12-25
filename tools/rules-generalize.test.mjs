@@ -433,6 +433,43 @@ test('rules-generalize: 運用ナレッジは項目名の id で行を探す', (
   assert.ok(seen.every(p => !p.includes('test@example.com') && !p.includes('000-0000-0000')));
 });
 
+// ── 複数行の本文は欄を保ったまま AI に渡し、記号の残りと空欄への書き足しは入れない ──
+test('rules-generalize: 複数行の本文がほかの欄へずれない・記号の残りは still_held・空欄は空のまま', () => {
+  const tmpDir = makeTempDir();
+  const inputDir = path.join(tmpDir, 'input');
+  const heldDir = path.join(tmpDir, 'held');
+  const outDir = path.join(tmpDir, 'out');
+  createBoardInput(inputDir);
+  fs.writeFileSync(path.join(inputDir, 'tab-決まり.json'), JSON.stringify([
+    ['注記'],
+    ['R番号', '名前', '本文', '使う場面', '背景', '移行元'],
+    ['R-101', '複数行の決まり', '1. 一行目 test@example.com\n2. 二行目\n3. 三行目', '全業務', '', ''],
+    ['R-102', '名前だけ 000-0000-0000', '', '', '', ''],
+  ]));
+  fs.mkdirSync(heldDir, { recursive: true });
+  fs.writeFileSync(path.join(heldDir, 'held.json'), JSON.stringify([
+    { tab: '決まり', id: 'R-101', kinds: ['email'], count: 1 },
+    { tab: '決まり', id: 'R-102', kinds: ['phone'], count: 1 },
+  ]));
+  const prompts = [];
+  const mockAi = (promptText) => {
+    prompts.push(promptText);
+    if (promptText.includes('R-101')) {
+      return { stdout: JSON.stringify({ name: '複数行の決まり', body: '1. 一行目 《相手》\n2. 二行目\n3. 三行目', usage: '全業務' }) };
+    }
+    return { stdout: JSON.stringify({ name: '名前だけ', body: '足された本文', usage: '足された場面' }) };
+  };
+  const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
+  const p101 = prompts.find(p => p.includes('R-101'));
+  assert.ok(p101.includes('3. 三行目'), '本文の3行目が AI に渡っていない');
+  assert.ok(/usage: 全業務/.test(p101), '使う場面の欄がずれている');
+  assert.ok(report.still_held.some(r => r.id === 'R-101'), '記号が残った答えが公開側に出た');
+  const r102 = JSON.parse(fs.readFileSync(path.join(outDir, '決まり-R-102.json'), 'utf-8'));
+  assert.equal(r102.fields.body, '');
+  assert.equal(r102.fields.usage, '');
+  assert.ok(report.promptChars > 0 && report.responseChars > 0, '文字数が数えられていない');
+});
+
 // ── --limit 省略（CLI は null を渡す）で全件を処理する ──
 test('rules-generalize: limit が null なら上限なしで処理する', () => {
   const tmpDir = makeTempDir();

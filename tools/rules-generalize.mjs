@@ -219,9 +219,12 @@ function buildLlmPrompt(tabName, id, maskedFields) {
 
 条件:
 - 決まりの意味・手順・条件・数値の基準は変えない
-- 新しい事実を足さない
+- 新しい事実を足さない。伏せ字のない部分の文は、できるだけ元のまま残す（要約しない・行を減らさない）
+- 空のフィールドは空のまま返す
+- R番号（R-123）・ページ名・コマンド・ファイル名・コードは変えない
 - 〈人〉〈相手〉〈会社〉は、文脈から「社員」「お客様」「取引先」「外注先」「担当者」「代表」のどれかに直す。分からなければ「担当者」
 - 〈メール〉〈電話〉〈番号〉〈URL〉〈住所〉〈口座〉は、役割の言い方（例: 「案件フォルダ」「会社の共通アドレス」「該当の書類」）に直すか、要らなければ消す
+- 〈 〉《 》の記号を出力に残さない
 
 入力のタブ: ${tabName}
 入力のID: ${id}
@@ -229,15 +232,14 @@ function buildLlmPrompt(tabName, id, maskedFields) {
 フィールド:
 ${fieldDescriptions}
 
-出力は以下のJSON形式だけを返してください。余計な説明やマークは付けないでください。
-{"name":"...","body":"...","usage":"..."}
-（入力にないフィールドは空文字）`;
+出力は以下のJSON形式だけを返してください。余計な説明やマークは付けないでください。改行は \\n で表す。
+${JSON.stringify(Object.fromEntries(TAB_CONFIG[tabName].fields.map(f => [f, '...'])))}`;
 }
 
 // ── AIの応答をパース ──
 function parseLlmResponse(stdout) {
   // JSON を探す（前後に余計な出力があっても対応）
-  const jsonMatch = stdout.match(/\{[\s\S]*"name"[\s\S]*"body"[\s\S]*\}/);
+  const jsonMatch = String(stdout || '').match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
   try {
     const parsed = JSON.parse(jsonMatch[0]);
@@ -265,25 +267,21 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
     return { status: 'skipped', id, tab: tabName, reason: 'no hits (not held)' };
   }
 
-  // 2. 伏せる
-  const maskedResult = maskAndCheck(allText, names);
-  if (maskedResult.stillHasHits) {
-    return { status: 'unmaskable', id, tab: tabName, kinds: [...new Set(result.hits.map(h => h.kind))] };
-  }
-
-  // 伏せたテキストをフィールドごとに分解
-  const maskedLines = maskedResult.maskedText.split('\n');
+  // 2. 欄ごとに伏せる（欄を改行でつないで割り直すと、複数行の本文がほかの欄へずれるため）
   const config = TAB_CONFIG[tabName];
   const maskedFields = {};
-  let lineIdx = 0;
-  for (let i = 0; i < config.fields.length; i++) {
-    const fieldName = config.fields[i];
-    if (rowFields[fieldName]) {
-      maskedFields[fieldName] = maskedLines[lineIdx] || '';
-      lineIdx++;
-    } else {
-      maskedFields[fieldName] = '';
+  for (const fieldName of config.fields) {
+    const original = rowFields[fieldName] || '';
+    if (!original) { maskedFields[fieldName] = ''; continue; }
+    const m = maskAndCheck(original, names);
+    if (m.stillHasHits) {
+      return { status: 'unmaskable', id, tab: tabName, kinds: [...new Set(result.hits.map(h => h.kind))] };
     }
+    maskedFields[fieldName] = m.maskedText;
+  }
+  // 欄をまたいだ組み合わせでも当たらないことを確かめる
+  if (checkPublicText(joinFields(maskedFields), { names }).hits.length > 0) {
+    return { status: 'unmaskable', id, tab: tabName, kinds: [...new Set(result.hits.map(h => h.kind))] };
   }
 
   // 3. dry-run なら伏せた文面だけ返す
@@ -301,9 +299,18 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
   }
 
   // 5. AI の応答をパース
-  const parsed = parseLlmResponse(aiResult.stdout);
-  if (!parsed) {
-    return { status: 'error', id, tab: tabName, error: 'failed to parse AI response', raw: aiResult.stdout?.slice(0, 200) };
+  const parsedAll = parseLlmResponse(aiResult.stdout);
+  if (!parsedAll) {
+    return { status: 'error', id, tab: tabName, error: 'failed to parse AI response' };
+  }
+  // このタブの欄だけ使う。元が空の欄は空のまま（AI の書き足しを入れない）
+  const parsed = {};
+  for (const fieldName of config.fields) {
+    parsed[fieldName] = maskedFields[fieldName] ? String(parsedAll[fieldName] ?? '') : '';
+  }
+  // 伏せ字の記号（〈…〉《…》）が残っていれば公開しない
+  if (/[〈《][^〉》]{1,6}[〉》]/.test(joinFields(parsed))) {
+    return { status: 'still_held', id, tab: tabName, kinds: ['placeholder_left'] };
   }
 
   // 6. パース結果を検査
@@ -315,7 +322,6 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
       id,
       tab: tabName,
       kinds: [...new Set(checkResult.hits.map(h => h.kind))],
-      responsePreview: responseText.slice(0, 100),
     };
   }
 
@@ -418,7 +424,14 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
         continue;
       }
 
-      const result = processRow(tabName, id, rowFields, names, provider, dryRun, aiCall);
+      // 送った文字数・受けた文字数を数える（費用の見積もり用）
+      const countingAi = (promptText, prov) => {
+        promptChars += String(promptText || '').length;
+        const r = (aiCall || callLlm)(promptText, prov);
+        responseChars += String(r?.stdout || '').length;
+        return r;
+      };
+      const result = processRow(tabName, id, rowFields, names, provider, dryRun, countingAi);
 
       switch (result.status) {
         case 'done': {

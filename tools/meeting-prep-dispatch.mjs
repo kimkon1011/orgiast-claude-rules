@@ -577,6 +577,14 @@ const APPEND_TABS = new Set(['確認事項', 'Claude_提出依頼', '制作物�
 const writeMode = w => REPLACE_TABS.has(w.tab) ? 'replace' : APPEND_TABS.has(w.tab) ? 'append' : 'compare';
 function colName(n) { let s = ''; for (; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
 function colNumber(col) { return [...col].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0); }
+// Only fixed-schema full rows have an unambiguous end. Never infer a CAS range.
+function boundProposal(w) {
+  const header = HEADERS[w.tab];
+  if (!Array.isArray(header) || writeMode(w) === 'compare' || w.range !== `A2:${colName(header.length)}`) return w;
+  if (!Array.isArray(w.values) || !w.values.length || w.values.length > 1000 ||
+      !w.values.every(row => Array.isArray(row) && row.length === header.length)) return w;
+  return { ...w, range: w.range + (w.values.length + 1) };
+}
 export function validateWrite(w) {
   if (!TABS[w.target]?.includes(w.tab)) throw new Error('許可されていない書込先（アイテムリスト等）');
   const m = /^([A-Z]{1,2})([1-9]\d*):([A-Z]{1,2})([1-9]\d*)$/.exec(w.range || '');
@@ -988,8 +996,9 @@ export async function applyResult(g, job, result, checkpoint = () => {}) {
     } catch (e) { skip(d, e); }
   }
   const prepared = [], replacementGroups = new Map(), submissionRows = [];
-  for (const w of writes) {
+  for (const proposal of writes) {
     try {
+      const w = boundProposal(proposal);
       validateWrite(w);
       const values = w.values.map(row => row.map(v => typeof v === 'string' ? v.replace(/\{\{document:([\w-]+)\}\}/g, (_, key) => {
         if (!substitutions[key]) throw new Error('補足Doc参照未解決'); return substitutions[key];
@@ -1004,7 +1013,7 @@ export async function applyResult(g, job, result, checkpoint = () => {}) {
         const group = replacementGroups.get(w.tab) || [];
         group.push(item); replacementGroups.set(w.tab, group);
       } else prepared.push(item);
-    } catch (e) { skip(w, e); }
+    } catch (e) { skip(proposal, e); }
   }
   if (submissionRows.length) {
     const tab = 'Claude_次回MTGアジェンダ', group = replacementGroups.get(tab) || [];

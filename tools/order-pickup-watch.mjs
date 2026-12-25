@@ -228,11 +228,11 @@ export function classifyEntry(entry, options) {
   return { ...result, exit: 'none', actionPlan: { type: 'list-only' }, reason: result.reason + '（自動振り替え対象外）' };
 }
 
-function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config, freshByPc, pendingByPc, usageByPc }) {
+function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config, freshByPc, pendingByPc, usageByPc, doneOn = null }) {
   if (entry.kind === 'notice') return { state: 'notice', exit: 'done', actionPlan: null, reason: '追跡対象外の連絡' };
   if (resolved) return { state: 'resolved', exit: 'done', actionPlan: null, reason: `解消記録あり: ${resolved.evidence}` };
   if (evidence === 'summary' || (evidence === undefined && picked)) {
-    return { state: 'picked', exit: 'done', actionPlan: null, reason: `${evidence ?? picked} に指示IDあり` };
+    return { state: 'picked', exit: 'done', actionPlan: null, reason: doneOn ? `${doneOn} の受領記録で完了済み` : `${evidence ?? picked} に指示IDあり` };
   }
   if (evidence === 'done-unrecorded') return { state: 'done-unrecorded', exit: 'done', actionPlan: null, reason: '終了コード0だが summary に記録なし' };
 
@@ -510,8 +510,38 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   const pendingByPc = Object.fromEntries(pcs.map(pc => [pc, 0]));
   const inputs = [];
 
+  const filesByPc = Object.fromEntries(await Promise.all(pcs.map(async pc => [pc, await Promise.all([io.read(`order-${pc}.md`), io.read(`summary-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`)])])));
+  const doneByPc = new Map();
+  const safeConflictIds = new Set();
   for (const pc of pcs) {
-    const [order, summary, ackRead] = await Promise.all([io.read(`order-${pc}.md`), io.read(`summary-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`)]);
+    const [, , ackRead] = filesByPc[pc];
+    let ack = null;
+    try { if (ackRead.text) ack = JSON.parse(ackRead.text); } catch {}
+    doneByPc.set(pc, new Set(ack?.done ?? []));
+  }
+  const allOrderTexts = pcs.map(pc => filesByPc[pc][0].text);
+  const allEntries = allOrderTexts.flatMap(text => parseOrderEntries(text));
+  const safeToRaw = new Map();
+  for (const entry of allEntries) {
+    const safe = safeOrderId(entry.id);
+    if (!safeToRaw.has(safe)) safeToRaw.set(safe, new Set());
+    safeToRaw.get(safe).add(entry.id);
+  }
+  for (const [safe, rawIds] of safeToRaw) {
+    if (rawIds.size >= 2) safeConflictIds.add(safe);
+  }
+  const doneElsewhere = (id, pc) => {
+    const safe = safeOrderId(id);
+    for (const [otherPc, done] of doneByPc) {
+      if (otherPc === pc) continue;
+      if (done.has(id)) return otherPc;
+      if (!safeConflictIds.has(safe) && done.has(safe)) return otherPc;
+    }
+    return null;
+  };
+
+  for (const pc of pcs) {
+    const [order, summary, ackRead] = filesByPc[pc];
     // 000 の summary に同期された自動明示を、担当者の着手記録として拾わない。
     const summaryText = pc === '000' ? summary.text.replace(EXPLANATION_LINE, '') : summary.text;
     let ack = null;
@@ -529,11 +559,12 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     for (const entry of orderedEntries) {
       if (entry.placedAt === null || now - entry.placedAt > config.lookbackHours * 60 * MINUTE) continue;
       const history = state.actions[entry.id] ?? [];
+      const doneOn = [entry.id, ...history.map(action => action.newId).filter(Boolean)].map(id => doneElsewhere(id, pc)).find(Boolean) ?? null;
       const records = [evidenceById.get(entry.id), ...history.filter(action => action.newId).map(action => evidenceFor(action.newId))];
-      const evidence = ['summary', 'done-unrecorded', 'launched'].find(kind => records.includes(kind)) ?? null;
+      const evidence = doneOn ? 'summary' : (['summary', 'done-unrecorded', 'launched'].find(kind => records.includes(kind)) ?? null);
       const skippedPast = entries.filter(other => other.kind === 'task' && other.placedAt > entry.placedAt
         && ['summary', 'done-unrecorded'].includes(evidenceById.get(other.id))).sort((a, b) => a.placedAt - b.placedAt)[0] ?? null;
-      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc, usageByPc };
+      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc, usageByPc, doneOn };
       // 振り替え先は state に影響しない。全PCの件数が揃ってから行動を決める。
       const classification = classifyEntry(entry, options);
       if (['unpicked', 'unpicked-overdue', 'backlog', 'launched'].includes(classification.state)) pendingByPc[pc]++;

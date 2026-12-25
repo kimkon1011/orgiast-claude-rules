@@ -1032,3 +1032,22 @@ test('カンペは終日を飛ばし、個別の失敗を記録して次の予�
   assert.deepEqual(results.map(r => [r.eventId, r.action]), [['event1', 'error'], ['next', 'memoAdded']]);
   assert.equal(results[0].error, '作成失敗');
 });
+
+test('終端行省略は固定列の完全な全置換・追記だけ補い、曖昧な範囲は拒否する', async () => {
+  const g = await sheetSandbox({ plan: { 'Claude_次回MTGアジェンダ': [agendaHeader] }, confirm: { '確認事項': [confirmHeader] } });
+  const rows = [1, 2].map(i => [i, '議題' + i, '', '', '', '', 5]);
+  const agenda = write({ range: 'A2:G', values: rows });
+  const confirmation = { target: 'confirmation', tab: '確認事項', range: 'A2:G', values: [['id', '', '', '確認内容1', '', '', '']] };
+  const invalid = [
+    { ...agenda, range: 'A1:G' }, { ...agenda, range: 'A2:F' }, { ...agenda, values: [[1]] },
+    { ...agenda, values: Array(1001).fill(rows[0]) }, { ...agenda, tab: 'アイテムリスト' },
+    { ...agenda, tab: 'Claude_実施計画更新', range: 'A2:D', values: [['a', 'b', 'c', 'd']], before: [['', '', '', '']] }
+  ];
+  const result = await applyResult(g, plan()[0], { writes: [agenda, confirmation, ...invalid] });
+  assert.equal(result.skipped.length, invalid.length);
+  assert.equal(result.operations.length, 2);
+  assert.ok(result.operations.every(op => op.readBack.verified && op.readBack.simulated));
+  assert.deepEqual((await readTab(g, 'plan', agenda.tab)).values.slice(1), rows);
+  assert.equal((await readTab(g, 'confirm', confirmation.tab)).values[1][3], '確認内容1');
+  assert.equal(agenda.range, 'A2:G');
+});

@@ -2532,6 +2532,8 @@ for (const [name, input, slug, reason] of [
   ['auto neon by plan keyword', { promptText: '全体の設計を計画して' }, NEON, 'auto_neon'],
   ['auto neon by analyze keyword', { promptText: '市場調査と分析レポート' }, NEON, 'auto_neon'],
   ['auto neon by architecture keyword', { promptText: 'アーキテクチャ全体を調査' }, NEON, 'auto_neon'],
+  // 起票行の再現: ChatGPT 認証 + auto_neon キーワード → 既定モデル（sol/astra を選ばない）
+  ['chatgpt auth overrides auto neon', { chatgptAuth: true, promptText: '市場調査と分析レポート' }, undefined, 'chatgpt_auth_default:auto_neon'],
   ['auto sol for implement (no cheap/neon keyword)', { promptText: 'このバグを修正して' }, SOL, 'default_sol'],
 ]) {
   test(`decideCodexLane: ${name}`, () => {
@@ -2603,18 +2605,82 @@ test('probeChatGptAuth: Windows/WSL 経路は distro 一覧と auth.json 読取�
   assert.equal(probeChatGptAuth({ platform: 'win32', forceNative: false, env: {}, spawnImpl }), true);
 });
 
-test('probeChatGptAuth: WSL 側の distro 一覧・cat が失敗したら null(decideCodexLane が安全側へ倒す)', () => {
+test('probeChatGptAuth: WSL 側の distro 一覧・cat が失敗し Windows 側も読めなければ null', () => {
+  const throwing = () => { throw new Error('ENOENT'); };
   assert.equal(probeChatGptAuth({
     platform: 'win32', env: {}, spawnImpl: () => ({ status: 1, stdout: '' }),
-  }), null, 'distro一覧が失敗');
+    readFileImpl: throwing, homeDir: '/home/test',
+  }), null, 'distro一覧が失敗＋Windows側も読めない');
   assert.equal(probeChatGptAuth({
     platform: 'win32', env: {},
     spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: '' } : ({ status: 0, stdout: '' }),
-  }), null, 'distroが1件も無い');
+    readFileImpl: throwing, homeDir: '/home/test',
+  }), null, 'distroが1件も無い＋Windows側も読めない');
   assert.equal(probeChatGptAuth({
     platform: 'win32', env: {},
     spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\0\r\n\0' } : ({ status: 1, stdout: '' }),
-  }), null, 'auth.json の cat が失敗');
+    readFileImpl: throwing, homeDir: '/home/test',
+  }), null, 'auth.json の cat が失敗＋Windows側も読めない');
+});
+
+test('probeChatGptAuth: WSL 一覧失敗でも Windows 側 auth.json が ChatGPT なら true を返す', () => {
+  // 再現: WSL 不在の PC（HP）で probe が必ず null に落ちていた → Windows 側フォールバック
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {}, spawnImpl: () => ({ status: 1, stdout: '' }),
+    readFileImpl: () => JSON.stringify({ tokens: { id_token: 'x' } }), homeDir: '/home/test',
+  }), true, 'WSL一覧失敗＋Windows側chatgpt');
+});
+
+test('probeChatGptAuth: wsl2 distro 無しでも Windows 側 auth.json が ChatGPT なら true', () => {
+  // HP の再現: wsl -l -v がヘルプ文言のみで distro 0件
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {},
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'NAME      VERSION\n' } : ({ status: 1, stdout: '' }),
+    readFileImpl: () => JSON.stringify({ tokens: { id_token: 'x' } }), homeDir: '/home/test',
+  }), true, 'wsl2 distro無し＋Windows側chatgpt');
+});
+
+test('probeChatGptAuth: WSL cat 失敗でも Windows 側 auth.json が ChatGPT なら true', () => {
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {},
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' } : ({ status: 1, stdout: '' }),
+    readFileImpl: () => JSON.stringify({ tokens: { id_token: 'x' } }), homeDir: '/home/test',
+  }), true, 'WSL cat失敗＋Windows側chatgpt');
+});
+
+test('probeChatGptAuth: WSL 側が API キーでも Windows 側が ChatGPT なら true（アカウント乖離）', () => {
+  // WSL 側 auth.json に OPENAI_API_KEY があるが、Windows 側は ChatGPT 認証
+  const spawnImpl = (cmd, args) => {
+    if (args[0] === '-l') return { status: 0, stdout: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' };
+    return { status: 0, stdout: JSON.stringify({ OPENAI_API_KEY: 'sk-old' }) };
+  };
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {}, spawnImpl,
+    readFileImpl: () => JSON.stringify({ tokens: { id_token: 'x' } }), homeDir: '/home/test',
+  }), true, 'WSL apikey＋Windows側chatgpt');
+});
+
+test('probeChatGptAuth: WSL 側も Windows 側も API キーなら false', () => {
+  const spawnImpl = (cmd, args) => {
+    if (args[0] === '-l') return { status: 0, stdout: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' };
+    return { status: 0, stdout: JSON.stringify({ OPENAI_API_KEY: 'sk-wsl' }) };
+  };
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {}, spawnImpl,
+    readFileImpl: () => JSON.stringify({ api_key: 'sk-win' }), homeDir: '/home/test',
+  }), false, 'WSL apikey＋Windows側apikey');
+});
+
+test('probeChatGptAuth: WSL 側が ChatGPT 確定なら Windows 側が読めなくても true', () => {
+  const spawnImpl = (cmd, args) => {
+    if (args[0] === '-l') return { status: 0, stdout: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' };
+    return { status: 0, stdout: JSON.stringify({ tokens: { id_token: 'x' } }) };
+  };
+  const throwing = () => { throw new Error('ENOENT'); };
+  assert.equal(probeChatGptAuth({
+    platform: 'win32', env: {}, spawnImpl,
+    readFileImpl: throwing, homeDir: '/home/test',
+  }), true, 'WSL chatgpt＋Windows側読取不可');
 });
 
 // detectChatGptAuth と decideCodexLane の判定照合: detectChatGptAuth の返り値が
@@ -2762,6 +2828,13 @@ test('CLI: ChatGPT アカウント認証では dry-run が sol/astra ではな�
   assert.match(explicitModel.stdout, /executor=codex model=gpt-5\.6-sol effort=default lane=explicit_model/);
   const explicitLane = run(['--dry-run', '--lane', 'astra', '指示'], { env: { CODEX_DO_AUTH_MODE: 'chatgpt' } });
   assert.match(explicitLane.stdout, /executor=codex model=gpt-6-astra effort=high lane=lane_astra/);
+
+  // auto_neon キーワードでも ChatGPT 認証下では既定モデルへ倒れる（起票行の再現）
+  // 「調査して実装」は implement 分類（Codex 経路）かつ auto_neon キーワードを含む
+  const neonText = run(['--dry-run', '調査して実装'], { env: { CODEX_DO_AUTH_MODE: 'chatgpt' } });
+  assert.equal(neonText.status, 0, neonText.stderr);
+  assert.match(neonText.stdout, /executor=codex model=既定\(codexのデフォルト\) effort=default lane=chatgpt_auth_default:auto_neon/);
+  assert.match(neonText.stderr, /chatgpt_auth_default: ChatGPTアカウント認証のため sol\/astra を使わず codex 既定モデルで実行します/);
 });
 
 function runRouting(t, args, mocks, cooldown = null) {

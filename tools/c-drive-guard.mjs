@@ -119,7 +119,7 @@ export function readProcessWrites(psExec = 'powershell.exe') {
 
 export function redactCommandLine(cmd) {
   if (typeof cmd !== 'string') return '';
-  let v = cmd;
+  let v = cmd.slice(0, 2000); // 表示は200字。極端に長い行で正規表現が固まるのを防ぐ
   // 接頭辞つきトークン（sk- / ghp_ / gho_ / github_pat_ / AIza / xox）
   v = v.replace(/\b(sk-|ghp_|gho_|github_pat_|AIza|xox)[A-Za-z0-9._-]{6,}/g, '$1***');
   // URL user:pass@
@@ -145,16 +145,17 @@ function computeDiffs(current, previous) {
     const prev = previous[String(pid)];
     const write = Number(cur.WriteTransferCount) || 0;
     if (!prev) {
-      diffs.push({ pid, name: cur.Name, write, cmd: redactCommandLine(cur.CommandLine), label: '起動からの累計' });
+      diffs.push({ pid, name: cur.Name, write, cmd: cur.CommandLine, label: '起動からの累計' });
     } else if (prev.creationDate !== cur.CreationDate) {
-      diffs.push({ pid, name: cur.Name, write, cmd: redactCommandLine(cur.CommandLine), label: '起動からの累計' });
+      diffs.push({ pid, name: cur.Name, write, cmd: cur.CommandLine, label: '起動からの累計' });
     } else {
       const delta = write - (prev.writeTransferCount || 0);
-      if (delta > 0) diffs.push({ pid, name: cur.Name, write: delta, cmd: redactCommandLine(cur.CommandLine) });
+      if (delta > 0) diffs.push({ pid, name: cur.Name, write: delta, cmd: cur.CommandLine });
     }
   }
   diffs.sort((a, b) => b.write - a.write);
-  return diffs.slice(0, 5);
+  // 伏せるのは上位5件だけ（全プロセスの長いコマンドラインを毎回処理しない）
+  return diffs.slice(0, 5).map(d => ({ ...d, cmd: redactCommandLine(d.cmd) }));
 }
 
 // --- Reliable append with reserve.bin ---

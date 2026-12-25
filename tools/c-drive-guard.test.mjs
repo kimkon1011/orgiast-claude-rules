@@ -329,3 +329,10 @@ test('critical level self-notifies after 10 min (not 40)', t => {
   const critNotifs = f.notifications.filter(b => b.includes('Cドライブ') && !b.includes('書き込み急増'));
   assert.ok(critNotifs.length >= 1, 'critical should self-notify after only 10 min');
 });
+
+test('redactCommandLine stays fast on a very long command line', () => {
+  const started = Date.now();
+  const out = redactCommandLine('--token abc123 ' + 'a'.repeat(200000));
+  assert.ok(!out.includes('abc123'));
+  assert.ok(Date.now() - started < 1000);
+});

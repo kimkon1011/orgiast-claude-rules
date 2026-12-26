@@ -462,6 +462,8 @@ export function generate(inputDir, outputDir, heldDir, overridesDir) {
     '',
     '**初めて読むAIへ**: これはオージャストの全AI共通の決まりと手順の正本で、公開の GitHub（kimkon1011/orgiast-claude-rules）にあり、ログインも鍵も要りません。表のリンク（例 `kimari/R-059.md`）は、頭に `https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/` を付けて開いてください（例 https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/kimari/R-059.md ）。「（未移行）」の決まりは作戦ボード「決まり」タブの同じR番号にあります。',
     '',
+    '**どの業務でも、返事・実行の前に**: 届いたスレッドを読み戻し、発言がどのメッセージへの返信かを確かめる。続けて届いた短い発言はつないで読む。別のチャットの似た話で対象を決めない（[R-064](kimari/R-064.md)）。',
+    '',
     '**読む順**: 業務の行を探す → 読む決まり → 読む手順 → 運用ナレッジ',
     '',
     '| 業務 | こんなとき | 読む決まり | 読む手順 | 運用ナレッジ |',

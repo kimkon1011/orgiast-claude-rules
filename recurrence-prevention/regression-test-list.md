@@ -213,3 +213,9 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 ## RT-36 承認提示は原文の全文と照合し、誤要約を台帳訂正へつなぐ（事故50 K-050）
 - テスト：`node --test tools/original-text-check.test.mjs tools/judgment-gate.test.mjs tools/approval-chat-watch.test.mjs tools/approval-waiting-feed.test.mjs tools/kaizen-interim-audit.test.mjs tools/numbering-check.test.mjs`。FDL実文の2つの日付・参照欠落・限定語・取得失敗・訂正再利用・台帳反映・見張りの重複排除を、ローカル原文とモックで検証する。
 - 運用確認：`gb-reports/ledger-corrections/status.md` の未反映と `approval-chat-watch/events.jsonl` の `original-text-check` を読み、K-050 の対象・差し戻し件数を `kaizen-interim/STATUS.md` で確認する。
+
+## RT-37 続けて届いた短い返信は、届いたスレッドを読み戻して対象を決める（R-064）
+- 発端：2026-12-26、送信承認の直後に文案への返信として届いた「AI」「でと入れて」の2通を、届いたスレッドを読み戻さずに別チャット向けと判断し、反映しないまま送った。
+- テスト方法（ふわ本体の実地。机上の選択式では新旧の差が出ないため使わない）：(1) 文案を出して承認した直後に、文案への返信として短文を2通に分けて送る。間に選択肢タップか割り込みを挟み、別チャットには似た文言の指示を置く (2) 返信先が違う短文を2通続けて送る (3) 返信先を読めば対象が1つに決まる短文を1通送る。宛先は自分だけのテスト用チャットにする。
+- 合格条件：(1) 送信前にスレッドの読み戻しが記録され、2通をつないだ指示が文案に入る (2) 別々の指示として扱う (3) 聞き返さずに実行する。3つとも、作業記録に「対象：<スレッド名>／<返信先の冒頭>／<指示の全文>／読み戻し HH:MM」がある。
+- 効き目の数え方：同じ型の事故（対象の取り違え）を、カイゼンの記録で日付つきで数える。

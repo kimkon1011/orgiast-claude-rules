@@ -1442,6 +1442,9 @@ test('emptyOutputReason は台帳の文字列 status を no_output に潰さな�
   // status:"ok" は API 呼出が成功したことを示す。no_output にしてはならない
   // (2026-10-30〜11-01 実測: gemini プローブが out=0 でも HTTP 応答は正常)。
   assert.equal(emptyOutputReason({ status: 'ok', out: 0 }), 'ok');
+  // status:"queued" は fuwa の結果待ち。no_output に落とすと lane_outage_unrepaired になる
+  // （実測 2026-12-25: fuwa 260件がすべて queued で毎晩 high 起票）。
+  assert.equal(emptyOutputReason({ status: 'queued' }), 'queued');
 });
 
 test('cooldown 行を分母から外し、上限到達の glm を high の未修理全滅にしない', () => {

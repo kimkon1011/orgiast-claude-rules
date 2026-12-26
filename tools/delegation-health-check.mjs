@@ -412,6 +412,10 @@ export function emptyOutputReason(row) {
   // out=0 になったが HTTP 応答は正常で status:"ok"。これを no_output と判定すると
   // lane_outage_unrepaired になる)。
   if (String(row?.status ?? '') === 'ok') return 'ok';
+  // status:"queued" は fuwa レーンへの依頼が結果待ちの状態。投げたが応答が無いのであって
+  // 失敗ではない（実測 2026-12-25: fuwa 260件が全て queued で lane_outage_unrepaired になった）。
+  // 結果ファイルが無いまま deadline が過ぎたものも含む。
+  if (String(row?.status ?? '') === 'queued') return 'queued';
   // 128+N（POSIX シグナル終了コード。SIGTERM=15→143 / SIGKILL=9→137 / SIGINT=2→130）は
   // 外部からの kill であり、codex が「何も出さずに終わった」のではない。stdout へ最終メッセージを
   // 書く前に殺されるため out=0 になる（INFRA_TRANSIENT のコメント、2026-09-11 実測と同じ）。
@@ -686,7 +690,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && emptyOutputReason(row) !== 'queued' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが

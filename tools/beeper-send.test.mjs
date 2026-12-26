@@ -674,3 +674,31 @@ test('注記行を検査前に除き、no-ai-note を通過した本文だけを
   assert.deepEqual(sent, [text]);
   assert.deepEqual(errors.mock.calls.map(call => call.arguments), [[JSON.stringify({ autoFix: 'ai-note-removed', removed: [note] })]]);
 });
+
+for (const [status, option, header] of [
+  [409, 'meetingLinkConfirmed', 'X-Meeting-Link-Confirmed'],
+  [422, 'announceContentConfirmed', 'X-Announce-Content-Confirmed'],
+]) test('事故106 送信前に停止し、確認理由を中継へ渡す ' + status, async t => {
+  const f = JSON.parse(fs.readFileSync(new URL('./fixtures/kaizen-106/incident-20261226.json', import.meta.url)));
+  const home = createTempDir(), queueID = 'meeting', chatID = 'fixture-room';
+  const { receiptId } = setupQueue(home, queueID);
+  const text = '12月27日のご案内です。' + (status === 409 ? f.wrongLink : f.existingLink);
+  const bodyFile = path.join(home, 'draft.txt');
+  fs.writeFileSync(bodyFile, withTema(text));
+  const options = { home, queueID, chatID, receiptID: receiptId, bodyFile, env: { PREMISE_GATE: 'off' } };
+  const sent = [];
+  const deps = {
+    assertContextApproved: async () => {}, preSendCheck: async () => ({ ok: true, findings: [] }),
+    consistencyCheck: async () => ({}), cleanup: async () => ({}), sleep: async () => {},
+    readMessages: async () => ({ items: sent.map(() => ({ id: 'sent', text, isSender: true })) }),
+    readChat: async () => ({ type: status === 409 ? 'single' : 'group' }),
+    searchMessages: async () => ({ items: [{ text: '12/27 ' + f.existingLink, timestamp: new Date().toISOString() }] }),
+    announcementLogger: () => {},
+    send: async (_, body, params, request) => { sent.push(request.headers); return { pendingMessageID: 'pending' }; },
+  };
+  await assert.rejects(beeperSend(options, deps), { status });
+  assert.equal(sent.length, 0);
+  const reason = '主催者に個別の案内を確認済み';
+  assert.equal((await beeperSend({ ...options, [option]: reason }, deps)).ok, true);
+  assert.equal(sent[0][header], reason);
+});

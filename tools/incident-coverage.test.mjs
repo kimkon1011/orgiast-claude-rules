@@ -178,3 +178,13 @@ test('--inbox はoverdueだけを番号別dedupeキーで積む', async t => {
   assert.deepEqual(added.map(x => x.options.dedupeKey), ['incident-coverage:1']);
   assert.equal(added[0].options.text, '事故リスト 1 番の再発防止が期限（2026-12-12 09:00）を過ぎても未接続です（ORDER-1）。担当席が指示の結果を確認し、未了なら担当が再開します。');
 });
+
+test('事故106は実テストでcovered、未登録番号は欠番と同じく猶予後に警告する', () => {
+  const list = parseIncidentList('51. 未登録：本文\n106. 会議：本文');
+  const input = { list, repoRoot: ROOT, now: '2026-12-26T12:00:00Z', listModifiedTime: '2026-12-20T00:00:00Z' };
+  const coverage = { ...realCoverage, entries: { 51: null, 52: null, 106: realCoverage.entries['106'] } };
+  const result = checkCoverage({ ...input, coverage });
+  assert.deepEqual(result.rows.map(row => [row.no, row.status]), [[51, 'overdue'], [106, 'covered']]);
+  assert.equal(result.ok, false);
+  assert.equal(checkCoverage({ ...input, coverage, listModifiedTime: input.now }).counts.uncovered, 1);
+});

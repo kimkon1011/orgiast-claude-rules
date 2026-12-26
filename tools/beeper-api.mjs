@@ -180,13 +180,68 @@ export async function getAccounts(options = {}) {
   return await beeperFetch('/v1/accounts', { method: 'GET', ...options });
 }
 
-export async function listChats({ limit, cursor, direction, accountIDs } = {}, options = {}) {
+export async function listChats({ limit, cursor, direction, accountIDs, query: q } = {}, options = {}) {
+  if (q !== undefined) {
+    throw new BeeperApiError('/v1/chats は query で絞り込めません。findChatsByTitle か /v1/chats/search を使ってください', 'CHATS_QUERY_NOT_SUPPORTED', 400);
+  }
   const query = {};
   if (limit !== undefined) query.limit = limit;
   if (cursor !== undefined) query.cursor = cursor;
   if (direction !== undefined) query.direction = direction;
   if (accountIDs !== undefined) query.accountIDs = accountIDs;
   return await beeperFetch('/v1/chats', { method: 'GET', query, ...options });
+}
+
+/**
+ * チャットタイトルで部分一致検索する。
+ * 1. /v1/chats/search で検索（即ヒット）
+ * 2. 0件なら /v1/chats を全ページ走査し、タイトルを NFKC 正規化・空白除去・小文字化して部分一致
+ *
+ * @param {string} name - 検索するタイトル
+ * @param {{ readSearch?: (q: string) => Promise<any>, readChats?: (opts: any) => Promise<any>, maxPages?: number }} opts
+ * @returns {Promise<{ matches: Array<any>, methods: Array<{ method: string, count: number, complete: boolean }>, exhaustive: boolean }>}
+ */
+export async function findChatsByTitle(name, { readSearch, readChats, maxPages = 100 } = {}) {
+  const normalize = value => value.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+  const target = normalize(name);
+  if (!target) throw new TypeError('検索する名前が必要です');
+  const matches = [], methods = [], ids = new Set();
+  function collect(items) {
+    for (const chat of items) {
+      if (!ids.has(chat.id) && normalize(chat.title || '').includes(target)) {
+        matches.push(chat);
+        ids.add(chat.id);
+      }
+    }
+  }
+  const search = { method: '/v1/chats/search', count: 0, complete: false };
+  methods.push(search);
+  try {
+    const page = await (readSearch || (query => beeperFetch(search.method, { query: { query, limit: 20 } })))(name);
+    collect(page.items);
+    search.count = page.items.length;
+    search.complete = !page.hasMore;
+  } catch { /* 検索不能でも一覧を走査 */ }
+  if (matches.length) return { matches, methods, exhaustive: search.complete };
+
+  const scan = { method: '/v1/chats', count: 0, complete: false };
+  methods.push(scan);
+  const seen = new Set();
+  let cursor;
+  for (let i = 0; i < maxPages; i++) {
+    let page;
+    try {
+      page = await (readChats || listChats)({ limit: 50, cursor, direction: cursor ? 'before' : undefined });
+    } catch { break; }
+    if (!Array.isArray(page?.items)) break;
+    collect(page.items);
+    scan.count += page.items.length;
+    if (page.hasMore === false) { scan.complete = true; break; }
+    cursor = page.oldestCursor;
+    if (!cursor || seen.has(cursor)) break;
+    seen.add(cursor);
+  }
+  return { matches, methods, exhaustive: scan.complete };
 }
 
 export async function listMessages(chatID, { limit, cursor, direction } = {}, options = {}) {
@@ -269,8 +324,8 @@ export async function getChat(chatID, options = {}) {
 }
 
 // Search messages across all conversations.
-export async function searchMessages(query, { limit = 20 } = {}, options = {}) {
-  return await beeperFetch('/v1/messages/search', { method: 'GET', query: { query, limit }, ...options });
+export async function searchMessages(query, { limit = 20, cursor, direction } = {}, options = {}) {
+  return await beeperFetch('/v1/messages/search', { method: 'GET', query: { query, limit, cursor, direction }, ...options });
 }
 
 // Assets remain behind the Desktop API; mxc/file URLs are never fetched directly.

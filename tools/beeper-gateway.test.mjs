@@ -189,3 +189,99 @@ test('resolveBeeperTarget: 中継設定があれば中継を優先（Beeper 本�
   assert.equal(resolveBeeperTarget({ env: {}, appData: noLocal }).via, 'none');
   assert.equal(getGatewayConfig({ env: {} }), null);
 });
+
+import { encodeSendHeaders } from './lib/beeper-headers.mjs';
+
+test('事故106 チャット検索への書換えと横断検索', async () => {
+  await withGateway(async ({ base, calls, logPath }) => {
+    const headers = { Authorization: 'Bearer gw-secret' };
+    const response = await fetch(base + '/v1/chats?query=meeting&limit=12', { headers });
+    assert.equal(response.headers.get('x-gateway-rewrite'), '/v1/chats/search');
+    assert.equal(calls[0].url, '/v1/chats/search?query=meeting&limit=12');
+    assert.match(fs.readFileSync(logPath, 'utf8'), /chats-query-rewrite/);
+    assert.equal((await fetch(base + '/v1/search?query=test', { headers })).status, 200);
+    assert.equal(calls[1].url, '/v1/search?query=test');
+  });
+});
+
+const incident = JSON.parse(fs.readFileSync(new URL('./fixtures/kaizen-106/incident-20261226.json', import.meta.url)));
+async function meetingGateway(t, env = {}, { approval = 'off', searchFails = false } = {}) {
+  const posts = [], logPath = path.join(tmp(), 'gw.jsonl');
+  const gw = createGatewayServer({
+    gatewayToken: 'mock', getUpstreamToken: () => 'stub', logPath, env,
+    clock: () => new Date(incident.incidentAt), humanAsk: { mode: 'off' },
+    sendApproval: { env: { SEND_APPROVAL_GATE: approval }, isInternal: () => false, isAiChat: () => false },
+    fetchImpl: async (url, init) => {
+      const { pathname, searchParams: q } = new URL(url);
+      if (init.method === 'POST') { posts.push(pathname); return Response.json({ pendingMessageID: 'p' }); }
+      if (pathname === '/v1/messages/search') {
+        if (searchFails || q.get('limit') !== '20') throw Error();
+        return Response.json(incident.searchPages[q.get('query')]?.[q.get('cursor') === 'c1' && q.get('direction') === 'before' ? 1 : 0] || { items: [] });
+      }
+      if (pathname.endsWith('/messages')) return Response.json({ items: [] });
+      return Response.json(incident.chats[decodeURIComponent(pathname.split('/').pop())] || {});
+    },
+  });
+  await new Promise(resolve => gw.listen(0, '127.0.0.1', resolve));
+  t.after(() => gw.close());
+  const base = 'http://127.0.0.1:' + gw.address().port;
+  const headers = { authorization: 'Bearer mock' };
+  const post = ({ chatID, text }, extra = {}) => fetch(base + '/v1/chats/' + encodeURIComponent(chatID) + '/messages',
+    { method: 'POST', headers: { ...headers, ...encodeSendHeaders(extra) }, body: JSON.stringify({ text }) });
+  return { base, headers, posts, post, logPath };
+}
+
+test('事故106 既存リンクの読み取りにも認証と日付検証が必要', async t => {
+  const { base, headers, posts } = await meetingGateway(t);
+  const url = base + '/gateway/meeting-links?date=';
+  assert.equal((await fetch(url + '2026-12-27')).status, 401);
+  assert.equal((await fetch(url + '2026-02-30', { headers })).status, 400);
+  const result = await (await fetch(url + '2026-12-27', { headers })).json();
+  assert.equal(result.links[0].url, incident.existingLink);
+  assert.equal(result.pages, 3);
+  assert.equal(posts.length, 0);
+});
+
+test('事故106 409/422ではPOSTなし。日本語の確認理由・個別宛・内容ありは通す', async t => {
+  const { post, posts, logPath } = await meetingGateway(t);
+  const [wrong, , , thin, full] = incident.outgoing;
+  const conflict = await post(wrong, { 'x-meeting-link-confirmed': '短い' });
+  assert.equal(conflict.status, 409);
+  assert.match((await conflict.json()).detail, /瞑想会グループ/);
+  assert.equal((await post(thin)).status, 422);
+  assert.equal(posts.length, 0);
+  const reason = '主催者に個別の案内を確認済み';
+  assert.equal((await post(wrong, { 'x-meeting-link-confirmed': reason })).status, 200);
+  assert.equal((await post(thin, { 'x-announce-content-confirmed': reason })).status, 200);
+  assert.equal((await post({ ...thin, chatID: wrong.chatID })).status, 200);
+  assert.equal((await post(full)).status, 200);
+  assert.equal(posts.length, 4);
+  const log = fs.readFileSync(logPath, 'utf8');
+  assert.ok(log.includes(reason));
+  assert.doesNotMatch(log, /https?:|シェア会|REDACTED/);
+});
+
+for (const mode of ['warn', 'off']) test('事故106 ' + mode + ' は両方の送信を通す', async t => {
+  const { post, posts, logPath } = await meetingGateway(t, { MEETING_LINK_GATE: mode, ANNOUNCE_CONTENT_GATE: mode });
+  for (const index of [0, 3]) assert.equal((await post(incident.outgoing[index])).status, 200);
+  assert.equal(posts.length, 2);
+  const log = fs.readFileSync(logPath, 'utf8');
+  for (const reason of ['meeting-link-conflict', 'announce-content-missing']) assert.equal(log.includes(reason), mode === 'warn');
+});
+
+test('事故106 確認理由があっても承認のない社外送信は止める', async t => {
+  const { post, posts } = await meetingGateway(t, {}, { approval: 'block' });
+  const response = await post(incident.outgoing[0], { 'x-meeting-link-confirmed': '主催者に個別の案内を確認済み' });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).message, 'send-approval-gate');
+  assert.equal(posts.length, 0);
+});
+
+test('事故106 検索失敗は記録して通し、本文とURLは記録しない', async t => {
+  const { post, posts, logPath } = await meetingGateway(t, {}, { searchFails: true });
+  assert.equal((await post(incident.outgoing[0])).status, 200);
+  assert.equal(posts.length, 1);
+  const log = fs.readFileSync(logPath, 'utf8');
+  assert.match(log, /meeting-link-unknown/);
+  assert.doesNotMatch(log, /https?:|シェア会/);
+});

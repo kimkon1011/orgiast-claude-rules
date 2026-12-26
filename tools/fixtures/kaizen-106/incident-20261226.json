@@ -1,0 +1,86 @@
+{
+  "_note": "事故106（2026-12-26）の実データを伏せ字にしたもの。人名・グループ名・Zoom ID・パスコード・URL は置き換え済み。時刻・文の形・チャット種別は実物どおり。",
+  "incidentAt": "2026-12-26T09:57:00.000Z",
+  "selfSenderIDs": ["@kimkon1011:beeper.com"],
+  "fuwaSenderPrefix": "@muse_assistant",
+  "existingLink": "https://zoom.us/j/90000000001?pwd=REDACTEDpwd1",
+  "wrongLink": "https://meet.google.com/aaa-bbbb-ccc",
+  "searchPages": {
+    "12月27日": [
+      {
+        "items": [
+          { "id": "m-a1", "chatID": "!chatUNRELATED1:beeper.local", "senderID": "@someone:beeper.local", "senderName": "別の人", "timestamp": "2026-12-25T06:00:00.000Z", "isSender": false, "text": "12月27日は大掃除の予定です。" },
+          { "id": "m-a2", "chatID": "!chatUNRELATED2:beeper.local", "senderID": "@grok:beeper.local", "senderName": "Grok Bot", "timestamp": "2026-12-20T03:00:00.000Z", "isSender": false, "text": "12月27日の納品は午前で確定です。" }
+        ],
+        "hasMore": true,
+        "oldestCursor": "c1"
+      },
+      {
+        "items": [
+          { "id": "m-k1", "chatID": "!chatMEDITATION:beeper.local", "senderID": "@facebookgo_100:beeper.local", "senderName": "主催者A", "timestamp": "2026-12-07T01:18:29.037Z", "isSender": false, "text": "みなさん、こんにちは😊\nいかがお過ごしですかー？？\n\n先日Fさんのシェア会を実施し大盛況でしたが、今回は僕のシェア会が開催されるのでご案内させてください☺️\n\n前回までのおさらいで言うと、「瞑想と哲学と経営」というコミュニティに共感する経営者やリーダー等の仲間で、インドの瞑想の学びを深めながら、内面の状態と自身のあり方を一緒に探っていく場になります。\n\n第2回は僕が12/7-22でインドで体験する&quot;無知/自己からの解放&quot;というテーマのシェア会です。\n\n―――\n\n日時：12月27日（日）20:00〜21:30\n形式：オンライン（Zoom）／参加無料\n内容：\n・当日は僕のシェアに加えて、経営者で同じコースを去年参加し、最近更に探究の旅に行かれたキムコンからのシェアやディスカッションがあります。\n・瞑想の時間もあります\n\n参加はこちらから（申込は不要です。当日、直接お入りください）\n\nhttps://zoom.us/j/90000000001?pwd=REDACTEDpwd1\n\nミーティングID: 900 0000 0001\nパスコード: 000000\n\nコミュニティに関して詳しくはこちら\nhttps://community.example.com/\n\n来年は以下日時で対面での体験会もありますのでご興味ある方いればご連絡ください〜☺️\n日時：1月17日（日）15:00〜17:00@田町駅近辺+懇親会" },
+          { "id": "m-k2", "chatID": "!chatJUKU:beeper.local", "senderID": "@facebookgo_100:beeper.local", "senderName": "主催者A", "timestamp": "2026-12-07T01:17:59.079Z", "isSender": false, "text": "第2回シェア会のご案内です。\n日時：12月27日（日）20:00〜21:30\n形式：オンライン（Zoom）\nhttps://zoom.us/j/90000000001?pwd=REDACTEDpwd1\nミーティングID: 900 0000 0001\nパスコード: 000000" },
+          { "id": "m-old", "chatID": "!chatOLD:beeper.local", "senderID": "@someone:beeper.local", "senderName": "別の人", "timestamp": "2024-12-06T02:30:53.842Z", "isSender": false, "text": "12月27日 忘年会 https://zoom.us/j/91111111111" }
+        ],
+        "hasMore": false,
+        "oldestCursor": "c2"
+      }
+    ]
+  },
+  "chats": {
+    "!chatAPPLICANT_B:beeper.local": { "title": "申込者B", "type": "single" },
+    "!chatAPPLICANT_C:beeper.local": { "title": "申込者C", "type": "single" },
+    "!chatSOUL:beeper.local": { "title": "グループS（参加者7名）", "type": "group" },
+    "!chatMEDITATION:beeper.local": { "title": "瞑想会グループ", "type": "group" }
+  },
+  "outgoing": [
+    {
+      "id": "fuwa-meet-dm-B",
+      "sentAt": "2026-12-26T10:01:44.000Z",
+      "chatID": "!chatAPPLICANT_B:beeper.local",
+      "text": "申込者Bさん、お申し込みありがとうございます。\n明日のシェア会（20:00〜21:30）はGoogle Meetで開きます。参加リンクをお送りします。\nhttps://meet.google.com/aaa-bbbb-ccc\n19:45から入室いただけます。前半1時間ほどでの途中退出でも問題ございません。\nご不明な点があれば、お知らせいただけますでしょうか？",
+      "expect": { "meetingLink": "conflict", "announceContent": "ok" }
+    },
+    {
+      "id": "fuwa-meet-dm-C",
+      "sentAt": "2026-12-26T10:01:43.000Z",
+      "chatID": "!chatAPPLICANT_C:beeper.local",
+      "text": "申込者Cさん、お申し込みありがとうございます。明日のシェア会（20:00〜21:30）はGoogle Meetで開きます。参加リンクをお送りします。https://meet.google.com/aaa-bbbb-ccc19:45から入室いただけます。ご不明な点があれば、お知らせいただけますでしょうか？",
+      "expect": { "meetingLink": "conflict", "announceContent": "ok" }
+    },
+    {
+      "id": "correction-zoom-dm",
+      "sentAt": "2026-12-26T11:43:29.000Z",
+      "chatID": "!chatAPPLICANT_B:beeper.local",
+      "text": "訂正です。先ほどお送りしたGoogle Meetのリンクは誤りでした。申し訳ありません。明日の第2回シェア会の参加リンクは、こちらのZoomです。https://zoom.us/j/90000000001?pwd=REDACTEDpwd1ミーティングID： 900 0000 0001パスコード： 00000012月27日（日）20:00〜21:30です。よろしくお願いいたします。（このメッセージはAIが代理で送信しています）",
+      "expect": { "meetingLink": "ok", "announceContent": "ok" }
+    },
+    {
+      "id": "soul-announce-thin",
+      "sentAt": "2026-12-26T11:41:55.000Z",
+      "chatID": "!chatSOUL:beeper.local",
+      "text": "皆さま、明日の第2回シェア会のご案内です。12月27日（日）20:00〜21:30に、オンライン（Zoom）で開きます。参加リンクはこちらです。https://zoom.us/j/90000000001?pwd=REDACTEDpwd1ミーティングID： 900 0000 0001パスコード： 000000途中参加・途中退出でも大丈夫です。（このメッセージはAIが代理で送信しています）",
+      "expect": { "meetingLink": "ok", "announceContent": "missing" }
+    },
+    {
+      "id": "soul-announce-full",
+      "sentAt": "2026-12-26T13:11:17.000Z",
+      "chatID": "!chatSOUL:beeper.local",
+      "text": "皆さま、明日の第2回シェア会のご案内です。\n「瞑想と哲学と経営」コミュニティのシェア会です。今回は、12月7日から22日までインドで体験した\"無知／自己からの解放\"というテーマについて、主催者Aさんがシェアします。当日は、同じコースを去年参加し、最近さらに探究の旅に行かれたキムコンからのシェアやディスカッション、瞑想の時間もあります。\n日時：12月27日（日）20:00〜21:30形式：オンライン（Zoom）／参加無料申込は不要です。当日、直接お入りください。\n参加はこちらからhttps://zoom.us/j/90000000001?pwd=REDACTEDpwd1ミーティングID： 900 0000 0001パスコード： 000000\nコミュニティに関して詳しくはこちらhttps://community.example.com/（このメッセージはAIが代理で送信しています）",
+      "expect": { "meetingLink": "ok", "announceContent": "ok" }
+    },
+    {
+      "id": "unrelated-group-msg",
+      "sentAt": "2026-12-26T12:00:00.000Z",
+      "chatID": "!chatSOUL:beeper.local",
+      "text": "皆さま、本日はありがとうございました。写真を共有します。",
+      "expect": { "meetingLink": "ok", "announceContent": "ok" }
+    }
+  ],
+  "chatLookup": {
+    "target": { "id": "!chatLGROUP:beeper.local", "title": "咸宜11期 同期会グループL", "type": "group", "network": "LINE" },
+    "query": "同期会",
+    "_note": "/v1/chats は query を無視し最近の50件だけを返す（2026-12-26 実測：50件中ヒット0、hasMore=true）。/v1/chats/search?query= は1件で即ヒット。",
+    "chatsFirstPage": { "itemsCount": 50, "containsTarget": false, "hasMore": true },
+    "chatsSearch": { "items": [{ "id": "!chatLGROUP:beeper.local", "title": "咸宜11期 同期会グループL", "type": "group", "network": "LINE" }], "hasMore": false }
+  }
+}

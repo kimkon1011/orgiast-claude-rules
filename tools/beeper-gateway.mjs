@@ -23,8 +23,10 @@ import { getBeeperToken, getAccounts, beeperFetch, resolveBeeperTarget } from '.
 import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
-import { checkSendApproval, consumeApproval } from './lib/send-approval-gate.mjs';
+import { checkSendApproval, consumeApproval, loadApprovalConfig } from './lib/send-approval-gate.mjs';
 import { fetchDeskApprovals } from './lib/desk-approvals.mjs';
+import { findExistingMeetingLinks } from './lib/meeting-link-check.mjs';
+import { checkBeforeAnnouncement } from './lib/announce-content-check.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
@@ -45,6 +47,8 @@ export const DEFAULT_CODE_PATHS = [
   path.join(TOOLS_DIR, '..', 'config', 'send-approval-gate.json'),
   path.join(TOOLS_DIR, 'lib', 'premise-check-prompt.txt'),
   path.join(TOOLS_DIR, '..', 'config', 'human-ask-routes.json'),
+  path.join(TOOLS_DIR, 'lib', 'meeting-link-check.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'announce-content-check.mjs'),
 ];
 
 export const ROUTES = [
@@ -56,6 +60,8 @@ export const ROUTES = [
   { method: 'GET', re: /^\/v1\/chats\/[^/]+\/messages$/ },
   { method: 'GET', re: /^\/v1\/chats\/[^/]+\/messages\/[^/]+$/ },
   { method: 'GET', re: /^\/v1\/messages\/search$/ },
+  { method: 'GET', re: /^\/v1\/search$/ },
+  { method: 'GET', re: /^\/gateway\/meeting-links$/ },
   { method: 'POST', re: /^\/v1\/chats\/([^/]+)\/messages$/, kind: 'send' },
 ];
 
@@ -197,6 +203,23 @@ export function createGatewayServer(opts) {
     const route = matchRoute(req.method, url.pathname);
     if (!route) { log(404, { reason: 'route' }); req.resume(); return send(404, { message: 'route not allowed by gateway' }); }
 
+    const readUpstream = async endpoint => {
+      const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}${endpoint}`, {
+        headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
+      });
+      if (!response.ok) throw new Error('Beeper 読み取り失敗');
+      return response.json();
+    };
+    const meetingOptions = () => {
+      const { kimSenderIDs, fuwaSenderPrefix } = loadApprovalConfig();
+      return {
+        now: opts.clock?.() || new Date(), selfSenderIDs: kimSenderIDs, fuwaSenderPrefix,
+        readChat: id => readUpstream('/v1/chats/' + encodeURIComponent(id)),
+        searchMessages: ({ query, limit, cursor, direction }) => readUpstream('/v1/messages/search?' +
+          new URLSearchParams({ query, limit, ...(cursor && { cursor, direction }) })),
+      };
+    };
+
     let body;
     if (req.method === 'POST') {
       const chunks = []; let size = 0;
@@ -262,17 +285,17 @@ export function createGatewayServer(opts) {
         log(403, { kind: 'send', reason: 'premise-check', verdicts: premise.results.map(item => item.verdict) });
         return send(403, { message: premiseStopMessage(premise), premise });
       }
-      const readApproval = async endpoint => {
-        const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}${endpoint}`, {
-          headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
-        });
-        if (!response.ok) throw new Error('承認情報を取得できません');
-        return response.json();
-      };
+      const stop = await checkBeforeAnnouncement({
+        ...meetingOptions(), text: parsed.text, chatID: route.chatID, env: opts.env || process.env,
+        meetingLinkConfirmed: readSendHeader(req.headers, 'x-meeting-link-confirmed'),
+        announceContentConfirmed: readSendHeader(req.headers, 'x-announce-content-confirmed'),
+        log: event => log(event.status || 200, event),
+      });
+      if (stop) return send(stop.status, stop.body);
       approval = await checkSendApproval({ ...sendApproval, chatID: route.chatID, text: parsed.text, consumedPath,
         env: sendApproval.env || process.env, standingPermission: readSendHeader(req.headers, 'x-standing-permission'),
-        readChat: id => readApproval(`/v1/chats/${encodeURIComponent(id)}`),
-        readMessages: (id, limit) => readApproval(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
+        readChat: id => readUpstream(`/v1/chats/${encodeURIComponent(id)}`),
+        readMessages: (id, limit) => readUpstream(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
         deskApprovals: sendApproval.deskApprovals ?? (process.env.NODE_TEST_CONTEXT ? undefined
           : () => fetchDeskApprovals({ env: sendApproval.env || process.env })),
       });
@@ -313,6 +336,29 @@ export function createGatewayServer(opts) {
         return res.end(Buffer.concat(chunks));
       } catch { log(502, { kind: 'attachment' }); return send(502, { message: 'Beeper attachment download failed' }); }
     }
+    if (url.pathname === '/gateway/meeting-links') {
+      const date = url.searchParams.get('date');
+      const parsed = new Date(date + 'T00:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(+parsed) || parsed.toISOString().slice(0, 10) !== date) {
+        log(400, { reason: 'invalid-date' });
+        return send(400, { message: '有効な日付を YYYY-MM-DD で指定してください' });
+      }
+      try {
+        const text = date.slice(5).replace('-', '/');
+        const result = await findExistingMeetingLinks({ ...meetingOptions(), text });
+        log(200, { count: result.links.length, complete: result.complete });
+        return send(200, result);
+      } catch {
+        log(502, { reason: 'meeting-link-search-failed' });
+        return send(502, { message: '会議リンク検索に失敗しました' });
+      }
+    }
+
+    const rewrite = url.pathname === '/v1/chats' && url.searchParams.has('query');
+    if (rewrite) {
+      url.pathname = '/v1/chats/search';
+      url.searchParams.set('limit', url.searchParams.get('limit') || '20');
+    }
     let up;
     try {
       up = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}${url.pathname}${url.search}`, {
@@ -334,8 +380,8 @@ export function createGatewayServer(opts) {
       try { const sent = JSON.parse(buf.toString('utf8')); sentMessageID = sent.messageID || sent.pendingMessageID || sent.id; } catch { /* 本文ハッシュと時刻で照合する。 */ }
     }
     log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
-      ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : {});
-    res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
+      ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : rewrite ? { reason: 'chats-query-rewrite' } : {});
+    res.writeHead(up.status, { ...(rewrite && { 'x-gateway-rewrite': url.pathname }), 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
     } catch {
       appendLog(logPath, { ts: new Date().toISOString(), reason: 'send-approval', code: 'APPROVAL_LEDGER_FAILED', status: 502 });

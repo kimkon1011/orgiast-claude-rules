@@ -170,13 +170,22 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   }
   const names = Array.isArray(input.knownNames) ? input.knownNames : Object.values(input.knownNames || {}).flat();
   const nameKey = v => String(v).replace(/[\s　様]/g,'');
+  // 表示名の先頭の【…】・[…]・［…］タグを取り除く。
+  const stripBracketTag = v => String(v).trim().replace(/^(?:【[^【】]+】|\[[^\[\]]+\]|［[^［］]+］)/u, '').trim();
   const nameMatches = (salutation, known) => {
     const actual = nameKey(salutation), expected = nameKey(known);
-    const surname = String(known).trim().match(/^([一-龠々]{1,4})[ \u3000]+[一-龠々]{1,4}(?:様)?$/u)?.[1];
+    const noTag = stripBracketTag(known);
+    const surname = noTag.match(/^([一-龠々]{1,4})[ \u3000]+[一-龠々]{1,4}(?:様)?$/u)?.[1];
     // 表示名が「株式会社イベント21グエン カン リン」のように会社名＋氏名になっている場合は、氏名部分の完全一致だけ許す。
     const companyPrefixed = actual.length >= 3 && expected.length > actual.length && expected.endsWith(actual)
       && /(株式会社|有限会社|合同会社|一般社団法人|一般財団法人|[（(]株[)）]|[（(]有[)）])/u.test(expected.slice(0, -actual.length));
-    return actual === expected || (surname !== undefined && actual === surname) || companyPrefixed;
+    // 姓名の間に空白が無い表示名（例: 上原佳純）で、宛名が先頭2〜4字の漢字と一致し、
+    // かつ表示名の漢字部分が4〜6字なら姓として一致扱い。宛名が1字だけの場合は一致扱いにしない。
+    const cjkNoSpaceMatch = /^[一-龠々]{2,4}$/u.test(actual)
+      && /^[一-龠々]{4,6}$/u.test(noTag)
+      && noTag.startsWith(actual);
+    return actual === expected || actual === nameKey(noTag)
+      || actual === surname || companyPrefixed || cjkNoSpaceMatch;
   };
   // Only a short, standalone salutation is an addressee. A sentence that happens
   // to mention "...様" (for example a payer's name) must not become a name check.

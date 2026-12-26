@@ -2931,6 +2931,12 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/register-purchase-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "購入が注文番号まで進んだかの見張り（事故105）。チャットを読める 000 の1台だけに明示登録する。二重通知を避けるため他PCには入れない"
+    },
+    {
       "path": "tools/register-approval-chat-watch.ps1",
       "scope": "fleet",
       "step": "classifier-settings",

@@ -1,1 +1,0 @@
-{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: シートへの書き込みが復旧したら `node tools/schedule-autopilot.mjs flush` で期（期限: 2026-11-28T06:55:03.188Z）","id":"972c0937-280e-479a-844e-905fb0c9afc3","at":"2026-11-26T06:55:03.309Z","shown":false}

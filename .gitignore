@@ -159,3 +159,6 @@ gb-reports/
 /telegram-desk-runner/.desk-runner/
 /outputs/**/comparison-log.jsonl
 /outputs/**/discrepancies.jsonl
+
+# 公開リポジトリの archive/ は非公開の Drive へ退避済み。二度と入らないようにする
+/archive/

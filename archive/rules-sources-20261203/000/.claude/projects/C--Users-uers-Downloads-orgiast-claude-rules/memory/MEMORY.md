@@ -1,4 +1,0 @@
-- [fleet-agentの登録漏れ(既存PC)](project_fleet_agent_registration_gap.md) — status directive無応答の根本原因とPR #273
-- [fleet-mail-v2 の既存赤11〜12件](project_fleet_mail_v2_preexisting_reds.md) — pristine main でも失敗・修復レーンの全緑判定を塞ぐ既知赤(2026-10-17)
-- [deadline-watch は複数台帳](project_deadline_watch_multi_ledger.md) — 【期限】primary混入は他台帳・既定値が原因、振り分け規則(2026-11-26)
-- [Claude アカウントのサーバ側検証](reference_claude_account_server_verification.md) — /api/oauth/profile で email・org を実測、Team 席は Admin API で取れない

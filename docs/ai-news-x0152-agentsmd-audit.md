@@ -39,7 +39,7 @@
 ### 1.2 プロジェクトAGENTS.md
 
 auto-session-repo に `.codex/AGENTS.md` は存在しない。
-アーカイブ `archive/rules-sources-20261203/000/AGENTS.md` に旧グローバル設定あり（URL形式・応答言語など汎用ルール）。
+アーカイブ `archive/rules-sources-20261203/000/AGENTS.md` に旧グローバル設定あり（URL形式・応答言語など汎用ルール）。※ archive/ は非公開の Drive へ退避済み。
 
 ---
 

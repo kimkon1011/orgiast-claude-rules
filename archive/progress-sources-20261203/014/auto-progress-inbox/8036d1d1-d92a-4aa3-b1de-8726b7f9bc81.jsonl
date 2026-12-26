@@ -1,1 +1,0 @@
-{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: 許可が出るまで削除しない。許可が出たら許可分だけ `git worktree remove` で削除し、`git wor（期限: 2026-11-08T03:13:31.177Z）","id":"9331a7d7-8006-453e-a76e-f7479ad30663","at":"2026-11-06T03:13:31.222Z","shown":false}

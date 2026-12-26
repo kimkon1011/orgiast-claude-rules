@@ -33,6 +33,11 @@ jobs:
       - name: selftest-guards (Windows)
         run: node tools/selftest-guards.mjs
 
+      # 単価カタログ → docs/compute-cost-pilot.md のドリフト検出。
+      # 生成物を手で直すとカタログと食い違い、置換試算が実態とずれる。
+      - name: compute cost pilot drift gate
+        run: node --test tools/compute-cost-pilot.test.mjs && node tools/compute-cost-pilot.mjs --check
+
       - name: keyserve enrollment installer (mock network, real ACL)
         shell: powershell
         run: .\tools\keyserve-enroll-installer.test.ps1
@@ -60,3 +65,8 @@ jobs:
         run: node --test
       - name: selftest-guards (Linux/macOS 相当)
         run: node tools/selftest-guards.mjs
+
+      # 単価カタログ → docs/compute-cost-pilot.md のドリフト検出。
+      # 生成物を手で直すとカタログと食い違い、置換試算が実態とずれる。
+      - name: compute cost pilot drift gate
+        run: node --test tools/compute-cost-pilot.test.mjs && node tools/compute-cost-pilot.mjs --check

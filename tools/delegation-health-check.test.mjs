@@ -1976,3 +1976,23 @@ test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage
   assert.equal(limitFinding.severity, 'low');
   assert.equal(limitFinding.fixTask, undefined);
 });
+
+test('provider:none の no_category 行だけでは lane_outage_unrepaired を出さない', () => {
+  const dir = home();
+  // llm-ask がカテゴリ無しで記録する行: status:'no_category', provider:'none'
+  // 実測 2026-12-24〜25 の 21+ 件と同じパターン
+  const rows = [0, 1, 2, 3, 4].map((i) => ({
+    t: `2026-12-24T22:1${i}:00.000Z`, provider: 'none', model: 'none', status: 'no_category',
+    category: '', categorySource: 'none', callerScript: 'ai-citation-audit.mjs',
+    job: 'bg:ai-citation-audit', origin: 'ai-citation-audit',
+  }));
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-25T00:00:00.000Z'), codexUsedPercent: null });
+  // provider:'none' は番兵行であり、実在するAIレーンではない。lane_outage_unrepaired を出さない
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired'), JSON.stringify(findings.map((f) => f.id)));
+  // probe_budget の行も lane_outage_unrepaired を出さない
+  const budgetRow = { t: '2026-12-24T10:38:17.804Z', provider: 'none', model: 'none', status: 'probe_budget', category: 'health_probe', cap: 100, calls: 100, job: 'bg:codex-do' };
+  write(dir, 'executor-usage.jsonl', [...rows, budgetRow].map(row).join(''));
+  const findings2 = collectFindings({ home: dir, now: new Date('2026-12-25T00:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings2.some((f) => f.id === 'lane_outage_unrepaired'), JSON.stringify(findings2.map((f) => f.id)));
+});

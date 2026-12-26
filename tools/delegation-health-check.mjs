@@ -634,6 +634,11 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
+    // provider:'none' は llm-ask がカテゴリ無しで記録する番兵行（status:'no_category'）や
+    // プローブ予算の追跡行（status:'probe_budget'）であり、実在するAIレーンではない。
+    // lane_outage_unrepaired として起票すると毎晩同じ偽の修理タスクが積まれる
+    // （2026-12-25 実測: 24件中0件が実際のAI呼出）。
+    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;

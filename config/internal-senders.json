@@ -7,6 +7,15 @@
     "金 功勇",
     "佐藤優奈"
   ],
+  "selfLineDisplayNames": [
+    "きむこん☺",
+    "オージャスト金(読取専用)",
+    "金功勇",
+    "金 功勇"
+  ],
+  "selfParticipantIDs": [
+    "@line_uce1fca686da448b1040ab19d0a3f5c48:beeper.local"
+  ],
   "discordUserIds": [
     "1511684767546871818",
     "715210673642012733",
@@ -27,6 +36,16 @@
     "orgiast.jp"
   ],
   "beeperInternalChats": [
+    {
+      "chatId": "2816",
+      "name": "岡崎友里恵（LINE yurie）",
+      "source": "社内スタッフ: config/staff-locations.json の okazaki-yurie。未登録のため社外扱いになり送信が止まった（2026-12-24）"
+    },
+    {
+      "chatId": "!0gxpYLXyZnakfyQ3q5sp:beeper.local",
+      "name": "岡崎友里恵（LINE yurie）",
+      "source": "社内スタッフ: config/staff-locations.json の okazaki-yurie。未登録のため社外扱いになり送信が止まった（2026-12-24）"
+    },
     {
       "chatId": "!BOwKKifdLGec7wJCYH5d:beeper.local",
       "name": "西田直哉",

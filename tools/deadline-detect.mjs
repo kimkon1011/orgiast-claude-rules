@@ -1,20 +1,16 @@
 #!/usr/bin/env node
+import { askDeadlineModel } from './lib/deadline-llm.mjs';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { seatCheck } from './lib/deadline-seat.mjs';
 import { createSheetsClient } from './lib/sheets-dwd.mjs';
 import { gwsFetch, isTransientSourceError } from './lib/gws-proxy.mjs';
 import { reportHeartbeat } from './lib/heartbeat.mjs';
 import { addItem } from './kim-inbox.mjs';
-import { DEFAULT_CONFIG, KINDS, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, googleClient, withLedgerLock, parseSheetDate, jstDate, isDuplicate, nextId, sheetUrl, initialize } from './deadline-ledger.mjs';
+import { DEFAULT_CONFIG, KINDS, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, googleClient, withLedgerLock, parseSheetDate, jstDate, isDuplicate, nextId, readArchive, ARCHIVE_TAB, sheetUrl, initialize } from './deadline-ledger.mjs';
 import { sourceLoaders, fixtureLoaders } from './lib/deadline-sources.mjs';
 import { budgetMs, withAbort } from './lib/deadline-budget.mjs';
-const exec = promisify(execFile);
 const HIGH_RISK = new Set(['訴訟・法務','行政・消防','補助金・申請']);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function errorReason(error) {
@@ -83,17 +79,8 @@ export function parseExtraction(value) {
   }
   return { items: valid, skipped };
 }
-export async function askProvider(provider, documents, { home, execImpl = exec, signal } = {}) {
-  if (!['gemini','openrouter'].includes(provider)) throw new Error('未許可のプロバイダ');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deadline-llm-'));
-  try {
-    const file = path.join(dir, 'prompt.txt'); fs.writeFileSync(file, extractionPrompt(documents), { mode: 0o600 });
-    const args = [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--prefer-provider', '--no-fallback', '--category','extraction','--prompt-file',file,'--per-provider-timeout-ms','45000','--max','8192'];
-    // Pin the fallback to a non-Claude model even if llm-ask's defaults change.
-    if (provider === 'openrouter') args.push('--model','openai/gpt-oss-120b');
-    const { stdout } = await execImpl(process.execPath, args, { encoding: 'utf8', windowsHide: true, signal, timeout: 55000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env, ORGIAST_CALLER: 'deadline-detect.mjs', ORGIAST_HOME: home } });
-    return parseExtraction(stdout);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+export async function askProvider(provider, documents, options) {
+  return parseExtraction(await askDeadlineModel(provider, extractionPrompt(documents), options));
 }
 export async function extractBatch(documents, { ask = askProvider, home, signal } = {}) {
   async function tryProvider(provider, batch) {
@@ -165,7 +152,8 @@ export function candidateRow(item, document, now) {
 }
 export async function runDetect({ home, config, ledger, state, sources, now, dryRun, ask, notify = addItem, stage = () => {}, sleepImpl = sleep, nowMs = Date.now, deadlineMs = Infinity, processSignal, finishSignal }) {
   stage('source ledger read start');
-  const all = await withAbort(finishSignal, () => ledger.read());
+  const all = [...await withAbort(finishSignal, () => ledger.read()),
+    ...await withAbort(finishSignal, () => readArchive(ledger))];
   stage('source ledger read end');
   const result = { at: now.toISOString(), dryRun, added: 0, candidates: 0, items: [], errors: [], skipped: [], partial: [], completedSources: 0 };
   const persist = () => {
@@ -355,7 +343,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       }
       const sheets = deps.sheets || createSheetsClient({ fetchImpl: gwsFetch, onStage: stage, signal: finishSignal });
       const sourceSheets = deps.sheets || createSheetsClient({ fetchImpl: gwsFetch, onStage: stage, signal: processSignal });
-      const ledger = deps.ledger || (fixture ? { read: async tab => tab === '候補' ? fixture.candidates || [] : fixture.rows || [] } : createLedger({ config, sheets }));
+      const ledger = deps.ledger || (fixture ? { read: async tab => tab === ARCHIVE_TAB ? fixture.archive || [] : tab === '候補' ? fixture.candidates || [] : fixture.rows || [] } : createLedger({ config, sheets }));
       const state = fixture ? {} : readJson(dataPath(home, 'state.json'), {});
       const sources = deps.sources || (fixture ? fixtureLoaders(opts.fixture) : sourceLoaders({ home, config, state, now, sheets: sourceSheets, request: deps.request || googleClient(), search: deps.search, dryRun, processSignal, onStage: stage }));
       const mocks = fixture ? readJson(path.join(opts.fixture, 'gemini-response.json')) : null;

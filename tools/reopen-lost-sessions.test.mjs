@@ -2596,3 +2596,86 @@ for (const count of [25, 19, 0]) {
     }
   });
 }
+
+test('progress records the scan in order and keeps its start time through completion', async t => {
+  const base = fixture(t);
+  const file = path.join(base, 'reopen-lost-sessions-progress.json');
+  const stages = [];
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (target, data, ...args) => {
+    if (target === file) stages.push(JSON.parse(data).stage);
+    return write(target, data, ...args);
+  });
+  const result = await reopenLost(guardOptions(base, {
+    fetchImpl: async url => ({ ok: true, json: async () => ({
+      data: url.includes('/events?') ? [] : [{ id: 'cse_one' }],
+    }) }),
+  }));
+  assert.equal(result.error, undefined);
+  assert.equal(result.apiError, undefined);
+  assert.deepEqual(stages, ['lock', 'auth', 'alive', 'index', 'api-list', 'events-batch', 'log-write', 'done']);
+  const progress = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(progress.stage, 'done');
+  assert.equal(progress.startedAt, result.at);
+  assert.equal(progress.pid, process.pid);
+  assert.ok(Number.isFinite(Date.parse(progress.at)));
+});
+
+for (const stalled of [true, false]) {
+  test(`watch CLI ${stalled ? 'exits 2 on a stalled listing' : 'clears the watchdog after a normal scan'}`, t => {
+    const base = fixture(t);
+    fs.mkdirSync(path.join(base, 'sessions'));
+    const preload = path.join(base, 'watch-test.cjs');
+    // Shorten only the 20-minute timer in the child and isolate all external calls.
+    fs.writeFileSync(preload, `
+      require('node:child_process').spawnSync = () => ({ status: 0, stdout: '[]' });
+      require('node:module').syncBuiltinESMExports();
+      const timer = global.setTimeout;
+      global.setTimeout = (fn, ms, ...args) => timer(fn, ms === 1200000 ? 50 : ms, ...args);
+      global.fetch = async () => ${stalled ? 'new Promise(() => {})' : '({ ok: true, json: async () => ({ data: [] }) })'};
+    `);
+    const run = spawnSync(process.execPath, ['--require', preload,
+      fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), '--watch'], {
+      env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+      encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(run.status, stalled ? 2 : 0, run.stderr || run.stdout);
+    assert.equal(fs.existsSync(path.join(base, 'reopen-lost-sessions.lock')), false);
+    const progress = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-progress.json'), 'utf8'));
+    assert.equal(progress.stage, stalled ? 'watchdog' : 'done');
+    const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+    assert.ok(Number.isFinite(Date.parse(entry.at)));
+    if (stalled) {
+      assert.equal(entry.error, 'watchdog timeout');
+      assert.equal(entry.stage, 'api-list');
+      assert.equal(entry.detail, 'page=1');
+    } else {
+      assert.equal(entry.error, undefined);
+      assert.deepEqual(entry.candidates, []);
+    }
+  });
+}
+
+test('watchdog still releases the lock and exits if progress cannot be written', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions-progress.json'));
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  let code;
+  watchdogRecord(base, { exitImpl: value => { code = value; } });
+  assert.equal(code, 2);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
+  const lock = path.join(fixture(t), 'test.lock');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(fs, 'futimesSync', () => { throw Error('unavailable'); });
+  const release = acquireLock(lock);
+  assert.ok(release);
+  fs.utimesSync(lock, new Date(0), new Date(0));
+  t.mock.timers.tick(30000);
+  assert.ok(fs.statSync(lock).mtimeMs > 0);
+  release();
+  assert.equal(fs.existsSync(lock), false);
+});

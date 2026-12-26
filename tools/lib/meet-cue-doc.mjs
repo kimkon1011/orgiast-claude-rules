@@ -5,7 +5,7 @@
 
 import { getDriveToken, driveApi, DRIVE_SCOPE } from './drive-auth.mjs';
 import { ensureKimEditor, KIM_EMAIL } from './kim-editor.mjs';
-import { buildDocHeaderRequests, buildDocCueRequests, formatJstDateTime, formatJstTime, GREETING_LINE } from './meet-cue-core.mjs';
+import { buildDocHeaderRequests, buildDocCueRequests, meetingDateLabel, formatJstTime, GREETING_LINE } from './meet-cue-core.mjs';
 
 const SEISAKU_TEAM = 'seisaku-team@orgiast.jp';
 
@@ -38,7 +38,7 @@ export async function findOrCreateFolder({ token, api = driveApi, folderName = '
 
 export async function setupCueDocument({
   title = '',
-  staff = '',
+  staff = '', start, end,
   impersonate = SEISAKU_TEAM,
   getToken = getDriveToken,
   api = driveApi,
@@ -50,8 +50,7 @@ export async function setupCueDocument({
   const folderId = await findOrCreateFolder({ token, api });
 
   // 2. Format date and document name in JST
-  const now = new Date();
-  const dateStr = formatJstDateTime(now);
+  const dateStr = meetingDateLabel(start, end);
   const docName = `カンペ_${dateStr}_${title || '打合せ'}`;
 
   // 3. Create Google Doc
@@ -85,7 +84,7 @@ export async function setupCueDocument({
   }
 
   // 6. Insert Header
-  const header = buildDocHeaderRequests({ title, staff: staff || '担当者', dateStr });
+  const header = buildDocHeaderRequests({ title, staff: staff || '担当者', start, end });
   await api(token, `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -104,19 +103,68 @@ export async function setupCueDocument({
   };
 }
 
-export async function insertCueToDocument({
-  docId,
-  cue,
-  isKim = false,
-  insertIndex = 1, // Default right after header insert index or top
-  impersonate = SEISAKU_TEAM,
-  getToken = getDriveToken,
-  api = driveApi,
-} = {}) {
-  const token = await getToken({ impersonate, scope: DRIVE_SCOPE });
+const textOf = elem => elem.paragraph.elements.map(e => e.textRun?.content || '').join('');
+const greeting = 'オージャストAIが同席しております』';
+const docUrl = id => `https://docs.googleapis.com/v1/documents/${encodeURIComponent(id)}`;
 
-  const d = new Date();
-  const timestampStr = formatJstTime(d);
+async function loadDoc({ docId, impersonate = SEISAKU_TEAM, getToken = getDriveToken, api = driveApi }) {
+  const token = await getToken({ impersonate, scope: DRIVE_SCOPE });
+  const url = docUrl(docId);
+  const doc = await (await api(token, url)).json();
+  const paragraphs = doc.body.content.filter(e => e.paragraph?.elements);
+  return { token, url, doc, paragraphs, api };
+}
+
+export async function readCueDocument(options) {
+  const { paragraphs } = await loadDoc(options);
+  const text = paragraphs.map(textOf).join('');
+  const memoText = text.replace(/^\d\d:\d\d:\d\d 【(?:言うこと|kimより)】.*\n(?:根拠: .*\n)?(?:資料: .*\n)?\n?/gm, '')
+    .split(/\r?\n/).filter(line =>
+      !/^\s*(?:※?\s*使い方|---+\s*$|AI同席:|【Meetカンペ】|日時: .* \/ 参加社員:)/.test(line) &&
+      !line.includes(greeting)).join('\n').trim();
+  return { text, memoText };
+}
+
+export async function setDocStatusLine({ text, ...options }) {
+  const { token, url, doc, paragraphs, api } = await loadDoc(options);
+  const status = paragraphs.find(e => textOf(e).startsWith('AI同席: '));
+  const requests = [];
+  if (status) {
+    if (textOf(status).trimEnd() === text) return;
+    const range = { startIndex: status.startIndex, endIndex: status.endIndex - 1 };
+    requests.push({ deleteContentRange: { range } },
+      { insertText: { location: { index: status.startIndex }, text } });
+  } else {
+    const heading = paragraphs.find(e => textOf(e).startsWith('【Meetカンペ】'));
+    if (!heading) throw new Error('カンペの見出しが見つかりません');
+    const last = heading === doc.body.content.at(-1);
+    requests.push({ insertText: { location: { index: heading.endIndex - Number(last) },
+      text: last ? '\n' + text : text + '\n' } });
+  }
+  if (!doc.revisionId) throw new Error('revisionId がありません');
+  await api(token, url + ':batchUpdate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests, writeControl: { requiredRevisionId: doc.revisionId } }),
+  });
+}
+
+const normalizeSay = value => value.replace(/\s+/g, ' ').trim();
+
+function hasCueLine(text, say) {
+  return text.split(/\r?\n/).some(line => {
+    const match = line.match(/^\d{2}:\d{2}:\d{2} 【言うこと】(.*)$/);
+    return match && normalizeSay(match[1]) === say;
+  });
+}
+
+export async function insertCueToDocument({ cue, isKim = false, ...options }) {
+  const { token, url, doc, paragraphs, api } = await loadDoc(options);
+  const say = normalizeSay(cue.say);
+  if (!isKim && hasCueLine(paragraphs.map(textOf).join(''), say)) return 'duplicate';
+  const index = await findHeaderInsertIndex({ ...options, doc });
+  const atEnd = index === doc.body.content.at(-1)?.endIndex;
+  const insertIndex = atEnd ? index - 1 : index;
+  const timestampStr = formatJstTime();
 
   const cueReqs = buildDocCueRequests({
     timestampStr,
@@ -124,14 +172,22 @@ export async function insertCueToDocument({
     data: cue.data,
     url: cue.material_url || cue.url,
     isKim,
-    insertIndex,
+    insertIndex: index,
   });
 
-  await api(token, `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}:batchUpdate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requests: cueReqs.requests }),
+  if (atEnd) {
+    const { insertText } = cueReqs.requests[0];
+    insertText.location.index = insertIndex;
+    insertText.text = '\n' + insertText.text;
+  }
+  await api(token, url + ':batchUpdate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests: cueReqs.requests,
+      ...(doc.revisionId && { writeControl: { requiredRevisionId: doc.revisionId } }) }),
   });
+  const { text } = await readCueDocument(options);
+  const inserted = timestampStr + (isKim ? ' 【kimより】' : ' 【言うこと】') + cue.say;
+  if (!normalizeSay(text).includes(normalizeSay(inserted))) throw new Error('差し込み後の本文に発言がありません');
 
   return {
     insertedLength: cueReqs.textLength,
@@ -139,48 +195,19 @@ export async function insertCueToDocument({
   };
 }
 
-export async function findHeaderInsertIndex({
-  docId,
-  impersonate = SEISAKU_TEAM,
-  getToken = getDriveToken,
-  api = driveApi,
-} = {}) {
-  try {
-    const token = await getToken({ impersonate, scope: DRIVE_SCOPE });
-    const res = await api(token, `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`);
-    const doc = await res.json();
-    const content = doc.body?.content || [];
-
-    for (const elem of content) {
-      if (elem.paragraph?.elements) {
-        const text = elem.paragraph.elements.map(e => e.textRun?.content || '').join('');
-        if (text.includes('----------------------------------------') || text.includes('---')) {
-          return elem.endIndex || 1;
-        }
-      }
-    }
-  } catch (e) {
-    console.error(`meet-cue-doc: findHeaderInsertIndex warning (${docId}):`, e.message);
-  }
-  return 1;
+export async function findHeaderInsertIndex(options) {
+  const doc = options.doc ?? (await loadDoc(options)).doc;
+  const divider = doc.body.content.find(e => e.paragraph && /^-{3,}\s*$/.test(textOf(e)));
+  return divider?.endIndex ?? 1;
 }
 
 /**
  * F: Doc の冒頭に greeting 行がなければ挿入する（重複防止）
  * 戻り値: { inserted: boolean } — greeting 行を挿入したか、もともとあったか
  */
-export async function insertGreetingIfNeeded({
-  docId,
-  impersonate = SEISAKU_TEAM,
-  getToken = getDriveToken,
-  api = driveApi,
-} = {}) {
-  const token = await getToken({ impersonate, scope: DRIVE_SCOPE });
-  const url = `https://docs.googleapis.com/v1/documents/${encodeURIComponent(docId)}`;
-  const doc = await (await api(token, url)).json();
-  const paragraphs = (doc.body?.content || []).filter(elem => elem.paragraph?.elements);
-  const textOf = elem => elem.paragraph.elements.map(e => e.textRun?.content || '').join('');
-  if (paragraphs.some(elem => textOf(elem).trim() === GREETING_LINE)) return { inserted: false };
+export async function insertGreetingIfNeeded(options) {
+  const { token, url, doc, paragraphs, api } = await loadDoc(options);
+  if (paragraphs.some(elem => textOf(elem).includes(greeting))) return { inserted: false };
 
   const heading = paragraphs.find(elem => textOf(elem).startsWith('【Meetカンペ】'));
   if (!heading?.endIndex) throw new Error('カンペの見出しが見つかりません');

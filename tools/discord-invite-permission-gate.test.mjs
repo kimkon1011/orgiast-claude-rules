@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
@@ -34,10 +35,19 @@ test('Stop入力とtranscript末尾のassistant本文を評価', t => {
   assert.equal(run({ transcript_path: transcript }).decision, 'pass');
   assert.equal(run({ last_assistant_message: link('0'), transcript_path: transcript }).decision, 'block');
 });
-test('登録済みStop runnerは再Stopでも権限不足リンクをblock', () => {
-  const result = spawnSync(process.execPath, ['tools/stop-gate-runner.mjs'], {
-    input: JSON.stringify({ last_assistant_message: link('0'), stop_hook_active: true }), encoding: 'utf8',
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(JSON.parse(result.stdout).decision, 'block');
+test('再Stopの権限不足リンクは通常は警告し、正本が読めないときは拒否する', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'invite-stop-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const runStop = overrides => {
+    const result = spawnSync(process.execPath, ['tools/stop-gate-runner.mjs'], {
+      env: { ...process.env, ORGIAST_HOME: home, ...overrides },
+      input: JSON.stringify({ last_assistant_message: link('0'), stop_hook_active: true }), encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const warning = runStop({});
+  assert.equal(warning.decision, undefined);
+  assert.match(warning.systemMessage, /permissions=8/);
+  assert.equal(runStop({ ORGIAST_GATE_KEEP_DENY_FILE: missingKeepDeny }).decision, 'block');
 });

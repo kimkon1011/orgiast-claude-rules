@@ -73,6 +73,10 @@ test('sweep targets registered execution accounts and excludes private files', a
   assert.deepEqual(sweepAccounts(map), ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp']);
   assert.match(sweepQuery('cr@orgiast.jp', '2026-11-06'), /properties has.*orgiastAutomation/);
   assert.match(sweepQuery('cr@orgiast.jp', '2026-11-06'), /2026-10-30/);
+  // seisaku-team also gets the automation filter (2026-12-23 fix: was unfiltered, checking ~3000 files/week)
+  assert.match(sweepQuery('seisaku-team@orgiast.jp', '2026-11-06'), /properties has.*orgiastAutomation/);
+  assert.doesNotMatch(sweepQuery('kim@orgiast.jp', '2026-11-06'), /orgiastAutomation/);
+  assert.match(sweepQuery('kim@orgiast.jp', '2026-11-06'), /orgiastKimInbox.*pending/);
   const calls = [], inbox = [];
   const result = await sweep({ map, getToken: async ({ impersonate }) => impersonate,
     api: async (account, url) => { assert.match(decodeURIComponent(url), /owners/); return Response.json({ files: [{ id: account.split('@')[0], owners: [{ emailAddress: account }] }, { id: 'private', owners: [{ emailAddress: 'staff@orgiast.jp' }] }] }); },

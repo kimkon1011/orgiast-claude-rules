@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createSheetsClient, parseA1Range, rawCellData } from './sheets-dwd.mjs';
 
@@ -190,11 +191,13 @@ const payloadTooLarge = (label = 'original') => Object.assign(
 test('GETの413は行チャンクに分割し、全行を順番どおり連結する', async () => {
   const { client, calls } = clientFor([
     payloadTooLarge(),
-    jsonResponse(200, { values: [['row-2'], ['row-2001']] }),
-    jsonResponse(200, { values: [['row-2002'], ['row-4001']] }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2}`]) }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2002}`]) }),
     jsonResponse(200, { values: [['row-4002']] }),
   ]);
-  assert.deepEqual(await client.get('sheet', "'history'!A2:G4002"), [
+  const rows = await client.get('sheet', "'history'!A2:G4002");
+  assert.equal(rows.length, 4001);
+  assert.deepEqual([rows[0], rows[1999], rows[2000], rows[3999], rows[4000]], [
     ['row-2'], ['row-2001'], ['row-2002'], ['row-4001'], ['row-4002'],
   ]);
   assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
@@ -206,10 +209,12 @@ test('413になった行チャンクは半分ずつに再分割する', async ()
   const { client, calls } = clientFor([
     payloadTooLarge(),
     payloadTooLarge('chunk'),
-    jsonResponse(200, { values: [['first-half']] }),
-    jsonResponse(200, { values: [['second-half']] }),
+    jsonResponse(200, { values: Array.from({ length: 1000 }, (_, i) => [`first-${i}`]) }),
+    jsonResponse(200, { values: Array.from({ length: 1000 }, (_, i) => [`second-${i}`]) }),
   ]);
-  assert.deepEqual(await client.get('sheet', 'history!A2:G2001'), [['first-half'], ['second-half']]);
+  const rows = await client.get('sheet', 'history!A2:G2001');
+  assert.equal(rows.length, 2000);
+  assert.deepEqual([rows[0], rows[999], rows[1000], rows[1999]], [['first-0'], ['first-999'], ['second-0'], ['second-999']]);
   assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
     "'history'!A2:G2001", "'history'!A2:G1001", "'history'!A1002:G2001",
   ]);
@@ -228,10 +233,12 @@ test('終了行なしの413範囲はmetadataのrowCountを終端にして分割�
   const { client, calls } = clientFor([
     payloadTooLarge(),
     jsonResponse(200, { sheets: [{ properties: { title: 'history', gridProperties: { rowCount: 2002 } } }] }),
-    jsonResponse(200, { values: [['first']] }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2}`]) }),
     jsonResponse(200, { values: [['last']] }),
   ]);
-  assert.deepEqual(await client.get('sheet', "'history'!A2:G"), [['first'], ['last']]);
+  const rows = await client.get('sheet', "'history'!A2:G");
+  assert.equal(rows.length, 2001);
+  assert.deepEqual([rows[0], rows.at(-1)], [['row-2'], ['last']]);
   assert.match(calls[1][0], /\?fields=spreadsheetId/);
   assert.deepEqual(calls.slice(2).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
     "'history'!A2:G2001", "'history'!A2002:G2002",
@@ -369,10 +376,10 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
 });
 
 
-function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
+function appendHarness({options = {}, title = 'ledger', columnCount, beforeDelete, onRead, sleep = async () => {}, initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
   const state = shared || { values: structuredClone(initial), lock: null };
   const calls = [];
-  const client = createSheetsClient({getToken: async () => 'token', sleep,
+  const client = createSheetsClient({getToken: async () => 'token', sleep, ...options,
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
       if (url.endsWith('?fields=developerMetadata,sheets.developerMetadata')) {
@@ -385,14 +392,22 @@ function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = 
           sheets: [{developerMetadata: []}, {developerMetadata: metadataScope === 'sheet' && state.lock ? [state.lock] : []}],
         });
       }
-      if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
+      if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title, sheetId: 7, gridProperties: {rowCount, columnCount}}}]});
       if (url.includes('/values/')) {
-        if (state.lock) onRead?.(state);
+        const range = valuesRange(url);
+        const {sheetTitle, rowIndex, endRowIndex} = parseA1Range(range);
+        assert.equal(sheetTitle, title);
+        assert.ok(endRowIndex === null || (rowIndex <= endRowIndex && endRowIndex < rowCount));
+        if (state.lock) onRead?.(state, range);
         if (readFailure && state.lock) throw readFailure;
-        return jsonResponse(200, {values: structuredClone(state.values)});
+        const values = state.values.slice(rowIndex, endRowIndex === null ? undefined : endRowIndex + 1);
+        while (values.length && !values.at(-1).length) values.pop();
+        return jsonResponse(200, {values: structuredClone(values)});
       }
       assert.ok(url.endsWith(':batchUpdate'), 'must not call values.append');
       const requests = JSON.parse(options.body).requests;
+      assert.ok(requests.every(r => Object.keys(r).every(key =>
+        ['createDeveloperMetadata', 'deleteDeveloperMetadata', 'appendDimension', 'updateCells'].includes(key))));
       if (requests[0].createDeveloperMetadata) {
         if (createFailure) return jsonResponse(createFailure);
         if (state.lock) {
@@ -402,8 +417,9 @@ function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = 
         state.lock = requests[0].createDeveloperMetadata.developerMetadata;
         return jsonResponse(200, {replies: [{createDeveloperMetadata: {developerMetadata: state.lock}}]});
       }
-      if (requests.length === 1 && requests[0].deleteDeveloperMetadata) {
-        const lookup = requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+      if (!requests.some(r => r.updateCells) && requests.at(-1).deleteDeveloperMetadata) {
+        const lookup = requests.at(-1).deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+        if (!state.lock) return jsonResponse(200, {replies: [{deleteDeveloperMetadata: {deletedDeveloperMetadata: []}}]});
         const {metadataId, metadataKey, metadataValue} = state.lock;
         assert.deepEqual(lookup, {metadataId, metadataKey, metadataValue});
         beforeDelete?.(state);
@@ -424,6 +440,8 @@ function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = 
         const raw = cell.userEnteredValue;
         return raw ? raw.stringValue ?? raw.numberValue ?? raw.boolValue : '';
       }));
+      if (requests[0].appendDimension) rowCount += requests[0].appendDimension.length;
+      assert.ok(write.start.rowIndex + added.length <= rowCount);
       if (beforeWrite) beforeWrite(state.values);
       state.values.splice(write.start.rowIndex, added.length, ...added);
       if (afterWrite) state.values = afterWrite(state.values, added);
@@ -435,6 +453,10 @@ function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = 
   return {client, calls, state, values: () => state.values};
 }
 
+const valuesRange = url => decodeURIComponent(new URL(url).pathname.split('/values/')[1]);
+const valueReads = h => h.calls.filter(c => c.url.includes('/values/')).map(c => ({
+  range: valuesRange(c.url), render: new URL(c.url).searchParams.get('valueRenderOption'),
+}));
 const dataWrites = h => h.calls.filter(c => c.body?.requests?.some(r => r.updateCells));
 
 test('atomic append starts at A after detached tables and preserves every existing cell', async () => {
@@ -445,8 +467,113 @@ test('atomic append starts at A after detached tables and preserves every existi
   assert.deepEqual(h.values().slice(0, initial.length), initial);
   assert.deepEqual(h.values().slice(initial.length), [['001', 2, true, '', '=literal'], ['second', false]]);
   assert.equal(dataWrites(h).length, 1);
-  assert.ok(h.calls.filter(c => c.url.includes('/values/')).every(c => decodeURIComponent(c.url).includes("/values/'ledger'?")));
-  assert.match(h.calls.find(c => c.url.includes('/values/')).url, /valueRenderOption=FORMULA$/);
+  const reads = valueReads(h);
+  assert.ok(reads.slice(0, -1).every(r => r.render === 'FORMULA' && r.range.includes(':ZZZ')));
+  assert.deepEqual(reads.at(-1), {range: "'ledger'!A4:ZZZ", render: 'UNFORMATTED_VALUE'});
+});
+
+test('append reads only probes and the tail of a 100000-row history tab', async () => {
+  const h = appendHarness({title: 'history', rowCount: 268398, columnCount: 28,
+    initial: Array(100000).fill(['entry'])});
+  const result = await h.client.append('sheet', "'history'!A2:G", [['new']]);
+  assert.equal(result.updates.updatedRange, "'history'!A100001:A100001");
+  const reads = valueReads(h);
+  const start = h.calls.findIndex(c => c.body?.requests[0]?.createDeveloperMetadata);
+  const end = h.calls.indexOf(dataWrites(h)[0]);
+  assert.equal(h.calls.slice(start, end).filter(c => c.method === 'GET').length, 2);
+  assert.ok(reads.length <= Math.ceil(Math.log2(268399)) + 2);
+  for (const {range, render} of reads.slice(0, -2)) {
+    assert.match(range, /^'history'!A(\d+):AB\1$/);
+    assert.equal(render, 'FORMULA');
+  }
+  assert.deepEqual(reads.slice(-2), [
+    {range: "'history'!A100001:AB268398", render: 'FORMULA'},
+    {range: "'history'!A100001:AB", render: 'UNFORMATTED_VALUE'},
+  ]);
+});
+
+test('append verifies rows beyond a blank block including formulas outside the requested width', async () => {
+  const initial = [['header'], ...Array(80).fill([]), ['', '', '=IF(TRUE,"","")']];
+  const h = appendHarness({initial, columnCount: 3});
+  const result = await h.client.append('sheet', 'ledger!A:B', [['new']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A83:A83");
+  assert.deepEqual(h.values().slice(0, 82), initial);
+  assert.deepEqual(valueReads(h).slice(-3, -1), [
+    {range: "'ledger'!A2:C100", render: 'FORMULA'},
+    {range: "'ledger'!A83:C100", render: 'FORMULA'},
+  ]);
+});
+
+test('append uses row one on an empty single-row grid without expanding it', async () => {
+  const h = appendHarness({initial: [], rowCount: 1, columnCount: 1});
+  const result = await h.client.append('sheet', 'ledger!A:A', [['first']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A1:A1");
+  assert.ok(!dataWrites(h)[0].body.requests.some(r => r.appendDimension));
+  assert.equal(valueReads(h).at(-1).range, "'ledger'!A1:A");
+});
+
+test('append writes immediately after the header on a header-only tab', async () => {
+  const h = appendHarness();
+  const result = await h.client.append('sheet', 'ledger!A2:G', [['new']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A2:A2");
+  assert.deepEqual(h.values(), [['header'], ['new']]);
+});
+
+test('append respects grid expansion across consecutive writes', async () => {
+  const h = appendHarness({rowCount: 1});
+  await h.client.append('sheet', 'ledger!A:B', [['one']]);
+  await h.client.append('sheet', 'ledger!A:B', [['two']]);
+  assert.deepEqual(h.values(), [['header'], ['one'], ['two']]);
+});
+
+test('append allocation read recovers from 413 with full-width FORMULA chunks and preserves omitted rows', async () => {
+  const h = appendHarness({title: "Kim's ledger", rowCount: 4001, columnCount: 3,
+    initial: [['header'], ...Array(3998).fill([]), ['=IF(TRUE,"","")']],
+    onRead: (_, range) => {
+      if (range === "'Kim''s ledger'!A2:C4001") throw payloadTooLarge();
+    }});
+  const result = await h.client.append('sheet', "'Kim''s ledger'!A:C", [['new']]);
+  assert.equal(result.updates.updatedRange, "'Kim''s ledger'!A4001:A4001");
+  assert.deepEqual(valueReads(h).slice(-5, -1), [
+    {range: "'Kim''s ledger'!A2:C4001", render: 'FORMULA'},
+    {range: "'Kim''s ledger'!A2:C2001", render: 'FORMULA'},
+    {range: "'Kim''s ledger'!A2002:C4001", render: 'FORMULA'},
+    {range: "'Kim''s ledger'!A4001:C4001", render: 'FORMULA'},
+  ]);
+});
+
+test('append releases its owned lock when FORMULA chunks still return 413 at one row', async () => {
+  const original = payloadTooLarge();
+  const calls = [];
+  let lock;
+  const client = createSheetsClient({
+    getToken: async () => 'token',
+    sleep: async () => {},
+    fetchImpl: async (url, options) => {
+      const body = options.body && JSON.parse(options.body);
+      calls.push({ url, method: options.method, body });
+      if (url.includes('?fields=spreadsheetId')) return jsonResponse(200, { sheets: [{ properties: {
+        title: 'ledger', sheetId: 7, gridProperties: { rowCount: 2, columnCount: 2 },
+      } }] });
+      if (body?.requests?.[0]?.createDeveloperMetadata) {
+        lock = body.requests[0].createDeveloperMetadata.developerMetadata;
+        return jsonResponse(200, { replies: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
+      }
+      if (url.includes('/values/')) throw original;
+      if (body?.requests?.at(-1)?.deleteDeveloperMetadata) {
+        return jsonResponse(200, { replies: [{ deleteDeveloperMetadata: { deletedDeveloperMetadata: [lock] } }] });
+      }
+      assert.fail(`unexpected request: ${url}`);
+    },
+  });
+
+  await assert.rejects(client.append('sheet', 'ledger!A:B', [['new']]), error => error === original);
+  const ranges = calls.filter(call => call.url.includes('/values/')).map(call => decodeURIComponent(call.url).match(/\/values\/(.*?)\?/)[1]);
+  assert.deepEqual(ranges, ["'ledger'!A1:B1", "'ledger'!A1:B1"]);
+  const release = calls.find(call => call.body?.requests?.at(-1)?.deleteDeveloperMetadata);
+  assert.deepEqual(release.body.requests.at(-1).deleteDeveloperMetadata.dataFilter.developerMetadataLookup, {
+    metadataId: lock.metadataId, metadataKey: lock.metadataKey, metadataValue: lock.metadataValue,
+  });
 });
 
 test('append locates its own rows when another writer appends before read-back', async () => {
@@ -454,6 +581,13 @@ test('append locates its own rows when another writer appends before read-back',
   const result = await h.client.append('sheet', "'ledger'!A:AN", [['mine', '', 0]]);
   assert.equal(result.updates.updatedRange, "'ledger'!A2:C2");
   assert.equal(h.values().at(-1)[0], 'other writer');
+});
+
+test('append identifies a multi-row write before a later writer extends the grid', async () => {
+  const h = appendHarness({rowCount: 3, columnCount: 2, afterWrite: rows => [...rows, ['later']]});
+  const result = await h.client.append('sheet', 'ledger!A:B', [['mine', 1], ['mine', 2]]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A2:B3");
+  assert.equal(valueReads(h).at(-1).range, "'ledger'!A2:B");
 });
 
 test('append does not confuse an identical old row with the new row', async () => {
@@ -507,7 +641,9 @@ test('empty sheet writes row zero', async () => {
 
 test('independent clients acquire one shared metadata lock and never move rows', async () => {
   const shared = { values: [['header']], lock: null };
-  const clients = [appendHarness({shared}), appendHarness({shared})];
+  // Let the lock holder finish its probes while the contender waits.
+  const sleep = () => new Promise(resolve => setImmediate(resolve));
+  const clients = [appendHarness({shared, sleep}), appendHarness({shared, sleep})];
   const results = await Promise.all(clients.map((h, i) => h.client.append('sheet', 'ledger!A:B', [[`writer-${i}`, 'tail']])));
   assert.deepEqual(shared.values, [['header'], ['writer-0', 'tail'], ['writer-1', 'tail']]);
   assert.equal(shared.lock, null);
@@ -524,10 +660,10 @@ const lockedLedger = metadataValue => ({
   values: [['header']],
   lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue, location: {sheetId: 7}},
 });
-const lockAt = time => `${new Date(time).toISOString()}|owner`;
+const lockAt = time => `${new Date(time).toISOString()}|${randomUUID()}`;
 const ttl = 600_000;
 
-test('at ten minutes a matching stale lock is deleted, logged and acquired again', async t => {
+test('legacy timestamp and UUID lock expires at ten minutes and old readers can date its replacement', async t => {
   const now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const log = t.mock.method(console, 'error', () => {});
@@ -535,7 +671,8 @@ test('at ten minutes a matching stale lock is deleted, logged and acquired again
   await h.client.append('sheet', 'ledger!A:B', [['new']]);
   const creates = h.calls.flatMap(c => c.body?.requests[0].createDeveloperMetadata?.developerMetadata || []);
   assert.equal(creates.length, 2);
-  assert.match(creates[1].metadataValue, /^\d{4}-.+Z\|[0-9a-f-]{36}$/);
+  assert.equal(Date.parse(creates[1].metadataValue.split('|')[0]), now);
+  assert.ok(/^\d{4}-.+Z\|[0-9a-f-]{36}\|[^|]+\|\d+\|v2$/.test(creates[1].metadataValue));
   assert.equal(log.mock.callCount(), 1);
   assert.match(log.mock.calls[0].arguments[0], /reclaimed stale append lock/);
   assert.deepEqual(h.values(), [['header'], ['new']]);
@@ -637,16 +774,61 @@ test('failed read before data write releases only its owned lock', async () => {
   assert.equal(dataWrites(h).length, 0);
 });
 
-test('uncertain data POST retains the lock for reconciliation instead of stealing it', async () => {
+test('uncertain POST releases only its own lock without replaying the write', async () => {
   const h = appendHarness({failure: 503});
   await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
   assert.equal(dataWrites(h).length, 1);
-  assert.ok(h.state.lock);
+  assert.equal(h.state.lock, null);
 });
 
 test('lock creation failure is not retried and cannot write data', async () => {
   const h = appendHarness({createFailure: 503});
   await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
   assert.equal(h.calls.filter(c => c.body?.requests?.some(r => r.createDeveloperMetadata)).length, 1);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('cancelled allocation uses a fresh cleanup budget and never writes cells', async () => {
+  const controller = new AbortController();
+  const h = appendHarness({options: { signal: controller.signal }, onRead: () => controller.abort()});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /abort/i);
+  assert.equal(h.state.lock, null);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('doctor exposes only owner details and a dead same-PC owner can be reclaimed immediately', async t => {
+  const shared = { values: [['header']], lock: null };
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const owner = appendHarness({shared, options: {hostname: 'workstation'}});
+  await owner.client.append('sheet', 'ledger!A:B', [['first']]);
+  const create = owner.calls.find(c => c.body?.requests[0].createDeveloperMetadata).body.requests;
+  shared.lock = create[0].createDeveloperMetadata.developerMetadata;
+  assert.deepEqual(await owner.client.appendLocks('sheet'), [{
+    tab: 'ledger', pc: 'workstation', pid: process.pid, acquiredAt: new Date(now).toISOString(), ageMs: 0,
+  }]);
+  const remote = appendHarness({shared, options: {hostname: 'another', isGone: () => assert.fail('remote PID')}});
+  await assert.rejects(remote.client.append('sheet', 'ledger!A:B', [['remote']]), /lock busy/);
+  const local = appendHarness({shared, options: {hostname: 'WORKSTATION', isGone: pid => pid === process.pid}});
+  await local.client.append('sheet', 'ledger!A:B', [['second']]);
+  assert.equal(shared.lock, null);
+  assert.deepEqual(shared.values, [['header'], ['first'], ['second']]);
+});
+
+test('SIGTERM during allocation releases the owner once, without replaying writes', async t => {
+  const exit = t.mock.method(process, 'exit', () => {});
+  const listeners = new Set(process.listeners('SIGTERM'));
+  const controller = new AbortController();
+  const h = appendHarness({options: {signal: controller.signal}, onRead: () => {
+    const handler = process.listeners('SIGTERM').find(fn => !listeners.has(fn));
+    assert.ok(handler);
+    handler();
+    controller.abort();
+  }});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /abort/i);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(exit.mock.calls[0].arguments[0], 143);
+  assert.equal(h.state.lock, null);
+  assert.equal(h.calls.filter(c => c.body?.requests.at(-1).deleteDeveloperMetadata).length, 1);
   assert.equal(dataWrites(h).length, 0);
 });

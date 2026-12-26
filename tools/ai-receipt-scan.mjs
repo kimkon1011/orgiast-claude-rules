@@ -50,7 +50,10 @@ export function parseReceiptMail(message, config) {
   ];
   const kind = patterns.find(([, re]) => re.test(subject))?.[0] || (/your receipt from/i.test(subject) || /amount paid/i.test(body) ? 'receipt' : 'other');
   const money = '(USD\\s*\\$?|US\\$|\\$|JPY\\s*|[¥￥])\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)';
-  const amount = new RegExp(`Amount paid\\s*${money}`, 'i').exec(body)
+  const postfixAmount = /Amount paid\s*:\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s+(USD|JPY)/i.exec(body);
+  const amount = postfixAmount
+    ? [null, postfixAmount[2], postfixAmount[1]]
+    : new RegExp(`Amount paid\\s*${money}`, 'i').exec(body)
     || new RegExp(`\\bTotal\\s*${money}`, 'i').exec(body)
     || new RegExp(`${money}\\s*payment`, 'i').exec(subject)
     || (kind === 'autoreload_other_card' ? new RegExp(money, 'i').exec(body) : null);
@@ -70,7 +73,8 @@ export function parseReceiptMail(message, config) {
     date: Number.isFinite(date) ? new Date(date).toISOString() : null,
     amountUsd: currency === 'USD' ? value : null, amountJpy: currency === 'JPY' ? value : null, currency, org,
     card: last4 ? `${cardMatch?.[1] || '-'} ${last4}` : null,
-    receiptNo: /receipt\s*#([\w-]+)/i.exec(`${subject} ${body}`)?.[1] || null, subject,
+    receiptNo: /receipt\s*#([\w-]+)/i.exec(`${subject} ${body}`)?.[1]
+      || /Invoice reference:\s*([\w-]+)/i.exec(`${subject} ${body}`)?.[1] || null, subject,
   };
 }
 

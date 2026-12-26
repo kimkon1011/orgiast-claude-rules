@@ -11,9 +11,9 @@
 #       明示的に開く。強制終了はしない。
 #
 # 通常は日付をまたいだ Code を毎晩再起動。72時間以上経過時は busy を無視し理由を記録。
-# 中止条件: 可視ウィンドウなし、VSCode 内の対話セッションが直近15分に活動中、
+# 中止条件: 可視ウィンドウなしで保護対象あり・一覧不明・更新も退避もなし、VSCode 内の対話セッションが直近15分に活動中、
 #             当日再起動済みで退避も拡張更新待ちもなし、code.cmd なし、または穏やかに終了できない場合。
-# 未クローズの実会話は idle / Overdue にかかわらず保護。一覧不明もスキップ。
+# 再起動直前に生存中の未クローズ会話を記録し、再起動後に全件の RC 接続を検証する。
 # ログ: %USERPROFILE%\.claude\nightly-reload-vscode.log
 # 手動テスト: pwsh -NoProfile -File tools/nightly-reload-vscode.ps1 -DryRun
 
@@ -151,19 +151,6 @@ function Test-RemoteControlProtection {
     return $false
 }
 
-function Get-InteractiveSessionCount {
-    try {
-        $claudeCli = (Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-        if (-not $claudeCli) {
-            $candidate = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
-            if (Test-Path -LiteralPath $candidate) { $claudeCli = $candidate }
-        }
-        if (-not $claudeCli) { return 0 }
-        $json = (& $claudeCli agents --json 2>$null) -join "`n"
-        return @(Get-InteractiveSessionIdsFromJson $json).Count
-    } catch { return 0 }
-}
-
 function Get-BusySessionFiles($ProjectsPath, [datetime]$Cutoff, [string[]]$InteractiveSessionIds, [bool]$AgentsUsable) {
     $recent = @(Get-ChildItem -Path $ProjectsPath -Filter *.jsonl -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -gt $Cutoff })
@@ -271,7 +258,6 @@ function Wait-Until($Condition, [int]$TimeoutSeconds) {
 }
 
 function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
-    if (Test-RemoteControlProtection) { return $false }
     $handles = @(Get-VSCodeWindowHandles)
     foreach ($handle in $handles) { [void][NightlyReloadWin32]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
     if (-not (Wait-Until { @(Get-Process Code -ErrorAction SilentlyContinue).Count -eq 0 } 60)) {
@@ -289,29 +275,51 @@ function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
     return $true
 }
 
-function Wait-InteractiveSessions([int]$Target, [int]$TimeoutSeconds, [int]$IntervalSeconds = 20) {
-    for ($elapsed = 0; $elapsed -le $TimeoutSeconds; $elapsed += $IntervalSeconds) {
-        $count = Get-InteractiveSessionCount
-        if ($count -ge $Target -and $count -ge 1) {
-            Write-Log ("RESUMED: interactive {0} 件 / 目標 {1} 件 / {2} 秒" -f $count, $Target, $elapsed) | Out-Host
-            return $count
-        }
-        if ($elapsed + $IntervalSeconds -le $TimeoutSeconds) { Start-Sleep -Seconds $IntervalSeconds }
-    }
-    return $count
+function Resolve-NodeCli {
+    $cmd = Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    return 'node.exe'
 }
 
-function Confirm-VSCodeResume([int]$Target, $CodeCli, [string[]]$RestoreTargets) {
-    $count = Wait-InteractiveSessions $Target 360 20
-    if ($count -eq 0) {
-        if (Test-RemoteControlProtection) { return $count }
-        Write-Log 'RESUME-RETRY: 起動失敗を検知、再起動を 1 回やり直す' | Out-Host
-        if (Invoke-VSCodeRestart $CodeCli $RestoreTargets) {
-            $count = Wait-InteractiveSessions $Target 240 20
-        }
-        if ($count -eq 0) { Write-Log 'RESUME-FAIL: interactive 0 件' | Out-Host }
+function Save-ReloadSnapshot($SnapshotPath) {
+    $resultPath = [IO.Path]::GetTempFileName()
+    try {
+        $nodeCli = Resolve-NodeCli
+        $output = (& $nodeCli (Join-Path $PSScriptRoot 'reload-snapshot.mjs') save $SnapshotPath --out $resultPath) -join "`n"
+        if ($LASTEXITCODE -ne 0) { throw "Snapshot failed: $output" }
+        $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json
+        Write-Log ("SNAPSHOT: {0} sessions / {1}" -f $result.count, $SnapshotPath) | Out-Host
+    } finally { Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue }
+}
+
+function Restore-ReloadSnapshot($SnapshotPath) {
+    $resultPath = [IO.Path]::GetTempFileName()
+    $nodeCli = Resolve-NodeCli
+    $output = (& $nodeCli (Join-Path $PSScriptRoot 'reload-snapshot.mjs') restore $SnapshotPath --out $resultPath) -join "`n"
+    $exitCode = $LASTEXITCODE
+    try { $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { $result = @{ error = $output } }
+    Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
+    $failures = @($result.failed | Where-Object { $_ })
+    $connected = @($result.connected | Where-Object { $_ }).Count
+    $detail = ($failures | ForEach-Object { "{0}: {1}" -f $_.id, $_.error }) -join '; '
+    $summary = "RC-RESTORE: connected=$connected failed=$($failures.Count) $detail $($result.error)"
+    Write-Log $summary | Out-Host
+    if ($exitCode -ne 0 -or $failures.Count -gt 0 -or $result.error) {
+        & $nodeCli (Join-Path $PSScriptRoot 'notify-kim.mjs') --kind info $summary | Out-Host
+        if ($LASTEXITCODE -ne 0) { Write-Log 'WARN: kim-inbox notification failed' | Out-Host }
     }
-    return $count
+}
+
+function Get-ReloadSnapshotCount {
+    $resultPath = [IO.Path]::GetTempFileName()
+    try {
+        $nodeCli = Resolve-NodeCli
+        & $nodeCli (Join-Path $PSScriptRoot 'reload-snapshot.mjs') save (Join-Path $env:TEMP 'nightly-reload-preview.json') --dry-run --out $resultPath 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { return '?' }
+        $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json
+        return $result.count
+    } catch { return '?' }
+    finally { Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue }
 }
 
 if ($FunctionsOnly) { return }
@@ -352,9 +360,11 @@ try {
         
         if ($updatePending -or $moved -gt 0) {
             Write-Log 'INFO: VSCode ウィンドウが無いが、更新または退避セッションがあるため再起動を試みる'
-            # ウィンドウがない状態での再起動処理
+            if ($DryRun) { Write-Log 'DRYRUN: ウィンドウなしでの再起動をスキップ'; exit 0 }
             $storage = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
             $restoreTargets = @(Get-VSCodeRestoreTargets $storage)
+            # スナップショットを取らない経路では、更新確認中に始まったセッションも保護する。
+            if (Test-RemoteControlProtection) { exit 0 }
             if (Invoke-VSCodeRestart $codeCli $restoreTargets) {
                 Write-Log 'RELOADED: ウィンドウなし状態での再起動成功'
                 Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
@@ -368,7 +378,7 @@ try {
         }
     }
 
-    if (Test-RemoteControlProtection) { exit 0 }
+    $snapshotPath = Join-Path $claude 'reload-snapshot.json'
     $policy = Get-RestartPolicy @(Get-Process Code -ErrorAction SilentlyContinue | ForEach-Object { $_.StartTime })
     if ($policy.Overdue) { Write-Log ('FORCE-RESTART: Code age={0:N1}h >= 72h; bypass busy and URI reload' -f $policy.AgeHours) }
 
@@ -392,7 +402,7 @@ try {
     $busy = @(Get-BusySessionFiles (Join-Path $claude 'projects') (Get-Date).AddMinutes(-15) $interactiveIds $agentsUsable)
     if ($busy.Count -gt 0 -and -not $policy.Overdue) {
         $busyMessage = "作業中（直近15分に更新されたVSCodeセッション {0} 件: {1}）" -f $busy.Count, $busy[0].Name
-        if ($DryRun) { Write-Log ("DRYRUN: 実行時はSKIP（{0}）" -f $busyMessage) }
+        if ($DryRun) { Write-Log ("DRYRUN: 実行時はSKIP（{0} / スナップショット {1}件）" -f $busyMessage, (Get-ReloadSnapshotCount)) }
         else { Write-Log ("SKIP: {0}" -f $busyMessage) }
         exit 0
     }
@@ -429,14 +439,15 @@ try {
     $uriEligible = -not $policy.Due -and $diskVersion -and $diskVersion -ge $requiredVersion -and $activatedVersion -and $activatedVersion -ge $requiredVersion
     $pathLabel = if ($uriEligible) { 'URI（未確認時はRestart）' } else { 'Restart' }
     if ($DryRun) {
-        Write-Log ("DRYRUN: ここで再起動する（{0} / {1} / 対象窓 {2}）" -f $pathLabel, $reason, $windowHandles.Count)
+        $sessionCount = Get-ReloadSnapshotCount
+        Write-Log ("DRYRUN: ここで再起動する（{0} / {1} / 対象窓 {2} / スナップショット {3}件）" -f $pathLabel, $reason, $windowHandles.Count, $sessionCount)
         Write-Log 'DRYRUN: 復帰確認をスキップ'
         exit 0
     }
 
     $useRestart = -not $uriEligible
     if ($uriEligible) {
-        if (Test-RemoteControlProtection) { exit 0 }
+        Save-ReloadSnapshot $snapshotPath
         $beforePids = @(Get-ExtensionHostPids)
         & $codeCli --open-url 'vscode://orgiast.next-session/reload?probe=1' | Out-Null
         Start-Sleep -Seconds 20
@@ -446,6 +457,7 @@ try {
             Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
             if ($diskVersion) { Set-Content -Path $activatedMarker -Value $diskVersion.ToString() -Encoding utf8 }
             Write-Log ("RELOADED: 再読み込みを実行（URI / {0}）" -f $reason)
+            Restore-ReloadSnapshot $snapshotPath
         } else { Write-Log 'FALLBACK: URI 後も拡張ホスト PID が変わらないため Restart へ切替' }
     }
 
@@ -454,20 +466,13 @@ try {
         try {
             $storage = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
             $restoreTargets = @(Get-VSCodeRestoreTargets $storage)
-            $resumeTarget = [Math]::Min($interactiveIds.Count, 3)
-            if ($resumeTarget -lt 1) { $resumeTarget = [Math]::Min((Get-InteractiveSessionCount), 3) }
-            if ($resumeTarget -lt 1) { $resumeTarget = 1 }
-            $restartSince = (Get-Date).ToUniversalTime().ToString("o")
+            Save-ReloadSnapshot $snapshotPath
             if (-not (Invoke-VSCodeRestart $codeCli $restoreTargets)) { exit 0 }
             Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
             if ($diskVersion) { Set-Content -Path $activatedMarker -Value $diskVersion.ToString() -Encoding utf8 }
             $updateLabel = if ($updatePending) { $diskVersion.ToString() } else { 'なし' }
             Write-Log ("RELOADED: 再起動を実行（Restart / 退避 {0} 件 / 更新待ち {1}）" -f $moved, $updateLabel)
-            [void](Confirm-VSCodeResume $resumeTarget $codeCli $restoreTargets)
-            $reopenScript = Join-Path $PSScriptRoot 'reopen-lost-sessions.mjs'
-            $reopenUntil = (Get-Date).ToUniversalTime().ToString('o')
-            Start-Process -FilePath (Get-Command node.exe -ErrorAction Stop).Source -ArgumentList @(('"{0}"' -f $reopenScript), '--since', $restartSince, '--until', $reopenUntil) -WindowStyle Hidden | Out-Null
-            Write-Log 'RECOVERY: host_exit の自動復旧をバックグラウンドで起動'
+            Restore-ReloadSnapshot $snapshotPath
         } finally {
             Disable-SleepInhibition
         }

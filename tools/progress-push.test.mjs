@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -236,4 +239,107 @@ test('整理対象が同件数で入れ替わっても承認askを更新し、�
   assert.equal(updated.text, ask.text); assert.equal(updated.status, 'open');
   assert.equal(updated.answer, null); assert.notEqual(updated.revision, ask.revision);
   assert.equal(listItems(home).filter(item => item.kind === 'ask').length, 1);
+});
+
+function attachedMessage(attachmentId) {
+  const message = msg();
+  message.payload.parts = [{ parts: [{ filename: '資料.pdf', body: { size: 42, attachmentId } }] }];
+  return message;
+}
+
+test('照合値は深い階層の attachmentId だけを無視し、元の下書きと添付なしの旧照合値を保つ', () => {
+  const plain = msg();
+  const old = createHash('sha256').update(JSON.stringify([plain.id, plain.internalDate, plain.payload])).digest('hex');
+  assert.equal(draftFingerprint(plain), old);
+  const original = attachedMessage('a'), fingerprint = draftFingerprint(original);
+  assert.equal(fingerprint, draftFingerprint(attachedMessage('b')));
+  assert.deepEqual(original, attachedMessage('a'));
+  for (const change of [
+    m => { m.payload.body.data = 'YWJj'; },
+    m => { m.payload.headers[1].value = '別件'; },
+    m => { m.payload.parts[0].parts[0].filename = '別紙.pdf'; },
+    m => { m.payload.parts[0].parts[0].body.size++; },
+    m => { m.id = 'other'; },
+    m => { m.internalDate = String(now); },
+  ]) {
+    const edited = attachedMessage('a');
+    change(edited);
+    assert.notEqual(draftFingerprint(edited), fingerprint);
+  }
+});
+
+test('添付の再取得で記録も承認 revision も変わらず、本文変更は保護し同一内容は退避後に削除', async t => {
+  const home = homeFixture(t), revisions = [];
+  for (const id of ['a', 'b']) {
+    const item = analyzeDraft({ id: 'd', message: attachedMessage(id) }, { mailbox, now });
+    await filterClearedDrafts([item], { home, now, deps: fakeClient(), stats: {} });
+    await notifyClearedDrafts(home, { now, add: (_home, options) => {
+      if (options.kind === 'ask') revisions.push(options.revision);
+      return { id: 'notice' };
+    } });
+  }
+  const rows = clearedRecords(home).filter(row => row.event === 'cleared');
+  assert.equal(rows.length, 1);
+  assert.ok(revisions[0]);
+  assert.deepEqual(revisions, [revisions[0], revisions[0]]);
+  const draft = { id: 'd', message: attachedMessage('c') };
+  let deletes = 0;
+  const deps = fakeClient({ draft, onDelete: () => {
+    deletes++;
+    const backup = JSON.parse(fs.readFileSync(path.join(home, '.claude/state/drafts-deleted-backup.jsonl'), 'utf8'));
+    assert.deepEqual(backup.draft, draft);
+  } });
+  draft.message.payload.body.data = 'YWJj';
+  assert.equal((await deleteClearedDrafts({ home, approvedBy: 'kim', deps })).changed, 1);
+  assert.equal(deletes, 0);
+  draft.message = attachedMessage('d');
+  const result = await deleteClearedDrafts({ home, approvedBy: 'kim', deps });
+  assert.equal(result.later, 0);
+  assert.equal(result.deleted, 1);
+  assert.equal(deletes, 1);
+  assert.deepEqual(clearedRecords(home).filter(r => r.event === 'deleted').map(r => r.key), [rows[0].key]);
+});
+
+function writeDraftRows(home, rows) {
+  fs.mkdirSync(path.join(home, '.claude/state'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude/state/drafts-auto-cleared.jsonl'), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+}
+
+test('最新の記録が削除済みなら古いキーが残っても取得せず total と missing はゼロ', async t => {
+  const home = homeFixture(t);
+  writeDraftRows(home, [...['a', 'b', 'c'].map(key => ({ event: 'cleared', mailbox, draftId: 'd', key })), { event: 'deleted', key: 'c' }]);
+  let calls = 0;
+  const result = await deleteClearedDrafts({ home, approvedBy: 'kim', deps: { getToken() { calls++; throw new Error('unexpected'); } } });
+  assert.equal(calls, 0);
+  assert.equal(result.total, 0);
+  assert.equal(result.missing, 0);
+});
+
+test('承認後の初回記録と書き直しを除き、承認前からあるキー違いの下書きだけ削除する', async t => {
+  for (const approvedAt of [now, new Date(now).toISOString()]) {
+    const home = homeFixture(t), deleted = [], fetched = [];
+    const row = (draftId, key, at) => ({ event: 'cleared', mailbox, draftId, key, at: new Date(at).toISOString(), fingerprint: draftFingerprint(msg()) });
+    writeDraftRows(home, [row('new', 'a', now + 1), row('edited', 'b', now - 1), row('old', 'c', now - 1), row('old', 'd', now + 1)]);
+    const deps = { getToken: async () => 'token', fetchImpl: async (url, options) => {
+      const id = new URL(url).pathname.split('/').at(-1);
+      if (options.method === 'DELETE') { deleted.push(id); return { ok: true, status: 204 }; }
+      fetched.push(id);
+      return { ok: true, status: 200, json: async () => ({ id, message: id === 'edited' ? msg({ at: now + 1 }) : msg() }) };
+    } };
+    const result = await deleteClearedDrafts({ home, approvedBy: 'kim', approvedAt, deps });
+    assert.deepEqual(result, { total: 3, later: 2, deleted: 1, missing: 0, changed: 0, failed: 0 });
+    assert.deepEqual(fetched, ['edited', 'old']);
+    assert.deepEqual(deleted, ['old']);
+  }
+});
+
+test('--approved-at は不正な日時と値の欠落を拒否する', t => {
+  const home = homeFixture(t);
+  for (const args of [['not-a-date'], ['2026-02-30T00:00:00Z'], []]) {
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('./external-waiting.mjs', import.meta.url)),
+      '--delete-cleared', '--approved-by', 'kim', '--approved-at', ...args],
+    { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home, HOME: home, USERPROFILE: home } });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /--approved-at/);
+  }
 });

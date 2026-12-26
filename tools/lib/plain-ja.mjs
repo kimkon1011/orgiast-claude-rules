@@ -109,17 +109,17 @@ export function stripJargon(text) {
 
 const PROMPT = '次の各行を、システムを知らない高校生でも分かる短い日本語に書き換えて。行数と番号は変えず、「[1] …」のように同じ番号を付けて1行ずつ返す。英語の内部名・コマンド・ID・日時・番号は出さない。〔　〕で囲まれた語は書き換えず、その場所にそのまま残す。書き換えた行だけ返す。';
 
-// 既定の ask: llm-ask.mjs を子プロセスで呼ぶ。kimi → gemini → openrouter の順に試す。
-async function defaultAsk(prompt, { timeoutMs = 30_000 } = {}) {
+// 既定の ask: llm-ask.mjs を子プロセスで呼ぶ。deepseek → openrouter → kimi の順に試す。
+export async function defaultAsk(prompt, { timeoutMs = 30_000, exec = execFile } = {}) {
   const cli = fileURLToPath(new URL('../llm-ask.mjs', import.meta.url));
-  const providers = ['kimi', 'gemini', 'openrouter'];
+  const providers = ['deepseek', 'openrouter', 'kimi'];
   const deadline = Date.now() + timeoutMs;
   for (const provider of providers) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
     try {
       const stdout = await new Promise((resolve, reject) => {
-        execFile(process.execPath, [cli, '--category', 'general', '--provider', provider, '--no-fallback', '--max', '1500', prompt],
+        exec(process.execPath, [cli, '--category', 'general', '--provider', provider, '--no-fallback', '--max', '1500', prompt],
           { env: { ...process.env, ORGIAST_CALLER: 'plain-ja.mjs' }, timeout: remaining, maxBuffer: 64 * 1024, windowsHide: true },
           (error, out) => (error ? reject(error) : resolve(out)));
       });

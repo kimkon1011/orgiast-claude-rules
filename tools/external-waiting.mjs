@@ -405,7 +405,8 @@ if (isEntry(import.meta.url)) {
   try {
     const args = process.argv.slice(2), value = flag => args[args.indexOf(flag) + 1];
     if (args.includes('--delete-cleared')) {
-      const result = await deleteClearedDrafts({ home: defaultHome(), approvedBy: value('--approved-by') });
+      const approvedAt = args.includes('--approved-at') ? (value('--approved-at') ?? '') : undefined;
+      const result = await deleteClearedDrafts({ home: defaultHome(), approvedBy: value('--approved-by'), approvedAt });
       console.log(JSON.stringify(result));
       if (result.failed) {
         const reason = 'delete-cleared: ' + JSON.stringify(result.failed);
@@ -439,7 +440,7 @@ if (isEntry(import.meta.url)) {
         const { state, notified } = await scan({ push: !args.includes('--no-push'), ...(args.includes('--budget-ms') ? { budgetMs: Number(value('--budget-ms')) } : {}) });
         console.log(JSON.stringify({ ...summarize(state), notified: notified?.delivered ?? null }, null, 1));
       }
-    } else { console.error('使い方: node tools/external-waiting.mjs --scan [--no-push] | --skip <id> --reason <text>'); process.exitCode = 2; }
+    } else { console.error('使い方: node tools/external-waiting.mjs --scan [--no-push] | --skip <id> --reason <text>\n        node tools/external-waiting.mjs --delete-cleared --approved-by kim [--approved-at <ISO>]'); process.exitCode = 2; }
   } catch (error) {
     const reason = String(error.message || error).replace(/\s+/g, ' ');
     console.error(reason);

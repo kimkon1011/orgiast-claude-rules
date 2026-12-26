@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/search-target-check.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "依頼された探す物の置き換えを検査するCLI。tools 一括配布対象"
+    },
+    {
+      "path": "tools/lib/search-target-check.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "委任文と報告の検査で共用する実行時依存"
+    },
+    {
       "path": "tools/nightly-tree-recover.mjs",
       "scope": "fleet",
       "step": "classifier-settings",

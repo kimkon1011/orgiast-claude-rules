@@ -10,6 +10,7 @@ import { track, cliTarget } from './lib/send-hold.mjs';
 // 終了コード: 0=pass, 2=block, 1=エラー
 
 import { readFile } from 'node:fs/promises';
+import { judge as judgeSearchTarget, formatIssue } from './lib/search-target-check.mjs';
 import { isEntry } from './is-entry.mjs';
 import { countProviderNames } from './lib/search-widen-terms.mjs';
 
@@ -132,6 +133,7 @@ if (isEntry(import.meta.url)) {
   }
 
   const result = judge(text);
+  for (const issue of judgeSearchTarget(text).issues) console.error(`[注意] ${formatIssue(issue)}`);
   console.log(JSON.stringify(result, null, 2));
   const target = cliTarget(args);
   if (target.to || target.channel || target.holdId) track({ ...target, text, check:'delegation-prompt-check', reasons:result.reasons }, result.verdict !== 'block');

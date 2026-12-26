@@ -3,6 +3,7 @@ import { track, cliTarget } from './lib/send-hold.mjs';
 // 確かめずに断定しない検査（kim 2026-11-30 GB-239）。否定・肯定どちらの断定にも「どこで確かめたか」を要求する。
 // 使い方: node tools/unverified-claim-check.mjs --file <報告・委任文・下書き>。pass は exit 0、差し戻しは exit 2。
 import fs from 'node:fs';
+import { judge as judgeSearchTarget, formatIssue } from './lib/search-target-check.mjs';
 import { isEntry } from './is-entry.mjs';
 import { judge as judgeCapabilityDenial } from './lib/capability-denial-check.mjs';
 import { splitSentences } from './lib/split-sentences.mjs';
@@ -77,6 +78,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
   if (i < 0 || !argv[i + 1]) throw new Error('--file <path> が必要です');
   const text = fs.readFileSync(argv[i + 1], 'utf8');
   const r = judge(text);
+  for (const issue of judgeSearchTarget(text).issues) (io.stderr || console.error)(`[注意] ${formatIssue(issue)}`);
   const capability = judgeCapabilityDenial(text);
   const target = cliTarget(argv);
   const record = ok => target.to && track({ ...target, check:'unverified-claim-check', home:io.home, text,

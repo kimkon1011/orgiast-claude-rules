@@ -10,6 +10,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -155,7 +156,25 @@ export function loadNames(repoRoot) {
     }
   }
 
+  // 3. 公開しない名前の一覧（リポジトリの外。名簿から名前を抜いたあとも検査が効くように）
+  for (const n of readPrivateNames().names) addName(n, names);
+
   return [...names];
+}
+
+// 公開リポジトリに置かない名前の一覧を読む。
+// 既定: ~/.claude/private/public-text-names.json（{ "names": [漢字・かなの名前], "romaji": [ローマ字名] }）
+// 環境変数 PUBLIC_TEXT_PRIVATE_NAMES でファイルを差し替えられる。無ければ空。
+export function readPrivateNames() {
+  const file = process.env.PUBLIC_TEXT_PRIVATE_NAMES
+    || path.join(os.homedir(), '.claude', 'private', 'public-text-names.json');
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const pick = (a) => (Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()) : []);
+    return { names: pick(data.names), romaji: pick(data.romaji).map(x => x.trim().toLowerCase()) };
+  } catch {
+    return { names: [], romaji: [] };
+  }
 }
 
 function addName(str, set) {
@@ -229,6 +248,22 @@ export function loadRomajiNames(repoRoot) {
       }
     }
   }
+
+  // 名簿の英字表記（例「Taro Yamada」「Yamada.T」）の4文字以上の語もローマ字名にする
+  try {
+    const staff = JSON.parse(fs.readFileSync(path.join(configDir, 'staff-locations.json'), 'utf-8'));
+    for (const p of staff.people || []) {
+      for (const n of p.names || []) {
+        if (typeof n !== 'string' || !/^[\x20-\x7E]+$/.test(n)) continue;
+        for (const w of n.toLowerCase().split(/[^a-z]+/)) if (w.length >= 4 && !excluded.has(w)) names.add(w);
+      }
+    }
+  } catch {
+    // 読めなければ飛ばす
+  }
+
+  // 公開しない名前の一覧のローマ字名
+  for (const r of readPrivateNames().romaji) if (!excluded.has(r)) names.add(r);
 
   return [...names];
 }

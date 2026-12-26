@@ -516,3 +516,24 @@ test('checkPublicText: romajiNames でドット入りの語（tanaka.t）を検�
   const r = checkPublicText('tanaka-t に確認', { names: [], romajiNames: ['tanaka-t'] });
   assert.ok(r.hits.some(h => h.kind === 'person' && h.match === 'tanaka-t'));
 });
+
+test('readPrivateNames: リポジトリ外の一覧の名前とローマ字名を検査に足す', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ptc-private-'));
+  const file = path.join(tmp, 'names.json');
+  fs.writeFileSync(file, JSON.stringify({ names: ['架空花子'], romaji: ['Kakuu'] }));
+  const repo = path.join(tmp, 'repo');
+  fs.mkdirSync(path.join(repo, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'config', 'staff-locations.json'), JSON.stringify({ people: [{ names: ['Taro Yamadax'] }] }));
+  const prev = process.env.PUBLIC_TEXT_PRIVATE_NAMES;
+  process.env.PUBLIC_TEXT_PRIVATE_NAMES = file;
+  try {
+    assert.ok(loadNames(repo).includes('架空花子'));
+    const romaji = loadRomajiNames(repo);
+    assert.ok(romaji.includes('kakuu'), 'リポジトリ外の一覧のローマ字名');
+    assert.ok(romaji.includes('yamadax'), '名簿の英字表記の語');
+    const r = checkPublicText('memory/project-kakuu-fee.md を読む', { names: [], romajiNames: romaji });
+    assert.ok(r.hits.some(h => h.kind === 'person'));
+  } finally {
+    if (prev === undefined) delete process.env.PUBLIC_TEXT_PRIVATE_NAMES; else process.env.PUBLIC_TEXT_PRIVATE_NAMES = prev;
+  }
+});

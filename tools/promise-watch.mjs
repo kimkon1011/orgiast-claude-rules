@@ -11,6 +11,13 @@ import { headingOrderId } from './order-poll-standard.mjs';
 import { isEntry } from './is-entry.mjs';
 import { extractIds, buildAppended, verifyAppend } from './order-append.mjs';
 
+// デバッグ用の簡単なロガー
+const debugLog = (...args) => {
+  if (process.env.DEBUG_PROMISE_WATCH) {
+    console.error('[DEBUG]', ...args);
+  }
+};
+
 const execFileP = promisify(execFile);
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const MINUTE = 60_000;

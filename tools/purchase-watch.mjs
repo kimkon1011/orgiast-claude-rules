@@ -238,7 +238,7 @@ export async function run(options = {}, deps = {}) {
     if (missing) return 1;
     if (plans.length && dry) log(renderBundle(plans, now, config));
     if (plans.length && !dry) {
-      const text = renderBundle(plans, now, config);
+      const text = renderBundle(plans, now, config, {quotes:false});
       const name = bundleName(at);
       let stage = '公開';
       try {
@@ -253,7 +253,7 @@ export async function run(options = {}, deps = {}) {
           const item = await bounded(() => add(home, { kind: 'ask', source: 'purchase-watch', key: repeat.key, text, signal }));
           if (item?.forwardError) throw new Error('転送失敗');
         }
-        writeAtomic(path.join(reports, 'push-outbox', name), text);
+        writeAtomic(path.join(reports, 'push-outbox', name), renderBundle(plans, now, config));
         for (const plan of plans) recordNotification(plan,state,at);
         writeAtomic(file, state);
       } catch { notes.push(`${stage}失敗（${plans.length}件）次回再送`); }

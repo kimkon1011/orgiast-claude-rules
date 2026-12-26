@@ -272,6 +272,7 @@ function merge(a,b) {
 
 export function createReducer(config, initial = []) {
   const cases = structuredClone(initial);
+  const requestOnly = new Set(config.requestOnlyItems);
   const possibleItem = new RegExp(config.itemWords.join('|'),'i');
   const possibleModel = new RegExp(model.source);
   const earlyUnits = [];
@@ -336,7 +337,14 @@ export function createReducer(config, initial = []) {
       const belongs = candidate => (p.other || config.otherProjects.includes(candidate))
         ? candidate === group : compatible(group,candidate);
       for (const {item,codes} of p.subjects) {
-        if (identify && identify.item === unknown && i === identifyAt && belongs(identify.project) &&
+        const canOpen = (m.fromKim && p.request) || promised.has(i) || (ai && (
+          requestOnly.has(item)
+            ? parts.some((q,j) => owner[j] === i && q.approvalWait)
+            : parts.slice(Math.max(0,i-2),i+3).some(q =>
+              q.para === p.para && q.other === p.other && q.incomplete) ||
+              parts.some(q => q.para === p.para && q.approvalWait)
+        ));
+        if ((!requestOnly.has(item) || canOpen || completion) && identify && identify.item === unknown && i === identifyAt && belongs(identify.project) &&
             (promised.size || pendingApproval || !room.some(c => c !== identify && has(c,item) && belongs(c.project)))) {
           identify.item = item;
           delete identify.interrupted;
@@ -348,10 +356,7 @@ export function createReducer(config, initial = []) {
           (!c.unit || (c.chatID === m.chatID && (!facts.length || facts.some(f => f.unit === c.unit)))) &&
           (has(c,item) || (isModel(c.item) && codes.some(code => has(c,code)))));
         let c = matching.sort((a,b) => ms(b.lastAt)-ms(a.lastAt))[0];
-        const start = ai && (parts.slice(Math.max(0,i-2),i+3).some(q =>
-          q.para === p.para && q.other === p.other && q.incomplete) ||
-          parts.some(q => q.para === p.para && q.approvalWait));
-        if (!c && !(m.fromKim && p.cancel) && ((m.fromKim && p.request) || start || promised.has(i))) {
+        if (!c && !(m.fromKim && p.cancel) && canOpen) {
           c = newCase(m,group,item,i);
           cases.push(c);
         }
@@ -704,30 +709,33 @@ const completionRules = [
 ];
 const disclaimer = 'この道具は社外送信・購入・支払いを行いません。';
 
-export function renderBundle(plans, now, config) {
-  if (plans.length === 1) return renderAlert(plans[0].alerts,plans[0].case,now,config);
-  const sections = plans.map(({alerts,case:c},i) => '## '+(i+1)+'. '+renderAlert(alerts,c,now,config,true));
+const sourceHint = '発言の本文は、このチャットの発言IDで確かめる';
+const footer = quotes => ['',disclaimer,...(quotes ? [] : ['',sourceHint]),''];
+
+export function renderBundle(plans, now, config, {quotes = true} = {}) {
+  if (plans.length === 1) return renderAlert(plans[0].alerts,plans[0].case,now,config,{quotes});
+  const sections = plans.map(({alerts,case:c},i) => '## '+(i+1)+'. '+renderAlert(alerts,c,now,config,{bundled:true,quotes}));
   return ['# 購入が止まっています（'+plans.length+'件）','',...sections,
-    '## 共通の注意事項','',...completionRules,'',disclaimer,''].join('\n');
+    '## 共通の注意事項','',...completionRules,...footer(quotes)].join('\n');
 }
 
-export function renderAlert(alert, c, now, config, bundled = false) {
+export function renderAlert(alert, c, now, config, {bundled = false, quotes = true} = {}) {
   const alerts = [alert].flat();
   const elapsed = Math.floor((ms(now) - ms(c.openedAt)) / hour);
   const choice = recommendation(c);
   const options = ['人の入力なしで払える別の店（保存済みカード・承認済みウォレット・代金引換）で注文する',
     '購買依頼フォームで購買担当に頼む', '使う本人が現地か通販で買い、立替精算にする'];
   return [
-    `【購入が止まっています】${c.project ?? '案件未指定'} ${c.item}${c.label ? `「${c.label}」` : ""}（注文番号なし・${Math.floor(elapsed / 24)}日${elapsed % 24}時間）`,
+    `【購入が止まっています】${c.project ?? '案件未指定'} ${c.item}${quotes && c.label ? `「${c.label}」` : ""}（注文番号なし・${Math.floor(elapsed / 24)}日${elapsed % 24}時間）`,
     '', '起きている事実（JST）', ...alerts.map(a =>
       '- ' + fact(a) + (a.finalRepeat ? '（これが最後の再掲）' : '') +
-      (a.quotes ?? [a.quote]).filter(Boolean).map(q => `「${q}」`).join('')),
+      (quotes ? a.quotes ?? [a.quote] : []).filter(Boolean).map(q => `「${q}」`).join('')),
     '', '買い方を替える（待たない）', ...options.map((s,i) => `${i+1}. ${s}`),
     `推奨: ${choice}. ${options[choice-1]}${choice === 3 ? '（使う人が社外・現場にいて急ぐとき最短）' : ''}`,
     '', `${config.requesterLabel ?? '依頼者'}へ聞くなら1回だけ: 「${options[choice-1]}」に切り替えてよいですか？（はい／いいえ）`,
     ...(bundled ? [] : ['',...completionRules]),
     ...(alerts.some(a => a.type === 'ASKED') ? ['最初の一文を「まだ注文できていません」にする'] : []),
-    '', '根拠（JST）', ...c.evidence.slice(-6).map(e => `- ${jst(e.at)} ${e.chatName ?? ''} 発言ID ${e.id} 「${e.excerpt ?? ''}」`),
-    ...(bundled ? [''] : ['',disclaimer,''])
+    '', '根拠（JST）', ...c.evidence.slice(-6).map(e => `- ${jst(e.at)} ${e.chatName ?? ''} 発言ID ${e.id}` + (quotes ? ` 「${e.excerpt ?? ''}」` : '')),
+    ...(bundled ? [''] : footer(quotes))
   ].join('\n');
 }

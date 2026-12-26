@@ -913,7 +913,13 @@ test('複数件を一括公開して成功時だけ全件を記録し、再掲�
   assert.equal(await f.execute(1455,[],deps),0);
   assert.equal(sent.length,1);
   assert.equal(sent[0].name,'purchase-watch-20261226-0815.md');
-  assert.equal(f.read('push-outbox/'+sent[0].name),sent[0].text);
+  const local = f.read('push-outbox/'+sent[0].name);
+  let shared = local;
+  for (const m of messages) {
+    assert.ok(local.includes('発言ID '+m.id+' 「'+m.text+'」'));
+    shared = shared.replace(' 「'+m.text+'」','');
+  }
+  assert.equal(sent[0].text,shared+'\n発言の本文は、このチャットの発言IDで確かめる\n');
   assert.match(sent[0].text,/^# .*2件/);
   for (const word of ['プリンター','マウス']) assert.match(sent[0].text,new RegExp('## .*'+word));
   for (const word of ['完了の条件','未注文のあいだ','この道具は']) assert.equal(sent[0].text.split(word).length,2);
@@ -1004,4 +1010,76 @@ test('架空の長文を保存して再開しても別の台の承認待ちが�
   const cases = reduceCases([msg(60,'プリンター1台目を購入しました。オーダー番号 aBc-12345')],config,initial);
   assert.deepEqual(cases.map(c => [c.status,c.humanInput.length]),[['ordered',0],['open',1]]);
   assert.equal(cases[1].humanInput[0].at,time(1));
+});
+
+test('架空の機器は未購入一覧や作業では開かず、本人依頼・番号の約束・承認待ちで開く', () => {
+  for (const item of ['メモリ','SSD','サーバー']) {
+    assert.deepEqual(fold(msg(0,item+'の購入作業を開始しました。')),[]);
+    assert.deepEqual(fold(msg(0,item+'を購入してください','other')),[]);
+    for (const text of ['未購入：マウス、'+item, item+'の点検中。マウスは未購入です。',
+      item+'の設定中。マウスの注文カードをご承認ください。',
+      item+'の設定中。マウスの注文番号が取れたら報告します。']) {
+      assert.deepEqual(fold(msg(0,text)).map(c => c.item),['マウス'],text);
+    }
+    const request = msg(0,item+'を購入してください','request');
+    assert.deepEqual(fold(request).map(c => c.item),[item]);
+    assert.equal(fold(request,msg(1,item+'を注文しました。注文番号 TEST-12345'))[0].status,'ordered');
+    const [promise] = fold(msg(0,item+'の注文番号が取れたら報告します。'));
+    assert.equal(promise.item,item);
+    assert.ok(types(promise,180).includes('PROMISED'));
+    const [wait] = fold(msg(0,item+'の件です。注文カードを開いてご承認ください。'));
+    assert.equal(wait.item,item);
+    assert.deepEqual(types(wait),['NOT_READY']);
+  }
+});
+
+test('架空の発言と入力待ちの引用は手元とdry-runにだけ残し、Driveと再掲のinboxには出さない', async t => {
+  const f = fixture(t), sent = [], inbox = [], logs = [];
+  const m = msg(0,'プリンターは未購入。架空の月町でカードの入力をお願いします。');
+  const deps = {publish:async p => sent.push(p),addItem:async (_,p) => inbox.push(p)};
+  assert.equal(await f.execute(240,[m],{...deps,log:s => logs.push(s)},{dryRun:true}),0);
+  assert.equal(sent.length,0);
+  assert.equal(await f.execute(240,[m],deps),0);
+  const local = f.read('push-outbox/'+sent[0].name);
+  assert.ok(logs.includes(local));
+  assert.ok(local.includes(m.text));
+  assert.ok(local.match(/架空の月町/g).length >= 3);
+  assert.equal(await f.execute(1680,[],deps),0);
+  assert.equal(inbox.length,1);
+  assert.equal(inbox[0].text,sent[1].text);
+  for (const {text} of sent) {
+    assert.doesNotMatch(text,/架空の月町|プリンターは未購入/);
+    assert.match(text,/2026-12-25 08:00 架空部署 発言ID test-0\n/);
+    assert.match(text,/発言の本文は、このチャットの発言IDで確かめる\n$/);
+  }
+});
+
+test('架空の品目未特定のラベルを共有せず、語彙外の品名は共有する', async t => {
+  for (const [m,item] of [[approve,'品目未特定'],[msg(0,'星砂時計を購入して','request'),'星砂時計']]) {
+    const f = fixture(t), sent = [];
+    assert.equal(await f.execute(1440,[m],{publish:async p => sent.push(p)}),0);
+    assert.ok(sent[0].text.includes(item));
+    assert.ok(!sent[0].text.includes(m.text));
+    const local = f.read('push-outbox/'+sent[0].name);
+    assert.ok(local.includes(m.text));
+    if (m === approve) assert.ok(local.includes(item+'「'+m.text+'」'));
+  }
+});
+
+test('架空のDriveで送信した引用なしの本文を読み戻せたときに送信済みにする', async t => {
+  const f = fixture(t);
+  let uploaded, reads = 0;
+  const drive = { getDriveToken: async () => 'fixture', driveApi: async (_,url,{body}) => {
+    if (body) {
+      uploaded = body.split('Content-Type: text/markdown; charset=UTF-8\r\n\r\n')[1].split('\r\n--')[0];
+      return {json:async () => ({id:'fixture'})};
+    }
+    reads++;
+    return {text:async () => uploaded};
+  }};
+  assert.equal(await f.execute(1,[card],{config:{driveOutboxFolderId:'fixture'},publish:undefined,drive}),0);
+  assert.equal(reads,1);
+  assert.doesNotMatch(uploaded,/購入作業を開始|カードの入力をお願いします/);
+  assert.match(uploaded,/発言ID test-0/);
+  assert.equal(Object.keys(f.state().sent).length,1);
 });

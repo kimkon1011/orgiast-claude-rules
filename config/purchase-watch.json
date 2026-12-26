@@ -8,6 +8,7 @@
     "コンディショナー", "ティッシュ", "トイレットペーパー", "歯ブラシ",
     "(ごみ箱の)?蓋(?!然)", "蛍光灯", "マウス", "キーボード", "SSD", "メモリ", "サーバー"
   ],
+  "requestOnlyItems": ["メモリ", "SSD", "サーバー"],
   "modelStop": ["R-", "K-", "GB", "EC-", "LA-", "P-", "X-", "RT-", "PR"],
   "promiseHours": 3,
   "discover": { "network": "Muse", "participantIdPrefix": "@muse_assistant=", "activeWithinHours": 336 },

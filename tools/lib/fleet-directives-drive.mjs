@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getDriveToken, driveApi } from './drive-auth.mjs';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
@@ -40,13 +41,13 @@ export function repoConfigPath(repoDir) {
 }
 
 /**
- * 設定ファイルから Drive ファイル ID を読む。
+ * 設定ファイルから Drive ファイル ID と所有者を読む。
  * 優先順: 指定された configPath → リポジトリ config → ユーザー config。
  * @param {object} [options]
  * @param {string} [options.home]
  * @param {string} [options.repoDir]
  * @param {string} [options.configFile] - 明示的な設定ファイルパス
- * @returns {{ driveFileId: string|null, driveFolderId: string|null }|null}
+ * @returns {{ driveFileId: string|null, driveFolderId: string|null, owner: string|null }|null}
  */
 export function readConfig({ home = os.homedir(), repoDir, configFile } = {}) {
   const paths = [];
@@ -64,14 +65,36 @@ export function readConfig({ home = os.homedir(), repoDir, configFile } = {}) {
 }
 
 /**
- * 設定ファイルに Drive ファイル ID とフォルダ ID を書き込む。
+ * 設定ファイルから所有者（impersonate 対象）を読む。
+ * 優先順: config の owner → getDriveToken の既定値 → 'kim@orgiast.jp'
+ * @param {object} [options]
+ * @param {string} [options.home]
+ * @param {string} [options.repoDir]
+ * @returns {string}
+ */
+export function resolveOwner({ home = os.homedir(), repoDir } = {}) {
+  const config = readConfig({ home, repoDir });
+  if (config?.owner) return config.owner;
+  // getDriveToken の既定値（drive-auth.mjs）: 鍵が存在すれば kim@orgiast.jp、なければ GWS_USER
+  try {
+    const { existsSync } = fs;
+    const keyPath = process.env.GOOGLE_SA_KEY || path.join(home, 'Downloads', 'CLAUDE.md配布', 'aujust-sales-automation', '.gcp', 'sheets-sa.json');
+    if (existsSync(keyPath)) return 'kim@orgiast.jp';
+  } catch {}
+  return 'seisaku-team@orgiast.jp';
+}
+
+/**
+ * 設定ファイルに Drive ファイル ID・フォルダ ID・所有者を書き込む。
  * ユーザー config とリポジトリ config の両方に書く。
  * @param {string} home
  * @param {string} repoDir
- * @param {{ driveFileId: string, driveFolderId: string }} ids
+ * @param {{ driveFileId: string, driveFolderId: string, owner?: string }} ids
  */
-export function writeConfig(home, repoDir, { driveFileId, driveFolderId }) {
-  const content = `${JSON.stringify({ driveFileId, driveFolderId }, null, 2)}\n`;
+export function writeConfig(home, repoDir, { driveFileId, driveFolderId, owner }) {
+  const payload = { driveFileId, driveFolderId };
+  if (owner) payload.owner = owner;
+  const content = `${JSON.stringify(payload, null, 2)}\n`;
   // ユーザー config
   const userPath = userConfigPath(home);
   fs.mkdirSync(path.dirname(userPath), { recursive: true });
@@ -86,12 +109,15 @@ export function writeConfig(home, repoDir, { driveFileId, driveFolderId }) {
  * Drive トークンを取得する（DI 対応）。
  * @param {object} options
  * @param {Function} [options.getToken]
+ * @param {string} [options.impersonate] - 代表のメールアドレス（config の owner、未指定時は getDriveToken 既定）
  * @param {AbortSignal} [options.signal]
  * @param {Function} [options.fetchImpl]
  * @returns {Promise<string>}
  */
-export async function resolveToken({ getToken = getDriveToken, signal, fetchImpl } = {}) {
-  return getToken({ scope: DRIVE_SCOPE, signal, fetchImpl });
+export async function resolveToken({ getToken = getDriveToken, impersonate, signal, fetchImpl } = {}) {
+  const opts = { scope: DRIVE_SCOPE, signal, fetchImpl };
+  if (impersonate) opts.impersonate = impersonate;
+  return getToken(opts);
 }
 
 /**
@@ -112,20 +138,39 @@ export async function findFolder(token, folderName, { apiFn = driveApi } = {}) {
 }
 
 /**
- * フォルダを作成する。
+ * フォルダを作成し、ドメイン共有が自動で付いたら外す。
  * @param {string} token
  * @param {string} folderName
  * @param {object} [options]
  * @param {Function} [options.apiFn]
+ * @param {Function} [options.log]
  * @returns {Promise<{id: string, name: string}>}
  */
-export async function createFolder(token, folderName, { apiFn = driveApi } = {}) {
+export async function createFolder(token, folderName, { apiFn = driveApi, log = console.error } = {}) {
   const res = await apiFn(token, 'https://www.googleapis.com/drive/v3/files?fields=id,name', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8' },
     body: JSON.stringify({ name: folderName, mimeType: 'application/vnd.google-apps.folder' }),
   });
-  return res.json();
+  const folder = await res.json();
+  // ドメイン共有が自動で付いたら外す（サービスアカウントが作ると domain 共有が付くことがある）
+  try {
+    const permRes = await apiFn(token, `https://www.googleapis.com/drive/v3/files/${folder.id}/permissions`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+    });
+    const perms = await permRes.json();
+    const domainPerms = (perms.permissions || []).filter(p => p.type === 'domain');
+    for (const dp of domainPerms) {
+      await apiFn(token, `https://www.googleapis.com/drive/v3/files/${folder.id}/permissions/${dp.id}`, {
+        method: 'DELETE',
+      });
+    }
+    if (domainPerms.length) log(`fleet-directives-drive: フォルダのドメイン共有を削除しました（${domainPerms.length}件）`);
+  } catch (err) {
+    log(`fleet-directives-drive: 警告: フォルダの共有設定を確認できませんでした: ${err.message}`);
+  }
+  return folder;
 }
 
 /**
@@ -190,9 +235,11 @@ export async function readFromDrive({
   fetchImpl,
   repoDir,
   configFile,
+  impersonate,
 } = {}) {
   const config = readConfig({ home, repoDir, configFile });
-  token = token || await resolveToken({ getToken, signal, fetchImpl });
+  const owner = impersonate || config?.owner || resolveOwner({ home, repoDir });
+  token = token || await resolveToken({ getToken, impersonate: owner, signal, fetchImpl });
 
   let fileId = config?.driveFileId;
   let folderId = config?.driveFolderId;
@@ -241,7 +288,7 @@ export async function readFromDrive({
   }
 
   // 設定に書き戻す（次回から高速）
-  const cfgRepoDir = repoDir || path.resolve(new URL('.', import.meta.url).pathname, '..');
+  const cfgRepoDir = repoDir || path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
   writeConfig(home, cfgRepoDir, { driveFileId: fileId, driveFolderId: folderId });
 
   const res = await apiFn(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&fields=id,etag`, {
@@ -282,8 +329,10 @@ export async function writeToDrive(payload, {
   maxRetries = MAX_RETRIES,
   retryDelayMs = RETRY_DELAY_MS,
   repoDir,
+  impersonate,
 } = {}) {
-  token = token || await resolveToken({ getToken, signal, fetchImpl });
+  const owner = impersonate || resolveOwner({ home, repoDir });
+  token = token || await resolveToken({ getToken, impersonate: owner, signal, fetchImpl });
 
   // fileId が指定されていなければ設定 or 検索
   if (!fileId) {

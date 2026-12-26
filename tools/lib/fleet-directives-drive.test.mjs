@@ -245,20 +245,27 @@ test('findFolder escapes single quotes in folder name', async () => {
 });
 
 test('createFolder sends POST and returns created folder', async () => {
-  let capturedMethod, capturedHeaders, capturedBody;
+  let postMethod, postHeaders, postBody;
   const apiFn = async (token, url, opts) => {
-    capturedMethod = opts.method;
-    capturedHeaders = opts.headers;
-    capturedBody = opts.body;
-    return response({ body: JSON.stringify({ id: 'new-folder', name: DRIVE_FOLDER_NAME }) });
+    if (opts?.method === 'POST' && url.includes('files')) {
+      postMethod = opts.method;
+      postHeaders = opts.headers;
+      postBody = opts.body;
+      return response({ body: JSON.stringify({ id: 'new-folder', name: DRIVE_FOLDER_NAME }) });
+    }
+    // permissions check returns empty list
+    if (url.includes('permissions')) {
+      return response({ body: JSON.stringify({ permissions: [] }) });
+    }
+    return response({ body: '{}' });
   };
 
   const result = await createFolder('token', DRIVE_FOLDER_NAME, { apiFn });
-  assert.equal(capturedMethod, 'POST');
-  assert.equal(capturedHeaders['Content-Type'], 'application/json; charset=UTF-8');
+  assert.equal(postMethod, 'POST');
+  assert.equal(postHeaders['Content-Type'], 'application/json; charset=UTF-8');
   assert.deepEqual(result, { id: 'new-folder', name: DRIVE_FOLDER_NAME });
 
-  const parsed = JSON.parse(capturedBody);
+  const parsed = JSON.parse(postBody);
   assert.equal(parsed.name, DRIVE_FOLDER_NAME);
   assert.equal(parsed.mimeType, 'application/vnd.google-apps.folder');
 });
@@ -616,4 +623,78 @@ test('readFromDrive re-throws non-404 errors from direct read', async () => {
       return true;
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// 11. resolveOwner
+// ---------------------------------------------------------------------------
+
+test('resolveOwner returns owner from config when present', async () => {
+  const dir = tempDir({ after: () => {} });
+  const userPath = userConfigPath(dir);
+  fs.mkdirSync(path.dirname(userPath), { recursive: true });
+  fs.writeFileSync(userPath, JSON.stringify({ driveFileId: 'f', driveFolderId: 'g', owner: 'custom@orgiast.jp' }));
+  const { resolveOwner } = await import('./fleet-directives-drive.mjs');
+  const owner = resolveOwner({ home: dir, repoDir: dir });
+  assert.equal(owner, 'custom@orgiast.jp');
+});
+
+test('resolveOwner falls back to default when no config owner', async () => {
+  const dir = tempDir({ after: () => {} });
+  const { resolveOwner } = await import('./fleet-directives-drive.mjs');
+  const owner = resolveOwner({ home: dir, repoDir: dir });
+  assert.ok(typeof owner === 'string');
+  assert.ok(owner.includes('@'));
+});
+
+test('resolveOwner returns default when config lacks owner field', async () => {
+  const dir = tempDir({ after: () => {} });
+  const userPath = userConfigPath(dir);
+  fs.mkdirSync(path.dirname(userPath), { recursive: true });
+  fs.writeFileSync(userPath, JSON.stringify({ driveFileId: 'f', driveFolderId: 'g' }));
+  const { resolveOwner } = await import('./fleet-directives-drive.mjs');
+  const owner = resolveOwner({ home: dir, repoDir: dir });
+  assert.ok(typeof owner === 'string');
+});
+
+// ---------------------------------------------------------------------------
+// 12. createFolder permission cleanup
+// ---------------------------------------------------------------------------
+
+test('createFolder removes domain permissions after creation', async () => {
+  const calls = [];
+  const apiFn = async (token, url, opts) => {
+    calls.push({ url, method: opts?.method || 'GET' });
+    if (opts?.method === 'POST' && url.includes('files')) {
+      return response({ body: JSON.stringify({ id: 'new-folder', name: 'test' }) });
+    }
+    if (url.includes('permissions') && (opts?.method === 'GET' || !opts?.method)) {
+      return response({ body: JSON.stringify({ permissions: [{ id: 'perm-domain', type: 'domain' }] }) });
+    }
+    if (opts?.method === 'DELETE') {
+      return { ok: true, status: 204, headers: { get: () => '' }, text: async () => '', json: async () => ({}) };
+    }
+    return response({ body: '{}' });
+  };
+  const logs = [];
+  const result = await createFolder('tok', 'test-folder', { apiFn, log: msg => logs.push(msg) });
+  assert.equal(result.id, 'new-folder');
+  assert.ok(calls.some(c => c.method === 'DELETE'));
+  assert.ok(logs.some(msg => msg.includes('ドメイン共有を削除')));
+});
+
+test('createFolder warns when permission check fails', async () => {
+  const apiFn = async (token, url, opts) => {
+    if (opts?.method === 'POST' && url.includes('files')) {
+      return response({ body: JSON.stringify({ id: 'new-folder' }) });
+    }
+    if (url.includes('permissions') && (opts?.method === 'GET' || !opts?.method)) {
+      throw new Error('permission read failed');
+    }
+    return response({ body: '{}' });
+  };
+  const logs = [];
+  const result = await createFolder('tok', 'test-folder', { apiFn, log: msg => logs.push(msg) });
+  assert.equal(result.id, 'new-folder');
+  assert.ok(logs.some(msg => msg.includes('警告')));
 });

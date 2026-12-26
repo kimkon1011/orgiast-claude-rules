@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { publishSeatPr } from './pr-land.mjs';
@@ -286,12 +287,12 @@ export function resolvePushRepo({
   return { dir, dedicated: true };
 }
 
-export function main(argv = process.argv.slice(2), options = {}) {
+export async function main(argv = process.argv.slice(2), options = {}) {
   const repo = options.repo || path.resolve(import.meta.dirname, '..');
   const sweepOnly = argv.includes('--sweep');
   const dryRun = argv.includes('--dry-run');
   const push = argv.includes('--push') || sweepOnly;
-  const drive = argv.includes('--drive');
+  const legacyGithub = argv.includes('--legacy-github');
   const spawnSync = options.spawnSync || defaultSpawnSync;
   const now = (options.now || Date.now)();
   const pruneOnly = argv.includes('--prune') && !valueAfter(argv, '--kind');
@@ -353,13 +354,7 @@ export function main(argv = process.argv.slice(2), options = {}) {
   if (Number.isFinite(timeoutSeconds) && timeoutSeconds > 0) directive.timeoutSeconds = timeoutSeconds;
   if (!push) {
     writeDirective(repo, directive);
-  } else if (drive) {
-    // Drive 書き込みパス：ローカルファイルに書き、Drive 同期は呼び出し元が別途実行
-    writeDirective(repo, directive);
-    const result = { ...(directive ? { id: directive.id, kind: directive.kind, targets: directive.targets } : {}), drive: 'local-only' };
-    if (directive) console.log(directive.id);
-    return result;
-  } else {
+  } else if (legacyGithub) {
     const home = options.home ?? os.homedir();
     const publishPr = options.publishPr ?? publishSeatPr;
     const branch = directiveBranchName(options.hostname ?? os.hostname(), createdAt);
@@ -427,6 +422,39 @@ export function main(argv = process.argv.slice(2), options = {}) {
     } finally {
       if (releaseDirectiveLock) releaseDirectiveLock();
     }
+  } else {
+    // Drive 書き込み（既定）: Drive から既存を読み、マージして書き戻す
+    const home = options.home ?? os.homedir();
+    const fetchImpl = options.fetch || globalThis.fetch;
+    const getDriveToken = options.getDriveToken;
+    const driveApiFn = options.driveApi;
+    const driveMaxRetries = options.driveMaxRetries;
+    const repoDir = repo;
+    const readDrive = options.readFromDrive || readFromDrive;
+    const writeDrive = options.writeToDrive || writeToDrive;
+    try {
+      const existing = await readDrive({ home, repoDir, fetchImpl, getToken: getDriveToken, apiFn: driveApiFn });
+      const seen = new Set();
+      const merged = pruneDirectives([
+        ...(Array.isArray(existing.data.directives) ? existing.data.directives : []),
+        ...(sweepOnly || pruneOnly ? [] : [directive]),
+      ].filter(item => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      }), now);
+      const payload = { ...existing.data, directives: merged };
+      const writeResult = await writeDrive(payload, {
+        home, repoDir, token: existing.fileId ? undefined : undefined,
+        fileId: existing.fileId, etag: existing.etag, apiFn: driveApiFn, fetchImpl,
+        maxRetries: driveMaxRetries, getToken: getDriveToken,
+      });
+      const result = { id: directive.id, fileId: writeResult.fileId, etag: writeResult.etag };
+      if (directive.id) console.log(directive.id);
+      return result;
+    } catch (error) {
+      throw new Error(`fleet-directive-send: Drive 書き込み失敗: ${error.message}`);
+    }
   }
   if (pruneOnly) return { pruned: true };
   console.log(directive.id);
@@ -453,7 +481,7 @@ export async function syncToDrive({
   driveMaxRetries,
   repo: repoDir,
 } = {}) {
-  const repo = repoDir || path.resolve(new URL('.', import.meta.url).pathname, '..');
+  const repo = repoDir || path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
   const token = await resolveToken({ getToken: getDriveToken, fetchImpl });
   const existing = await readFromDrive({ home, repoDir: repo, token, apiFn: driveApiFn, fetchImpl });
   const local = JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -462,18 +490,8 @@ export async function syncToDrive({
 
 if (isEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
-  const drive = argv.includes('--drive');
-  const push = argv.includes('--push');
   try {
-    main(argv);
-    if (drive && push) {
-      syncToDrive().then(result => {
-        console.error(`fleet-directive-send: Drive 同期完了 (fileId=${result.fileId})`);
-      }).catch(error => {
-        console.error(`fleet-directive-send: Drive 同期失敗: ${error.message}`);
-        process.exitCode = 1;
-      });
-    }
+    await main(argv);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

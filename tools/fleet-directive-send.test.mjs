@@ -10,7 +10,7 @@ import {
 } from './fleet-directive-send.mjs';
 
 // Existing local-git fixtures must never discover or modify real GitHub PRs.
-function main(argv, options = {}) {
+async function main(argv, options = {}) {
   return sendMain(argv, { listOpenPrs: () => [], ...options });
 }
 
@@ -20,24 +20,24 @@ function tempRepo() {
   return repo;
 }
 
-test('--why 無しは失敗し、ファイルを書き換えない', () => {
+test('--why 無しは失敗し、ファイルを書き換えない', async () => {
   const repo = tempRepo();
   const before = fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8');
-  assert.throws(() => main(['--kind', 'status'], { repo }), /--why は必須/);
+  await assert.rejects(() => main(['--kind', 'status'], { repo }), /--why は必須/);
   assert.equal(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8'), before);
 });
 
-test('run の sync-now を指示ファイルに保存する', () => {
+test('run の sync-now を指示ファイルに保存する', async () => {
   const repo = tempRepo();
-  main(['--kind', 'run', '--task', 'sync-now', '--targets', '008', '--why', '当日中に同期'], { repo });
+  await main(['--kind', 'run', '--task', 'sync-now', '--targets', '008', '--why', '当日中に同期'], { repo });
   const [saved] = JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8')).directives;
   assert.equal(saved.kind, 'run');
   assert.equal(saved.task, 'sync-now');
 });
 
-test('run の未知の task は許可一覧を示して拒否し、指示を書き込まない', () => {
+test('run の未知の task は許可一覧を示して拒否し、指示を書き込まない', async () => {
   const repo = tempRepo();
-  assert.throws(() => main(['--kind', 'run', '--task', 'unknown', '--why', '確認'], { repo }),
+  await assert.rejects(() => main(['--kind', 'run', '--task', 'unknown', '--why', '確認'], { repo }),
     /fleet-sheet-report \/ cost-self-heal \/ sync-now/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8')).directives, []);
 });
@@ -48,11 +48,11 @@ test('id は同時刻・同 kind でも乱数で毎回ユニーク', () => {
   assert.match(directiveId('prompt', date, () => 42), /^prompt-20260902-123456-0042$/);
 });
 
-test('prompt 本文は --body-file からそのまま読み期限を付ける', () => {
+test('prompt 本文は --body-file からそのまま読み期限を付ける', async () => {
   const repo = tempRepo();
   const body = path.join(repo, 'prompt.md');
   fs.writeFileSync(body, 'run `literal`\n');
-  const directive = main(['--kind', 'prompt', '--targets', 'PC', '--why', '点検', '--body-file', body, '--expires-hours', '24'], { repo, randomInt: () => 7 });
+  const directive = await main(['--kind', 'prompt', '--targets', 'PC', '--why', '点検', '--body-file', body, '--expires-hours', '24'], { repo, randomInt: () => 7 });
   const saved = JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8')).directives[0];
   assert.equal(saved.body, 'run `literal`\n');
   assert.equal(saved.id, directive.id);
@@ -95,7 +95,7 @@ function fixture(t) {
   return { root, bare, seed, execTree, home, dedicated };
 }
 
-const sendArgs = ['--kind', 'status', '--why', '点検', '--push'];
+const legacySendArgs = ['--kind', 'status', '--why', '点検', '--push', '--legacy-github'];
 const ids = (bare, ref = 'main') => JSON.parse(git(bare, 'show', `${ref}:fleet-directives.json`)).directives.map(d => d.id);
 
 function publishOptions(f, beforePush) {
@@ -118,9 +118,9 @@ function checkedSpawn(command, args, options) {
   return spawnSync(command, args, options);
 }
 
-test('指令は fleet-directives/<host>-<時刻> へ push し main を変更せず publishSeatPr を呼ぶ', t => {
+test('指令は fleet-directives/<host>-<時刻> へ push し main を変更せず publishSeatPr を呼ぶ', async t => {
   const f = fixture(t), calls = [];
-  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, hostname: 'PC 011/テスト',
+  const d = await main(legacySendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, hostname: 'PC 011/テスト',
     spawnSync: (command, args, options) => { calls.push(args); return checkedSpawn(command, args, options); },
   });
   assert.match(d.branch, /^fleet-directives\/[A-Za-z0-9._-]+-\d{14}$/);
@@ -142,9 +142,9 @@ test('指令は fleet-directives/<host>-<時刻> へ push し main を変更せ�
   assert.equal(git(f.dedicated, 'branch', '--list', d.branch), '');
 });
 
-test('publishSeatPr が null を返したら protected-branch を含む例外で止まり main を変更しない', t => {
+test('publishSeatPr が null を返したら protected-branch を含む例外で止まり main を変更しない', async t => {
   const f = fixture(t);
-  assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home, hostname: 'TEST-PC',
+  await assert.rejects(() => main(legacySendArgs, { repo: f.execTree, home: f.home, hostname: 'TEST-PC',
     spawnSync: checkedSpawn, publishPr: () => null,
   }), /push failed: protected-branch/);
   assert.deepEqual(ids(f.bare), []);
@@ -153,10 +153,10 @@ test('publishSeatPr が null を返したら protected-branch を含む例外で
   assert.equal(git(f.dedicated, 'branch', '--list', 'fleet-directives/*'), '');
 });
 
-test('publishSeatPr が失敗したら protected-branch と理由を含む例外にする', t => {
+test('publishSeatPr が失敗したら protected-branch と理由を含む例外にする', async t => {
   const f = fixture(t);
   for (const reason of ['base の push 権限なし', 'base の push 権限なし\n詳細']) {
-    assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home, hostname: `TEST-PC-${reason.length}`,
+    await assert.rejects(() => main(legacySendArgs, { repo: f.execTree, home: f.home, hostname: `TEST-PC-${reason.length}`,
       spawnSync: checkedSpawn, publishPr: () => { throw new Error(reason); },
     }), error => {
       assert.match(error.message, /push failed: protected-branch: PR 着地に失敗: base の push 権限なし/);
@@ -173,12 +173,12 @@ test('directiveBranchName はホスト名を ref 安全にし UTC 14桁時刻を
   assert.equal(directiveBranchName('PC_011.example-1', new Date('2026-12-01T03:04:05.999Z')), 'fleet-directives/PC_011.example-1-20261201030405');
 });
 
-test('--prune --push も専用ブランチと PR で配信し main の指令を保持する', t => {
+test('--prune --push も専用ブランチと PR で配信し main の指令を保持する', async t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'processed', processed: true }, { id: 'active' }] }));
   git(f.seed, 'commit', '-am', 'prune fixture');
   git(f.seed, 'push', 'origin', 'main');
-  const d = main(['--prune', '--push'], { ...publishOptions(f), repo: f.seed, home: f.home, spawnSync: checkedSpawn });
+  const d = await main(['--prune', '--push', '--legacy-github'], { ...publishOptions(f), repo: f.seed, home: f.home, spawnSync: checkedSpawn });
   assert.deepEqual(d, { pruned: true, branch: f.published[0].branch, pr: 'https://github.com/x/y/pull/1' });
   assert.equal(f.published[0].base, 'main'); assert.equal(f.published[0].title, 'fleet: prune directives');
   assert.deepEqual(ids(f.bare, d.branch), ['active']);
@@ -187,10 +187,10 @@ test('--prune --push も専用ブランチと PR で配信し main の指令を�
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
 });
 
-test('detached HEAD は専用 main クローン経由で配信し実行ツリーを汚さない', t => {
+test('detached HEAD は専用 main クローン経由で配信し実行ツリーを汚さない', async t => {
   const f = fixture(t);
   const before = git(f.execTree, 'rev-parse', 'HEAD');
-  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, randomInt: () => 1, spawnSync: checkedSpawn });
+  const d = await main(legacySendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, randomInt: () => 1, spawnSync: checkedSpawn });
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
   assert.deepEqual(ids(f.bare), []);
   assert.equal(git(f.execTree, 'status', '--porcelain'), '');
@@ -199,7 +199,7 @@ test('detached HEAD は専用 main クローン経由で配信し実行ツリー
   assert.equal(git(f.bare, 'show', '-s', '--format=%an <%ae>', d.branch), 'Fleet Directive <fleet-directive@localhost>');
 });
 
-test('push 直前の競合は一度だけ再試行し両方の指令を保持する', t => {
+test('push 直前の競合は一度だけ再試行し両方の指令を保持する', async t => {
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   let pushes = 0;
@@ -210,25 +210,25 @@ test('push 直前の競合は一度だけ再試行し両方の指令を保持す
       git(f.seed, 'push', 'origin', 'main');
     }
   });
-  const d = main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
+  const d = await main(legacySendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
   assert.equal(pushes, 1);
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
   assert.deepEqual(ids(f.bare), ['concurrent']);
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
 });
 
-test('既存専用クローンの origin が不通でも残骸を消して例外を返す', t => {
+test('既存専用クローンの origin が不通でも残骸を消して例外を返す', async t => {
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   fs.writeFileSync(path.join(f.dedicated, 'fleet-directives.json'), 'abandoned');
   fs.writeFileSync(path.join(f.dedicated, 'leftover'), 'abandoned');
   git(f.dedicated, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'));
-  assert.throws(() => main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
+  await assert.rejects(() => main(legacySendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
   assert.deepEqual(ids(f.bare), []);
 });
 
-test('専用クローンの tracked 変更と origin/main の更新が競合しても配信して clean に戻る', t => {
+test('専用クローンの tracked 変更と origin/main の更新が競合しても配信して clean に戻る', async t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'X'), 'initial');
   git(f.seed, 'add', 'X');
@@ -240,7 +240,7 @@ test('専用クローンの tracked 変更と origin/main の更新が競合し�
   git(f.seed, 'push', 'origin', 'main');
   fs.writeFileSync(path.join(f.dedicated, 'X'), 'local tracked change');
 
-  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
+  const d = await main(legacySendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
 
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
@@ -258,14 +258,14 @@ test('resolvePushRepo の fetch 失敗時も tracked 変更を捨てて clean �
   assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
 });
 
-test('main 上でも専用クローン経由で push し他の staged/unstaged 差分を保存する', t => {
+test('main 上でも専用クローン経由で push し他の staged/unstaged 差分を保存する', async t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'other'), 'staged');
   git(f.seed, 'add', 'other');
   fs.writeFileSync(path.join(f.seed, 'other'), 'unstaged');
   const before = git(f.seed, 'status', '--porcelain');
   assert.deepEqual(resolvePushRepo({ repo: f.seed, home: f.home }), { dir: f.seed, dedicated: false });
-  const d = main(sendArgs, { ...publishOptions(f), repo: f.seed, home: f.home });
+  const d = await main(legacySendArgs, { ...publishOptions(f), repo: f.seed, home: f.home });
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
   assert.deepEqual(ids(f.bare), []);
   assert.equal(git(f.seed, 'status', '--porcelain'), before);
@@ -275,7 +275,7 @@ test('main 上でも専用クローン経由で push し他の staged/unstaged �
 });
 
 for (const phase of ['add', 'commit', 'push', 'retry']) {
-  test(`${phase} 失敗でも専用クローンは clean に戻る`, t => {
+  test(`${phase} 失敗でも専用クローンは clean に戻る`, async t => {
     const f = fixture(t);
     let pushes = 0;
     const injected = (command, args, options) => {
@@ -289,7 +289,7 @@ for (const phase of ['add', 'commit', 'push', 'retry']) {
     const publish = (phase === 'push' || phase === 'retry')
       ? { publishPr: () => { pushes++; throw new Error(phase === 'retry' ? 'rejected (non-fast-forward)' : 'forced failure'); } }
       : publishOptions(f);
-    assert.throws(() => main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
+    await assert.rejects(() => main(legacySendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
     assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
     assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
     assert.equal(pushes, phase === 'retry' || phase === 'push' ? 1 : 0);
@@ -297,7 +297,7 @@ for (const phase of ['add', 'commit', 'push', 'retry']) {
 }
 
 for (const phase of ['commit', 'push']) {
-  test(`main で ${phase} 失敗時も他の変更を保存し指令ファイルの差分を消す`, t => {
+  test(`main で ${phase} 失敗時も他の変更を保存し指令ファイルの差分を消す`, async t => {
     const f = fixture(t);
     fs.writeFileSync(path.join(f.seed, 'other'), 'staged');
     git(f.seed, 'add', 'other');
@@ -306,7 +306,7 @@ for (const phase of ['commit', 'push']) {
     const publish = phase === 'push'
       ? { publishPr: () => { throw new Error('forced failure'); } }
       : publishOptions(f);
-    assert.throws(() => main(sendArgs, {
+    await assert.rejects(() => main(legacySendArgs, {
       ...publish, repo: f.seed, home: f.home,
       spawnSync: (command, args, options) => args.includes(phase)
         ? { status: 1, stderr: 'forced failure' } : checkedSpawn(command, args, options),
@@ -317,7 +317,7 @@ for (const phase of ['commit', 'push']) {
   });
 }
 
-test('main の競合再試行でも両指令と無関係な作業を保持する', t => {
+test('main の競合再試行でも両指令と無関係な作業を保持する', async t => {
   const f = fixture(t);
   git(f.execTree, 'checkout', 'main');
   fs.writeFileSync(path.join(f.execTree, 'other'), 'staged');
@@ -332,7 +332,7 @@ test('main の競合再試行でも両指令と無関係な作業を保持する
       git(f.seed, 'push', 'origin', 'main');
     }
   });
-  const d = main(sendArgs, {
+  const d = await main(legacySendArgs, {
     ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn,
   });
   assert.equal(pushes, 1);
@@ -390,7 +390,7 @@ test('若い index.lock や稼働中 git があるときはリネームしない
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('専用クローンの残留 index.lock があっても push 前に rename して配信できる', t => {
+test('専用クローンの残留 index.lock があっても push 前に rename して配信できる', async t => {
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   const lock = path.join(f.dedicated, '.git', 'index.lock');
@@ -398,7 +398,7 @@ test('専用クローンの残留 index.lock があっても push 前に rename 
   const old = new Date(Date.now() - STALE_INDEX_LOCK_MS - 60_000);
   fs.utimesSync(lock, old, old);
   const logs = [];
-  const d = main(sendArgs, {
+  const d = await main(legacySendArgs, {
     ...publishOptions(f), repo: f.execTree, home: f.home, randomInt: () => 9,
     spawnSync: checkedSpawn,
     hasGitProcess: () => false,
@@ -411,7 +411,7 @@ test('専用クローンの残留 index.lock があっても push 前に rename 
   assert.ok(logs.some((msg) => /renamed stale index.lock/.test(msg)));
 });
 
-test('resolve 後に残った index.lock も fetch 前に rename して配信できる', t => {
+test('resolve 後に残った index.lock も fetch 前に rename して配信できる', async t => {
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   const events = [];
@@ -423,7 +423,7 @@ test('resolve 後に残った index.lock も fetch 前に rename して配信で
     events.push(['spawnSync', ...args]);
     return checkedSpawn(command, args, options);
   };
-  const d = main(sendArgs, {
+  const d = await main(legacySendArgs, {
     repo: f.execTree,
     home: f.home,
     hostname: 'TEST-PC',
@@ -569,9 +569,9 @@ function mockedSweepPush(t, overrides = {}) {
   return { repo, home, dir, events, closed, publications, logs, options };
 }
 
-test('--push は新規指令と carryOver を同じPRへ書き、成功後だけ旧PRを閉じる', t => {
+test('--push は新規指令と carryOver を同じPRへ書き、成功後だけ旧PRを閉じる', async t => {
   const f = mockedSweepPush(t, { mainDirectives: [activeDirective('main'), activeDirective('main')] });
-  const result = main(sendArgs, f.options);
+  const result = await main(legacySendArgs, f.options);
   assert.deepEqual(f.publications[0].directives.map(item => item.id), ['main', 'carry', result.id]);
   assert.match(f.publications[0].body, /取り込んだ指令ID:\n- carry/);
   assert.deepEqual(result.sweep.closedCarried, [1, 2]);
@@ -580,7 +580,7 @@ test('--push は新規指令と carryOver を同じPRへ書き、成功後だけ
 });
 
 for (const fail of ['throw', 'null', 'commit']) {
-  test(`新PR作成失敗(${fail})では carryOver の旧PRを閉じず後片付けする`, t => {
+  test(`新PR作成失敗(${fail})では carryOver の旧PRを閉じず後片付けする`, async t => {
     const f = mockedSweepPush(t);
     if (fail === 'commit') {
       const run = f.options.spawnSync;
@@ -588,7 +588,7 @@ for (const fail of ['throw', 'null', 'commit']) {
     } else {
       f.options.publishPr = () => { if (fail === 'throw') throw new Error('publish failed'); return null; };
     }
-    assert.throws(() => main(sendArgs, f.options), /push failed/);
+    await assert.rejects(() => main(legacySendArgs, f.options), /push failed/);
     assert.deepEqual(f.closed, []);
     assert.deepEqual(f.events.slice(-4).map(args => args.slice(0, 2)), [
       ['checkout', '-f'], ['reset', '--hard'], ['clean', '-fd'], ['branch', '-D'],
@@ -597,31 +597,31 @@ for (const fail of ['throw', 'null', 'commit']) {
   });
 }
 
-test('--sweep は新規指令なしで複数の競合PRを1本にまとめる', t => {
+test('--sweep は新規指令なしで複数の競合PRを1本にまとめる', async t => {
   const f = mockedSweepPush(t);
-  const result = main(['--sweep'], f.options);
+  const result = await main(['--sweep', '--legacy-github'], f.options);
   assert.equal(f.publications.length, 1);
   assert.deepEqual(f.publications[0].directives, [activeDirective('carry')]);
   assert.deepEqual(result.closedCarried, [1, 2]);
   assert.equal(result.pr, 'https://github.com/x/y/pull/99');
 });
 
-test('--sweep は期限切れだけならPRを作成しない', t => {
+test('--sweep は期限切れだけならPRを作成しない', async t => {
   const f = mockedSweepPush(t, { readPrDirectives: () => [expiredDirective('old')] });
-  const result = main(['--sweep'], f.options);
+  const result = await main(['--sweep', '--legacy-github'], f.options);
   assert.deepEqual(result.closedExpired, [1, 2]);
   assert.equal(f.publications.length, 0);
   assert.equal(f.events.some(args => Array.isArray(args) && args.includes('commit')), false);
 });
 
-test('--sweep --dry-run は計画のみ返しファイル・git・クローズ・ロックを変更しない', t => {
+test('--sweep --dry-run は計画のみ返しファイル・git・クローズ・ロックを変更しない', async t => {
   const f = mockedSweepPush(t, {
     listOpenPrs: () => [dirtyPr(1), dirtyPr(2), dirtyPr(3)],
     readPrDirectives: pr => !pr ? [{ id: 'main' }] : pr.number === 1 ? [expiredDirective('old')]
       : pr.number === 2 ? [activeDirective('carry')] : [{ id: 'main' }],
   });
   const before = fs.readFileSync(path.join(f.repo, 'fleet-directives.json'), 'utf8');
-  const result = main(['--sweep', '--dry-run'], { ...f.options,
+  const result = await main(['--sweep', '--dry-run', '--legacy-github'], { ...f.options,
     acquireLock: () => assert.fail('dry-run acquired a lock'),
   });
   result.finalizeCarried({ number: 99 });
@@ -635,17 +635,17 @@ test('--sweep --dry-run は計画のみ返しファイル・git・クローズ�
   assert.equal(fs.readFileSync(path.join(f.repo, 'fleet-directives.json'), 'utf8'), before);
 });
 
-test('sweep の gh 失敗は warn で返し新規指令の配信を止めない', t => {
+test('sweep の gh 失敗は warn で返し新規指令の配信を止めない', async t => {
   const f = mockedSweepPush(t, { listOpenPrs: () => { throw new Error('gh unavailable'); } });
-  const result = main(sendArgs, f.options);
+  const result = await main(legacySendArgs, f.options);
   assert.deepEqual(f.publications[0].directives.map(item => item.id), [result.id]);
   assert.match(result.sweep.warnings[0], /gh unavailable/);
   assert.match(f.logs[0], /warn/);
 });
 
-test('取り込み後のクローズ失敗は新PRの成功と警告を返す', t => {
+test('取り込み後のクローズ失敗は新PRの成功と警告を返す', async t => {
   const f = mockedSweepPush(t, { closePr: () => { throw new Error('close failed'); } });
-  const result = main(sendArgs, f.options);
+  const result = await main(legacySendArgs, f.options);
   assert.equal(result.pr, 'https://github.com/x/y/pull/99');
   assert.equal(result.sweep.warnings.length, 2);
   assert.deepEqual(result.sweep.closedCarried, []);
@@ -685,4 +685,77 @@ test('gh adapter は全ページを読み、固定HEADから取得し、ブラ�
   assert.deepEqual(result.warnings, []);
   assert.ok(calls.some(args => args.includes('ref=sha1')));
   assert.ok(calls.some(args => args.includes('ref=sha2')));
+});
+
+// ---------------------------------------------------------------------------
+// Drive 書き込みの試験（ネットワークに出ないモック）
+// ---------------------------------------------------------------------------
+
+test('--push（既定・Drive）は readFromDrive と writeToDrive を呼ぶ', async t => {
+  const repo = tempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const home = path.join(repo, 'home');
+  let readCalled = false, writeCalled = false;
+  const result = await main(['--kind', 'status', '--why', '点検', '--push'], {
+    repo, home,
+    getDriveToken: async () => 'tok-drive-test',
+    driveApi: async (token, url, opts) => {
+      if (opts?.method === 'PATCH' || url.includes('upload')) {
+        writeCalled = true;
+        return { ok: true, status: 200, headers: { get: () => '"etag-drive"' }, text: async () => '{}', json: async () => ({}) };
+      }
+      // readFromDrive の最初の呼び出し
+      if (url.includes('alt=media')) {
+        readCalled = true;
+        return { ok: true, status: 200, headers: { get: () => '"etag-drive"' }, text: async () => JSON.stringify({ version: 1, directives: [] }), json: async () => ({}) };
+      }
+      // readConfig 用のフォルダ/ファイル検索（フォールバック）
+      return { ok: true, status: 200, headers: { get: () => '"etag-drive"' }, text: async () => JSON.stringify({ files: [] }), json: async () => ({ files: [] }) };
+    },
+    readFromDrive: async ({ home, repoDir }) => {
+      readCalled = true;
+      return { data: { version: 1, directives: [{ id: 'existing' }] }, etag: '"etag-old"', fileId: 'file-drive', folderId: 'folder-drive' };
+    },
+    writeToDrive: async (payload, opts) => {
+      writeCalled = true;
+      assert.ok(payload.directives.some(d => d.id === 'existing'));
+      assert.ok(payload.directives.some(d => d.why === '点検'));
+      return { fileId: 'file-drive', etag: '"etag-new"' };
+    },
+  });
+  assert.equal(readCalled, true);
+  assert.equal(writeCalled, true);
+  assert.ok(result.fileId);
+  assert.ok(result.etag);
+});
+
+test('Drive 書き込みのエラーは main から投げ直される', async t => {
+  const repo = tempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const home = path.join(repo, 'home');
+  await assert.rejects(() => main(['--kind', 'status', '--why', 'etag衝突試験', '--push'], {
+    repo, home,
+    getDriveToken: async () => 'tok-etag',
+    readFromDrive: async () => {
+      return { data: { version: 1, directives: [{ id: 'base' }] }, etag: '"etag-stale"', fileId: 'file-1', folderId: 'folder-1' };
+    },
+    writeToDrive: async () => {
+      throw Object.assign(new Error('Drive 書き込み失敗 (412): conflict'), { status: 412 });
+    },
+    driveMaxRetries: 1,
+  }), /Drive 書き込み失敗/);
+});
+
+test('--legacy-github を付けない --sweep は Drive へ書き込む', async t => {
+  const repo = tempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const home = path.join(repo, 'home');
+  // --sweep without --legacy-github goes to Drive path
+  const result = await main(['--sweep', '--push'], {
+    repo, home,
+    getDriveToken: async () => 'tok-sweep-drive',
+    readFromDrive: async () => ({ data: { version: 1, directives: [] }, etag: '"e1"', fileId: 'f1', folderId: 'g1' }),
+    writeToDrive: async (payload) => ({ fileId: 'f1', etag: '"e2"' }),
+  });
+  assert.ok(result.fileId);
 });

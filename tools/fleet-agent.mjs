@@ -382,6 +382,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
   }
   let payload;
   let driveSource = false;
+  let driveFailReason = '';
   try {
     // まず Drive を試す（非公開）。設定ファイルがあれば Drive が使えると判断。
     const driveConfig = driveReadConfig({ home, repoDir: repo });
@@ -392,6 +393,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
         driveSource = true;
       } catch (driveError) {
         // Drive が読めなければ HTTP へフォールバック（移行期間）
+        driveFailReason = driveError.message?.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]').replace(/\b[0-9a-fA-F]{20,}\b/g, '[KEY]').slice(0, 120) || 'unknown';
         console.error(`fleet-agent: Drive read failed (${driveError.message}), falling back to HTTP`);
       }
     }
@@ -408,12 +410,16 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if (!Array.isArray(payload?.directives)) throw new Error('fleet directives: missing directives array');
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: true, cycleMinutes: 15,
-      phase: driveSource ? 'drive' : 'poll', directives: payload.directives.length,
+      source: driveSource ? 'drive' : (driveFailReason ? 'http-fallback' : 'http'),
+      ...(driveFailReason ? { driveFailReason } : {}),
+      directives: payload.directives.length,
     });
   } catch (error) {
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: false, cycleMinutes: 15,
-      phase: 'poll', error: redactSecrets(String(error?.message || error)),
+      source: driveSource ? 'drive' : (driveFailReason ? 'http-fallback' : 'http'),
+      ...(driveFailReason ? { driveFailReason } : {}),
+      error: redactSecrets(String(error?.message || error)),
     });
     if (healthCheck) throw error;
     return [];

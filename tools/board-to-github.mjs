@@ -92,15 +92,17 @@ function loadOverrides(dir) {
 }
 
 // 決まりファイルを1つ生成
-function generateKimariFile(rNumber, name, body, usageScene) {
+export const GENERALIZED_NOTE = '> 公開用に、人・会社の名前と番号・宛先を一般的な言い方に直しています。具体的な名前・宛先が要るときは、作戦ボード「決まり」タブの同じR番号を見てください。';
+
+function generateKimariFile(rNumber, name, body, usageScene, generalized = false) {
   const lines = [
     `# ${rNumber} ${name}`,
     '',
     `**使う場面**: ${usageScene || '全業務共通'}`,
     '',
-    body,
-    '',
   ];
+  if (generalized) lines.push(GENERALIZED_NOTE, '');
+  lines.push(body, '');
   return lines.join('\n');
 }
 
@@ -239,7 +241,7 @@ export function generate(inputDir, outputDir, heldDir, overridesDir) {
     const replacedUsageScene = replacedLines[1] || usageScene;
     const replacedBody = replacedLines.slice(2).join('\n') || body;
 
-    const content = generateKimariFile(rNumber, replacedName, replacedBody, replacedUsageScene);
+    const content = generateKimariFile(rNumber, replacedName, replacedBody, replacedUsageScene, overrides.has(`決まり::${rNumber}`));
     const fileName = `${rNumber}.md`;
     fs.writeFileSync(path.join(kimariDir, fileName), content, 'utf-8');
     thisRunFiles.push(fileName);

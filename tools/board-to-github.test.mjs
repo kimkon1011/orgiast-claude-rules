@@ -574,6 +574,9 @@ test('board-to-github: overrides で止められた行が公開される', async
   assert.ok(r2Content.includes('公開情報を含むルール'), 'override された名前');
   assert.ok(r2Content.includes('連絡先は各担当者へ'), 'override された本文');
   assert.ok(!r2Content.includes('test@example.com'), '公開不可の文字が残っていない');
+  assert.ok(r2Content.includes('作戦ボード「決まり」タブの同じR番号'), '一般化した行には具体名の在りかの注記が付く');
+  const r1Content = fs.readFileSync(path.join(outputDir, 'kimari', 'R-001.md'), 'utf-8');
+  assert.ok(!r1Content.includes('作戦ボード「決まり」タブの同じR番号'), '一般化していない行には注記を付けない');
 
   // held.json に R-002 のエントリがない（公開された）
   const heldPath = path.join(heldDir, 'held.json');

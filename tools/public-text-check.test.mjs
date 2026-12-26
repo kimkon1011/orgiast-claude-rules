@@ -451,3 +451,15 @@ test('CLI: match 文字列を出力に含まない', async () => {
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test('checkPublicText: 名簿の氏名（漢字4文字）の名字だけの書き方も person として止める', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ptc-surname-'));
+  fs.mkdirSync(path.join(tmp, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'config', 'staff-locations.json'), JSON.stringify({ people: [{ names: ['山田太郎'] }, { names: ['東邦一郎'] }] }));
+  fs.writeFileSync(path.join(tmp, 'config', 'internal-senders.json'), JSON.stringify({}));
+  const names = loadNames(tmp);
+  assert.ok(names.includes('山田'));
+  assert.ok(!names.includes('東邦'), '自社グループ名を名字として止めない');
+  const r = checkPublicText('確認してから山田に依頼する', { names });
+  assert.ok(r.hits.some(h => h.kind === 'person'));
+});

@@ -182,6 +182,13 @@ function addNameImpl(name, set) {
   if (noSpace !== name && noSpace.length >= 2) {
     set.add(noSpace);
   }
+  // 漢字3〜4文字の氏名は、名字だけ（先頭2文字）の書き方も止める（例「佐藤に確認」）。
+  // 2026-12-26 一般化の監査で、氏名は止まるのに名字だけが残る漏れが見つかったため。
+  const surnameExcluded = new Set(['東邦']); // 自社グループ名
+  if (/^[\u4E00-\u9FFF]{3,4}$/.test(noSpace)) {
+    const surname = noSpace.slice(0, 2);
+    if (!surnameExcluded.has(surname)) set.add(surname);
+  }
 }
 
 // ── 新API: 公開テキスト検査 ──

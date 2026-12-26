@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Mail is read-only; only the manual ledger is written. EXAMINE + BODY.PEEK, Gmail metadata GET only. Never log server errors or credentials.
 import tls from 'node:tls';
-import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync, rmdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, unlinkSync, rmdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
+import { renameWithRetry } from './lib/rename-retry.mjs';
 
 // Manual CLI (never connects to mail):
 // --add --who <name> --channel <LINE|電話|FAX|対面|メール|Discord> --sent YYYY-MM-DD
@@ -260,9 +261,12 @@ export function updateManualLedger(file, update) {
   for (;;) {
     try { mkdirSync(lock); break; }
     catch (error) {
-      if (error.code !== 'EEXIST' || Date.now() >= until) throw error;
-      // A hook killed by its timeout must not disable all later registrations.
-      try { if (Date.now() - statSync(lock).mtimeMs > 300_000) { rmdirSync(lock); continue; } } catch {}
+      // Windows can report a sharing error while another process removes the lock.
+      if (!['EEXIST', 'EPERM', 'EBUSY', 'EACCES'].includes(error.code) || Date.now() >= until) throw error;
+      if (error.code === 'EEXIST') {
+        // A hook killed by its timeout must not disable all later registrations.
+        try { if (Date.now() - statSync(lock).mtimeMs > 300_000) { rmdirSync(lock); continue; } } catch {}
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
@@ -270,7 +274,7 @@ export function updateManualLedger(file, update) {
     const ledger = readManualLedger(file);
     const result = update(ledger);
     writeFileSync(pending, JSON.stringify(ledger, null, 2) + '\n', { mode: 0o600 });
-    renameSync(pending, file);
+    renameWithRetry(pending, file, { attempts: 4 });
     return result;
   } finally {
     try { unlinkSync(pending); } catch {}

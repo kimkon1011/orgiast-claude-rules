@@ -974,11 +974,21 @@ test('上限より後に別の窓へ進んだ低い使用率は偽陽性と判�
   assert.equal(readCooldown(dir).codex.until, NOW.getTime() + 86_400_000);
 });
 
+// resetsAt ≈ until（48秒差）は窓の境界とみなし、新しい窓の低使用率は偽陽性にしない。
+// 2026-12-25 実測: resetsAt(1798323112) = until(1798323060) + 52秒で used_percent 9 は新窓。
+test('resetsAt が until に近い（5分以内）なら新しい窓とみなし偽陽性にしない', () => {
+  const dir = home();
+  write(dir, 'codex-limit-history.jsonl', row({ t: '2026-09-09T11:00:00Z', until: 1791982380000, reason: 'usage_limit' }));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: { usedPercent: 67, windowMinutes: 10080, resetsAt: 1791982428 } });
+  assert.equal(findings[0].id, 'healthy');
+});
+
 // 窓が進んでいない(同じ枠のまま低い)ときは従来どおり起票する。判定を緩めすぎていないことの固定。
 test('同じ窓のまま低い使用率なら従来どおり偽陽性として起票する', () => {
   const dir = home();
   write(dir, 'codex-limit-history.jsonl', row({ t: '2026-09-09T11:00:00Z', until: 1791982380000, reason: 'usage_limit' }));
-  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: { usedPercent: 67, windowMinutes: 10080, resetsAt: 1791982428 } });
+  // resetsAt が until から30分前 → 同一窓内（5分以内ではない）→ 偽陽性として検出
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: { usedPercent: 67, windowMinutes: 10080, resetsAt: 1791980600 } });
   assert.equal(findings[0].id, 'codex_false_usage_limit');
   assert.match(findings[0].evidence.join('/'), /used_percent 67/);
 });
@@ -1016,10 +1026,25 @@ test('windowResetsAfterLimit: 窓が進んだ時だけ true、until 不明なら
   assert.equal(windowResetsAfterLimit([{ reason: 'usage_limit' }], { usedPercent: 1, resetsAt: 1794249388 }), false);
   assert.equal(windowResetsAfterLimit([{ reason: 'usage_limit' }], null), false);
   assert.equal(windowResetsAfterLimit([{ until: 1791982380000 }], { usedPercent: 1, resetsAt: 1794249388 }), true);
-  assert.equal(windowResetsAfterLimit([{ until: 1791982380000 }], { usedPercent: 1, resetsAt: 1791982428 }), false);
+  // resetsAt が until から48秒差（5分以内）→ 窓の境界とみなす（2026-12-25 実測の偽陽性パターン）。
+  assert.equal(windowResetsAfterLimit([{ until: 1791982380000 }], { usedPercent: 1, resetsAt: 1791982428 }), true);
   assert.equal(windowResetsAfterLimit([{ until: 1791982380000 }], { usedPercent: 1, resetsAt: null }), false);
   // until が壊れていても throw せず従来どおり起票する側に倒す。
   assert.equal(windowResetsAfterLimit([{ until: 'x' }], { usedPercent: 1, resetsAt: 1794249388 }), false);
+});
+
+test('windowResetsAfterLimit: 2026-12-25 実測パターン — resetsAt が until から52秒差（7日窓境界）で true', () => {
+  // 実測値: until=1798323060000(Dec 27 7:11AM), resetsAt=1798323112, 52秒差。
+  // これは同一の窓境界を指しており、上限は前の窓で実在した。
+  assert.equal(windowResetsAfterLimit(
+    [{ until: 1798323060000, reason: 'usage_limit' }],
+    { usedPercent: 9, windowMinutes: 10080, resetsAt: 1798323112 }
+  ), true);
+  // 逆方向（resetsAt が until より5分以上前）＝同一窓内でまだ再開していない
+  assert.equal(windowResetsAfterLimit(
+    [{ until: 1798323660000, reason: 'usage_limit' }],
+    { usedPercent: 9, windowMinutes: 10080, resetsAt: 1798323112 }
+  ), false);
 });
 
 // 単発の起動失敗(OS エラー)は低成果(2件閾値)では拾えず、翌朝 healthy と判定されてしまった

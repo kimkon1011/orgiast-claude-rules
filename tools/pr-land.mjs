@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { command, repositoryTarget, nonInteractiveGitEnv } from './lib/seat-github.mjs';
@@ -40,6 +42,48 @@ export function waitForCi(pr, repo, { run, now = Date.now,
   }
   throw new Error(`PR #${pr}: CI 待機の上限。gh pr checks ${pr} --repo ${repo} で確認し、この席で pr-land を再実行`);
 }
+const testDomains = new Set(['example.com', 'example.org', 'test.com', 'test.example.com']);
+
+const realDataPattern = new RegExp([
+    /(?<code>\b[A-Z]{1,2}-\d{4,}\b)/,
+    /(?<yen>[￥¥]\d+(?:,\d+)*|(?<!\d)(?<!\d,)\d+(?:,\d+)*円)/,
+    /(?<email>(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]+@(?<domain>[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+))/,
+].map(re => re.source).join('|'), 'g');
+
+/** 公開前の確認用。出現順に { type, match } を返す。 */
+export function detectRealData(text) {
+  const hits = [];
+  for (const { 0: match, groups } of text.matchAll(realDataPattern)) {
+    if (groups.code && /^P-\d{4}$/.test(match)) continue; // AIニュース提案ID
+    if (groups.email && testDomains.has(groups.domain.toLowerCase())) continue;
+    hits.push({ type: groups.code ? 'projectCode' : groups.yen ? 'amount' : 'email', match });
+  }
+  return hits;
+}
+
+function checkPublication(body, range, run) {
+  const block = process.env.PR_LAND_DATA_CHECK === 'block';
+  const hits = detectRealData(body).map(hit => ({ source: 'PR本文', ...hit }));
+  try {
+    // 削除・周辺行は対象外。実データを取り除く修正も通す。
+    const diff = run('git', ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--unified=0', '--output-indicator-new=>', range],
+      { maxBuffer: 64 * 1024 * 1024 });
+    for (const [index, line] of diff.split('\n').entries()) {
+      if (!line.startsWith('>')) continue;
+      for (const hit of detectRealData(line.slice(1))) hits.push({ source: `git diff L${index + 1}`, ...hit });
+    }
+  } catch {
+    const message = 'git diff の実データ検査に失敗しました';
+    if (block) throw new Error(message);
+    console.warn(message);
+  }
+  if (!hits.length) return;
+  const details = hits.slice(0, 10).map(h => `${h.source} ${h.type}${block ? ': ' + h.match : ''}`);
+  const message = `公開前に実データの疑い ${hits.length}件: ${details.join(', ')}`;
+  if (block) throw new Error(message);
+  console.warn(message);
+}
+
 // 呼出側の run を共有し、テストは実 git/gh・ネットワークを使わない。
 export function publishSeatPr({ cwd = process.cwd(), home = process.env.ORGIAST_HOME || os.homedir(),
   branch, base, title, body, bodyFile, fill = false, run = (file, args, options) => command(file, args, cwd, options), out = console.log, ci = {} } = {}) {
@@ -56,9 +100,12 @@ export function publishSeatPr({ cwd = process.cwd(), home = process.env.ORGIAST_
   const gcmPushUser = getGcmPushUsername(run);
   const gcmPushUrl = gcmPushUser ? target.url.replace(/^https:\/\//, `https://${gcmPushUser}@`) : target.url;
   run('git', ['fetch', gcmPushUrl, base], { env: nonInteractiveGitEnv() });
-  const files = run('git', ['diff', '--no-renames', '--name-only', '-z', `FETCH_HEAD...${head}`]).split('\0').filter(Boolean);
+  const range = `FETCH_HEAD...${head}`;
+  const files = run('git', ['diff', '--no-renames', '--name-only', '-z', range]).split('\0').filter(Boolean);
   const route = landingRoute(files);
   if (route === 'workflow-stop') throw new Error('.github/workflows/ を含むため停止。workflow 権限とレビューの専用経路で扱ってください');
+  const prBody = bodyFile ? fs.readFileSync(bodyFile === '-' ? 0 : path.resolve(cwd, bodyFile), 'utf8') : body;
+  checkPublication(prBody ?? '', range, run);
   // origin が fork でも、確認した base に明示的に push。remote 設定には副作用を出さない。
   // GCM が2アカウント登録されている環境では対話プロンプトで停止するため、
   // 非対話環境変数を設定（commit-landed.mjs 同様）し、push URL にユーザー名を埋めて
@@ -72,10 +119,12 @@ export function publishSeatPr({ cwd = process.cwd(), home = process.env.ORGIAST_
   if (!pr) {
     const args = ['pr', 'create', '--repo', target.base, '--base', base, '--head', branch]; // automerge は安全パスでのみ後付け
     if (title) args.push('--title', title);
-    if (bodyFile) args.push('--body-file', bodyFile);
+    if (bodyFile) args.push('--body-file', '-');
     else if (body !== undefined) args.push('--body', body);
     if (fill) args.push('--fill');
-    const url = run('gh', args).trim();
+    // 検査後にファイルが変わっても、検査した本文だけを渡す。
+    const input = bodyFile ? { input: prBody, stdio: ['pipe', 'pipe', 'pipe'] } : undefined;
+    const url = run('gh', args, input).trim();
     const match = url.match(/\/pull\/(\d+)$/);
     if (!match) throw new Error('作成した PR の URL を確認できません');
     pr = { number: Number(match[1]), url };

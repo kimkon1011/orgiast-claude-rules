@@ -89,14 +89,20 @@ export function authRestoredAfter(home, failures, options = {}) {
   const readFile = options.readFile || fs.readFileSync;
   const spawnImpl = options.spawnImpl || spawnSync;
   const checkWsl = options.checkWsl === true || (options.checkWsl !== false && process.platform === 'win32' && home === os.homedir());
-  // Check Windows auth.json first (mtime must be newer than last failure).
+  // Check Windows auth.json: mtime newer than failure \u2192 re-login happened.
+  // Also check content even if mtime is stale \u2014 Windows may have a valid token
+  // that was never re-authenticated but still works (the fix is to sync to WSL).
+  // Without the content-fallback, authRestoredAfter returns false when Windows has
+  // a valid token but WSL is unavailable or checkWsl is false (2026-12-07).
+  let windowsHasToken = false;
   try {
     const authFile = path.join(home, '.codex', 'auth.json');
-    if (statImpl(authFile).mtimeMs > lastFailureTime) {
-      const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
-      if ([auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0)) {
-        return true;
-      }
+    const stat = statImpl(authFile);
+    const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
+    const hasToken = [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+    if (hasToken) {
+      if (stat.mtimeMs > lastFailureTime) return true;
+      windowsHasToken = true;
     }
   } catch {}
   // Fallback: check WSL auth.json. codex-do runs in WSL and syncs auth at startup,
@@ -107,16 +113,25 @@ export function authRestoredAfter(home, failures, options = {}) {
     try {
       const listed = wslListQuiet(spawnImpl);
       const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
-      if (!distro) return false;
-      const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-      if (result?.status !== 0) return false;
-      const lines = String(result.stdout).split('\n');
-      const mtimeSec = Number(lines[0]);
-      if (!Number.isFinite(mtimeSec) || mtimeSec * 1000 <= lastFailureTime) return false;
-      const auth = JSON.parse(lines.slice(1).join('\n').replace(/^\uFEFF/, ''));
-      return [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+      if (distro) {
+        const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+        if (result?.status === 0) {
+          const lines = String(result.stdout).split('\n');
+          const mtimeSec = Number(lines[0]);
+          const auth = JSON.parse(lines.slice(1).join('\n').replace(/^\uFEFF/, ''));
+          const wslHasToken = [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+          if (wslHasToken) {
+            if (Number.isFinite(mtimeSec) && mtimeSec * 1000 > lastFailureTime) return true;
+            // WSL に有効な token があれば mtime が古くても修復済みとみなす
+            // （Windows stale token fallback と同様: 2026-12-22）
+            return true;
+          }
+        }
+      }
     } catch {}
   }
+  // Fallback: accept stale Windows token when WSL didn't provide a newer one.
+  if (windowsHasToken) return true;
   return false;
 }
 
@@ -249,6 +264,14 @@ export function isDeferredSkippedRow(row = {}) {
   return String(row?.status ?? '').toLowerCase() === 'deferred';
 }
 
+// pending(queued)の行は「ふわキューへ投入・結果待ち」で、失敗ではない
+// (llm-ask.mjs が status:'queued' で記録する)。呼び出しの成否ではなくキューイング済みの記録であり、
+// 全滅の分母に入れるとふわボットの応答を待っているだけで lane_outage_unrepaired(high)になる
+// (2026-12-23 実測: 直近24h 284件が queued / 実失敗は11件のみ)。
+export function isPendingRow(row = {}) {
+  return String(row?.status ?? '').toLowerCase() === 'queued';
+}
+
 // quota-sweep は終了状態をそのまま status に書く(final/exhausted/ceiling/deadline/no-goal/failed)。
 // exhausted は「累積上限まで走り切った」＝レーンは動いている。トークンを消費した行を成功証拠に
 // 数えないと、8 tick 走った翌晩も 24h 窓の過去失敗だけで「全滅」の high 起票が続く
@@ -371,7 +394,12 @@ export function emptyOutputReason(row) {
   // 出力ゼロの実体は「codex が走って何も出さなかった」ではなく「そもそも起動できていない」ので
   // no_output に混ぜてはならない（2026-10-04 診断: 直近24hの no_output 3件は全てこれ）。
   // status を欠く旧行・部分行(undefined)は spawn_failed にしない。
-  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)) return 'spawn_failed';
+  // 1秒以上経過している行は spawn 自体は成功している（プロセスが起動・実行された証拠）。
+  // secs が欠けている行（undefined/NaN）は従来どおり spawn_failed に分類する。
+  // 2026-12-17 実測: claude-cli プローブの secs=6〜26 行が launched/exitCode 欠落で
+  // spawn_failed に誤分類され lane_outage_unrepaired を生成した。
+  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)
+    && !(Number.isFinite(Number(row?.secs)) && Number(row?.secs) >= 1)) return 'spawn_failed';
   if (/Not inside a trusted directory/.test(String(row?.stderrTail || ''))) return 'untrusted_cwd';
   if (CODEX_AUTH_FAILED.test(String(row?.stderrTail || ''))) return 'auth_failed';
   if (CODEX_MODEL_AUTH_MISMATCH.test(String(row?.stderrTail || ''))) return 'model_auth_mismatch';
@@ -408,6 +436,7 @@ export function emptyOutputReason(row) {
   // 旧行は終了コードが status の数値に載り exitCode が無いことがあるため、両方を同じレンジで見る。
   const signalCode = Number(row?.exitCode ?? row?.status);
   if (Number.isFinite(signalCode) && signalCode >= 129 && signalCode <= 192) return 'signal_killed';
+  if (row?.fastFail === true) return 'fast_fail';
   const status = Number(row?.status);
   if (Number.isFinite(status) && status !== 0) return `exit_${status}`;
   // exitCode が非零の数値なら exit_N で分類（new-executor 形式では status が 'error' などの
@@ -585,7 +614,13 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  // llm-fallback's Codex adapter returns a synthetic OpenAI-compatible response
+  // with usage:{} after it has read a non-empty --output-last-message file.  Its
+  // ledger row is therefore status:"ok", in:0, out:0 even though both the prompt
+  // and final response existed.  Token counters are unavailable for this path;
+  // status:"ok" is the completion evidence (runCodex rejects an empty final
+  // message).  Do not turn those successful calls into codex_empty_output.
+  const realEmpty = empty.filter((item) => !['ok', 'no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');
@@ -615,11 +650,15 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   for (const [provider, state] of Object.entries(cooldown)) if (state?.reason === 'http_402' && Number(state.until) > nowMs) findings.push({ id: 'provider_balance_exhausted', severity: 'low', title: `${provider} の残高切れ`, evidence: [`provider ${provider}`, CLAUDE_FALLBACK_RULE] });
   const providers = new Map();
   for (const row of usageRows) {
-    if (!row.provider) continue;
+    if (!row.provider || row.provider === 'none') continue;
     const rows = providers.get(row.provider) || [];
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
+    // provider:'none' は llm-ask がカテゴリ分類不能/run_cap/probe_budget の管理記録で、実際の
+    // LLM 呼出ではない。レーン全滅の判定に入れると lane_outage_unrepaired が誤起票される
+    // (2026-12-17 実測: no_category 29件 + probe_budget 2件が24hで high になった)。
+    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;
@@ -676,7 +715,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !isPendingRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが
@@ -687,6 +726,9 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
       if (allNonSkipped.length && allNonSkipped.every((row) => emptyOutputReason(row) === 'ok')) continue;
       // quota-sweep の正常停止は cooldown ではないので、cooldown の low 表示も付けない。
       if (rows.every((row) => isQuotaSweepBenignRow(row) || skippedRepairedByCodex(row))) continue;
+      // 結果待ち(pending/queued)だけで埋まった行は、キュー投入は成功しているが外部AI(ふわ)が未応答。
+      // レーン障害ではなく待ち状態なので finding を出さない（2026-12-23 実測: fuwa 284件 queued）。
+      if (rows.every((row) => isPendingRow(row))) continue;
       // 窓が「代替は応答したが1行も変えなかった」行だけで埋まった場合も、レーン障害ではない。
       // 止まっている事実は low で可視化し、修理タスク(high)にはしない。
       if (emptyDiffRows.length === rows.length && rows.length >= 3) {
@@ -747,7 +789,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     // codex 行側で同 id を出していれば重複させない。修復済み（後の成功・auth.json 更新）なら出さない。
     if (attempts.every((row) => emptyOutputReason(row) === 'auth_failed')) {
       if (!findings.some((item) => item.id === 'codex_auth_failed') && !repairedAfter(attempts) && !authRestoredAfter(home, attempts)) {
-        findings.push({ id: 'codex_auth_failed', provider, severity: 'high', title: `Codex CLI が未認証（${provider} 経由で全失敗・再ログインが必要）`, evidence: [`${attempts.length}件`, 'Windows の ~/.codex/auth.json を確認し codex login を実行'], fixTask: 'Windows の %USERPROFILE%\\.codex\\auth.json を確認し codex login status。auth.json が無い PC では keyserve 経由の鍵配布か、人の codex login（ChatGPT アカウントの OAuth 同意）が要る' });
+        findings.push({ id: 'codex_auth_failed', provider, severity: 'high', title: `Codex CLI が未認証（${provider} 経由で全失敗・再ログインが必要）`, evidence: [`${attempts.length}件`, 'Windows の ~/.codex/auth.json を確認し codex login を実行'], fixTask: 'Windows の %USERPROFILE%\\.codex\\auth.json を WSL の ~/.codex/ にコピーし codex login status。Windows 側も未ログインのときだけ人の codex login が要る。WSL ディストロが無い PC（wsl -l -q が空）は codex-do がネイティブ実行するため WSL へのコピーは不要で、Windows 側 auth.json が無ければ人の codex login（.loop/codex-login.ps1 相当）だけが復旧手段' });
       }
       continue;
     }

@@ -314,3 +314,29 @@ test('直接の指示が先で同じ回に受付を起動せず、次回は受�
   assert.equal(second.length, 1);
   assert.match(second[0], /^20261213-1530-000-intake:/);
 });
+
+test('事故71: 解除の重複6件は試行せず一度だけ記録し、offなら7件起動する', () => {
+  const file = path.join(root, 'order-000.md');
+  fs.copyFileSync(new URL('./fixtures/remedy-repeat-20261215-orderdir/order-000.md', import.meta.url), file);
+  const dir = path.join(root, 'repeat');
+  function dry(mode) {
+    const r = spawnSync(process.execPath, [poller, '--pc', '000', '--order-file', file, '--state-dir', dir, '--dry-run'],
+      { encoding: 'utf8', env: { ...process.env, REMEDY_REPEAT_STATE_DIR: dir, ORDER_POLL_REPEAT_GUARD: mode } });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  }
+  const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
+  const first = dry('on');
+  assert.equal(first.match(/dry-run launch/g).length, 1);
+  assert.match(first, /1240-000-unblock-014: dry-run launch/);
+  assert.equal(first.match(/skip \(同じ対策の繰り返し: kind=unlock-request 前回=/g).length, 6);
+  dry('on');
+  assert.equal(JSON.parse(read('repeat-skipped.json')).length, 6);
+  assert.equal(read('remedy-repeat-alert.md').trim().split('\n').length, 6);
+  assert.deepEqual(JSON.parse(read('executed-order-ids-000.json')), []);
+  assert.deepEqual(JSON.parse(read('attempts-000.json')), { '20261215-1240-000-unblock-014': 2 });
+  assert.equal(dry('off').match(/dry-run launch/g).length, 7);
+  fs.writeFileSync(path.join(dir, 'executed-order-ids-000.json'), JSON.stringify(['20261215-1240-000-unblock-014']));
+  fs.appendFileSync(file, '\n## 指示 20261215-1620-000-inbound-014\n014のロック解除');
+  assert.match(dry('on'), /1620-000-inbound-014: dry-run launch/);
+});

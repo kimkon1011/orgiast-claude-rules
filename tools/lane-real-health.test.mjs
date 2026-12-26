@@ -239,6 +239,13 @@ test('Google 403 outstanding balance is billing', t => {
   assert.equal(billingFailure('status 403 Forbidden'), false);
 });
 
+test('xAI credit exhaustion without an HTTP status is billing, not quota', () => {
+  const xai403 = 'Your team ... has either used all available credits or reached its monthly spending limit. To continue making API requests, please purchase more credits or raise your spending limit.';
+  assert.equal(billingFailure(xai403), true);
+  assert.equal(quotaFailure(xai403), false);
+  assert.equal(billingWithQuotaHint(xai403), false);
+});
+
 test('xAI credits/spending-limit 403 wording is billing', t => {
   const xai = 'grok:grok-3 HTTP403 permission-denied Your team has either used all available credits or reached its monthly spending limit. To continue making API requests, please purchase more credits or raise your spending limit.';
   assert.equal(billingFailure(xai), true);

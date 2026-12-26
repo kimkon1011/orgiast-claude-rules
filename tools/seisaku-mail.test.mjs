@@ -102,6 +102,23 @@ test('send preview exits 64 before any gh call; --yes dispatches send', async t 
   assert.ok(approved.calls[0].args.includes('mode=send'));
 });
 
+test('正当な仕事が通る: seisaku-mail は別本文の2通目を許可し、引用を除いた同文は止める', async t => {
+  const queries = [];
+  const f = fixture(t, { searchSent: async (_, query) => {
+    queries.push(query);
+    return queries.slice(0, -1).includes(query) ? [{ date: '2026-11-18' }] : [];
+  } });
+  const send = () => f.run([...writeArgs(f, 'send'), '--yes']);
+  assert.equal(await send(), 0);
+  writeFileSync(f.body, '  > ' + '引用'.repeat(60) + '\n補足です\n"会場"の' + '地図'.repeat(40));
+  assert.equal(await send(), 0);
+  assert.equal(await send(), 4);
+  const prefix = 'in:sent to:info@example.com newer_than:1d ';
+  assert.equal(queries[0], prefix + 'subject:"件名"');
+  assert.equal(queries[1], prefix + '"会場の' + '地図'.repeat(40).slice(0, 77) + '"');
+  assert.equal(f.calls.filter(c => c.args.includes('mode=send')).length, 2);
+});
+
 test('send は各Toを送信済み検索し、検出・検索失敗を exit 4 で拒否する', async t => {
   const queries = [];
   for (const searchSent of [

@@ -20,7 +20,8 @@ import { readLedger, ledgerFile, OPEN_STATUSES } from './auto-progress-ledger.mj
 import { matchesRow, parseEscalation, syncEscalationAnswer } from './lib/escalation-answer-sync.mjs';
 import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
-import { renameWithRetry } from './lib/rename-retry.mjs';
+import { writeJsonDurableSync } from './lib/durable-write.mjs';
+import { isNotificationSender } from './lib/notification-sender.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -141,9 +142,7 @@ export function isKimSeat(home) {
 }
 function save(home, item) {
   const file = path.join(directory(home), `${item.id}.json`);
-  const temp = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-  try { fs.writeFileSync(temp, JSON.stringify(item, null, 2) + '\n', { mode: 0o600 }); renameWithRetry(temp, file); }
-  finally { fs.rmSync(temp, { force: true }); }
+  writeJsonDurableSync(file, item, { space: 2, mode: 0o600 });
 }
 // 同じ項目の回答・表示更新を直列化し、古い表示更新が回答を上書きしない。
 function acquireInboxLock(home, key, waitMs = 60_000) {
@@ -299,13 +298,26 @@ function create(home, options, lockWaitMs) {
     }
     const kind = options.kind ?? 'info';
     if (['ask', 'info'].includes(kind)) {
-      const key = `${kind}\n${normalizeInboxText(text)}`;
-      const matches = listItems(home, { status: 'open' }).filter(i => !i.dedupeKey && contentDedupeKey(i) === key).sort(newestFirst);
+      const { originalKey, spoolId } = options;
+      // 退避ファイルの削除前に停止しても、同じ配達を再加算しない。
+      if (spoolId) {
+        const replay = listInboxMatches(home, i => i.spoolIds?.includes(spoolId), { originals: true })[0];
+        if (replay) return replay;
+      }
+      const key = contentDedupeKey({ kind, text });
+      const matches = listItems(home, { status: 'open' }).filter(i =>
+        !i.dedupeKey && i.kind === kind && (originalKey && i.originalKey
+          ? i.originalKey === originalKey : contentDedupeKey(i) === key)
+      ).sort(newestFirst);
+      // 本文しかない旧項目よりも原文が一致する項目を優先する。
+      if (originalKey) matches.sort((a, b) => Number(!!b.originalKey) - Number(!!a.originalKey));
       for (const match of matches) {
         let merged = false;
         const item = update(home, match.id, current => {
           if (current.status !== 'open') return;
           const now = new Date().toISOString();
+          if (originalKey) current.originalKey = originalKey;
+          if (spoolId) (current.spoolIds ??= []).push(spoolId);
           current.count = (current.count ?? current.repeatCount ?? 1) + 1;
           current.lastSeenAt = now;
           if (current.kind === 'info') { current.repeatCount = current.count; current.lastAt = now; current.text = text; }
@@ -320,15 +332,28 @@ function create(home, options, lockWaitMs) {
     return createNew(home, options);
   }, lockWaitMs);
 }
+// 旧項目を同じ本文のグループに加えても、異なる原文同士は連結しない。
+function groupByContent(items, bodyKey) {
+  const originalByBody = new Map();
+  for (const item of items) {
+    if (item.originalKey && !item.dedupeKey) originalByBody.set(bodyKey(item), item.originalKey);
+  }
+  const groups = new Map();
+  for (const item of items) {
+    const body = bodyKey(item);
+    const original = !item.dedupeKey && (item.originalKey || originalByBody.get(body));
+    const key = original ? `original:${item.kind}:${original}` : `body:${body}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
 export function compactItems(home) {
   return locked(home, 'info-aggregation', () => {
-    const groups = new Map();
-    for (const item of listItems(home, { status: 'open' })) {
-      if (item.dedupeKey || item.kind !== 'info' || isHighInfo(item) || hasWorkId(item)) continue;
-      const key = legacyInfoKey(item.text);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    }
+    const open = listItems(home, { status: 'open' }).filter(item =>
+      !item.dedupeKey && item.kind === 'info' && !isHighInfo(item) && !hasWorkId(item));
+    const groups = groupByContent(open, item => legacyInfoKey(item.text));
     const result = { groups: 0, merged: 0 };
     for (const items of groups.values()) {
       if (items.length < 2) continue;
@@ -339,6 +364,7 @@ export function compactItems(home) {
         let merged = 0;
         for (const duplicate of duplicates) update(home, duplicate.id, current => {
           if (current.status !== 'open') return;
+          if (current.originalKey) kept.originalKey = current.originalKey;
           kept.repeatCount = (kept.repeatCount ?? 1) + (current.repeatCount ?? 1);
           current.status = 'merged'; current.mergedInto = kept.id; merged++;
         });
@@ -351,12 +377,7 @@ export function compactItems(home) {
 export function dedupeExisting(home, { apply = false } = {}) {
   const inspect = () => {
     const open = listItems(home, { status: 'open' }).filter(item => ['ask', 'info'].includes(item.kind));
-    const groups = new Map();
-    for (const item of open) {
-      const key = contentDedupeKey(item);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(item);
-    }
+    const groups = groupByContent(open, contentDedupeKey);
     const duplicateGroups = [...groups.values()].filter(items => items.length > 1);
     const merged = duplicateGroups.reduce((total, items) => total + items.length - 1, 0);
     if (apply) for (const items of duplicateGroups) {
@@ -365,6 +386,8 @@ export function dedupeExisting(home, { apply = false } = {}) {
       const lastSeenAt = items.map(item => item.lastSeenAt || item.lastAt || item.createdAt).sort().at(-1);
       update(home, kept.id, current => {
         if (current.status !== 'open') return;
+        const original = items.find(item => item.originalKey);
+        if (original) current.originalKey = original.originalKey;
         current.count = totalCount;
         current.lastSeenAt = lastSeenAt;
         if (current.kind === 'info') { current.repeatCount = totalCount; current.lastAt = lastSeenAt; }
@@ -398,6 +421,50 @@ export function sweepNonQuestions(home, { apply = false, now = new Date() } = {}
       });
     }
     return { count: matches.length, patterns, preview: matches.slice(0, 20).map(item => ({ id: item.id, text: String(item.text || '').replace(/[\r\n]+/g, ' ').slice(0, 60) })), applied: apply, backup };
+  };
+  return apply ? locked(home, 'info-aggregation', inspect) : inspect();
+}
+
+const NOTIFICATION_SWEEP_TITLES = ['返信案（未送信）', '日程確認', '提出物の確認', '作業依頼'];
+const notificationSweepTitle = text => NOTIFICATION_SWEEP_TITLES.find(title => String(text || '').startsWith(`${title}:`)) || null;
+const notificationReplyRecipient = text => {
+  if (!notificationSweepTitle(text)) return null;
+  return String(text).match(/^宛先:\s*(.+)$/m)?.[1]?.trim() || null;
+};
+const isNotificationSweepItem = item => {
+  const text = String(item.text || '');
+  if (!notificationSweepTitle(text)) return false;
+  const recipient = notificationReplyRecipient(text);
+  return (recipient && isNotificationSender({ sender: recipient }))
+    || /Summary of failures|noreply-apps-scripts-notifications/i.test(text);
+};
+const recipientDomain = recipient => {
+  const address = String(recipient).match(/<([^<>]+)>/)?.[1] || String(recipient).match(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+/)?.[0] || '';
+  return address.includes('@') ? address.split('@').at(-1).toLowerCase() : '(unknown)';
+};
+export function sweepNotificationReplies(home, { apply = false, now = new Date() } = {}) {
+  const inspect = () => {
+    const matches = listItems(home, { status: 'open' })
+      .filter(item => ['ask', 'info'].includes(item.kind) && isNotificationSweepItem(item))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const domains = {}, titleTypes = Object.fromEntries(NOTIFICATION_SWEEP_TITLES.map(title => [title, 0]));
+    for (const item of matches) {
+      const domain = recipientDomain(notificationReplyRecipient(item.text));
+      domains[domain] = (domains[domain] || 0) + 1;
+      titleTypes[notificationSweepTitle(item.text)]++;
+    }
+    let backup = null;
+    if (apply && matches.length) {
+      backup = path.join(directory(home), `.sweep-notification-replies-${backupStamp(now)}.json`);
+      fs.writeFileSync(backup, JSON.stringify(matches.map(item => item.id), null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+      const droppedAt = now.toISOString();
+      for (const match of matches) update(home, match.id, current => {
+        if (current.status === 'open' && ['ask', 'info'].includes(current.kind) && isNotificationSweepItem(current)) {
+          current.status = 'dropped'; current.droppedReason = 'auto-notification'; current.droppedAt = droppedAt;
+        }
+      });
+    }
+    return { count: matches.length, domains, titleTypes, ids: matches.map(item => item.id), applied: apply, backup };
   };
   return apply ? locked(home, 'info-aggregation', inspect) : inspect();
 }
@@ -437,7 +504,7 @@ export function mergeItemsInto(home, dedupeKey, ids) {
     return { keptId: kept.id, superseded: items.length - 1, count: total, branches };
   });
 }
-function createNew(home, { kind = 'info', text, source = '', from = resolveFleetLabel(home, { hostname: os.hostname() }), forwardMailId = null, dedupeKey, key, due, remainingDays, urgent = false, sessionId = '', priority, revision, dailyProgress = false, progressDay = '', doneWhen, progressAt, kindPromotedFrom, standingPermission, mergeHandoffReason }) {
+function createNew(home, { kind = 'info', text, source = '', from = resolveFleetLabel(home, { hostname: os.hostname() }), forwardMailId = null, dedupeKey, originalKey, spoolId, key, due, remainingDays, urgent = false, sessionId = '', priority, revision, dailyProgress = false, progressDay = '', doneWhen, progressAt, kindPromotedFrom, standingPermission, mergeHandoffReason }) {
   if (!['ask', 'info', 'deadline'].includes(kind)) throw new Error('kind は ask / info / deadline');
   if (doneWhen && kind !== 'ask') throw new Error('--done-when-gmail は ask 専用です');
   fs.mkdirSync(directory(home), { recursive: true });
@@ -445,6 +512,8 @@ function createNew(home, { kind = 'info', text, source = '', from = resolveFleet
   for (;;) {
     const id = `ki-${createdAt.replace(/\D/g, '').slice(0, 14)}-${randomBytes(2).toString('hex')}`;
     const item = { id, createdAt, ...(progressAt ? { progressAt } : {}), ...(priority === 'high' ? { priority } : {}), ...(dailyProgress ? { dailyProgress: true, progressDay, progressVersion: 1, dailyShown: {} } : {}), ...(urgent ? { urgent: true } : {}), ...(sessionId ? { sessionId: clean(sessionId) } : {}), ...(kind === 'deadline' ? { key, due: due || '', remainingDays: remainingDays ?? null } : {}), ...(dedupeKey ? { dedupeKey: inboxDedupeKey(dedupeKey) } : {}), ...(['ask', 'info'].includes(kind) ? { count: 1, lastSeenAt: progressAt || createdAt } : {}), ...(kind === 'info' ? { repeatCount: 1, lastAt: progressAt || createdAt } : {}), ...(doneWhen ? { doneWhen } : {}), ...(kindPromotedFrom ? { kindPromotedFrom } : {}), ...(standingPermission ? { standingPermission } : {}), ...(mergeHandoffReason ? { mergeHandoffReason: clean(mergeHandoffReason) } : {}), kind, source: clean(source), from: clean(from), text: source === 'tema-blocked-send' ? redactSecrets(String(text ?? '')) : clean(text), status: 'open', shownSessions: [], shownCount: 0, lastShownAt: null, answeredAt: null, answer: null, answerSession: null, forwardMailId, forwardError: null };
+    if (!dedupeKey && originalKey) item.originalKey = originalKey;
+    if (spoolId) item.spoolIds = [spoolId];
     if (revision !== undefined) item.revision = revision;
     try { fs.writeFileSync(path.join(directory(home), `${id}.json`), JSON.stringify(item, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); return item; }
     catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -494,7 +563,7 @@ export function spoolItem(home, options) {
   const dir = path.join(directory(home), 'spool');
   fs.mkdirSync(dir, { recursive: true });
   const id = randomBytes(16).toString('hex');
-  const file = path.join(dir, `${id}.json`), temp = `${file}.tmp`;
+  const file = path.join(dir, `${id}.json`);
   const spoolOrder = nextSpoolOrder(dir);
   const record = { spoolOrder, ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
     ...(options.forceKind ? { forceKind: true } : {}),
@@ -502,11 +571,10 @@ export function spoolItem(home, options) {
     ...(options.mergeHandoffReason ? { mergeHandoffReason: clean(options.mergeHandoffReason) } : {}),
     from: clean(options.from ?? resolveFleetLabel(home, { hostname: os.hostname() })),
     ...(options.progressAt ? { progressAt: options.progressAt } : {}), ...(options.sessionId ? { sessionId: clean(options.sessionId) } : {}),
-    dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` };
-  try {
-    fs.writeFileSync(temp, JSON.stringify(record) + '\n', { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temp, file);
-  } finally { fs.rmSync(temp, { force: true }); }
+    ...(!options.dedupeKey && options.originalKey
+      ? { originalKey: options.originalKey, spoolId: id }
+      : { dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` }) };
+  writeJsonDurableSync(file, record, { mode: 0o600 });
   return { delivered: 'spooled', id };
 }
 export async function drainSpool(home, { stderr = console.error, execImpl, signal, lockWaitMs } = {}) {
@@ -532,7 +600,8 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
       const file = path.join(dir, name);
       try {
         const record = JSON.parse(fs.readFileSync(file, 'utf8'));
-        if (!['ask', 'info'].includes(record.kind) || typeof record.text !== 'string' || !record.dedupeKey) throw new Error('invalid spool record');
+        const contentRecord = /^[a-f0-9]{64}$/.test(record.originalKey) && name === `${record.spoolId}.json`;
+        if (!['ask', 'info'].includes(record.kind) || typeof record.text !== 'string' || (!record.dedupeKey && !contentRecord)) throw new Error('invalid spool record');
         const item = await addItem(home, { ...record, execImpl, signal }, { drain: false, lockWaitMs });
         if (item.status === 'open' && item.forwardError) break; // Retry forwarding on the next pass as well.
         fs.unlinkSync(file);
@@ -649,6 +718,7 @@ function archiveEntry(item) {
   const { id, createdAt, kind, status, dedupeKey, source, forwardMailId, forwardError,
     answeredAt, lastAt, answer, text, sessionId, dailyProgress, autoExpired } = item;
   return { id, createdAt, kind, status, dedupeKey, source, forwardMailId, forwardError, answeredAt, lastAt,
+    ...(item.spoolIds ? { spoolIds: item.spoolIds } : {}),
     contentKey: kind === 'ask' ? contentDedupeKey(item) : undefined,
     ...(kind === 'ask' ? { answer, text, sessionId } : {}),
     ...(autoExpired ? { autoExpired } : {}),
@@ -1044,9 +1114,7 @@ function ackInboxFile(file) {
     if (!current || current.status === 'done') return false;
     const at = new Date().toISOString();
     const next = { ...current, status: 'done', ackAt: at, readAt: current.readAt || at, pendingServer: [...new Set([...(current.pendingServer || []), 'ack'])] };
-    const temp = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-    try { fs.writeFileSync(temp, JSON.stringify(next, null, 2) + '\n'); fs.renameSync(temp, file); }
-    finally { fs.rmSync(temp, { force: true }); }
+    writeJsonDurableSync(file, next, { space: 2 });
     return true;
   } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
 }
@@ -1354,6 +1422,14 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
       for (const item of result.preview) stdout(`${item.id} ${item.text}`);
       if (result.backup) stdout(`backup: ${result.backup}`);
     }
+    else if (args.includes('--sweep-notification-replies')) {
+      if (args.includes('--dry') && args.includes('--apply')) throw new Error('--dry と --apply は併用できません');
+      const result = sweepNotificationReplies(home, { apply: args.includes('--apply') });
+      stdout(`kim-inbox sweep-notification-replies${result.applied ? ' (apply)' : ' (dry)'}: ${result.count}件`);
+      stdout(`タイトル内訳: ${Object.entries(result.titleTypes).map(([title, count]) => `${title}=${count}`).join(' / ')}`);
+      for (const [domain, count] of Object.entries(result.domains).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) stdout(`${domain}: ${count}件`);
+      if (result.backup) stdout(`backup: ${result.backup}`);
+    }
     else if (args.includes('--archive-closed')) {
       const apply = args.includes('--apply');
       if (apply && args.includes('--dry')) throw new Error('--dry と --apply は併用できません');
@@ -1404,7 +1480,7 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
         for (const [source, count] of sourceTop) lines.push(`  ${source}: ${count}件`);
         stdout(lines.join('\n'));
       }
-    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...> / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --auto-close を指定してください');
+    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...> / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --sweep-notification-replies [--dry|--apply] / --auto-close を指定してください');
     return 0;
   } catch (error) { stderr(`kim-inbox: ${clean(error.message).replace(/[\r\n]+/g, ' ')}`); return args.includes('--context') ? 0 : (error.exitCode || 1); }
 }

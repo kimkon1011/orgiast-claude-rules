@@ -9,8 +9,16 @@ const numberOption = (value, fallback) => value === undefined || value === '' ||
 export const probeDailyCap = (env = process.env) => numberOption(env.ORGIAST_HEALTH_PROBE_DAILY_CAP, 100);
 export const probeShareMin = (env = process.env) => numberOption(env.ORGIAST_HEALTH_PROBE_SHARE_MIN, 120);
 
-// Windows can report access errors while another process removes the lock directory.
+// Windows can briefly deny access to recently written files and lock directories.
 const transientLockError = error => ['EPERM', 'EACCES', 'EBUSY'].includes(error.code);
+function retryTransient(operation) {
+  for (let retries = 0; ; retries++) {
+    try { return operation(); } catch (error) {
+      if (!transientLockError(error) || retries >= 20) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}
 
 // All callers share a reservation file. Serialize read/modify/rename across processes.
 function locked(file, fn, { lockTimeoutMs = 5000, staleLockMs = 30000 } = {}) {
@@ -34,7 +42,10 @@ function locked(file, fn, { lockTimeoutMs = 5000, staleLockMs = 30000 } = {}) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
   }
-  try { return fn(); } finally { fs.rmSync(lock, { recursive: true, force: true }); }
+  try { return fn(); } finally {
+    try { retryTransient(() => fs.rmSync(lock, { recursive: true, force: true })); }
+    catch (error) { console.error(`[probe-budget] ロック解放失敗: ${lock} (${error.code})`); }
+  }
 }
 function readState(file, now) {
   let state;
@@ -47,8 +58,14 @@ function readState(file, now) {
 }
 function writeState(file, state) {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state) + '\n');
-  fs.renameSync(tmp, file);
+  try {
+    const data = JSON.stringify(state) + '\n';
+    retryTransient(() => fs.writeFileSync(tmp, data));
+    retryTransient(() => fs.renameSync(tmp, file));
+  } catch (error) {
+    try { retryTransient(() => fs.rmSync(tmp, { force: true })); } catch {} // Preserve the write error.
+    throw error;
+  }
 }
 export function decideProbe({ provider, file, now = Date.now(), env = process.env, lockTimeoutMs, staleLockMs }) {
   file ||= defaultFile(env);

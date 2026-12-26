@@ -1,3 +1,5 @@
+import { loadRoutes } from './ai-success-routes.mjs';
+import { evaluateUserBurden, missingPreflight, missingRetry, preflightTemplate } from './user-burden-preflight.mjs';
 import fs from 'node:fs';
 
 const DEFAULT_CONFIG = new URL('../../config/claim-gate.json', import.meta.url);
@@ -92,7 +94,20 @@ export function loadClaimGateConfig(file = DEFAULT_CONFIG) {
   return config;
 }
 
-export function evaluateClaim(text, { config } = {}) {
+export function evaluateClaim(text, { config, routes = loadRoutes() } = {}) {
+  const burden = evaluateUserBurden(text, { routes });
+  const result = evaluateReport(text, config);
+  result.claims.push(...burden.operations.map(sentence => ({ kind: 'USER_OPERATION', sentence })));
+  if (burden.decision === 'BLOCK') {
+    result.decision = 'BLOCK';
+    result.reasons.push(...burden.reasons);
+    result.missing.push(...burden.missing);
+    result.nextRoutes.push(...burden.nextRoutes);
+  }
+  return result;
+}
+
+function evaluateReport(text, config) {
   const claims = detectClaims(text);
   const result = { decision: 'PASS', claims, reasons: [], missing: [], contradictions: [], nextRoutes: [] };
   if (!claims.length) return result;
@@ -127,9 +142,13 @@ export function evaluateClaim(text, { config } = {}) {
 
 export function buildClaimNotice(result) {
   if (result.decision !== 'BLOCK') return '';
-  return ['【主張ゲート】制限・原因の報告を差し戻します。', `理由: ${result.reasons.join('、')}`,
+  // The interceptor persists reasons but omits claim sentences from its ledger.
+  const operation = result.reasons.some(reason => reason === missingPreflight || reason === missingRetry);
+  const report = result.reasons.some(reason => reason !== missingPreflight && reason !== missingRetry);
+  return [operation ? '【主張ゲート】操作を頼む前に経路を確認してください。' : '【主張ゲート】制限・原因の報告を差し戻します。', `理由: ${result.reasons.join('、')}`,
     result.missing.length ? `不足: ${result.missing.join('、')}` : '',
     result.nextRoutes.length ? `未試行・試行記録不足: ${result.nextRoutes.join('、')}` : '',
     ...result.contradictions.map(c => `決着済み ${c.id}: ${c.fact}（出典: ${c.source}）`),
-    '経路ごとの結果と決着済み記録との照合を書き、未試行を解消してから報告し直してください。'].filter(Boolean).join('\n');
+    operation ? preflightTemplate : '',
+    report ? '経路ごとの結果と決着済み記録との照合を書き、未試行を解消してから報告し直してください。' : ''].filter(Boolean).join('\n');
 }

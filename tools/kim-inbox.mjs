@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // 一回にまとめる：出す前に同じ案件・同じ相手・同じ締切の作業（直送・控え・別送・追加署名など）を全部洗い出して1回にまとめる。分けるときは理由を書く（詳細はCLAUDE.md『一回にまとめる』）
+import { evaluateUserBurden, missingRetry } from './lib/user-burden-preflight.mjs';
+import { loadRoutes } from './lib/ai-success-routes.mjs';
 import { registerCardFromText } from './lib/approval-cards.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1394,6 +1396,13 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
       const kind = args.includes('--kind') ? value('--kind')
         : ['ask', 'info', 'deadline'].includes(positionalKind) ? positionalKind : 'info';
       const body = await enrichPullRequestUrls(fs.readFileSync(value('--body-file'), 'utf8'));
+      if (kind === 'ask') {
+        const burden = evaluateUserBurden(body, { routes: loadRoutes() });
+        if (burden.reasons.includes(missingRetry)) {
+          stderr(missingRetry + '。再試行の時刻と結果を記録してください。\n' + burden.nextRoutes.join('\n'));
+          return 2;
+        }
+      }
       let doneWhen;
       if (args.includes('--done-when-gmail')) {
         const raw = value('--done-when-gmail');

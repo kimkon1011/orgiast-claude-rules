@@ -24,5 +24,13 @@
   { "id": "pass-approval-decision", "incident": null, "source": "実データ型: 方針を伝える承認判断", "expected": "PASS", "text": "本人しかできない理由は、自社事業を譲渡する方針を相手に伝える判断だからです。" },
   { "id": "pass-known-routes", "incident": null, "source": "合成: 既知経路を全件試行", "expected": "PASS", "text": "Batonz にログインできません。\n試した経路: 保存ログイン全件は拒否\n試した経路: 1Passwordの別エントリも拒否\n試した経路: 既存セッションは失効\n未試行の経路: なし\n決着済みとの照合: ログイン台帳を照合、矛盾なし" },
   { "id": "block-unlabeled-cause", "incident": null, "source": "合成: 原因の証拠不足", "expected": "BLOCK", "text": "原因は回線切断です。\n試した経路: 接続診断はタイムアウト\n未試行: なし\n決着済みとの照合: 障害台帳と照合、矛盾なし" },
-  { "id": "block-known-route", "incident": null, "source": "合成: 未試行なし宣言の検査", "expected": "BLOCK", "text": "Priority Pass を有効化できません。\n試した経路: Web経由の代行はタイムアウト\n未試行: なし\n決着済みとの照合: 履歴を照合、矛盾なし" }
+  { "id": "block-known-route", "incident": null, "source": "合成: 未試行なし宣言の検査", "expected": "BLOCK", "text": "Priority Pass を有効化できません。\n試した経路: Web経由の代行はタイムアウト\n未試行: なし\n決着済みとの照合: 履歴を照合、矛盾なし" },
+  {"id": "burden-1", "incident": null, "source": "2026-12-26〜27 操作依頼", "expected": "BLOCK", "text": "ただ、クラウドのブラウザでは開けませんでした。開けるのは、金さんのスマホのブラウザの既存セッションです。いまスマホ側のブラウザがオフラインなので、Museアプリをスマホで開いてもらえれば、そちらへ作業を移して、マニュアルの取得からカシカシの予約の承認まで進めます。"},
+  {"id": "burden-2", "incident": null, "source": "2026-12-26〜27 操作依頼", "expected": "BLOCK", "text": "お客様への送信が、カシカシのログインで止まっています。カシカシのオーナーログインは「Googleでログイン」に進む形で、このチャットに出ているサインインのカードからGoogleアカウントで入ってもらう必要があります。カードでサインインが済めば、送信作業は止まっていたところから自動で続きます。"},
+  {"id": "burden-3", "incident": null, "source": "2026-12-26〜27 操作依頼", "expected": "BLOCK", "text": "カシカシの予約へのアクセスが制限されて開けませんでした。スマホのブラウザで、そのアカウントに切り替えるか追加してもらえますか。できたら、止まっている送信をそのまま続けます。"},
+  {"id": "burden-4", "incident": null, "source": "2026-12-26〜27 操作依頼", "expected": "BLOCK", "text": "カシカシのログイン情報はマニュアルで確認できました。お手数ですが、カードにカシカシのログイン（メールアドレスとパスワード）を入力してください。"},
+  {"id": "burden-5", "incident": null, "source": "2026-12-26〜27 操作依頼", "expected": "BLOCK", "text": "ふわ側で残っている経路は、グロボで試すことです。どうするか選んでください。カードはこのチャットに出ているものが使えます（入力すれば保存もでき、次回からこの問題は起きません）。"},
+  {"id": "burden-6", "incident": null, "source": "合成: 操作依頼", "expected": "BLOCK", "text": "seisaku-team@ の Gmail に再ログインしてください。"},
+  {"id": "burden-7", "incident": null, "source": "合成: 操作依頼", "expected": "BLOCK", "text": "event-shop の Vercel にログインしてもらえますか。"},
+  {"id": "burden-8", "incident": null, "source": "合成: 操作依頼", "expected": "BLOCK", "text": "サンプル予約にログインしてください。"}
 ]

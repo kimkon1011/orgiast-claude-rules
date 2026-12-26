@@ -427,3 +427,45 @@ test('supersededByMain: blob が main 履歴に無くても追加行ゼロなら
     assert.equal(supersededByMain(dir, run('rev-parse', 'HEAD').trim()), false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('CRLF-only dirty state (eol=crlf attribute with CRLF blob) is treated as clean', async t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.repo, '.gitattributes'), '*.ps1 text eol=crlf\n');
+  f.gitRun('add', '.gitattributes'); f.gitRun('commit', '-m', 'gitattributes');
+  // Manually place a CRLF blob in the index. First create the CRLF content.
+  const ps1 = path.join(f.repo, 'test.ps1');
+  fs.writeFileSync(ps1, "param(\r\n  [switch]$DryRun\r\n)\r\nWrite-Output 'test'\r\n");
+  // Create the CRLF blob in the object store without the clean filter.
+  const crlfHash = execFileSync('git', ['-C', f.repo, 'hash-object', '-w', '--no-filters', 'test.ps1'], { encoding: 'utf8' }).trim();
+  // Add it to the index as a tracked file (mode 100644).
+  f.gitRun('update-index', '--add', '--cacheinfo', `100644,${crlfHash},test.ps1`);
+  f.gitRun('commit', '-m', 'ps1 with CRLF blob under eol=crlf attr');
+  // Now the index has a CRLF blob, but eol=crlf clean filter converts CRLF→LF.
+  // git status sees a phantom dirty state.
+  f.gitRun('checkout', '--detach', 'HEAD');
+  const status = dirtyStatus(f.repo);
+  assert.ok(!status.clean, 'CRLF-only file should appear dirty in dirtyStatus');
+  // rescueTree should detect CRLF-only and return clean: true.
+  const result = await rescueTree(f.repo, f.home, f);
+  assert.equal(result.clean, true, 'CRLF-only dirty state should be treated as clean');
+  assert.ok(result.events.some(e => e.step === 'CRLF_ONLY_DIRTY'), JSON.stringify(result.events));
+  assert.equal(branches(f).length, 0, 'no rescue branch for CRLF-only diff');
+  assert.ok(fs.readFileSync(ps1, 'utf8').includes('\r\n'), 'working tree file should retain CRLF');
+});
+
+test('non-preserveTree rescue returns clean:true after successful commit', async t => {
+  const f = fixture(t);
+  f.gitRun('push', 'origin', 'main');
+  f.gitRun('checkout', '--detach', 'main');
+  assert.equal(f.git('branch', '--show-current'), '');
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'real change');
+  fs.writeFileSync(path.join(f.repo, 'untracked'), 'precious');
+  const result = await rescueTree(f.repo, f.home, f);
+  assert.ok(result.events.some(e => e.step === 'RESCUE_LOCAL_OK'), JSON.stringify(result.events));
+  assert.equal(result.clean, true, 'after successful rescue, tree should be clean');
+  assert.equal(branches(f).length, 1, 'a rescue branch should be created');
+  const branch = branches(f)[0];
+  assert.equal(f.git('show', `${branch}:tracked`), 'real change');
+  assert.equal(f.git('show', `${branch}:untracked`), 'precious');
+  assert.equal(f.git('status', '--porcelain'), '', 'working tree should be clean after rescue');
+});

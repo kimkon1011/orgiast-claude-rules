@@ -237,6 +237,23 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
       }
     }
     log('DIRTY_WORKTREE_SKIP', `uncommitted changes: ${tree}`);
+    // If the only diff between index and working tree is CR at line endings
+    // (e.g. a blob stored with CRLF under `eol=crlf` attribute, where the
+    // clean filter converts CRLF→LF and makes `git status` see a phantom
+    // difference), skip the rescue entirely. The tree is semantically clean.
+    // Must check both staged (`diff --cached`) and unstaged (`diff`) changes,
+    // because `git diff --name-only` alone only shows unstaged changes and
+    // would be empty for a dirty index (observed 2026-12-20 with tests).
+    try {
+      const hasAnyChange = git(tree, ['diff', 'HEAD', '--name-only']).trim();
+      if (hasAnyChange) {
+        const crOnly = git(tree, ['diff', 'HEAD', '--ignore-cr-at-eol', '--name-only']).trim();
+        if (!crOnly) {
+          log('CRLF_ONLY_DIRTY', 'differences are CR-only; treating as clean');
+          return { clean: true, dirtyCount: status.count, events };
+        }
+      }
+    } catch { /* proceed with normal rescue */ }
     const attempts = state.attempts[key] ||= {};
     const last = attempts[status.hash];
     if (last != null && now - last < RETRY_MS) {
@@ -324,6 +341,13 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
         const all = state.rescueBranches;
         const message = `rescue ブランチのレビュー・削除承認待ち（最新: ${branch} ／ 計 ${all.length} 件）\n対象ブランチ:\n${all.map(name => `- ${name}`).join('\n')}`;
         await notify(message, { home, kind: 'ask', kimActionRequired: true, source: 'nightly-bootstrap', dedupeKey: RESCUE_REVIEW_KEY, replaceExisting: true, incrementExisting: true, plainJa: false });
+        // After a successful non-preserveTree rescue, the tree is clean (all dirty
+        // changes are committed on the rescue branch). Return the actual status so
+        // the bootstrap can proceed with syncing to origin/main, instead of always
+        // returning clean:false and permanently blocking the sync (observed 2026-12-18
+        // with a CRLF-only dirty file whose blob hash changed by the clean filter).
+        const postRescue = dirtyStatus(tree);
+        if (postRescue.clean) return { clean: true, dirtyCount: postRescue.count, events };
       }
     } catch (e) {
       // A shared index lock (or a timed-out commit hook) must not prevent a

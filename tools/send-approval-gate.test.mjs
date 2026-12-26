@@ -7,7 +7,8 @@ import path from 'node:path';
 import { createGatewayServer } from './beeper-gateway.mjs';
 import { sendMessage } from './beeper-api.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
-import { checkSendApproval, readConsumed } from './lib/send-approval-gate.mjs';
+import { checkSendApproval, isAiChatId, readConsumed } from './lib/send-approval-gate.mjs';
+import { isAiRecipient } from './lib/pre-send-reply-check.mjs';
 import { loadInternalSenders } from './lib/internal-senders.mjs';
 import { approvals, granted, config, bodyB, bodyC, at, chats, approvalChatID } from './test-fixtures/send-approval/incident.mjs';
 
@@ -193,4 +194,27 @@ test('共通判定: 消費台帳の破損は未消費扱いに戻さない', asy
   const response = await f.post(); assert.equal(response.status, 403);
   assert.equal((await response.json()).code, 'APPROVAL_READ_FAILED');
   assert.equal(f.calls.filter(c => c.init.method === 'POST').length, 0);
+});
+
+test('登録されたAIだけ承認不要、未登録の社外宛ては承認なしで停止', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ai-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const check = chatID => checkSendApproval({
+    chatID, text: '確認用', config, env: { ORGIAST_HOME: home },
+    isAiChat: id => id === 'fixture-bot', isInternal: () => false,
+    readChat: async () => ({}), readMessages: async () => [],
+  });
+  const ai = await check('fixture-bot');
+  assert.equal(ai.decision, 'pass');
+  assert.deepEqual(ai.reasons, ['AI のチャット']);
+  const external = await check('fixture-external');
+  try { assert.equal(external.decision, 'block'); } finally { external.release?.(); }
+});
+
+test('承認の門の AI チャット判定は、送信前チェックの判定と同じ答えを返す', () => {
+  const { aiChats = [] } = JSON.parse(fs.readFileSync(new URL('../config/human-ask-routes.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
+  for (const id of [...aiChats, 'fixture-not-registered', '', undefined]) {
+    assert.equal(isAiChatId(id), isAiRecipient([id]));
+  }
+  assert.equal(isAiChatId('fixture-not-registered'), false);
 });

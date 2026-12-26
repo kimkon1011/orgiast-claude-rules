@@ -1,3 +1,4 @@
+import { stripAiNote } from './ai-note.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -72,7 +73,7 @@ export function loadTickets(ids = [], dir = resolveTicketDir()) {
 }
 
 function compact(value) { return String(value ?? '').replace(/[\s、。！？!?・「」『』（）()【】［］,.;:]/g, ''); }
-function compactWhitespace(value) { return String(value ?? '').replace(/\s/g, ''); }
+function compactWhitespace(value) { return stripAiNote(String(value ?? '')).text.replace(/\s/g, ''); }
 function covers(ticket, sentence) {
   const ask = compact(ticket?.askText);
   const target = compact(sentence);

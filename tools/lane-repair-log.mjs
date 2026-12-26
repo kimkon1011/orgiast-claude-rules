@@ -14,7 +14,12 @@ export async function recordRepair({ lane, tried, result, home = laneHome(), now
   if (!health.lanes?.[lane]) throw new Error('--lane must name a lane emitted by lane-repair-first-gate');
   if (!tried?.trim() || !['fixed', 'unfixable'].includes(result)) throw new Error('--tried and --result fixed|unfixable are required');
   const state = health.lanes[lane];
-  const reason = state.reason === 'probe_failed' && missingKeyPattern.test(state.error || '') ? 'missing_key' : state.reason;
+  // probe が原因まで切り分けていれば（lane-doctor の probeReason）それを採る。
+  // state.reason は 'probe_failed' / 'probe_failed:stale' のままになることがあり、
+  // 分類済みの dead:physical_operation 等が握り潰されて unfixable を記録できなくなる。
+  const probeReason = String(state.probeReason || '');
+  const base = /^probe_failed/.test(String(state.reason || '')) && probeReason ? probeReason : state.reason;
+  const reason = /^probe_failed/.test(String(base || '')) && missingKeyPattern.test(state.error || '') ? 'missing_key' : base;
   if (result === 'unfixable' && !['billing', 'dead:oauth_consent', 'dead:physical_operation', 'quota_wait', 'missing_key'].includes(reason)) {
     throw new Error('原因が未分類のため unfixable にできません。エラー本文で原因を分類し（分類ロジックの誤りならそれを直す）、別キー・別ログイン(OAuth無料枠)・OpenRouter 等の代替経路を試してから再記録してください。');
   }

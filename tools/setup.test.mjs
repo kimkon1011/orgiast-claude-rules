@@ -371,8 +371,25 @@ test('beacon: server 500 or unreachable keeps exit code unchanged', (t) => {
   assert.match(result.stdout, /\[beacon\] failed/);
 });
 
+test('converge refuses scheduled-task repair under a temporary HOME before executing the script', t => {
+  const home = temp('setup-guard-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const script = path.join(home, 'repair.mjs');
+  const marker = path.join(home, 'ran');
+  write(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+  const mf = path.join(home, 'manifest.json');
+  write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', { name: 'TestTask' }, 'optional', { repair: [script] })])));
+  const fixture = path.join(home, 'task-info.json');
+  write(fixture, '{}');
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /unstable task path \(home\)/);
+  assert.equal(JSON.parse(result.stdout).items[0].repaired, false);
+  assert.equal(fs.existsSync(marker), false);
+});
+
 test('E task:fleet-mail converge adds hub configuration even with the v2 migration already complete', t => {
-  const home = temp('setup-fleet-hub-'); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-fleet-hub-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   write(path.join(home, '.claude', 'fleet-sheet.env'), 'FLEET_SHEET_URL=fixture\nFLEET_SHEET_TOKEN=fixture\n');
   write(path.join(home, '.claude', 'cost-reporter.env'), 'REPORTER_LABEL=receiver-PC\n');
   write(path.join(home, '.claude', '.fleet-mail-v2-migrated'), 'already migrated');
@@ -380,7 +397,10 @@ test('E task:fleet-mail converge adds hub configuration even with the v2 migrati
   const task = standard.items.find(i => i.id === 'task:fleet-mail');
   assert.equal(task.spec.hubMode, true);
   const mf = path.join(home, 'manifest.json'); write(mf, JSON.stringify(manifest([task])));
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf]);
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath),
+  });
   assert.equal(result.status, 0);
   assert.match(fs.readFileSync(path.join(home, '.claude', 'fleet-sheet.env'), 'utf8'), /FLEET_HUB=kim-PC/);
   const settings = readHookSettings(path.join(home, '.claude', 'settings.json'));
@@ -474,7 +494,7 @@ for (const [name, change, expected] of [
 }
 
 test('rule compliance missing task reaches manifest registrar on converge', async t => {
-  const home = temp('setup-rule-task-');
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-rule-task-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const entry = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8')).items.find(x => x.id === 'task:rule-compliance');
   assert.deepEqual(entry.repair, ['register-rule-compliance-task.mjs']);
@@ -482,7 +502,10 @@ test('rule compliance missing task reaches manifest registrar on converge', asyn
   write(mf, JSON.stringify(manifest([entry])));
   const fixture = path.join(home, 'tasks.json');
   write(fixture, '{}');
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath), ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture,
+  });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).items[0].repaired, true);
   const { main } = await import('./register-rule-compliance-task.mjs');
@@ -541,4 +564,57 @@ test('canonical notice passes live rule verifiers; missing notice still fails', 
   assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 0);
   write(path.join(home, '.claude/CLAUDE.md'), 'unrelated content');
   assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 1);
+});
+
+test('rules-canon failure is optional and manifest repair still runs in strict converge', (t) => {
+  // A custom --manifest bypasses rules-canon. Run the CLI with an isolated default manifest.
+  const home = temp('setup-rules-canon-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const root = path.join(home, 'tools');
+  const put = (name, content) => write(path.join(root, name), content);
+  for (const name of ['setup.mjs', 'lib/setup-converge-lock.mjs', 'lib/task-path-guard.mjs',
+    'hook-dispatch-registry.mjs', 'gate-contracts.mjs']) {
+    put(name, fs.readFileSync(path.join(toolsDir, name)));
+  }
+  write(path.join(home, 'RULES-MASTER.md'), 'fixture');
+  put('rules-canon.mjs', 'export function convergeRuleNotices() { throw new Error("notice failed\\r\\nsecond line"); }');
+  put('setup-manifest.json', JSON.stringify(manifest([
+    item('fixed', 'file-nonempty', { path: 'fixed.txt' }, 'required', { repair: ['repair.mjs'] }),
+  ])));
+  put('repair.mjs', "import fs from 'node:fs'; fs.writeFileSync(new URL('../fixed.txt', import.meta.url), 'ready');");
+  put('register-hooks.mjs', '');
+  put('lib/playbook-distribution.mjs', 'export const distributePlaybooks = () => 0;');
+  put('lib/fleet-label.mjs', 'export const resolveFleetLabel = () => "test";');
+  put('register-fleet-mail.mjs', 'export const fleetHubNeedsConfiguration = () => false;');
+  put('allow-rules.mjs', 'export const convergeAllowRules = () => false;');
+  put('mobile-standby.mjs', 'export const convergeMobileStandby = () => ({ok: true, lines: []});');
+  put('order-poll-stale-patch.mjs', 'export const patchAll = () => [];');
+  put('setup-task-hidden-actions.mjs', 'export const classifyTaskActions = () => [], inspectTaskHiddenActions = () => ({status: "OK"});');
+  for (const [name, fn] of Object.entries({
+    'nightly-reload': 'convergeNightlyReload',
+    'dangling-token-optimizer': 'inspectDanglingTokenOptimizer',
+    'deadline-watch': 'convergeDeadlineTasks',
+    'usage-beat': 'convergeUsageBeat',
+    'node-runtime-security': 'convergeNodeRuntimeSecurity',
+    'telegram-desk-runner': 'convergeTelegramDeskRunner',
+    'gbreports-sync': 'convergeGbReportsSync',
+  })) {
+    put('setup-' + name + '.mjs', 'export const ' + fn + ' = () => ({status: "OK", checked: true, repaired: false});');
+  }
+
+  const result = spawnSync(process.execPath, [path.join(root, 'setup.mjs'), '--home', home,
+    '--converge', '--strict', '--no-beacon', '--json'], {
+    encoding: 'utf8', env: { ...process.env, CI: 'true', RUNNER_TEMP: home },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /^\[rules-canon\] failed: notice failed$/m);
+  assert.doesNotMatch(result.stdout, /second line/);
+  const { items } = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
+  assert.deepEqual(items.filter(row => row.status === 'NG'), [
+    { id: 'rules-canon', severity: 'optional', status: 'NG', checked: true, repaired: false },
+  ]);
+  assert.deepEqual(items.find(row => row.id === 'fixed'),
+    { id: 'fixed', severity: 'required', status: 'OK', checked: true, repaired: true });
+  const log = fs.readFileSync(path.join(home, 'clean-install-logs/setup-steps.log'), 'utf8');
+  assert.match(log, /begin: rules-canon.*end: rules-canon status=NG notice failed.*begin: manifest-repair.*end: manifest-repair status=ok/s);
 });

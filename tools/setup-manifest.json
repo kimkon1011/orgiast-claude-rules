@@ -378,7 +378,7 @@
         "async": false,
         "timeout": 30
       },
-      "description": "Stop: next-action とバックグラウンド完了通知の報告確認",
+      "description": "Stop: next-action・バックグラウンド完了通知・再発防止節（recurrence-procedure-gate）の確認",
       "repair": [
         "register-hooks.mjs",
         "--hooks-only"

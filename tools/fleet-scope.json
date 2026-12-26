@@ -74,6 +74,12 @@
       "reason": "llm-category.mjs が読み込むカテゴリ別の課金制御と呼び出し元設定"
     },
     {
+      "path": "tools/recurrence-procedure-gate.mjs",
+      "scope": "fleet",
+      "step": "settings:stop-gate-runner",
+      "reason": "最終応答の再発防止節を全PCの共通Stopで検査する"
+    },
+    {
       "path": "tools/tool-stall-park-gate.mjs",
       "scope": "fleet",
       "step": "settings:stop-gate-runner",

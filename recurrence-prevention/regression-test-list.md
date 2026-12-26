@@ -224,3 +224,7 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト：`node --test tools/purchase-watch.test.mjs tools/watch-core-heartbeat.test.mjs`。担当の登録なしでの検出、人の入力待ち、番号の約束から3時間、同じ壁2回、販売期限、頼んだ人の催促、注文番号なしの完了主張、AIの「届きました」で閉じないこと、取引ID、2台目、記録の無い見張りの警報を架空の会話で検証する。
 - 実データの再生：`node tools/purchase-watch.mjs replay --file <保存した発言.json> --simulate --local <個別設定.json>`（通信・書き込みなし。発言の実物は公開リポジトリに置かない）。
 - 運用確認：000 の `gb-reports/latest-purchase-watch-000.md` の確認時刻と未取得、`watch-heartbeat/ALERTS.md`。
+
+## RT-39 再発防止の報告に型・横展開（数）・ゲート・カタログ・効きの確認・正本がそろっているか（R-180・R-081・R-117）
+- 週次テスト：`node --test tools/recurrence-procedure-gate.test.mjs`。不足は差し戻し、完全な報告・引用・名詞での言及は通す。書き直しの上限と記録も確認する。
+- 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `recurrence-procedure-gate` がある行を抽出し、差し戻し（block）と上限後の残存（pass_after_cap）を別々に数える。記録がなければ測定不能とする。

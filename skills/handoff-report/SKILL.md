@@ -37,7 +37,7 @@ description: 「完了しました」「やったよ」「手渡し」「引き�
 - `この後の自動進行:` と `このセッション:` も末尾に明記する。予定を実施済みにしない。
 - 出す前の点検（2026-12-02 金さん）: □ 人の手間（確かめて・教えて・送って・探して）が残っていないか。残っていれば自分で片付けてから出す。
 
-詳細は gate-remedies.md の `next-action-gate`、各handoff節、`manual-request-fullsteps-gate`。PRは `gh-handoff-gate`・`merge-handoff-gate`、通知は `message-locator-gate`、再発防止は `handoff-regret-gate`。
+詳細は gate-remedies.md の `next-action-gate`、各handoff節、`manual-request-fullsteps-gate`。PRは `gh-handoff-gate`・`merge-handoff-gate`、通知は `message-locator-gate`、再発防止節は `recurrence-procedure-gate`、手渡し後に自分で実行した場合は `handoff-regret-gate` の3行も同じ節に入れる。
 
 ## 4. 外部状態と拒否を正確に書く
 

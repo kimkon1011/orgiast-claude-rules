@@ -134,10 +134,17 @@ export function parseTasks(csv) {
   const tasks = [];
   for (const line of lines) {
     if (line === firstLine) continue;
-    const { row, quoted } = taskFields(line);
+    let { row, quoted } = taskFields(line);
+    let truncated = false;
+    // schtasks /query /fo csv /v は「実行するタスク」内の " をエスケープせず長いコマンドを途中で切る。
+    // 従来の taskFields が quoted/列不足になったら外側の " を外して '","' で分割し直す。
+    if (quoted || row.length < header.length) {
+      const fb = line.replace(/^"|"$/g, '').split('","');
+      if (fb.length === header.length) { row = fb; quoted = false; truncated = true; }
+    }
     if (!/^Orgiast/i.test(path.win32.basename(row[name] || ''))) continue;
     if (quoted || row.length < header.length) tasks.push({ error: true });
-    else tasks.push({ name: row[name], status: row[status], lastRun: row[last], command: row[cmd] });
+    else tasks.push({ name: row[name], status: row[status], lastRun: row[last], command: row[cmd], ...(truncated ? { truncated: true } : {}) });
   }
   return tasks;
 }
@@ -303,7 +310,7 @@ export function inventory(options = {}, { readTasks = windowsTasks, readGit = gi
       if (task.error) { add('scheduled-task', 'error', task); continue; }
       const info = commandInfo(task.command);
       add('scheduled-task', info.pointsToRepo ? 'common' : 'local-only',
-        { name: mask(task.name), status: mask(task.status), lastRun: mask(task.lastRun), ...info });
+        { name: mask(task.name), status: mask(task.status), lastRun: mask(task.lastRun), ...info, ...(task.truncated ? { truncated: true } : {}) });
     }
   });
   const envName = (p, name, cls) => {

@@ -253,7 +253,10 @@ export async function run(options = {}, deps = {}) {
           const item = await bounded(() => add(home, { kind: 'ask', source: 'purchase-watch', key: repeat.key, text, signal }));
           if (item?.forwardError) throw new Error('転送失敗');
         }
-        writeAtomic(path.join(reports, 'push-outbox', name), renderBundle(plans, now, config));
+        try {
+          writeAtomic(path.join(reports, 'push-outbox', name), renderBundle(plans, now, config));
+        } catch (e) { notes.push(`手元の写しの書き込み失敗（${e.code ?? e.name}）`); }
+        stage = '通知状態の保存';
         for (const plan of plans) recordNotification(plan,state,at);
         writeAtomic(file, state);
       } catch { notes.push(`${stage}失敗（${plans.length}件）次回再送`); }
@@ -264,16 +267,25 @@ export async function run(options = {}, deps = {}) {
     return 1;
   } finally {
     runLimit.clear();
-    const status = [`確認時刻 ${jst(at)} JST`, `取得できたチャット ${checked}/${total}`,
-      ...summary, '未取得: ' + (failures.join('、') || 'なし'), ...notes, ''].join('\n');
     try {
+      let status = [`確認時刻 ${jst(at)} JST`, `取得できたチャット ${checked}/${total}`,
+        ...summary, '未取得: ' + (failures.join('、') || 'なし'), ...notes, ''].join('\n');
+      const errors = [];
       if (!dry) {
-        writeAtomic(path.join(reports, 'latest-purchase-watch-000.md'), status);
-        heartbeat(['record','--job','purchase-watch','--pc','000','--interval-min','15','--core',ran ? 'ran' : 'skipped',
-          ...(!ran ? ['--reason', failures.length ? 'チャット未取得' : '監視処理失敗'] : [])],
-          { dir: path.join(reports, 'watch-heartbeat'), now, log: () => {} });
+        try {
+          writeAtomic(path.join(reports, 'latest-purchase-watch-000.md'), status);
+        } catch (e) {
+          if (['EPERM','EBUSY','EACCES'].includes(e.code)) status += '状況ファイルは使用中のため次回更新\n';
+          else errors.push(`状況ファイルの書き込み失敗（${e.code ?? e.name}）\n`);
+        }
+        try {
+          heartbeat(['record','--job','purchase-watch','--pc','000','--interval-min','15','--core',ran ? 'ran' : 'skipped',
+            ...(!ran ? ['--reason', failures.length ? 'チャット未取得' : '監視処理失敗'] : [])],
+            { dir: path.join(reports, 'watch-heartbeat'), now, log: () => {} });
+        } catch (e) { errors.push(`心拍の記録失敗（${e.code ?? e.name}）\n`); }
       }
-      log(status);
+      log(status + errors.join(''));
+      if (errors.length) return 1;
     } finally { release(); }
   }
 }

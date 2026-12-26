@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { candidateMessage, createReducer, recordNotification, extractItems, plainText, resolveDeadline, reduceCases, evaluateCase, planNotifications, renderAlert } from './lib/purchase-watch.mjs';
+import { writeAtomic } from './lib/watch-files.mjs';
 import { run } from './purchase-watch.mjs';
 
 const config = JSON.parse(fs.readFileSync(new URL('../config/purchase-watch.json', import.meta.url)));
@@ -154,6 +155,79 @@ function fixture(t, chats = [{ chatID: start.chatID, name: start.chatName }]) {
   return { home,reports,execute,read,state: () => JSON.parse(read('purchase-watch/state.json')),
     status: () => read('latest-purchase-watch-000.md'), beat: () => JSON.parse(read('watch-heartbeat/000__purchase-watch.json')) };
 }
+for (const persistent of [false,true]) {
+  test(persistent ? 'EPERMが続いても元のファイルと他の一時ファイルを保持' : 'EPERMが2回続いても再試行で保存', t => {
+    const {home} = fixture(t);
+    const file = path.join(home,'status');
+    fs.writeFileSync(file,'old');
+    fs.writeFileSync(file+'.other.tmp','other');
+    const before = fs.readdirSync(home);
+    const rename = fs.renameSync;
+    let calls = 0;
+    t.mock.method(fs,'renameSync',(from,to) => {
+      if (to === file && (++calls <= 2 || persistent)) throw Object.assign(Error('busy'),{code:'EPERM'});
+      return rename(from,to);
+    });
+    if (persistent) assert.throws(() => writeAtomic(file,'new'),{code:'EPERM'});
+    else writeAtomic(file,'new');
+    assert.equal(calls,persistent ? 8 : 3);
+    assert.equal(fs.readFileSync(file,'utf8'),persistent ? 'old' : 'new');
+    assert.deepEqual(fs.readdirSync(home),before);
+  });
+}
+
+for (const [code,missing,expected] of [['EPERM',false,0],['ENOSPC',false,1],['EPERM',true,1]]) {
+  test(`状況ファイルが${code}でチャット${missing ? '未取得' : '取得済み'}でも心拍を記録し終了コード${expected}`,async t => {
+    const f = fixture(t), logs = [];
+    const file = path.join(f.reports,'latest-purchase-watch-000.md');
+    const rename = fs.renameSync;
+    t.mock.method(fs,'renameSync',(from,to) => {
+      if (to === file) throw Object.assign(Error(code),{code});
+      return rename(from,to);
+    });
+    const deps = {log:s => logs.push(s)};
+    if (missing) deps.listMessages = async () => { throw Error('offline'); };
+    assert.equal(await f.execute(1,[],deps),expected);
+    assert.match(logs.join(''),code === 'EPERM' ? /状況ファイルは使用中のため次回更新/ : /状況ファイルの書き込み失敗（ENOSPC）/);
+    if (missing) assert.match(logs.join(''),/取得できたチャット 0\/1/);
+    assert.equal(f.beat().lastRecordAt,time(1));
+    assert.deepEqual(fs.readdirSync(f.reports).filter(name => name.endsWith('.tmp')),[]);
+    assert.equal(fs.existsSync(path.join(f.reports,'purchase-watch','run.lock')),false);
+  });
+}
+
+test('心拍の記録失敗でも状況を出力しロックを解放',async t => {
+  const f = fixture(t), logs = [];
+  fs.mkdirSync(f.reports);
+  fs.writeFileSync(path.join(f.reports,'watch-heartbeat'),'blocked');
+  assert.equal(await f.execute(1,[],{log:s => logs.push(s)}),1);
+  assert.match(logs.join(''),/心拍の記録失敗/);
+  assert.match(f.status(),/確認時刻/);
+  assert.equal(fs.existsSync(path.join(f.reports,'purchase-watch','run.lock')),false);
+});
+
+test('公開後に手元の写しだけ保存できなくても次回は再公開しない',async t => {
+  const f = fixture(t), sent = [];
+  fs.mkdirSync(f.reports);
+  fs.writeFileSync(path.join(f.reports,'push-outbox'),'blocked');
+  const deps = {publish:async p => sent.push(p)};
+  assert.equal(await f.execute(1,[card],deps),1);
+  assert.match(f.status(),/手元の写しの書き込み失敗/);
+  assert.equal(Object.values(f.state().sent)[0].count,1);
+  assert.equal(await f.execute(2,[card],deps),0);
+  assert.equal(sent.length,1);
+});
+
+test('再掲のinbox登録失敗は次回再送する',async t => {
+  const f = fixture(t), inbox = [];
+  assert.equal(await f.execute(1440,[start]),0);
+  assert.equal(await f.execute(2880,[],{addItem:async () => ({forwardError:true})}),1);
+  assert.match(f.status(),/inbox 登録失敗/);
+  assert.equal(Object.values(f.state().sent)[0].count,1);
+  assert.equal(await f.execute(2895,[],{addItem:async (_,p) => inbox.push(p)}),0);
+  assert.equal(inbox.length,1);
+});
+
 test('初回の72時間超は昼夜とも状態だけに残し、時間経過では再掲せず更新で通知する',async t => {
   for (const first of [3*1440+1,3*1440+900]) {
     const f = fixture(t), published = [], inbox = [];

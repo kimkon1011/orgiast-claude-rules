@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261122181506-d190",
+  "createdAt": "2026-11-22T18:15:06.244Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T18:15:06.244Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-22T18:15:06.244Z",
+  "kind": "info",
+  "source": "x-ai-tips-weekly",
+  "from": "014DELL",
+  "text": "定期報告: X AI活用tips 週次まとめ (2026-11-23)\n過去7日間に収集した提案の現在の判定（採用は実装完了を意味しません）\ncost: 採用10 / 却下0 / 未処理0\nsite: 採用8 / 却下1 / 未処理0\nbusiness: 採用0 / 却下0 / 未処理0\n採用上位5件（確信度、新しい順）\n[cost] 動的ツールロードと静的キャッシュで78%コスト削減\n24個の冗長なMCPツール定義（リクエストあたり4,800トークン）を、アクティブなステップに必要な2スキーマだけをロードする単一の動的ルーターに置き換えた。厳密なJSON-only出力を強制。静的なシステム指示とネット\nhttps://x.com/i/web/status/2122705895364984900\n[site] Webサイト改善AI Skills8選\nweb-perfで速度診断、vercel-react-best-practicesで高速化、web-design-guidelinesでUI点検、wp-performanceでWP速度、web-quality-audit\nhttps://x.com/i/web/status/2122861662038622293\n[site] デザインハーネスでUI作業自動化\n決まりをAIに渡して先に作らせ人が直す流れ。ロゴ・コンセプトは最初AIに渡さない。実験でAI得意課題の下位者品質43%向上・上位17%向上。株式会社オージャストではブース・サイトUIの基本ルールをAIに渡し生成・照合を自\nhttps://x.com/i/web/status/2122492922704838802\n[site] AIO対策でAI流入4.5倍実例\nSEOを根本から見直しAIに選ばれるサイト改善とブランド想起を高める取り組み。数値は流入25％減からの回復・AI経由4.5倍。株式会社オージャストでは展示会ブース関連キーワードで同様のサイト改善を行いAI検索での推奨を増\nhttps://x.com/i/web/status/2122645968139210935\n[cost] タスク間/clearでClaude Codeキャッシュを維持しトークン半減\nAnthropicエンジニアの説明ではテスト出力などが毎リクエスト再課金される。モデルやeffortの途中切替はキャッシュを捨てる。タスク間で/clearを実行するだけでトークンが半分に。株式会社オージャストではブースデ\nhttps://x.com/i/web/status/2122696267084058816\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://x.com/i/web/status/2122705895364984900\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://x.com/i/web/status/2122861662038622293\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://x.com/i/web/status/2122492922704838802\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://x.com/i/web/status/2122645968139210935\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://x.com/i/web/status/2122696267084058816",
+  "status": "seen",
+  "shownSessions": [
+    "d3a1e9e1-ce86-4f28-8b81-7920febb6132",
+    "0c78df0b-9379-4885-b9af-dbef3d71de73"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-26T09:24:21.047Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "1870b91122f74b452a9d737379d49375e82a12c5bcfb9d69bddb7eda70da7068",
+    "count": 1,
+    "lastAt": "2026-11-26T09:25:30.843Z",
+    "sessions": {
+      "0c78df0b-9379-4885-b9af-dbef3d71de73": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T09:25:30.843Z"
+      }
+    }
+  }
+}

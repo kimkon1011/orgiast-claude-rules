@@ -220,11 +220,15 @@ export function contextHook(input, { home = defaultHome(), now = Date.now(), env
       const state = readState(home);
       const lines = [];
       let changed = false;
-      for (const item of state.items) {
-        if (item.status !== 'open' || !onPrompt || item.lastShownPrompt?.session !== sessionId) continue;
+      const pendingReplies = onPrompt
+        ? state.items.filter(item => item.status === 'open' && item.lastShownPrompt?.session === sessionId)
+        : [];
+      const skipBulkReply = Boolean(reply) && pendingReplies.length > 5;
+      if (skipBulkReply) lines.push(`一括の返事は記録しない（${pendingReplies.length}件）`);
+      for (const item of pendingReplies) {
         delete item.lastShownPrompt;
         changed = true;
-        if (!reply) continue;
+        if (!reply || skipBulkReply) continue;
         recordReply(item, sessionId, at, reply);
         lines.push(`直前の割り込み ${item.title} への返事として記録した。無関係な発言なら \`node tools/urgent-blocker.mjs --reopen ${item.id}\` で戻す`);
       }

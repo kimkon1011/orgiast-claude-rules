@@ -1,12 +1,15 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { submitProposal } from './proposal-session.mjs';
 import {
   evaluateReceiptSignals,
   evaluateFleet,
+  isOpusHeavy,
+  opusRatioFromMainModel,
   decideActions,
   sortViolationsBySeverity,
   verifyPreviousActions,
@@ -25,10 +28,25 @@ import {
   writeAutoSessionExecutorEnv,
   writeBudgetPressure,
   splitWhitelistedCommand,
-  runEntry
+  runEntry,
+  runAutoCodexIsolated,
+  refreshCostDirective
 } from './cost-improve-loop.mjs';
 
-const main = (args, io = {}) => mainImpl(args, { scanAiReceipts: async () => ({ errors: [] }), receiptLedgerAgeHours: () => 0, alertAiReceipts: async () => {}, ...io });
+// テストの未指定経路から実通知・プロセス起動・外部APIを呼ばない。
+// Proposal persistence stays real; every default proposal uses a mocked launcher,
+// including --no-notify runs (that flag does not suppress the real launcher).
+const launchNextSession = mock.fn(async () => 0);
+const submitTestProposal = (proposal, options) => submitProposal(proposal, { ...options, launch: launchNextSession });
+const main = (args, io = {}) => mainImpl(args, {
+  scanAiReceipts: async () => ({ errors: [] }), receiptLedgerAgeHours: () => 0,
+  alertAiReceipts: async () => {}, collectBudgetStatus: async () => ({ budgetPacePct: 0 }),
+  collectProviderBalances: async () => [], alertProviderBalances: async () => {},
+  spawnSync: () => ({ status: 0 }), submitProposal: submitTestProposal,
+  notifyKim: async () => ({ delivered: 'session-inbox' }), sendHeartbeat: async () => {},
+  runOriguchiReferralMonthly: async () => {}, shouldSendMonthlyReport: async () => false,
+  ...io
+});
 
 test('残高シグナル3種の境界とauto-local効果は固定許可リストだけ', () => {
   const rows = [
@@ -77,6 +95,29 @@ test('strict percent and date parsing rejects ambiguous or impossible values', (
   assert.equal(parsePercent('50'), null); assert.equal(parsePercent('12abc'), null);
   assert.equal(parseJstOrIsoDate('2026-02-30 12:00:00'), null);
   assert.equal(parseJstOrIsoDate('2026-01-01 24:00:00'), null);
+});
+
+test('isOpusHeavy / opusRatioFromMainModel', () => {
+  // %無しの model 名だけでは過多と判定しない
+  assert.equal(isOpusHeavy({ mainModel: 'claude-opus-4' }, null), false);
+  // > 50% → true
+  assert.equal(isOpusHeavy({ mainModel: 'claude-opus-4 (72%)' }, null), true);
+  // <= 50% → false
+  assert.equal(isOpusHeavy({ mainModel: 'claude-opus-4 (45%)' }, null), false);
+  // non-opus model → false
+  assert.equal(isOpusHeavy({ mainModel: 'claude-sonnet-4 (80%)' }, null), false);
+  // localState.opusRatio > 0.5 → true
+  assert.equal(isOpusHeavy({}, { opusRatio: 0.6 }), true);
+  // localState.opusRatio <= 0.5 → false
+  assert.equal(isOpusHeavy({}, { opusRatio: 0.4 }), false);
+
+  // opusRatioFromMainModel
+  assert.equal(opusRatioFromMainModel('claude-opus-4'), null);
+  assert.equal(opusRatioFromMainModel('claude-opus-4 (72%)'), 0.72);
+  assert.equal(opusRatioFromMainModel('claude-opus-4 (45%)'), 0.45);
+  assert.equal(opusRatioFromMainModel('claude-sonnet-4 (80%)'), null);
+  assert.equal(opusRatioFromMainModel(null), null);
+  assert.equal(opusRatioFromMainModel(undefined), null);
 });
 
 test('one untrusted PC does not stop another PC auto action', () => {
@@ -337,6 +378,33 @@ test('9. human escalation is neither worked nor shown in the verification sectio
     assert.ok(proposals[0].proposal.evidence.some(x => x.includes('PC-human')));
     assert.equal(proposals[0].options.dryRun, true);
   } finally { delete process.env.ORGIAST_HOME; cleanTempDir(tempDir); }
+});
+
+test('kim席の非dry-run提案も実画面を開かず注入launcherを呼ぶ', async t => {
+  const home = createTempDir(), previousHome = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = home;
+  t.after(() => {
+    if (previousHome === undefined) delete process.env.ORGIAST_HOME;
+    else process.env.ORGIAST_HOME = previousHome;
+    cleanTempDir(home);
+  });
+  fs.writeFileSync(path.join(home, '.claude', 'cost-improve-state.json'), JSON.stringify({
+    version: 1, actions: [], lastKpis: {},
+    staleRetry: { 'PC-human': { sentAt: '2026-09-01T00:00:00Z', count: 1 } },
+  }));
+  const callsBefore = launchNextSession.mock.callCount();
+  const result = await main(['--no-notify'], {
+    now: NOW, localState: {}, signals: {}, readLedger: () => ({ codex: 1 }),
+    fetchFleetSheetRows: async () => [{ pcName: 'PC-human', reportedAt: '2026-09-01 00:00:00', delegRatio: '60%', claudeUsd: '1' }],
+    submitProposal: (proposal, options) => submitTestProposal(proposal, { ...options, label: () => 'kim-PC' }),
+    spawnSync: () => assert.fail('no child process'),
+    notifyKim: async () => assert.fail('no notification'), sendHeartbeat: async () => {},
+  });
+  assert.equal(result.ok, true);
+  assert.equal(launchNextSession.mock.callCount(), callsBefore + 1);
+  const { arguments: [args, options] } = launchNextSession.mock.calls.at(-1);
+  assert.deepEqual(args, ['--target', 'vscode', '--prompt', '/session-start']);
+  assert.equal(options.homedir, home);
 });
 
 test('unused_provider is escalated without running a command', () => {
@@ -671,8 +739,8 @@ test('31. B4 effect は既存ファイル内容を保持して書き込む', () 
     assert.deepEqual(Object.keys(overrides.demote).sort(), ['gemini', 'groq']);
     assert.equal(writeRoutingOverride({ claudeDir, provider: 'groq', now: NOW }).changed, false, '同値なら no_change');
 
-    // codex-fallback-order: cursor-agent → qwen → deepseek → glm → gemini-cli → openrouter-free。zai の有無では並びを変えない。
-    const fallbackOrder = ['cursor-agent', 'qwen', 'cheap-code:deepseek', 'cheap-code:glm', 'gemini-cli', 'openrouter-free'];
+    // codex-fallback-order: qwen → deepseek → glm → gemini-cli → openrouter-free。Cursor は使わない。
+    const fallbackOrder = ['qwen', 'cheap-code:deepseek', 'cheap-code:glm', 'gemini-cli', 'openrouter-free'];
     assert.equal(writeCodexFallbackOrder({ claudeDir, zaiAvailable: true }).changed, true);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claudeDir, 'codex-fallback-order.json'), 'utf8')), fallbackOrder);
     assert.equal(writeCodexFallbackOrder({ claudeDir, zaiAvailable: false }).changed, false);
@@ -821,6 +889,57 @@ test('他機への再送は --push と48時間の有効期限を付ける', () =
   assert.equal(result.nextStaleRetry['他のPC'].mode, 'directive');
 });
 
+test('stale_report 3台の指令を1回にまとめ、PC別の成功記録を保つ', () => {
+  const calls = [];
+  const violations = ['A', 'B', 'C'].map(id => ({ kind: 'stale_report', pc: `PC-${id}`, label: `label-${id}`, evidence: 'stale' }));
+  const retry = { sentAt: NOW.toISOString(), count: 1, mode: 'directive' };
+  const state = { actions: [], staleRetry: { waiting: retry } };
+  const result = decideActions({
+    violations: [...violations,
+      { kind: 'stale_report', pc: '自機', label: 'own', evidence: 'stale' },
+      { kind: 'stale_report', pc: 'waiting', evidence: 'stale' }],
+    state, now: NOW, ownLabel: 'own', repo: '/tmp/repo',
+    spawnSync: () => ({ status: 0 }), directiveSend: (...args) => calls.push(args)
+  });
+  assert.deepEqual(calls, [[['--kind', 'run', '--task', 'fleet-sheet-report', '--targets', 'label-A,label-B,label-C', '--why', 'stale_report 自動復旧', '--push', '--expires-hours', '48'], { repo: '/tmp/repo' }]]);
+  assert.equal(result.actions.length, 4);
+  for (const { pc } of violations) {
+    assert.deepEqual(result.nextStaleRetry[pc], retry);
+    assert.deepEqual(result.actions.find(a => a.pc === pc), {
+      id: `action-${+NOW}-stale_report-${pc}`, kind: 'stale_report', pc,
+      mode: 'directive', dispatchedAt: NOW.toISOString(), baseline: { metric: 'reportAge', value: 0 },
+      result: 'sent', verifiedAt: null, note: 'fleet-sheet-report 再送 (directive)'
+    });
+  }
+  assert.equal(result.actions.find(a => a.pc === '自機').mode, 'local');
+  assert.deepEqual(result.nextStaleRetry.waiting, retry);
+  assert.deepEqual(state, { actions: [], staleRetry: { waiting: retry } });
+});
+
+test('stale_report 一括送信失敗は3台ともクールダウンを越えて人へ上げ、秘密値を出さない', t => {
+  const errors = [];
+  t.mock.method(console, 'error', message => errors.push(message));
+  const violations = ['PC-A', 'PC-B', 'PC-C'].map(pc => ({ kind: 'stale_report', pc, evidence: 'stale' }));
+  let calls = 0;
+  const result = decideActions({
+    violations, now: NOW,
+    state: { actions: violations.map(v => ({ ...v, dispatchedAt: NOW.toISOString() })) },
+    directiveSend: () => { calls++; throw new Error('secret-token'); }
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(result.nextStaleRetry, {});
+  assert.equal(result.actions.length, 3);
+  for (const { pc } of violations) {
+    const action = result.actions.find(a => a.pc === pc);
+    assert.equal(action.mode, 'human');
+    assert.equal(action.result, 'escalated');
+    assert.match(action.todoMessage, /自動で夜間レポートの再送/);
+    assert.ok(errors.includes(`stale_report(${pc}): 再送指令の送信に失敗（利用不可または push 失敗）。人へエスカレーションします。`));
+  }
+  assert.equal(errors.length, 3);
+  assert.ok(!JSON.stringify({ result, errors }).includes('secret-token'));
+});
+
 for (const mode of ['local', 'directive']) {
   test(`${mode} 再送失敗は即人へ上げ、再送済みを記録せず秘匿値も出さない`, (t) => {
     const errors = [];
@@ -872,7 +991,7 @@ test('名簿16行は除外し計測不能3行だけを①と④に表示する',
   const tempDir = createTempDir();
   process.env.ORGIAST_HOME = tempDir;
   try {
-    const result = await main(['--dry-run', '--no-notify'], { fetchFleetSheetRows: async () => [...roster, ...missing], readLedger: () => ({ codex: 1 }), localState: {}, now: NOW, noNotify: true });
+    const result = await main(['--dry-run', '--no-notify'], { fetchFleetSheetRows: async () => [...roster, ...missing], readLedger: () => ({ codex: 1 }), localState: { configuredProviders: [] }, now: NOW, noNotify: true });
     const section1 = result.reportText.split('### ①')[1].split('### ②')[0];
     const section4 = result.reportText.split('### ④')[1];
     for (const row of roster) assert.ok(!result.reportText.includes(`**${row.pcName}**`));
@@ -886,6 +1005,85 @@ test('名簿16行は除外し計測不能3行だけを①と④に表示する',
 });
 
 // ---- 保留(deferred): Codex の上限・無人割当は失敗ではない ----
+test('runAutoCodexIsolated: 残り15分未満は起動せず全件を現在から12時間保留する', () => {
+  const currentMs = +NOW;
+  const acts = [{ kind: 'x', pc: 'A' }, { kind: 'y', pc: 'B' }];
+  runAutoCodexIsolated({
+    acts, specFile: 'spec.md', repoPath: os.tmpdir(), env: {},
+    startedAt: currentMs - 35 * 60_000 - 1, clock: () => currentMs,
+    spawnSync: () => assert.fail('残り時間不足では子プロセスを起動しない')
+  });
+  for (const act of acts) {
+    assert.equal(act.result, 'deferred');
+    assert.equal(act.retryAt, currentMs + 12 * 60 * 60_000);
+    assert.equal(act.note, '保留(time_budget): 残り時間不足のため次回に再試行');
+  }
+});
+
+test('runAutoCodexIsolated: worktree準備で残り15分未満になればCodexを呼ばず片付ける', () => {
+  let currentMs = +NOW;
+  const acts = [{ kind: 'x', pc: 'A' }];
+  const seen = [];
+  runAutoCodexIsolated({
+    acts, specFile: 'spec.md', repoPath: os.tmpdir(), env: {},
+    startedAt: currentMs - 35 * 60_000, clock: () => currentMs,
+    spawnSync: (program, args) => {
+      seen.push(args);
+      assert.equal(program, 'git');
+      if (args.includes('add')) currentMs++;
+      return { status: 0 };
+    }
+  });
+  assert.equal(acts[0].result, 'deferred');
+  assert.equal(acts[0].retryAt, currentMs + 12 * 60 * 60_000);
+  assert.equal(seen.length, 2);
+  assert.ok(seen[1].includes('remove'));
+});
+
+test('runAutoCodexIsolated: 残り時間・環境変数でCodex上限を調整し、検証は10分に制限する', () => {
+  for (const [env, elapsedMs, expectedSeconds] of [
+    [{}, 0, 1800], [{}, 35 * 60_000, 300], [{}, 25 * 60_000 + 1, 899],
+    [{ COST_IMPROVE_BUDGET_MS: String(20 * 60_000) }, 0, 600],
+    ...['invalid', '0', '-1', 'Infinity', '1.5', ''].map(value => [{ COST_IMPROVE_BUDGET_MS: value }, 0, 1800])
+  ]) {
+    const calls = [];
+    const acts = [{ kind: 'x', pc: 'A', specContent: '修正する' }];
+    runAutoCodexIsolated({
+      acts, specFile: 'spec.md', repoPath: os.tmpdir(), home: os.tmpdir(), env,
+      startedAt: +NOW - elapsedMs, clock: () => +NOW, spawnSync: autoCodexSpawnMocks(calls)
+    });
+    const codex = calls.find(c => c.args.some(a => String(a).endsWith('codex-do.mjs')));
+    assert.equal(codex.args[codex.args.indexOf('--timeout') + 1], String(expectedSeconds));
+    const tests = calls.find(c => c.args[0] === '--test');
+    assert.equal(tests.options.timeout, 600_000);
+    assert.equal(acts[0].result, 'pending');
+  }
+});
+
+test('runAutoCodexIsolated: 検証のerrorまたはsignalで失敗にし、commitやPR作成へ進まない', () => {
+  for (const testResult of [
+    { status: 0, error: Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }) },
+    { status: 0, signal: 'SIGTERM' }
+  ]) {
+    const calls = [];
+    const spawn = autoCodexSpawnMocks(calls);
+    const acts = [{ kind: 'x', pc: 'A' }, { kind: 'y', pc: 'B' }];
+    runAutoCodexIsolated({
+      acts, specFile: 'spec.md', repoPath: os.tmpdir(), env: {}, startedAt: +NOW, clock: () => +NOW,
+      spawnSync: (program, args, options) => {
+        const result = spawn(program, args, options);
+        return args[0] === '--test' ? testResult : result;
+      }
+    });
+    for (const act of acts) {
+      assert.equal(act.result, 'failed');
+      assert.match(act.note, /^verification tests failed:/);
+    }
+    assert.ok(!calls.some(c => c.program === 'gh' || c.args.includes('commit') || c.args.includes('push')));
+    assert.ok(calls.at(-1).args.includes('remove'));
+  }
+});
+
 test('runAutoCodexIsolated: 非kim席には automerge を付けない', async () => {
   const { runAutoCodexIsolated } = await import('./cost-improve-loop.mjs');
   const calls = [];
@@ -1031,8 +1229,11 @@ test('receipt signals: success is clean; stale boundary and missing ledger are d
   }
 });
 
-test('runEntry: refresh throw でも run が呼ばれ、process.exitCode=1 になる', async () => {
+test('runEntry: refresh throw でも run 成功なら process.exitCode=0', async t => {
+  const logs = [];
+  t.mock.method(console, 'error', line => logs.push(String(line)));
   const savedExitCode = process.exitCode;
+  t.after(() => { process.exitCode = savedExitCode; });
   process.exitCode = 0;
 
   let calledRun = false;
@@ -1043,9 +1244,20 @@ test('runEntry: refresh throw でも run が呼ばれ、process.exitCode=1 に�
   });
 
   assert.equal(calledRun, true, 'refresh が throw しても run は呼ばれる');
-  assert.equal(process.exitCode, 1, 'process.exitCode は 1 になる');
+  assert.equal(result, 'ok');
+  assert.equal(process.exitCode, 0, 'refresh の失敗は本体の成功を覆さない');
+  assert.ok(logs.some(line => line.includes('WARN') && line.includes('simulated timeout')));
 
   process.exitCode = savedExitCode;
+});
+
+test('directive 更新タイムアウトは既定900秒、環境変数で変更できる', () => {
+  for (const [env, expected] of [[{}, 900000], [{ COST_DIRECTIVE_TIMEOUT_SECONDS: '42' }, 42000], [{ COST_DIRECTIVE_TIMEOUT_SECONDS: 'invalid' }, 900000]]) {
+    refreshCostDirective({ home: os.tmpdir(), env, spawn: (_exe, _args, options) => {
+      assert.equal(options.timeout, expected);
+      return { status: 0 };
+    } });
+  }
 });
 
 test('runEntry: refresh 成功時は process.exitCode を変えず run が呼ばれる', async () => {
@@ -1097,4 +1309,36 @@ test('runEntry: run 自身が throw したら process.exitCode=1 になる', asy
   assert.equal(process.exitCode, 1, 'run の throw で exitCode=1');
 
   process.exitCode = savedExitCode;
+});
+
+test('refreshCostDirective: timeout は正の整数のみ採用する', t => {
+  const key = 'COST_WORK_LOOP_TIMEOUT_MS';
+  const saved = process.env[key];
+  t.after(() => {
+    if (saved === undefined) delete process.env[key];
+    else process.env[key] = saved;
+  });
+  for (const [value, expected] of [
+    [undefined, 900_000], ['600000', 600_000], ['0', 900_000],
+    ['-1', 900_000], ['1.5', 900_000], ['invalid', 900_000],
+    ['Infinity', 900_000], ['', 900_000],
+  ]) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+    let capturedTimeout;
+    refreshCostDirective({ home: os.tmpdir(), spawn: (cmd, args, opts) => {
+      capturedTimeout = opts.timeout;
+      return { status: 0, error: null, stderr: '' };
+    } });
+    assert.equal(capturedTimeout, expected, String(value));
+  }
+});
+
+test('runEntry: refresh と本体が両方失敗した場合は終了コード1', async t => {
+  const saved = process.exitCode;
+  t.after(() => { process.exitCode = saved; });
+  t.mock.method(console, 'error', () => {});
+  process.exitCode = 0;
+  await runEntry({ argv: [], refresh: () => { throw Error('timeout'); }, run: async () => { throw Error('main failed'); } });
+  assert.equal(process.exitCode, 1);
 });

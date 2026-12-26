@@ -35,7 +35,7 @@ test('GAS kim DM becomes a durable Drive inbox entry without touching Discord', 
   });
   vm.runInContext(fs.readFileSync(new URL('feedback-kit/gas/templates/FeedbackRelay.js', import.meta.url), 'utf8'), ctx);
   ctx.ensureKimEditor_ = value => { assert.equal(value, file); return value; };
-  assert.equal(ctx._FeedbackRelay_postDm('unused', '715210673642012733', '報告本文', []), true);
+  assert.equal(ctx.FeedbackRelay_postDm_('unused', '715210673642012733', '報告本文', []), true);
   assert.equal(JSON.parse(contents[0].text).text, '報告本文');
   assert.ok(calls.every(c => c.url.startsWith('https://www.googleapis.com/drive/')));
   assert.equal(JSON.parse(calls[0].payload).properties.orgiastKimInbox, 'pending');

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>検証済みシステムを営業見積ワークフローに適用</title>
+<style>
+body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; line-height: 1.8; max-width: 720px; margin: 0 auto; padding: 40px 20px; color: #333; }
+h1 { font-size: 1.8em; border-bottom: 3px solid #1a73e8; padding-bottom: 8px; }
+h2 { font-size: 1.4em; margin-top: 2em; padding: 8px 0 4px 12px; border-left: 4px solid #1a73e8; }
+h3 { font-size: 1.15em; margin-top: 1.5em; }
+p { margin: 1em 0; }
+table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f5f7fa; font-weight: 600; }
+code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+pre { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+ul { padding-left: 20px; }
+li { margin: 0.5em 0; }
+strong { color: #1a1a1a; }
+hr { border: none; border-top: 1px solid #e0e0e0; margin: 2em 0; }
+</style>
+</head>
+<body>
+<h1>検証済みシステムを営業見積ワークフローに適用</h1>
+<section>
+<h2>営業見積もり、毎回ゼロから作ってない？</h2>
+<h2>背景</h2>
+<p>営業見積もりの作成は、どの企業でも日常業務だが、<strong>毎回ほぼ同じ手順を繰り返している</strong>ケースが多い。</p>
+<ul><li>顧客情報をCRMから拾う</li>
+<li>案件の要件を整理する</li>
+<li>単価表や過去実績を参照する</li>
+<li>見積書のフォーマットに転記する</li>
+<li>上司の承認を得る</li>
+<li>顧客へ送付する</li>
+</ul>
+この一連の流れは、実は<strong>アウトバウンドセールス、リサーチ、ディールデスク</strong>といった、すでにAIエージェントで自動化・効率化が進んでいる領域と構造が酷似している。
+<p>本記事では、既に実戦で検証済みのシステム（バトルテスト済みアウトバウンド／リサーチ／ディールデスク）の設計を流用し、クライアントの失格条件・マージン・ボイスを入れ替えるだけで、<strong>営業見積ワークフローを短期間で立ち上げる方法</strong>を紹介する。</p>
+</section>
+<section>
+<h2>なぜ見積もりワークフローを毎回ゼロから作るのか</h2>
+<h2>問題</h2>
+<p>営業見積もりのワークフローを構築するとき、多くのチームは<strong>ゼロから設計を始めてしまう</strong>。要件定義→フロー設計→ツール選定→実装のプロセスを毎回繰り返す。</p>
+<h3>よくある失敗パターン</h3>
+<table><thead><tr><th>パターン</th><th>症状</th><th>結果</th></tr></thead><tbody><tr><td>スクラッチ開発</td><td>「自社に合ったものが必要」と一から作る</td><td>開発に数週間〜数ヶ月、その間は手作業が続く</td></tr><tr><td>過剰カスタマイズ</td><td>全ての例外ケースを最初からカバーしようとする</td><td>複雑すぎて誰も使わないシステムができる</td></tr><tr><td>ツール優先</td><td>「この見積ツールがいいらしい」と先にツールを決める</td><td>業務フローに合わず、かえって工数が増える</td></tr></tbody></table>
+<h2>根本原因</h2>
+<p>見積もりワークフローは、以下の既存システムと<strong>同じ構造</strong>を持っているにもかかわらず、その類似性に気づかれていない。</p>
+<table><thead><tr><th>システム</th><th>入力</th><th>処理</th><th>出力</th></tr></thead><tbody><tr><td>アウトバウンド</td><td>リードリスト</td><td>スコアリング・優先順位付け</td><td>コンタクトリスト</td></tr><tr><td>リサーチ</td><td>調査クエリ</td><td>情報収集・分析</td><td>レポート</td></tr><tr><td>ディールデスク</td><td>案件情報</td><td>失格判定・マージン計算</td><td>承認／却下</td></tr><tr><td><strong>見積もり</strong></td><td><strong>顧客要件</strong></td><td><strong>単価適用・金額計算</strong></td><td><strong>見積書</strong></td></tr></tbody></table>
+全て「入力を受け取り、ルールベースの処理をして、構造化された出力を返す」という同じパターンだ。
+</section>
+<section>
+<h2>バトルテスト済みシステムを3ステップで適用する</h2>
+<h2>基本戦略</h2>
+<p>既存の検証済みシステム（アウトバウンド／リサーチ／ディールデスク）の設計をベースに、<strong>3つの要素だけを入れ替える</strong>。</p>
+<h3>Step 1: 失格条件を入れ替える</h3>
+<p>ディールデスクでは「この案件は受注確度が低い」「この顧客は要件が合わない」という<strong>失格条件</strong>が定義されている。これを見積もり用に置き換える。</p>
+<pre><code>- 予算が100万円未満 → 失格
+<ul><li>納期が2週間以内 → 失格</li>
+<li>要件が不明確 → 保留</li>
+</ul>
+<ul><li>ブースサイズが未定 → 仮見積のみ</li>
+<li>オプションが未確定 → 範囲見積もり</li>
+<li>予算感が不明 → 概算見積もりに留める</code></pre></li>
+</ul>
+<h3>Step 2: マージン体系を入れ替える</h3>
+<p>アウトバウンド／ディールデスクの<strong>価格設定ロジック</strong>を、見積もりの単価計算に流用する。</p>
+<table><thead><tr><th>既存システムの要素</th><th>見積もりへの適用</th></tr></thead><tbody><tr><td>セグメント別価格帯</td><td>ブースサイズ・グレード別単価</td></tr><tr><td>ボリュームディスカウント</td><td>オプション数量割引</td></tr><tr><td>競合対抗価格</td><td>リピート案件優遇価格</td></tr><tr><td>最低価格（フロア）</td><td>原価割れ防止の下限価格</td></tr></tbody></table>
+<h3>Step 3: ボイス（文体・トーン）を入れ替える</h3>
+<p>アウトバウンドの<strong>顧客とのコミュニケーショントーン</strong>を見積書の表現に適用する。</p>
+<pre><code>- 「御社の課題を解決する最適なプランをご提案します」
+<ul><li>「まずは無料相談から」</li>
+</ul>
+<ul><li>「本見積もりはブースサイズS（3m×3m）を基準としています」</li>
+<li>「オプションの追加は見積もり有効期限内にご連絡ください」</code></pre></li>
+</ul>
+<h2>全体アーキテクチャ</h2>
+<pre><code class="lang-mermaid">flowchart LR
+  A[バトルテスト済み&lt;br/&gt;アウトバウンド] --&gt; D[共通エンジン]
+  B[バトルテスト済み&lt;br/&gt;リサーチ] --&gt; D
+  C[バトルテスト済み&lt;br/&gt;ディールデスク] --&gt; D
+  D --&gt; E{3要素の入れ替え}
+  E --&gt; F[失格条件]
+  E --&gt; G[マージン体系]
+  E --&gt; H[ボイス]
+  F --&gt; I[営業見積&lt;br/&gt;ワークフロー]
+  G --&gt; I
+  H --&gt; I</code></pre>
+<p>重要なのは<strong>システム全体をゼロから作らないこと</strong>。既に動いているシステムの設計図を流用し、差し替えるべき3要素だけを変更する。</p>
+</section>
+<section>
+<h2>オージャストでの適用：ブース制作営業見積</h2>
+<h2>現状の資産</h2>
+<p>株式会社オージャストでは、展示会ブース制作の営業見積において、以下の既存システムが稼働している。</p>
+<table><thead><tr><th>システム</th><th>役割</th><th>状態</th></tr></thead><tbody><tr><td>営業案件管理</td><td>顧客管理・申込・督促</td><td>稼働中</td></tr><tr><td>ブース制作管理</td><td>実施計画・手配物・原価粗利</td><td>稼働中</td></tr><tr><td>購買管理</td><td>申請→承認→freee連携</td><td>稼働中</td></tr><tr><td>見積／実施計画</td><td>Googleスプレッドシート＋GAS</td><td>稼働中</td></tr><tr><td>単価表（ai-unit-price-renewal）</td><td>自動単価更新</td><td>実装済み</td></tr><tr><td>販売案件管理（Supabase）</td><td>案件パイプライン</td><td>実装済み</td></tr></tbody></table>
+<h2>適用手順</h2>
+<h3>1. 既存のディールデスクロジックを流用</h3>
+<code>sales-deals-read.mjs</code>（Supabase上の販売案件管理）の設計をベースに、見積もりワークフローを構築する。
+<pre><code>- dealsテーブルから案件一覧を取得
+<ul><li>スコアリング・失格判定</li>
+<li>次回コンタクト日の管理</li>
+</ul>
+<ul><li>customerテーブルから顧客情報を取得</li>
+<li>ブースサイズ×グレードの単価適用</li>
+<li>見積有効期限の管理</li>
+<li>オプションの自動計算</code></pre></li>
+</ul>
+<h3>2. 既存の単価設定を適用</h3>
+<code>ai-unit-price-renewal.mjs</code> の単価更新ロジックを、見積もり計算に組み込む。
+<pre><code class="lang-javascript">// 既存の単価テーブルをそのまま見積計算に使う
+const basePrice = unitPriceCatalog[boothSize][grade];
+const optionTotal = options.reduce((sum, opt) =&gt; sum + optionPrices[opt], 0);
+const discount = calculateVolumeDiscount(optionTotal);
+const estimate = {
+  basePrice,
+  options: optionTotal,
+  discount,
+  total: basePrice + optionTotal - discount,
+  margin: calculateMargin(basePrice + optionTotal - discount)
+};</code></pre>
+<h3>3. クライアント記録を入力して精度向上</h3>
+<p>見積もりの精度は、過去のクライアント記録（受注／失注の履歴）を入力として取り込むことで向上する。</p>
+<table><thead><tr><th>記録</th><th>使い方</th><th>効果</th></tr></thead><tbody><tr><td>過去の受注単価</td><td>同規模案件の実績単価を反映</td><td>現実的な見積もり</td></tr><tr><td>失注理由</td><td>価格が高い・オプション不足などを分析</td><td>見積もり戦略の改善</td></tr><tr><td>クライアントフィードバック</td><td>価格感・要望を学習</td><td>精度の高い提案</td></tr><tr><td>競合価格</td><td>市場価格との乖離を確認</td><td>競争力のある価格設定</td></tr></tbody></table>
+<h3>期待効果</h3>
+<table><thead><tr><th>指標</th><th>現状</th><th>導入後</th><th>備考</th></tr></thead><tbody><tr><td>見積作成時間</td><td>30分〜2時間（手作業）</td><td>5〜15分（AI支援）</td><td>既存システム流用で短期実現</td></tr><tr><td>見積精度</td><td>属人判断に依存</td><td>実績データに基づく</td><td>クライアント記録の蓄積で向上</td></tr><tr><td>価格設定の一貫性</td><td>担当者によってばらつき</td><td>統一ルールで自動計算</td><td>マージン体系の入れ替えで実現</td></tr><tr><td>新規見積の立ち上げ</td><td>ゼロから設計</td><td>既存システムの流用</td><td>3要素の入れ替えのみ</td></tr></tbody></table>
+</section>
+<section>
+<h2>今すぐ始める3ステップ</h2>
+<h2>Step 1: 自社の「バトルテスト済みシステム」を棚卸しする</h2>
+<p>まず、自社で既に動いているシステムの中で、<strong>見積もりワークフローに流用できるもの</strong>を洗い出す。</p>
+<pre><code class="lang-bash">node tools/sales-deals-read.mjs --tables</code></pre>
+<p>チェックリスト：
+<ul><li>[ ] アウトバウンド（営業自動化）の設計はあるか</li>
+<li>[ ] リサーチ（調査・分析）のワークフローはあるか</li>
+<li>[ ] ディールデスク（案件審査）のロジックはあるか</li>
+<li>[ ] 顧客管理（CRM）は稼働しているか</li>
+<li>[ ] 単価表・価格設定のルールは文書化されているか</li>
+</ul>
+<strong>これらのいずれかがあれば、見積もりワークフローのベースとして使える。</strong></p>
+<h2>Step 2: 3要素を定義する</h2>
+<p>流用元のシステムから、以下の3要素を抽出して見積もり用に書き換える。</p>
+<h3>失格条件の定義</h3>
+<pre><code>- 予算が提示されていない → 概算見積もりに留める
+<ul><li>納期が未定 → 仮見積もり</li>
+<li>ブースサイズが不明 → 3m×3m標準で仮計算</li>
+<li>過去に支払い遅延あり → 前払い条件を付す</code></pre></li>
+</ul>
+<h3>マージン体系の定義</h3>
+<pre><code>- 標準ブース（3m×3m）: 基準単価 × 1.0
+<ul><li>中型ブース（6m×3m）: 基準単価 × 1.8（量産効果）</li>
+<li>大型ブース（9m×6m以上）: 基準単価 × 3.5（個別見積）</li>
+<li>オプション（電装）: 一律マージン率30%</li>
+<li>オプション（備品）: 一律マージン率25%</code></pre></li>
+</ul>
+<h3>ボイスの定義</h3>
+<pre><code>- 明確・簡潔を優先（あいまいな表現を避ける）
+<ul><li>金額は必ず税抜／税込を明示</li>
+<li>有効期限は必ず記載</li>
+<li>「御社のご要望に応じて…」より「本見積もりは以下を前提とします」</code></pre></li>
+</ul>
+<h2>Step 3: 最小構成で動かし、クライアント記録で磨く</h2>
+<p>最初から完全なシステムを目指さない。<strong>最小構成で動かし、実際のクライアント記録を入力しながら精度を上げていく。</strong></p>
+<pre><code>フェーズ1（1週目）:
+<ul><li>既存の単価表をJSON化</li>
+<li>最低限の失格条件を設定</li>
+<li>1件の見積もりを通してみる</li>
+</ul>
+フェーズ2（2週目）:
+<ul><li>3件の見積もりで精度検証</li>
+<li>クライアント記録を入力</li>
+<li>失格条件・マージンを調整</li>
+</ul>
+フェーズ3（3週目以降）:
+<ul><li>全件の見積もりをシステム経由に</li>
+<li>受注／失注データで継続的改善</li>
+<li>定期的な精度レビュー</code></pre></li>
+</ul>
+<h2>まとめ</h2>
+<ul><li><strong>見積もりワークフローをゼロから作る必要はない</strong></li>
+<li><strong>既存のバトルテスト済みシステムをベースに、3要素（失格条件・マージン・ボイス）だけ入れ替える</strong></li>
+<li><strong>最小構成で動かし、クライアント記録で継続的に精度を上げる</strong></li>
+<li><strong>2.5分のデモ動画でチームに共有すれば、翌日から使い始められる</strong></li>
+</ul>
+まずは「自社で既に動いているシステムは何か」を棚卸しすることから始めよう。
+<p>---</p>
+<p>*この記事は、株式会社オージャストでの実践に基づいています。各社の状況により適用方法は異なります。*</p>
+</section>
+</body>
+</html>

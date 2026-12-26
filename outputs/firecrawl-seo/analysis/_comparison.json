@@ -1,0 +1,45 @@
+commit 871540311695e8d173c32dfd293512122d31540d
+Author: Auto Session Rescue <auto-session-rescue@localhost>
+Date:   Mon Dec 14 00:30:12 2026 +0900
+
+    auto-session-rescue-20261213-153006
+
+diff --git a/outputs/firecrawl-seo/analysis/_comparison.json b/outputs/firecrawl-seo/analysis/_comparison.json
+new file mode 100644
+index 000000000..90f864f8e
+--- /dev/null
++++ b/outputs/firecrawl-seo/analysis/_comparison.json
+@@ -0,0 +1,32 @@
++{
++  "generatedAt": "2026-12-13T00:34:34.256Z",
++  "sites": [
++    {
++      "label": "オージャスト（自社）",
++      "url": "https://orgiast.jp",
++      "totalUrls": 1,
++      "scraped": 1,
++      "valid": 1,
++      "noTitle": 0,
++      "noDesc": 0
++    },
++    {
++      "label": "博展",
++      "url": "https://www.hakuten.co.jp",
++      "totalUrls": 1,
++      "scraped": 1,
++      "valid": 1,
++      "noTitle": 0,
++      "noDesc": 0
++    },
++    {
++      "label": "トーガシ",
++      "url": "https://www.tohgashi.co.jp",
++      "totalUrls": 1,
++      "scraped": 1,
++      "valid": 1,
++      "noTitle": 0,
++      "noDesc": 0
++    }
++  ]
++}
+\ No newline at end of file

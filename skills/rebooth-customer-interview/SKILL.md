@@ -75,6 +75,8 @@ seisaku-team@orgiast.jp
 
 ## 4. Google ドキュメント化と共有（Claude Docs・artifact は使わない）
 
+> **🔴 お客様への確認は「完成ページ」で行う（kim 2026-11-14 指示）。** テキスト原稿（Doc）だけを送って確認を頼まない。写真を入れて掲載時と同じ見た目に仕上げたページを PDF か画像（PNG）に書き出し、Drive に置いて、メールに添付するかリンクで送る。Doc は社内の編集用の正本として残す。メール本文の「記事原稿」は「掲載ページの完成イメージ」に置き換え、写真の差し替え希望もそのページを見て返事できる形にする。完成ページが作れないうちは、下書きを kim に回さない。
+
 - `node tools/gdoc-create.mjs --file article-<顧客>.md --subject seisaku-team@orgiast.jp --parent <案件の制作フォルダID> --force-new`
   （所有者 seisaku-team@。`<!-- src -->` コメントは Doc に残らないよう、Doc 化前に外した版を渡す。検証用の版は手元に残す）
 - お客様が開けるように「リンクを知っている全員が閲覧可」にする: Drive API `permissions.create` に `{type:'anyone', role:'reader'}`（`tools/lib/drive-auth.mjs` の `getDriveToken({impersonate:'seisaku-team@orgiast.jp'})` で実行）。drive-share.mjs は user/group 専用なので使わない。

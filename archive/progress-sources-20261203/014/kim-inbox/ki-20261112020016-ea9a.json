@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261112020016-ea9a",
+  "createdAt": "2026-11-12T02:00:16.569Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:e32b7550-943e9ccf-27d50de5-81dacb6b-a8559a65-f04dfbca-72b72cf1-bc6da193",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T03:30:09.072Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: 無人ジョブのUAC起動停止（Drive自動インストール）\n最終確認: 2026-11-13T03:30:01.652Z\n判定: 未達\n変化なし\n作業ID: 34ad93f9-7914-4c20-9156-7af31f67e745",
+  "status": "seen",
+  "shownSessions": [
+    "321b9809-5baf-450a-bed6-1b0da357fcc8",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "cfaea774-b9b3-4acf-8a20-c8f984ed0158",
+    "c61778b0-e5fe-48b8-b7d1-923a5a7e7362",
+    "34ad93f9-7914-4c20-9156-7af31f67e745",
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336"
+  ],
+  "shownCount": 8,
+  "lastShownAt": "2026-11-13T10:45:53.524Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "a2cfd720a6781b916f53ee9ffb070a9f1053a589cfa3525728928520ea65dfc6",
+    "count": 1,
+    "lastAt": "2026-11-13T10:47:51.254Z",
+    "sessions": {
+      "34ad93f9-7914-4c20-9156-7af31f67e745": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:47:51.254Z"
+      }
+    }
+  }
+}

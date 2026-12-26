@@ -1,0 +1,2 @@
+{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: 次イテレーションで、鍵の有無を env-kv で照会し、OpenRouter 経由の動画生成可否と Stardream2（期限: 2026-11-10T22:14:51.406Z）","id":"95174d7e-e90f-46c8-9a97-59e6d4c585a1","at":"2026-11-08T22:14:51.453Z","shown":false}
+{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: 返信が届いたら、Claude が `node tools/kim-inbox.mjs --answer ki-20261（期限: 2026-11-14T02:19:41.932Z）","id":"5a16dd16-ff90-4791-bc6f-f1bfb326e08a","at":"2026-11-12T02:19:42.183Z","shown":false}

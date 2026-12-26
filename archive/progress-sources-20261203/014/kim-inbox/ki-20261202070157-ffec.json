@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202070157-ffec",
+  "createdAt": "2026-12-02T07:01:57.070Z",
+  "dedupeKey": "estimate:466e59c64e87101e7899:1a0fb7bfd492b522",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T07:01:57.070Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T07:01:57.070Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／株式会社ストーフィ。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42376518\nhttps://imitsu.jp/mypage/supplier/competitions/14949318#2014574\n通知ID: 1a0fb7bfd492b522",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

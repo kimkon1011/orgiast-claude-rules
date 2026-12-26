@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261130132040-f2cd",
+  "createdAt": "2026-11-30T13:20:40.548Z",
+  "sessionId": "74fe5e3d-3f96-4617-a3bd-9cf1d2e96443",
+  "dedupeKey": "74fe5e3d-3f96-4617-a3bd-9cf1d2e96443",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T13:20:40.548Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/30/22:05まで】セッション\n理由: 次のステップは12/1 15:00に澤田さんへLINEで追い確認を送信することで、社外送信が必要なので自動実行できない\n確認事項: 12/1 15:00に澤田さんへLINEで追い確認メッセージを送ることをkimに承認依頼",
+  "status": "open",
+  "shownSessions": [
+    "8d1c5589-dd15-459d-a84d-03a1a092e1f5"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T14:20:03.001Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

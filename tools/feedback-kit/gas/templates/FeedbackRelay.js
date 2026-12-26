@@ -7,7 +7,7 @@
  * どの GAS プロジェクトへもそのまま移植できるよう、Script Properties 読み取り以外の
  * 外部依存を持たない（このファイルと ui/FeedbackForm.html の2つをコピーすれば動く）。
  *
- * 設定は Script Properties から読む（値そのものはコードに書かない。Admin_setFeedbackRelay
+ * 設定は Script Properties から読む（値そのものはコードに書かない。Admin_setFeedbackRelay_
  * で設定する。詳細は INSTALL.md）:
  *   FEEDBACK_RELAY_URL       中継の POST 先 URL
  *   FEEDBACK_RELAY_SECRET    共有シークレット
@@ -21,9 +21,7 @@
  *   FEEDBACK_LOG_SS_ID       記録先スプレッドシートID（未設定ならアクティブなスプレッドシート）
  *   FEEDBACK_LOG_SHEET_NAME  記録先シート名（未設定なら既定値 '不具合要望'）
  *
- * 記録先は他に、FeedbackRelay_submitFromForm への payload で
- * logSpreadsheetId / logSheetName を渡しても上書きできる（呼び出し側が明示的に渡すケース用）。
- * 優先順位: payload 指定 > Script Properties > アクティブなスプレッドシート（シートは自動作成）。
+ * 画面から指定された記録先は無視する。
  */
 
 var _FEEDBACK_RELAY_MAX_TITLE = 200;
@@ -42,7 +40,7 @@ var _FEEDBACK_RELAY_RATE_WINDOW_SEC = 10 * 60;
 /** 既定の記録先シート名（Script Property FEEDBACK_LOG_SHEET_NAME 未設定時に使う）。 */
 var _FEEDBACK_RELAY_DEFAULT_LOG_SHEET_NAME = '不具合要望';
 
-function _FeedbackRelay_config() {
+function FeedbackRelay_config_() {
   var props = PropertiesService.getScriptProperties();
   return {
     url: String(props.getProperty('FEEDBACK_RELAY_URL') || ''),
@@ -63,20 +61,20 @@ function _FeedbackRelay_config() {
  * 記録用の全画像 / 通知に載せきれない2枚目以降はここに保存する）。
  * 他アプリへ移植してもそのまま動くよう、この関数だけで完結させる（外部フォルダIDに依存しない）。
  */
-function _FeedbackRelay_attachmentFolder(name) {
+function FeedbackRelay_attachmentFolder_(name) {
   var folders = DriveApp.getRootFolder().getFoldersByName(name);
   return folders.hasNext() ? folders.next() : ensureKimEditor_(DriveApp.getRootFolder().createFolder(name));
 }
 
 /** 2 枚目以降の画像を Drive に保存し、本文末尾に「他 N 枚は報告シート参照」+ URL を追記する。 */
-function _FeedbackRelay_appendExtraImagesNote(body, blobs) {
+function FeedbackRelay_appendExtraImagesNote_(body, blobs) {
   var text = String(body || '');
   var list = Array.isArray(blobs) ? blobs : [];
   if (list.length <= 1) return text;
   var extras = list.slice(1);
   var urls = [];
   try {
-    var folder = _FeedbackRelay_attachmentFolder('FeedbackRelay添付（2枚目以降）');
+    var folder = FeedbackRelay_attachmentFolder_('FeedbackRelay添付（2枚目以降）');
     var stamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyyMMdd-HHmmss');
     for (var i = 0; i < extras.length; i++) {
       try {
@@ -92,7 +90,7 @@ function _FeedbackRelay_appendExtraImagesNote(body, blobs) {
 }
 
 /** 中継 API へ渡す multipart フォームを組み立てる（screenshot は先頭 1 枚のみ）。 */
-function _FeedbackRelay_buildForm(config, payload) {
+function FeedbackRelay_buildForm_(config, payload) {
   var kind = payload.kind === 'request' ? 'request' : 'bug';
   var title = String(payload.title || '').slice(0, _FEEDBACK_RELAY_MAX_TITLE);
   var blobs = Array.isArray(payload.imageBlobs) ? payload.imageBlobs : [];
@@ -100,7 +98,7 @@ function _FeedbackRelay_buildForm(config, payload) {
   if (payload.imageUrls && payload.imageUrls.length) {
     var imageNote = '\n画像:\n' + payload.imageUrls.join('\n');
     body = body.slice(0, Math.max(0, _FEEDBACK_RELAY_MAX_BODY - imageNote.length)) + imageNote;
-  } else body = _FeedbackRelay_appendExtraImagesNote(body, blobs);
+  } else body = FeedbackRelay_appendExtraImagesNote_(body, blobs);
   var form = {
     app_name: String(payload.appName || config.appName || ''),
     kind: kind,
@@ -124,8 +122,8 @@ function _FeedbackRelay_buildForm(config, payload) {
  * 中継へ POST する。ヘッダ名が分からないため Authorization: Bearer と x-feedback-secret の
  * 両方に同じシークレットを載せる（中継側はどちらか一方を見る想定）。例外は投げず結果を返す。
  */
-function _FeedbackRelay_post(config, payload) {
-  var form = _FeedbackRelay_buildForm(config, payload);
+function FeedbackRelay_post_(config, payload) {
+  var form = FeedbackRelay_buildForm_(config, payload);
   var headers = {
     'Authorization': 'Bearer ' + config.secret,
     'x-feedback-secret': config.secret
@@ -143,7 +141,7 @@ function _FeedbackRelay_post(config, payload) {
 }
 
 /** webhook フォールバック用の本文（中継のような整形ではなく、素朴な組み立てで十分）。 */
-function _FeedbackRelay_webhookContent(payload, config) {
+function FeedbackRelay_webhookContent_(payload, config) {
   var appName = String(payload.appName || (config && config.appName) || 'アプリ');
   var kindLabel = payload.kind === 'request' ? '要望' : '不具合';
   var title = String(payload.title || '(無題)');
@@ -156,7 +154,7 @@ function _FeedbackRelay_webhookContent(payload, config) {
 }
 
 /** Discord webhook へ投げる（複数画像はそのまま files[0..n] に添付できる）。失敗しても例外を投げない。 */
-function _FeedbackRelay_postWebhook(hook, content, blobs) {
+function FeedbackRelay_postWebhook_(hook, content, blobs) {
   var list = Array.isArray(blobs) ? blobs : [];
   var options;
   if (list.length) {
@@ -179,7 +177,7 @@ function _FeedbackRelay_postWebhook(hook, content, blobs) {
 }
 
 /**
- * FeedbackRelay_submit(payload) -> { ok, relayed, via: 'relay'|'webhook'|'none', error? }
+ * FeedbackRelay_submit_(payload) -> { ok, relayed, via: 'relay'|'webhook'|'none', error? }
  * payload = { appName, kind, title, body, submitter, pagePath, sourceUrl, imageBlobs: [Blob] }
  *
  * 例外は投げない。中継が失敗したら Script Property DISCORD_FEEDBACK_WEBHOOK があれば
@@ -190,7 +188,7 @@ function _FeedbackRelay_postWebhook(hook, content, blobs) {
  * Discord Bot で DM を送る。webhook はチャンネル投稿しかできず DM できないため Bot API を使う。
  * 失敗は例外にせず false を返す（通知は best-effort、記録を止めない）。
  */
-function _FeedbackRelay_postDm(token, userId, content, blobs) {
+function FeedbackRelay_postDm_(token, userId, content, blobs) {
   // kim-inbox is collected by the 05:50 fleet sweep; kim never receives a Discord DM.
   if (String(userId) === '715210673642012733') {
     var queued = ensureKimEditor_(DriveApp.getRootFolder().createFile('kim-inbox_' + Utilities.getUuid() + '.json', JSON.stringify({ kind: 'info', text: String(content), source: 'feedback-gas' }), MimeType.PLAIN_TEXT));
@@ -231,7 +229,7 @@ function _FeedbackRelay_postDm(token, userId, content, blobs) {
  * 記録シートの URL。FEEDBACK_WORKSPACE_DOMAIN があれば /a/<domain>/ を挟む
  * （素 URL はブラウザ既定の個人アカウントで開いて「アクセス権が必要です」になる）。
  */
-function _FeedbackRelay_sheetUrl(config, ss, sheet) {
+function FeedbackRelay_sheetUrl_(config, ss, sheet) {
   var base = config && config.workspaceDomain
     ? 'https://docs.google.com/a/' + config.workspaceDomain + '/spreadsheets/d/' + ss.getId() + '/edit'
     : ss.getUrl();
@@ -239,7 +237,7 @@ function _FeedbackRelay_sheetUrl(config, ss, sheet) {
 }
 
 /** Discord DM 設定を Script Properties に保存する。トークン値は返さない。 */
-function Admin_setFeedbackDiscord(botToken, dmUserId) {
+function Admin_setFeedbackDiscord_(botToken, dmUserId) {
   var props = PropertiesService.getScriptProperties();
   props.setProperty('DISCORD_BOT_TOKEN', String(botToken || ''));
   props.setProperty('DISCORD_DM_USER_ID', String(dmUserId || ''));
@@ -247,15 +245,15 @@ function Admin_setFeedbackDiscord(botToken, dmUserId) {
 }
 
 /** 疎通確認: kim は受け箱キュー、他メンバーは DM の配達結果を返す。 */
-function FeedbackRelay_testDm() {
-  var config = _FeedbackRelay_config();
+function FeedbackRelay_testDm_() {
+  var config = FeedbackRelay_config_();
   if (!(config.botToken && config.dmUserId)) return { ok: false, sent: false, via: 'none', error: 'DM: 未設定' };
-  var sent = _FeedbackRelay_postDm(config.botToken, config.dmUserId, '疎通テストです（無視してください）', []);
+  var sent = FeedbackRelay_postDm_(config.botToken, config.dmUserId, '疎通テストです（無視してください）', []);
   return { ok: sent, sent: sent, via: sent ? (String(config.dmUserId) === '715210673642012733' ? 'kim-inbox' : 'dm') : 'none', error: sent ? undefined : 'DM: 送信失敗' };
 }
 
 /** 未対応の毎日プッシュを重複なく1本だけ設置する（GAS のトリガー上限は 20 本）。 */
-function FeedbackRelay_installNagTrigger() {
+function FeedbackRelay_installNagTrigger_() {
   var triggers = ScriptApp.getProjectTriggers();
   var removed = 0;
   for (var i = 0; i < triggers.length; i++) {
@@ -268,25 +266,25 @@ function FeedbackRelay_installNagTrigger() {
   return { ok: true, removed: removed, created: true };
 }
 
-function FeedbackRelay_submit(payload) {
+function FeedbackRelay_submit_(payload) {
   payload = payload || {};
   try {
-    var config = _FeedbackRelay_config();
+    var config = FeedbackRelay_config_();
     var blobs = Array.isArray(payload.imageBlobs) ? payload.imageBlobs : [];
     // (1)中継 -> (2)Bot DM -> (3)webhook。先に成功した1つで止める。
     // 通知先ゼロだと「記録は残るが誰も気づかない」になるため、全滅時は理由を error に残す。
     var errors = [];
     if (config.url && config.secret) {
-      var attempt = _FeedbackRelay_post(config, payload);
+      var attempt = FeedbackRelay_post_(config, payload);
       if (attempt.ok) return { ok: true, relayed: true, via: 'relay' };
       errors.push('中継: ' + (attempt.error || '送信失敗'));
     } else errors.push('中継: 未設定');
 
-    var content = _FeedbackRelay_webhookContent(payload, config);
+    var content = FeedbackRelay_webhookContent_(payload, config);
     if (config.botToken && config.dmUserId) {
-      var kimSent = _FeedbackRelay_postDm(config.botToken, config.dmUserId, content, blobs);
+      var kimSent = FeedbackRelay_postDm_(config.botToken, config.dmUserId, content, blobs);
       var ownerSent = config.ownerDiscordId === config.dmUserId ? kimSent :
-        (config.ownerDiscordId ? _FeedbackRelay_postDm(config.botToken, config.ownerDiscordId, content, blobs) : false);
+        (config.ownerDiscordId ? FeedbackRelay_postDm_(config.botToken, config.ownerDiscordId, content, blobs) : false);
       // 開発者(owner)への DM は並行して送るが、kim への配達成否だけで成功とする（owner 失敗で webhook へ二重送信しない）。
       if (kimSent) {
         return { ok: true, relayed: false, via: String(config.dmUserId) === '715210673642012733' ? 'kim-inbox' : 'dm' };
@@ -295,7 +293,7 @@ function FeedbackRelay_submit(payload) {
     } else errors.push('DM: 未設定');
 
     if (config.webhook) {
-      if (_FeedbackRelay_postWebhook(config.webhook, content, blobs)) {
+      if (FeedbackRelay_postWebhook_(config.webhook, content, blobs)) {
         return { ok: true, relayed: false, via: 'webhook' };
       }
       errors.push('webhook: 送信失敗');
@@ -311,7 +309,7 @@ function FeedbackRelay_submit(payload) {
  * 管理コマンド: 中継の設定を Script Properties に保存する。
  * 戻り値にシークレットそのものは含めない。
  */
-function Admin_setFeedbackRelay(url, secret, appName, formUrl, ownerDiscordId) {
+function Admin_setFeedbackRelay_(url, secret, appName, formUrl, ownerDiscordId) {
   var props = PropertiesService.getScriptProperties();
   if (url !== undefined && url !== null) props.setProperty('FEEDBACK_RELAY_URL', String(url));
   if (secret !== undefined && secret !== null) props.setProperty('FEEDBACK_RELAY_SECRET', String(secret));
@@ -339,7 +337,7 @@ function Admin_setFeedbackRelay(url, secret, appName, formUrl, ownerDiscordId) {
  * ファイルの中身: { "url": "...", "secret": "...", "appName": "...", "formUrl": "..." }
  * 反映後は呼び出し側でそのファイルを削除すること（この関数は消さない＝取り違えで他人のファイルを消さないため）。
  */
-function Admin_setFeedbackRelayFromFile(fileId) {
+function Admin_setFeedbackRelayFromFile_(fileId) {
   if (!fileId) return { ok: false, error: 'fileId は必須' };
   var raw = '';
   try {
@@ -350,12 +348,12 @@ function Admin_setFeedbackRelayFromFile(fileId) {
   var cfg = null;
   try { cfg = JSON.parse(raw); } catch (e) { return { ok: false, error: '設定ファイルが JSON ではありません' }; }
   if (!cfg || typeof cfg !== 'object') return { ok: false, error: '設定ファイルの中身が不正' };
-  return Admin_setFeedbackRelay(cfg.url, cfg.secret, cfg.appName, cfg.formUrl, cfg.ownerDiscordId);
+  return Admin_setFeedbackRelay_(cfg.url, cfg.secret, cfg.appName, cfg.formUrl, cfg.ownerDiscordId);
 }
 
 /** 読み取り専用の疎通確認。値そのものは返さない。 */
-function FeedbackRelay_ping() {
-  var config = _FeedbackRelay_config();
+function FeedbackRelay_ping_() {
+  var config = FeedbackRelay_config_();
   return {
     ok: true,
     hasUrl: Boolean(config.url),
@@ -380,7 +378,7 @@ function FeedbackRelay_ping() {
  */
 
 /** フォームHTMLのテンプレートを、プロジェクト構成に依存せず読み込む。 */
-function _FeedbackRelay_loadFormTemplate() {
+function FeedbackRelay_loadFormTemplate_() {
   var candidates = [];
   try {
     var explicit = PropertiesService.getScriptProperties().getProperty('FEEDBACK_FORM_TEMPLATE');
@@ -398,12 +396,24 @@ function _FeedbackRelay_loadFormTemplate() {
 }
 
 /** Collect every unfinished feedback row, including rows with a response note. */
-function FeedbackRelay_nagPending(opts) {
+function FeedbackRelay_nagPending(e) {
+  // 画面から渡せる任意の値や別のトリガーの ID では実行しない。
+  if (!e || !e.authMode || e.authMode !== ScriptApp.AuthMode.FULL) return;
+  if (!e.triggerUid || (typeof e.triggerUid !== 'string' && !Number.isSafeInteger(e.triggerUid))) return;
+  var registered = ScriptApp.getProjectTriggers().some(function (trigger) {
+    return trigger.getHandlerFunction() === 'FeedbackRelay_nagPending' &&
+      trigger.getTriggerSource() === ScriptApp.TriggerSource.CLOCK &&
+      String(trigger.getUniqueId()) === String(e.triggerUid);
+  });
+  if (registered) return FeedbackRelay_nagPendingCore_();
+}
+
+function FeedbackRelay_nagPendingCore_(opts) {
   opts = opts || {};
   try {
-    var config = _FeedbackRelay_config();
-    var ss = config.logSsId ? SpreadsheetApp.openById(config.logSsId) : SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(config.logSheetName || _FEEDBACK_RELAY_DEFAULT_LOG_SHEET_NAME);
+    var config = FeedbackRelay_config_();
+    var ss = FeedbackRelay_resolveLogSpreadsheet_(config);
+    var sheet = ss.getSheetByName(FeedbackRelay_resolveLogSheetName_(config));
     if (!sheet) return { ok: true, count: 0, sent: false, via: 'none', reason: '記録シートなし' };
     var values = sheet.getDataRange().getValues();
     if (!values.length) return { ok: true, count: 0, sent: false, via: 'none', reason: '記録なし' };
@@ -437,13 +447,13 @@ function FeedbackRelay_nagPending(opts) {
         (item.days === null ? '経過不明' : '経過 ' + item.days + ' 日') + ' / 送信元: ' + item.source.slice(0, 50));
     });
     if (items.length > 15) lines.push('ほか ' + (items.length - 15) + ' 件');
-    lines.push(_FeedbackRelay_sheetUrl(config, ss, sheet));
+    lines.push(FeedbackRelay_sheetUrl_(config, ss, sheet));
     var content = lines.join('\n');
     if (opts.dryRun === true) return { ok: true, count: items.length, items: items, content: content };
-    if (config.botToken && config.dmUserId && _FeedbackRelay_postDm(config.botToken, config.dmUserId, content, [])) {
+    if (config.botToken && config.dmUserId && FeedbackRelay_postDm_(config.botToken, config.dmUserId, content, [])) {
       return { ok: true, count: items.length, sent: true, via: String(config.dmUserId) === '715210673642012733' ? 'kim-inbox' : 'dm' };
     }
-    if (config.webhook && _FeedbackRelay_postWebhook(config.webhook, content, [])) return { ok: true, count: items.length, sent: true, via: 'webhook' };
+    if (config.webhook && FeedbackRelay_postWebhook_(config.webhook, content, [])) return { ok: true, count: items.length, sent: true, via: 'webhook' };
     var configured = Boolean((config.botToken && config.dmUserId) || config.webhook);
     return { ok: true, count: items.length, sent: false, via: 'none', reason: configured ? '通知送信失敗' : '通知先未設定' };
   } catch (e) { if (/^kim-editor:/.test(String(e.message))) throw e;
@@ -451,21 +461,21 @@ function FeedbackRelay_nagPending(opts) {
   }
 }
 
-function FeedbackRelay_serveForm(params) {
+function FeedbackRelay_serveForm_(params) {
   var opts = params || {};
   // HTML のファイル名はプロジェクト構成で変わる(src/ui/ 配下 or 平置き)。
   // 決め打ちにすると「ui/FeedbackForm が無い」で落ちるので候補を順に試す。
   // Script Property FEEDBACK_FORM_TEMPLATE で明示指定も可能。
-  var template = _FeedbackRelay_loadFormTemplate();
-  template.appName = String(opts.app || _FeedbackRelay_config().appName || '');
+  var template = FeedbackRelay_loadFormTemplate_();
+  template.appName = String(opts.app || FeedbackRelay_config_().appName || '');
   template.sourceUrl = String(opts.src || '');
-  template.historyUrl = FeedbackRelay_historyUrl();
+  template.historyUrl = FeedbackRelay_historyUrl_();
   return template.evaluate()
     .setTitle('不具合・要望の報告')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-function _FeedbackRelay_rateLimitKey() {
+function FeedbackRelay_rateLimitKey_() {
   var userKey = '';
   try { userKey = Session.getTemporaryActiveUserKey() || ''; } catch (e) { userKey = ''; }
   var bucket = Math.floor(new Date().getTime() / (_FEEDBACK_RELAY_RATE_WINDOW_SEC * 1000));
@@ -473,9 +483,9 @@ function _FeedbackRelay_rateLimitKey() {
 }
 
 /** 10 分間に 5 件まで（固定ウィンドウ）。true=送信可, false=超過。 */
-function _FeedbackRelay_checkRateLimit() {
+function FeedbackRelay_checkRateLimit_() {
   var cache = CacheService.getScriptCache();
-  var key = _FeedbackRelay_rateLimitKey();
+  var key = FeedbackRelay_rateLimitKey_();
   var count = Number(cache.get(key)) || 0;
   if (count >= _FEEDBACK_RELAY_RATE_LIMIT) return false;
   cache.put(key, String(count + 1), _FEEDBACK_RELAY_RATE_WINDOW_SEC);
@@ -483,7 +493,7 @@ function _FeedbackRelay_checkRateLimit() {
 }
 
 /** フォームが送る base64 画像を Blob へ復元する（デコード失敗は無視）。極端な配列長からも防御する。 */
-function _FeedbackRelay_decodeImages(images) {
+function FeedbackRelay_decodeImages_(images) {
   var candidates = [];
   var list = Array.isArray(images) ? images.slice(0, 20) : [];
   for (var i = 0; i < list.length; i++) {
@@ -500,7 +510,7 @@ function _FeedbackRelay_decodeImages(images) {
 }
 
 /** 通知に載せる画像を選ぶ（1枚8MB・合計25MB・5枚まで）。超過分は選ばない＝保存はするが通知には載らない。 */
-function _FeedbackRelay_selectImages(candidates) {
+function FeedbackRelay_selectImages_(candidates) {
   var selected = [];
   var totalBytes = 0;
   for (var i = 0; i < candidates.length; i++) {
@@ -517,12 +527,12 @@ function _FeedbackRelay_selectImages(candidates) {
 
 /**
  * 記録先スプレッドシートを解決する。
- * 優先順位: payload 指定 (logSpreadsheetId) > Script Property FEEDBACK_LOG_SS_ID >
+ * 優先順位: Script Property FEEDBACK_LOG_SS_ID >
  * アクティブなスプレッドシート（コンテナバインドのスクリプトのみ取得できる）。
  * どれも無ければ例外を投げる（呼び出し側で捕捉して分かりやすいメッセージに変換すること）。
  */
-function _FeedbackRelay_resolveLogSpreadsheet(config, payload) {
-  var ssId = String((payload && payload.logSpreadsheetId) || config.logSsId || '');
+function FeedbackRelay_resolveLogSpreadsheet_(config) {
+  var ssId = String(config.logSsId || '');
   if (ssId) return SpreadsheetApp.openById(ssId);
   var active = SpreadsheetApp.getActiveSpreadsheet();
   if (active) return active;
@@ -532,13 +542,13 @@ function _FeedbackRelay_resolveLogSpreadsheet(config, payload) {
   );
 }
 
-/** 記録先シート名を解決する（payload 指定 > Script Property > 既定値）。 */
-function _FeedbackRelay_resolveLogSheetName(config, payload) {
-  return String((payload && payload.logSheetName) || config.logSheetName || _FEEDBACK_RELAY_DEFAULT_LOG_SHEET_NAME);
+/** 記録先シート名を解決する（Script Property > 既定値）。 */
+function FeedbackRelay_resolveLogSheetName_(config) {
+  return String(config.logSheetName || _FEEDBACK_RELAY_DEFAULT_LOG_SHEET_NAME);
 }
 
 /** 記録先シートを用意する。無ければ作成しヘッダを揃える（他ファイルの関数には一切依存しない）。 */
-function _FeedbackRelay_ensureLogSheet(ss, sheetName) {
+function FeedbackRelay_ensureLogSheet_(ss, sheetName) {
   var log = ss.getSheetByName(sheetName);
   if (!log) {
     log = ss.insertSheet(sheetName);
@@ -550,10 +560,14 @@ function _FeedbackRelay_ensureLogSheet(ss, sheetName) {
   return log;
 }
 
+function FeedbackRelay_safeCell_(value) {
+  return typeof value === 'string' && /^\s*[=+@-]/.test(value) ? "'" + value : value;
+}
+
 /**
  * FeedbackRelay_submitFromForm(payload) — google.script.run から呼ばれる、未認証フォームの送信口。
  * payload = { company(honeypot), kind, title, body, submitter, submitterDiscordId?, appName, sourceUrl, pagePath,
- *             images: [{name, mimeType, base64}], logSpreadsheetId?, logSheetName? }
+ *             images: [{name, mimeType, base64}] }
  *
  * 濫用対策（常時有効）: honeypot / レート制限(10分5件) / 文字数切り詰め / 画像上限。
  * 処理順: ①記録（記録先シートに append → 読み戻して照合）→ ②通知。
@@ -567,7 +581,7 @@ function FeedbackRelay_submitFromForm(payload) {
     return { ok: true };
   }
 
-  if (!_FeedbackRelay_checkRateLimit()) {
+  if (!FeedbackRelay_checkRateLimit_()) {
     return { ok: false, error: 'しばらく時間をおいて再度お試しください' };
   }
 
@@ -586,26 +600,26 @@ function FeedbackRelay_submitFromForm(payload) {
   var pagePath = String(payload.pagePath || '').trim();
 
   if (Array.isArray(payload.images) && payload.images.length > _FEEDBACK_RELAY_IMG_MAX_COUNT) return { ok: false, error: '画像は最大5枚です' };
-  var candidates = _FeedbackRelay_decodeImages(payload.images);
+  var candidates = FeedbackRelay_decodeImages_(payload.images);
   if (candidates.length !== (payload.images || []).length || candidates.some(function (item) {
     return item.bytes > _FEEDBACK_RELAY_IMG_MAX_BYTES || item.blob.getContentType().indexOf('image/') !== 0;
   })) return { ok: false, error: '画像は1枚8MBまでの画像ファイルを指定してください' };
-  var selected = _FeedbackRelay_selectImages(candidates);
+  var selected = FeedbackRelay_selectImages_(candidates);
 
   // ①記録: 記録先シートへ append → 読み戻して照合
-  var config = _FeedbackRelay_config();
+  var config = FeedbackRelay_config_();
   var ss;
   try {
-    ss = _FeedbackRelay_resolveLogSpreadsheet(config, payload);
+    ss = FeedbackRelay_resolveLogSpreadsheet_(config);
   } catch (e) { if (/^kim-editor:/.test(String(e.message))) throw e;
     return { ok: false, error: String(e && e.message ? e.message : e) };
   }
-  var sheetName = _FeedbackRelay_resolveLogSheetName(config, payload);
-  var log = _FeedbackRelay_ensureLogSheet(ss, sheetName);
+  var sheetName = FeedbackRelay_resolveLogSheetName_(config);
+  var log = FeedbackRelay_ensureLogSheet_(ss, sheetName);
   var now = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
   var imageUrls = [];
   if (candidates.length) {
-    var folder = _FeedbackRelay_attachmentFolder('FeedbackRelay添付');
+    var folder = FeedbackRelay_attachmentFolder_('FeedbackRelay添付');
     var stamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyyMMdd-HHmmss');
     for (var i = 0; i < candidates.length; i++) {
       try {
@@ -628,7 +642,7 @@ function FeedbackRelay_submitFromForm(payload) {
     return Object.prototype.hasOwnProperty.call(valuesByHeader, header) ? valuesByHeader[header] : '';
   });
   var lastRow = log.getLastRow() + 1;
-  log.getRange(lastRow, 1, 1, logRow.length).setValues([logRow]);
+  log.getRange(lastRow, 1, 1, logRow.length).setValues([logRow.map(FeedbackRelay_safeCell_)]);
   SpreadsheetApp.flush();
   var titleColumn = logHeaders.indexOf('タイトル');
   var readBack = titleColumn >= 0 ? String(log.getRange(lastRow, titleColumn + 1).getValue() || '') : '';
@@ -639,7 +653,7 @@ function FeedbackRelay_submitFromForm(payload) {
   // ②通知: 失敗しても記録は成功として扱う（best-effort）
   var notify = { via: 'none' };
   try {
-    notify = FeedbackRelay_submit({
+    notify = FeedbackRelay_submit_({
       appName: appName,
       kind: kindLabel === '要望' ? 'request' : 'bug',
       title: title,
@@ -657,15 +671,15 @@ function FeedbackRelay_submitFromForm(payload) {
 }
 
 /** 閲覧URLは明示設定 > 記録シート（既存のGoogle閲覧権限） > アプリ既定の案内ページ。 */
-function FeedbackRelay_historyUrl() {
+function FeedbackRelay_historyUrl_() {
   var props = PropertiesService.getScriptProperties();
   var explicit = String(props.getProperty('FEEDBACK_HISTORY_URL') || '').trim();
   if (/^https:\/\//i.test(explicit)) return explicit;
   try {
-    var config = _FeedbackRelay_config();
-    var ss = _FeedbackRelay_resolveLogSpreadsheet(config, {});
-    var sheet = ss.getSheetByName(_FeedbackRelay_resolveLogSheetName(config, {}));
-    return sheet ? _FeedbackRelay_sheetUrl(config, ss, sheet) : ss.getUrl();
+    var config = FeedbackRelay_config_();
+    var ss = FeedbackRelay_resolveLogSpreadsheet_(config);
+    var sheet = ss.getSheetByName(FeedbackRelay_resolveLogSheetName_(config));
+    return sheet ? FeedbackRelay_sheetUrl_(config, ss, sheet) : ss.getUrl();
   } catch (e) {
     var base = String(props.getProperty('FEEDBACK_FORM_URL') || ScriptApp.getService().getUrl() || '');
     return base.split('?')[0] + '?view=mine';
@@ -673,7 +687,7 @@ function FeedbackRelay_historyUrl() {
 }
 
 /** 記録先未設定でもリンクを消さず、設定状況を秘密値なしで案内する。 */
-function FeedbackRelay_serveHistory() {
+function FeedbackRelay_serveHistory_() {
   return HtmlService.createHtmlOutput('<h1>送信した内容・対応状況</h1><p>記録先の一覧を開けません。担当者に記録先の設定と閲覧権限を確認してください。</p>')
     .setTitle('送信した内容・対応状況');
 }

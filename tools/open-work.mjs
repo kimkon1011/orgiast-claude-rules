@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { getDriveToken } from './lib/drive-auth.mjs';
+import { gwsFetch } from './lib/gws-proxy.mjs';
 import { isFailureLine } from './nightly-health.mjs';
 import { isEntry } from './is-entry.mjs';
 
@@ -77,11 +78,33 @@ async function collectBranches(execImpl, repoDir) {
 
 async function collectTasks(fetchImpl, getToken) {
   const token = await getToken({ scope: SHEETS_SCOPE });
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET_ID)}/values/${encodeURIComponent('タスク!A2:O')}`;
-  const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error(`Sheets API エラー: HTTP ${response.status} ${await response.text()}`);
-  const body = await response.json();
-  const rows = Array.isArray(body.values) ? body.values : [];
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET_ID)}/values/`;
+  const read = async (range) => {
+    const response = await fetchImpl(base + encodeURIComponent('タスク!' + range), { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) throw Object.assign(new Error(`Sheets API エラー: HTTP ${response.status} ${await response.text()}`), { status: response.status });
+    return response.json();
+  };
+  const rows = [];
+  async function page(first, last) {
+    try {
+      const body = await read(`A${first}:O${last}`);
+      rows.push(...(body.values ?? []));
+    } catch (error) {
+      if (error.status !== 413 || first >= last) throw error;
+      const mid = Math.floor((first + last) / 2);
+      await page(first, mid);
+      await page(mid + 1, last);
+    }
+  }
+  try {
+    rows.push(...((await read('A2:O')).values ?? []));
+  } catch (error) {
+    if (error.status !== 413) throw error;
+    // Use the resolved grid boundary, since IDs and whole pages can be blank.
+    const last = Number((await read('A2:A')).range?.match(/:A(\d+)$/)?.[1]);
+    if (!Number.isSafeInteger(last) || last < 2) throw error;
+    for (let first = 2; first <= last; first += 1500) await page(first, Math.min(first + 1499, last));
+  }
   return rows.filter((row) => row.some((cell) => String(cell || '').trim()) && String(row[12] || '').trim() !== '完了').map((row) => ({
     text: `${String(row[2] || 'rankなし')} ${String(row[0] || 'IDなし')} ${String(row[5] || 'タイトルなし')}（状態: ${String(row[12] || '未設定')}）`,
     raw: row,
@@ -149,7 +172,7 @@ export async function runOpenWork(options = {}) {
   const home = options.home || os.homedir();
   const now = options.now instanceof Date ? options.now : new Date();
   const execImpl = options.execImpl || execFileAsync;
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = options.fetchImpl || ((url, init) => gwsFetch(url, init, options.gwsDependencies));
   const getToken = options.getToken || getDriveToken;
   const args = options.args || [];
   const log = options.log || console.log;

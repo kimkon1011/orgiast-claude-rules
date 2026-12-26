@@ -4,6 +4,48 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runOpenWork } from './open-work.mjs';
+import { GWS_MARKER } from './lib/gws-proxy.mjs';
+
+test('タスク台帳は中継用マーカーをGoogleに渡さず、401は失敗として残す', async () => {
+  for (const status of [200, 401]) {
+    const { options } = setup();
+    let query;
+    const result = await runOpenWork({
+      ...options, args: ['--dry-run'], getToken: async () => GWS_MARKER, fetchImpl: undefined,
+      gwsDependencies: { request: async (route, req) => {
+        query = req.query;
+        assert.equal(route, 'gws');
+        assert.equal(req.body, undefined);
+        return { status, body: Buffer.from(JSON.stringify({ values: [['T1', '', 'P1']] })).toString('base64') };
+      } }
+    });
+    assert.equal(query.service, 'sheets');
+    assert.match(decodeURIComponent(query.path), /values\/タスク!A2:O$/);
+    assert.equal(result.ranks.P1, status === 200 ? 1 : 0);
+    assert.deepEqual(result.failures, status === 200 ? [] : ['タスク']);
+    if (status === 401) assert.match(result.content, /HTTP 401/);
+  }
+});
+
+test('413時は空ページの先まで分割取得し、途中の401なら部分集計を返さない', async () => {
+  for (const denied of [false, true]) {
+    const { options } = setup();
+    const calls = [];
+    options.fetchImpl = async url => {
+      const range = decodeURIComponent(url).split('!').pop();
+      calls.push(range);
+      const fail = status => ({ ok: false, status, text: async () => 'error' });
+      if (['A2:O', 'A2:O1501'].includes(range)) return fail(413);
+      if (range === 'A1502:O1502' && denied) return fail(401);
+      return { ok: true, json: async () => range === 'A2:A' ? { range: 'タスク!A2:A1502' }
+        : range === 'A752:O1501' ? {} : { values: [[range, '', 'P1']] } };
+    };
+    const r = await runOpenWork({ ...options, args: ['--dry-run'] });
+    assert.deepEqual(calls, ['A2:O', 'A2:A', 'A2:O1501', 'A2:O751', 'A752:O1501', 'A1502:O1502']);
+    assert.equal(r.ranks.P1, denied ? 0 : 2);
+    assert.deepEqual(r.failures, denied ? ['タスク'] : []);
+  }
+});
 
 const NOW = new Date('2026-09-05T12:00:00.000Z');
 

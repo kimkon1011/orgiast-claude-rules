@@ -29,6 +29,8 @@ import { effectiveHooks, runtimeManifestPath } from './hook-dispatch-registry.mj
 import { missingRequiredHooks } from './hook-selfcheck.mjs';
 import { isEntry } from './is-entry.mjs';
 
+process.env.ORDER_VIA_HOOK = '1';
+
 const DRY_RUN = process.argv.includes('--dry-run');
 const CACHED = process.argv.includes('--cached');
 const REFRESH_CACHE = process.argv.includes('--refresh-cache');

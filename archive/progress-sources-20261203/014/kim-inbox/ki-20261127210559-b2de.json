@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261127210559-b2de",
+  "createdAt": "2026-11-27T21:05:59.836Z",
+  "dedupeKey": "login-health:014DELL:claude",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T21:05:59.836Z",
+  "kind": "ask",
+  "source": "login-health",
+  "from": "014DELL",
+  "text": "🔑 ログイン切れ検知: claude\n状態: Claude Code 未ログイン\n直し方: claude auth login",
+  "status": "dropped",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-28T15:06:16.424Z",
+  "answer": "ログイン状態の復旧を確認",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

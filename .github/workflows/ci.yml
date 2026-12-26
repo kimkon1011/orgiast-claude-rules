@@ -36,3 +36,9 @@ jobs:
 
       - name: Check JavaScript syntax
         run: find . -type f -name '*.mjs' -not -path './.git/*' -print0 | xargs -0 -n1 node --check
+
+      - name: Check rules index
+        run: node tools/rules-index.mjs --check
+
+      - name: Check rules master lint
+        run: node tools/rules-master-lint.mjs --check

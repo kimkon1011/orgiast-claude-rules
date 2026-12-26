@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimDelivered } from './lib/kim-delivery.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,7 +59,9 @@ export function evaluateRun(run, runFile, stat, options) {
     && typeof run?.summary === 'string'
     && run.summary.trim().length > 0
     && summarySize > 0;
-  return { run, runFile, summaryPath, when, date, success };
+  // 座席ガードで実行自体を見送った run は「失敗」ではないので集計から外す。
+  const skipped = run?.skippedSeatGuard === true;
+  return { run, runFile, summaryPath, when, date, success, skipped };
 }
 
 export function formatDecisionRequest(item) {
@@ -81,7 +84,7 @@ export function formatDecisionRequest(item) {
 async function defaultNotifyImpl(text, { home }) {
   const { notifyKim } = await import('./notify-kim.mjs');
   const result = await notifyKim(text, { home, webhookFallback: false });
-  if (!['dm', 'session-inbox'].includes(result.delivered)) throw new Error(`kim への DM 送信失敗: ${result.reason || '不明な理由'}`);
+  if (!isKimDelivered(result)) throw new Error(`kim への DM 送信失敗: ${result.reason || '不明な理由'}`);
   return result;
 }
 
@@ -115,6 +118,7 @@ export async function runAutoSessionStreakWatch({
   for (const [jobKey, runs] of groups) {
     const days = new Map();
     for (const run of runs) {
+      if (run.skipped) continue;
       if (!days.has(run.date)) days.set(run.date, []);
       days.get(run.date).push(run);
     }
@@ -131,7 +135,7 @@ export async function runAutoSessionStreakWatch({
       previousDate = date;
     }
     if (streak < 2) continue;
-    const failedRuns = runs.filter((run) => !run.success && ordered.slice(0, streak).some(([date]) => date === run.date));
+    const failedRuns = runs.filter((run) => !run.success && !run.skipped && ordered.slice(0, streak).some(([date]) => date === run.date));
     const latest = failedRuns.sort((a, b) => b.when - a.when)[0];
     const item = { jobKey, streak, firstFailureDate, lastSuccessDate, latest };
     item.message = formatDecisionRequest(item);
@@ -152,7 +156,7 @@ export async function runAutoSessionStreakWatch({
     if (!dryRun) {
       try {
         const result = await notifyImpl(item.message, { home, item });
-        if (result?.delivered && !['dm', 'session-inbox'].includes(result.delivered)) throw new Error(`DM 未送信: ${result.reason || result.delivered}`);
+        if (result?.delivered && !isKimDelivered(result)) throw new Error(`DM 未送信: ${result.reason || result.delivered}`);
         state[item.jobKey] = { lastNotifiedDate: today, lastNotifiedStreak: item.streak };
         writeJsonAtomic(stateFile, state);
       } catch (error) {

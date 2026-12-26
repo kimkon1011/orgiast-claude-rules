@@ -30,7 +30,7 @@ export function normalizeRecipients(values) {
   return [...new Set(found)].sort();
 }
 
-const refusal = sentAt => `同じ宛先へ ${sentAt} に送信済み。続けて送る正当な理由があれば --allow-repeat "<理由>" を付ける`;
+const refusal = sentAt => `同じ宛先へ同じ本文を ${sentAt} に送信済み。再送する正当な理由があれば --allow-repeat "<理由>" を付ける`;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Hold the lock until success is recorded (or release is called), preventing parallel check/send races. */
@@ -60,12 +60,13 @@ export async function acquireSendDedupe({ recipients, body, allowRepeat, home = 
     let rows = [];
     try { rows = fs.readFileSync(ledger, 'utf8').split(/\r?\n/u).filter(Boolean).map(line => JSON.parse(line)); }
     catch (error) { if (error.code !== 'ENOENT') throw new SendDedupeError('送信台帳を検証できないため送信を拒否しました'); }
-    const duplicate = rows.findLast(row => Date.parse(row.sentAt) >= cutoff && row.to?.some(address => to.includes(String(address).toLowerCase())));
+    const bodyHash = bodyDigest(body);
+    const duplicate = rows.findLast(row => row.bodyHash === bodyHash && Date.parse(row.sentAt) >= cutoff && row.to?.some(address => to.includes(String(address).toLowerCase())));
     if (duplicate && allowRepeat === undefined) throw new SendDedupeError(refusal(duplicate.sentAt), { sentAt: duplicate.sentAt });
     return {
       duplicate,
       recordSuccess(extra = {}) {
-        const row = { sentAt: at.toISOString(), to, bodyHash: bodyDigest(body), ...(allowRepeat !== undefined ? { allowRepeatReason: String(allowRepeat).trim() } : {}), ...extra };
+        const row = { sentAt: at.toISOString(), to, bodyHash, ...(allowRepeat !== undefined ? { allowRepeatReason: String(allowRepeat).trim() } : {}), ...extra };
         fs.appendFileSync(ledger, `${JSON.stringify(row)}\n`, { encoding: 'utf8', flush: true });
         release();
         return row;

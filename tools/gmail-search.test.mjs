@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { searchGmail } from './gmail-search.mjs';
+import { createGmailReader, getGmailThread, listGmailThreads, searchGmail } from './gmail-search.mjs';
 
 function jsonResponse(value, status = 200) {
   return new Response(JSON.stringify(value), {
@@ -190,4 +190,41 @@ test('バックオフ中に呼び出し元が中断したら再試行しない',
     },
   }), error => error === reason);
   assert.equal(attempts, 1);
+});
+
+test('listGmailThreadsはthreads URLを使って一覧を返す', async () => {
+  const urls = [];
+  const result = await listGmailThreads({
+    user: 'test@orgiast.jp', query: 'newer_than:14d', max: 100,
+    getToken: async () => 'token',
+    fetchImpl: async url => { urls.push(url); return jsonResponse({ threads: [{ id: 't1' }], nextPageToken: 'p2', resultSizeEstimate: 5 }); },
+  });
+  assert.match(urls[0], /\/threads\?/);
+  assert.deepEqual(result.threads, [{ id: 't1' }]);
+  assert.equal(result.nextPageToken, 'p2');
+});
+
+test('getGmailThreadはmetadataで取得しcompactMessage配列を返す', async () => {
+  const urls = [];
+  const result = await getGmailThread({
+    user: 'test@orgiast.jp', threadId: 't1',
+    getToken: async () => 'token',
+    fetchImpl: async url => {
+      urls.push(url);
+      return jsonResponse({ id: 't1', messages: [message('m1')] });
+    },
+  });
+  assert.match(urls[0], /\/threads\/t1\?format=metadata/);
+  assert.equal(result.messages[0].id, 'm1');
+});
+
+test('createGmailReaderは複数スレッド操作でトークンを使い回す', async () => {
+  let tokens = 0;
+  const reader = createGmailReader({
+    user: 'test@orgiast.jp', getToken: async () => { tokens++; return 'token'; },
+    fetchImpl: async url => url.includes('/threads?') ? jsonResponse({ threads: [] }) : jsonResponse({ id: 't1', messages: [] }),
+  });
+  await reader.listThreads({ query: 'newer_than:1d' });
+  await reader.getThread({ threadId: 't1' });
+  assert.equal(tokens, 1);
 });

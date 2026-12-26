@@ -1,0 +1,10 @@
+{
+  "title": "安定資料はCAGでキャッシュ再利用 — 検索より先に「置いておく」戦略",
+  "parts": [
+    "01-intro.md",
+    "02-problem.md",
+    "03-solution.md",
+    "04-case.md",
+    "05-action.md"
+  ]
+}

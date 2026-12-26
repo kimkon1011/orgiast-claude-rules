@@ -9,6 +9,8 @@ import { isUnchangedPeriodicReport } from './lib/unchanged-periodic-report.mjs';
 import { readTranscriptContext } from './lib/assistant-text.mjs';
 import { run } from './stop-gate-runner.mjs';
 
+process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-stop-periodic-tests-missing-keep-deny.json');
+
 const periodic = '【定期の進捗確認（自動・user への質問ではない）】現在の状態を確認する';
 const user = content => ({ type: 'user', message: { role: 'user', content } });
 const assistant = content => ({ type: 'assistant', message: { role: 'assistant', content } });

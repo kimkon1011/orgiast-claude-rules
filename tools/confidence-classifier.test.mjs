@@ -98,7 +98,7 @@ test('real llm-ask subprocess with mock transport writes isolated usage and pres
     };
   `);
   const exec = (file, args, options) => execute(file, ['--import', pathToFileURL(mock).href, ...args], {
-    ...options, env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' },
+    ...options, env: { ...process.env, ...options.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' },
   });
   const call = createCaller({ outputDir: dir, runId: 'integration', exec });
   assert.equal((await classify(text, { call })).confidence, 0.95);
@@ -107,5 +107,9 @@ test('real llm-ask subprocess with mock transport writes isolated usage and pres
   assert.equal(rows[0].tokens, 30);
   assert.equal(rows[0].usd, 0.001);
   assert.equal(rows[0].run_id, 'integration');
-  assert.equal(fs.existsSync(path.join(dir, '.claude')), false);
+  assert.equal(rows[0].origin, 'confidence-classifier');
+  assert.equal(rows[0].job, 'bg:confidence-classifier');
+  assert.ok(fs.existsSync(path.join(dir, '.claude', 'llm-daily-cap.json')));
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'provider-cooldown.json')), false);
 });

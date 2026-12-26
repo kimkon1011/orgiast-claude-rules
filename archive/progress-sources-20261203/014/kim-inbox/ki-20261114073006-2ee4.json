@@ -1,0 +1,45 @@
+{
+  "id": "ki-20261114073006-2ee4",
+  "createdAt": "2026-11-14T07:30:06.406Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:a091d463-cfb65ab3-3c5d5622-e7f59f70-ab583fe7-8be2ffc1-24bb8350-99b9fdb8",
+  "repeatCount": 1,
+  "lastAt": "2026-11-14T19:30:05.790Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: 自動登録: [headless:auto-session]\n以前このセッションで宣言した「この後の自動進行」が止まっています。宣言:\n最終確認: 2026-11-14T19:30:02.523Z\n判定: 未達\n変化なし\n作業ID: 77344ff7-cd5e-4616-b0a2-cff9551d3cfd",
+  "status": "seen",
+  "shownSessions": [
+    "10a8a1c2-910b-4147-a523-1c050b62215f",
+    "5864afb3-2638-4362-b962-bc66eba657c0",
+    "bffdf412-6a0c-4bd6-b521-f750067c7831",
+    "5164370e-f7f2-4ac0-bd07-b33c124a2c6b",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "c1df6b40-f141-4f9f-8c02-4579852d9275",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977",
+    "b2d88792-ebd7-4bad-bb0b-05b4dd97e1ea",
+    "ef43f02c-b92a-4aa9-9e5e-fdbea80c0078",
+    "423b657f-c073-4659-b1f4-4515e405d3b6",
+    "9ba3095b-9100-46b7-8639-5565605a4f9a",
+    "616d65d1-9427-408f-8025-4ae2ece57a76"
+  ],
+  "shownCount": 16,
+  "lastShownAt": "2026-11-15T06:00:11.626Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "7e1fc4d3f853536434cfed0d18c7c387f0c2c163bde58054bb60a1e8527f01ff",
+    "count": 1,
+    "lastAt": "2026-11-15T06:02:30.343Z",
+    "sessions": {
+      "423b657f-c073-4659-b1f4-4515e405d3b6": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:02:30.343Z"
+      }
+    }
+  }
+}

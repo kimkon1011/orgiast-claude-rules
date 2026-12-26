@@ -263,3 +263,46 @@ test('minpaku seedは民泊チャットに入り別プロファイルに影響�
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, input), 'utf8')).chat, '民泊オーナー雑談ルーム');
   assert.equal(fs.existsSync(path.join(dir, 'state.json')), false);
 });
+
+test('要約全滅はexit 75で保留し、入力・処理済み状態を保持して次回に再処理する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-digest-deferred-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude', 'line-openchat'); fs.mkdirSync(dir, { recursive: true });
+  const input = path.join(dir, '2026-12.jsonl');
+  const message = { id: 'retry-me', text: '生成AIの料金が下がり運用コストを半減できるというニュースです。', ts: Date.now() };
+  const original = JSON.stringify(message) + '\n'; fs.writeFileSync(input, original);
+  const stateFile = path.join(dir, 'state.json');
+  const previous = JSON.stringify({ processedIds: ['old-message'], lastId: 'old-message', lastTs: 1 }); fs.writeFileSync(stateFile, previous);
+  const categories = [];
+  await assert.rejects(runDigest({ home, args: [], log() {}, llm: async ({ category }) => {
+    categories.push(category);
+    if (category === 'classification') return { text: '{"items":[{"i":0,"category":"cost","score":3}]}' };
+    throw new Error('non-metered lanes exhausted');
+  } }), error => error.exitCode === 75 && /未処理のまま/.test(error.message));
+  assert.deepEqual(categories, ['classification', 'digest']);
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), previous); assert.equal(fs.readFileSync(input, 'utf8'), original);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'ai-news-digest.md')), false);
+  const seen = [];
+  const result = await runDigest({ home, args: [], log() {}, llm: async ({ category, messages }) => {
+    seen.push(messages.at(-1).content);
+    return { text: category === 'classification' ? '{"items":[{"i":0,"category":"cost","score":3}]}' : '{"digest":["生成AIの料金が半減"],"proposals":[]}' };
+  } });
+  assert.equal(result.processed, 1); assert.match(seen[0], /運用コスト/);
+  assert.ok(JSON.parse(fs.readFileSync(stateFile, 'utf8')).processedIds.includes('retry-me'));
+});
+
+test('line-digest client separates metered classification from non-metered summary', async t => {
+  const { createLlmClient } = await import('./line-digest.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-digest-routing-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'openrouter.env'), 'OPENROUTER_API_KEY=fixture');
+  fs.writeFileSync(path.join(home, '.claude', 'groq.env'), 'GROQ_API_KEY=fixture');
+  const urls = [], ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+  const llm = createLlmClient({ home, usageFile: ledger, sleep: async () => {}, fetchImpl: async url => {
+    urls.push(url); return new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }));
+  } });
+  for (const category of ['classification', 'digest']) await llm({ category, provider: 'openrouter', messages: [{ role: 'user', content: 'test' }] });
+  assert.deepEqual(urls.map(url => new URL(url).hostname), ['openrouter.ai', 'api.groq.com']);
+  assert.deepEqual(fs.readFileSync(ledger, 'utf8').trim().split('\n').map(JSON.parse).map(row => row.category), ['classification', 'digest']);
+});

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { registryDistros } from './lib/wsl-list.mjs';
 import { isReadonlyCommand } from './readonly-command.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -276,7 +277,7 @@ export function codexSessionDirs(home = process.env.ORGIAST_HOME || os.homedir()
   // `//wsl.localhost/` itself cannot be enumerated, so ask wsl.exe for distro names.
   if (process.platform === 'win32') {
     let distros = [];
-    try { if (wslInstalled()) distros = execSync('wsl.exe -l -q', { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).toString('utf16le').split(/\r?\n/).map((s) => s.trim()).filter(Boolean); } catch {}
+    try { if (wslInstalled()) distros = registryDistros() || []; } catch {}
     for (const distro of distros) {
       // Use one UNC alias per distro so the same session is never counted twice.
       const root = `//wsl.localhost/${distro}`;

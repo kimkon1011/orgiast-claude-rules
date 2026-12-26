@@ -1,0 +1,27 @@
+{
+  "id": "ki-20261125070951-9546",
+  "createdAt": "2026-11-25T07:09:51.301Z",
+  "sessionId": "39737faa-0934-4896-ac73-06c11ca77c34",
+  "dedupeKey": "lost-prompt:39737faa-0934-4896-ac73-06c11ca77c34",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T07:09:51.301Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-25T07:09:51.301Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (39737faa-0934-4896-ac73-06c11ca77c34)\n1件: 対象事業：株式会社オージャスト（展示会ブース制作・イベント等。カフェにGBPがあれば015担当と重複しないよう確認だけ）。担当はこのPC(014)。統一台帳・過",
+  "status": "seen",
+  "shownSessions": [
+    "41a51a11-8b49-48da-941c-4e2f0f84c39e",
+    "0c78df0b-9379-4885-b9af-dbef3d71de73",
+    "a30d377a-3461-41cd-b668-fec4cce414c4"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-26T07:16:01.886Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

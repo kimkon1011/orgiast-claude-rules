@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enabled, judge } from './deferral-wait-gate.mjs';
 
+test('予定欄の先延ばしを差し戻し、引用と確認日時を通す', () => {
+  assert.equal(judge('再開条件：帰国後').decision, 'block');
+  assert.equal(judge('次回確認：2026-12-03 15:00\n「帰国後に対応します」と以前は書いていた。').decision, 'pass');
+});
+
 // 陽性は 2026-10-18〜19 の実測（stop-gate-runner-ledger.jsonl）をそのまま使う。
 // 2026-11-13 再発（handoff-audit:aa6f123644833d7c / e50bea8a）: 「このセッション: まだ閉じません（kim の返信を待っています）」
 // 本番反映語も後続作業語も無い「閉じない」＋「返事待ち」の組み合わせを直接 block する。
@@ -14,6 +19,22 @@ const SESSION_CLOSE_WAIT = [
 // 引用内の「閉じない」＋「返事待ち」は pass（監査記録の引用）
 const SESSION_CLOSE_WAIT_QUOTE = [
   '[handoff-audit:aa6f123644833d7c] 恒久修正の先送り文を検出（2026-11-10T18:08:31.607Z / e50bea8a / W）「このセッション: まだ閉じません（kim の返信を待っています）」',
+];
+
+// 2026-11-29 再発（handoff-audit:ca9f6b03462f38a7 / 282a5e03、handoff-audit:471f238692da38c7 / 2aa0af6b）:
+// 「閉じない」＋期限なしの到着待ちを block、期限ありは pass
+const ARRIVAL_WAIT_BLOCK = [
+  'このセッション: まだ閉じない（作業中・申込書の到着を待っている）',
+  'このセッション: まだ閉じない（申込書の到着を待っています）',
+  'このセッション: まだ閉じない（作業中・申込書が届くのを待っています）',
+  'このセッション: まだ閉じません（申込書の返送を待っています）',
+];
+
+const ARRIVAL_WAIT_PASS = [
+  'このセッション: まだ閉じない（作業中・2026-11-30 18:00 まで待つ）',
+  'このセッション: まだ閉じない（作業中・18:00まで待つ）',
+  'このセッション: 【11/29/09:00まで】案件 C0039',
+  '1. [handoff-audit:ca9f6b03462f38a7] 恒久修正の先送り文を検出「このセッション: まだ閉じない（作業中・申込書の到着を待っている）」',
 ];
 
 const positives = [
@@ -73,6 +94,18 @@ for (const [index, text] of positives.entries()) {
     assert.match(result.reason, /当ターン内に完了まで進め|推奨案を採用して当ターン内で実行|閉じない.*返事待ち/);
     assert.doesNotMatch(result.reason, /次に kim がすること/);
   });
+}
+
+for (const [index, text] of ARRIVAL_WAIT_BLOCK.entries()) {
+  test(`期限なし到着待ち「閉じない＋待ち」を block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+  });
+}
+
+for (const [index, text] of ARRIVAL_WAIT_PASS.entries()) {
+  test(`期限あり到着待ち・引用は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
 }
 
 const negatives = [

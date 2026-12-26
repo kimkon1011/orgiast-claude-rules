@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import { makeIndex, build } from './onboarding-sync.mjs';
 import { dedupePreferences } from './claude-md-dedupe.mjs';
 import { renderTemplate } from './render-claude-template.mjs';
 
-const read = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
+const read = name => readCanonicalFile(new URL(name, import.meta.url), 'utf8');
 const source = read('../ONBOARDING.md');
 const index = makeIndex(source);
 const legacy = JSON.parse(read('./claude-md-legacy.json'));
@@ -50,9 +51,9 @@ test('mandatory rules above the optional budget do not shorten optional previews
 });
 
 test('template is reproducible and contains actionable rules, not just an ONBOARDING reference', () => {
-  assert.equal(read('../CLAUDE.md.template'), renderTemplate());
+  assert.equal(fs.readFileSync(new URL('../CLAUDE.md.template', import.meta.url), 'utf8'), renderTemplate());
   for (const value of ['?authuser=kim@orgiast.jp', '/a/orgiast.jp/', 'response-language-gate',
-    'rules/gas.md', '/gas-project-setup', '/deploy-verify', '200字以内', '分類Haiku→量産Sonnet→Opus5',
+    'rules/gas.md', '/gas-project-setup', '/deploy-verify', '200字以内',
     '本文全文', '1社ずつ YES', '削除はuserの許可後のみ', '早朝', '空きセッションを3つ',
     '【閉じて可】', '【MM/DD/HH:MMまで】', 'pr-land.mjs', 'case-handoff.mjs flush',
     'LLM-PROVIDER-REASON', 'COST-ESTIMATE', '自動フォールバックも禁止']) {

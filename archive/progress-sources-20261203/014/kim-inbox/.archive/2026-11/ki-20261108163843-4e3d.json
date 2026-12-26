@@ -1,0 +1,31 @@
+{
+  "id": "ki-20261108163843-4e3d",
+  "createdAt": "2026-11-08T16:38:43.165Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【作業用014(DELL) \\OrgiastDeadlineWatch】クライアント側の2原因（kim固定・spreadsheets scope）は修正済み(b1fb901c,6e78b9fa)。残りは memoryserve /api/gws が DELL(pcid=DELL)に HTTP 403 を返す件。実測: channelRequest('gws') 403、keyserve-status は 200。サーバー(orgiast-memoryserve)側の gws 許可/enroll 登録に DELL が含まれるか、kim-PC 側で確認・登録が必要（リポ外）。登録後に \\OrgiastDeadlineWatch を再実行して読み戻す。\n",
+  "status": "dropped",
+  "shownSessions": [
+    "bd3a6b09-ead6-4a1f-a070-532749aa46be",
+    "1922bdcb-5f16-4153-9c81-1b51523f3fc1",
+    "3dcfddc4-797f-4068-b41e-9112251ffe73",
+    "4eab7769-74df-40ac-9c54-c5f02e234a7f",
+    "a073a17e-b246-47ea-a741-37d8da125df0",
+    "d29a69ef-6ee2-4061-a31d-9899f02c5ee1",
+    "cd15e3a5-8321-4d4f-bef4-52d1b642077b",
+    "fc412954-5afc-4a6b-9223-d0404594514e",
+    "1df2a214-a96e-4803-9af3-03de56d3767d",
+    "59ae3d35-6555-48b6-a375-5b0d946de364",
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33",
+    "2dee960d-abee-4989-ba47-0ebd13bfcfb8",
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e"
+  ],
+  "shownCount": 24,
+  "lastShownAt": "2026-11-09T08:28:35.040Z",
+  "answeredAt": null,
+  "answer": "直接照会でDELLのDrive/Sheets認証成功を確認。PC登録依頼は不要。新証拠と修復範囲はki-20261109083235-46e9へ統合。",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

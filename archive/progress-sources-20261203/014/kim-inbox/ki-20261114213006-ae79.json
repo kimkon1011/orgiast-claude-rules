@@ -1,0 +1,38 @@
+{
+  "id": "ki-20261114213006-ae79",
+  "createdAt": "2026-11-14T21:30:06.081Z",
+  "dedupeKey": "morning-session-sweep:DELL:2026-11-15",
+  "repeatCount": 1,
+  "lastAt": "2026-11-14T21:30:06.081Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "DELL",
+  "text": "早朝セッション巡回（DELL）: kim 待ち 1件／作業途中 0件／外部待ち 0件（計 1件）\n・014｜自動定期進捗報告が「依頼済みなのに効かない」根本原因を特定し、機構（hook）で｜kim 待ち｜期限: なし｜そちらでできるでしょ\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 46件（kim の対応不要）",
+  "status": "merged",
+  "shownSessions": [
+    "10a8a1c2-910b-4147-a523-1c050b62215f",
+    "5864afb3-2638-4362-b962-bc66eba657c0",
+    "bffdf412-6a0c-4bd6-b521-f750067c7831",
+    "5164370e-f7f2-4ac0-bd07-b33c124a2c6b",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-15T06:00:09.668Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "3b813023d84c1984e8345895cbf43b1692604d6b61aa6afcaa206761c65425aa",
+    "count": 1,
+    "lastAt": "2026-11-15T06:04:15.778Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:04:15.778Z"
+      }
+    }
+  },
+  "mergedInto": "ki-20261113213015-cdfa"
+}

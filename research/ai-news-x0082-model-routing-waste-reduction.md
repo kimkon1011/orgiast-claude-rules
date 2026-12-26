@@ -194,6 +194,66 @@ Oracle Cloudの実装例では、**220KBの軽量分類器**（トレーニン�
 
 ---
 
+## 7. 実測事例: Claude Code × LiteLLM × Gemini 暗黙的キャッシュ（88%削減）
+
+2026年12月に確認された実測事例（Tech-SC Blog）。**ルーティングとは別レイヤーのキャッシュ最適化**だが、併用で最大効果を発揮する。
+
+### 7.1 構成
+
+| 層 | 要素 | 役割 |
+|----|------|------|
+| **クライアント** | Claude Code | Anthropic仕様APIリクエスト（ツール定義・プロジェクト全体像を先頭に固定配置） |
+| **プロキシ** | LiteLLM | Anthropic仕様→Gemini仕様へ変換。`drop_params: true` でAnthropic固有パラメータ除去 |
+| **バックエンド** | Gemini API (gemini-3-flash-preview) | 暗黙的キャッシュ（Implicit Caching）が自動適用 |
+
+### 7.2 Gemini暗黙的キャッシュの仕組み
+
+- **条件**: 2,048トークン以上でプロンプト先頭が完全一致 → 自動適用（明示設定不要）
+- **価格**: キャッシュヒット時は通常の **10分の1（90%オフ）**
+- **保存料金なし**: 明示的キャッシュと異なりストレージ費用が発生しない
+
+Claude Codeの「固定のシステムプロンプト+ツール定義を先頭、可変のユーザー質問を末尾」という構造が、Geminiの「前方一致」条件と完璧にマッチする。
+
+### 7.3 実測データ
+
+**Google AI Studio ダッシュボードの実測値**（`cache_hit=False` はLiteLLM内部キャッシュの話であり無関係）：
+
+| 指標 | 値 |
+|------|-----|
+| 全体入力トークン | 33,097 |
+| キャッシュヒット | 32,441（**約98%**） |
+| 新規入力 | 656（**2%**） |
+| キャッシュなし想定コスト | 約 $0.0165 |
+| 実際のコスト | 約 **$0.00195（88%削減）** |
+
+### 7.4 設定の肝（config.yaml）
+
+```yaml
+model_list:
+  - model_name: claude-sonnet-4-6
+    litellm_params:
+      model: gemini/gemini-3-flash-preview
+      temperature: 0.0              # ★固定でキャッシュ安定化
+      drop_params: true              # ★Anthropic固有パラメータ除去
+      safety_settings:
+        - category: HARM_CATEGORY_HARASSMENT
+          threshold: BLOCK_NONE      # コード実行時の誤ブロック防止
+```
+
+### 7.5 ルーティングとの相乗効果
+
+| 組み合わせ | 想定削減率 | 根拠 |
+|-----------|-----------|------|
+| ルーティングのみ | 50〜80% | タスクに適したモデルへ振り分け |
+| キャッシュのみ | 40〜90% | Gemini暗黙的キャッシュで98%ヒット |
+| **両方の併用** | **70〜98%** | キャッシュヒットした定型クエリはほぼ無料＋キャッシュミス時も安価モデルへルーティング |
+
+### 7.6 関連ナレッジ
+
+詳細な分析は **X-0110**（Claude Code × LiteLLM × Gemini 暗黙的キャッシュ）を参照。X-0103（LiteLLM Auto Router × プロンプトキャッシュ）はルーター導入がキャッシュを壊さないことの理論的裏付けを提供。
+
+---
+
 ## 出典一覧
 
 | # | 出典 | 種別 | URL |
@@ -207,3 +267,6 @@ Oracle Cloudの実装例では、**220KBの軽量分類器**（トレーニン�
 | 7 | SitePoint LLM Routing Overview | 記事 | https://www.sitepoint.com/llm-routing/ |
 | 8 | EMNLP 2026 LLM Routing Survey | 論文 | — |
 | 9 | Doing More with Less — Routing Survey (arXiv 2025) | 論文 | — |
+| 10 | Tech-SC Blog — Claude Code + LiteLLM + Gemini 暗黙的キャッシュ（88%削減） | ブログ | https://blog.tech-sc.co.jp/2026/02/22/claude-code-litellm-gemini-api%EF%BC%9A%E3%82%B3%E3%83%B3%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E3%82%AD%E3%83%A3%E3%83%83%E3%82%B7%E3%83%A5%E3%82%92%E6%B4%BB%E7%94%A8%E3%81%97%E3%81%9Fapi%E3%82%B3/ |
+| 11 | LiteLLM Blog — Auto Router × Prompt Caching Benchmark | ブログ | https://docs.litellm.ai/blog/auto-router-prompt-caching-benchmark.md |
+| 12 | Google AI Studio — Context Caching Docs | 公式 | https://aistudio.google.com/docs/caching |

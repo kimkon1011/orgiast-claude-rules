@@ -24,12 +24,12 @@
 Option Explicit
 
 Dim args, i, inner, exePath, baseName, logDir, logPath, shell, fso, rc, full
-Dim lockedLog, ts, primaryLock, primaryReserved, staleRecovered
+Dim lockedLog, ts, primaryLock, primaryReserved, staleRecovered, t, myPid
 
 ' Reserve the primary log before testing it: two simultaneous task names can
 ' otherwise both pass CanAppendTo and race at cmd's redirection open.
 Function ReservePrimary(fs, lockPath, ByRef recovered)
-  Dim lockFolder
+  Dim lockFolder, ownerFile, ownerPid, aliveStatus, tf
   recovered = False
   On Error Resume Next
   Err.Clear
@@ -44,18 +44,101 @@ Function ReservePrimary(fs, lockPath, ByRef recovered)
   If fs.FolderExists(lockPath) Then
     Set lockFolder = fs.GetFolder(lockPath)
     If Err.Number = 0 Then
-      If DateDiff("s", lockFolder.DateCreated, Now) > 7200 Then
-        Err.Clear
-        fs.DeleteFolder lockPath, True
+      ' --- PID-based stale detection ---
+      Err.Clear
+      ownerFile = fs.BuildPath(lockPath, "owner.txt")
+      Err.Clear
+      If fs.FileExists(ownerFile) Then
+        Set tf = fs.OpenTextFile(ownerFile, 1) ' ForReading
         If Err.Number = 0 Then
+          ownerPid = Trim(tf.ReadAll())
+          tf.Close
           Err.Clear
-          fs.CreateFolder lockPath
-          If Err.Number = 0 Then recovered = True
+          ownerPid = CLng(ownerPid)
+          If Err.Number = 0 And ownerPid > 0 Then
+            aliveStatus = CheckProcessAlive(ownerPid)
+            If aliveStatus = 0 Then ' process is dead, reclaim immediately
+              Err.Clear
+              fs.DeleteFolder lockPath, True
+              If Err.Number = 0 Then
+                Err.Clear
+                fs.CreateFolder lockPath
+                If Err.Number = 0 Then recovered = True
+              End If
+            End If
+          End If
+        End If
+      End If
+
+      ' --- Time-based fallback (when PID recovery did not happen) ---
+      If Not recovered Then
+        Err.Clear
+        If DateDiff("s", lockFolder.DateCreated, Now) > 7200 Then
+          Err.Clear
+          fs.DeleteFolder lockPath, True
+          If Err.Number = 0 Then
+            Err.Clear
+            fs.CreateFolder lockPath
+            If Err.Number = 0 Then recovered = True
+          End If
         End If
       End If
     End If
   End If
   ReservePrimary = recovered
+  On Error Goto 0
+End Function
+
+' -- Return this script's own process ID via WMI, or 0 on failure. --
+Function GetMyPid()
+  Dim wmi, col, safePath, proc
+  GetMyPid = 0
+  On Error Resume Next
+  Set wmi = GetObject("winmgmts:\\.\root\cimv2")
+  If Err.Number <> 0 Then
+    On Error Goto 0
+    Exit Function
+  End If
+  safePath = Replace(WScript.ScriptFullName, "\", "\\")
+  safePath = Replace(safePath, "_", "[_]")
+  safePath = Replace(safePath, "%", "\%")
+  Err.Clear
+  ' SWbemServices exposes ExecQuery (not Execute), and the result is a
+  ' SWbemObjectSet that is walked with For Each (it has no EOF/Fields).
+  Set col = wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE Name = 'wscript.exe' AND CommandLine LIKE '%" & safePath & "%'")
+  If Err.Number = 0 Then
+    For Each proc In col
+      Err.Clear
+      GetMyPid = proc.ProcessId
+      If Err.Number <> 0 Then GetMyPid = 0
+      Exit For
+    Next
+  End If
+  On Error Goto 0
+End Function
+
+' -- CheckProcessAlive: 1 if the process exists, 0 if dead, -1 on error. --
+Function CheckProcessAlive(pid)
+  Dim wmi, col, cnt
+  CheckProcessAlive = -1
+  On Error Resume Next
+  Set wmi = GetObject("winmgmts:\\.\root\cimv2")
+  If Err.Number <> 0 Then
+    On Error Goto 0
+    Exit Function
+  End If
+  Err.Clear
+  ' ExecQuery, not Execute. Counting the SWbemObjectSet is the supported way
+  ' to ask "does this process exist"; a failed count stays -1 (unknown) so the
+  ' time-based fallback keeps its say.
+  Set col = wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE ProcessId = " & pid)
+  If Err.Number = 0 Then
+    Err.Clear
+    cnt = col.Count
+    If Err.Number = 0 Then
+      If cnt = 0 Then CheckProcessAlive = 0 Else CheckProcessAlive = 1
+    End If
+  End If
   On Error Goto 0
 End Function
 
@@ -111,6 +194,23 @@ End If
 logPath = logDir & "\" & baseName & ".log"
 primaryLock = logPath & ".runner-lock"
 primaryReserved = ReservePrimary(fso, primaryLock, staleRecovered)
+
+' Write our PID into the lock folder so future invocations can detect
+' stale locks from killed processes immediately (even before the 2-hour
+' time-based fallback).
+If primaryReserved Then
+  myPid = GetMyPid()
+  If myPid > 0 Then
+    On Error Resume Next
+    Err.Clear
+    Set t = fso.CreateTextFile(primaryLock & "\owner.txt", True)
+    If Err.Number = 0 Then
+      t.Write "" & myPid
+      t.Close
+    End If
+    On Error Goto 0
+  End If
+End If
 
 ' Rotate at ~1 MB so the log cannot grow without bound.
 On Error Resume Next

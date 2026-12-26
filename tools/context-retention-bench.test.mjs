@@ -1,9 +1,16 @@
 // context-retention-bench.mjs の純関数のみをテストする（ネットワーク不要）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASES, KINDS, buildSummaryPrompt, buildStructuredPrompt, extractJson, normalizeFact, renderStructured, scoreRetention, validateFacts } from './context-retention-bench.mjs';
+import { CASES, KINDS, buildSummaryPrompt, buildStructuredPrompt, cloudLlmArgs, extractJson, normalizeFact, renderStructured, scoreRetention, validateFacts } from './context-retention-bench.mjs';
 
 const sample = Object.fromEntries(KINDS.map((kind) => [kind, [{ key: kind, value: kind + '-value' }]]));
+
+test('cloud LLM は汎用カテゴリを明示し指定providerを固定する', () => {
+  const args = cloudLlmArgs('C:/repo', 'groq', 'model', 'prompt');
+  assert.deepEqual(args.slice(args.indexOf('--category'), args.indexOf('--category') + 2), ['--category', 'other']);
+  assert.ok(args.includes('--prefer-provider'));
+  assert.deepEqual(args.slice(args.indexOf('--provider'), args.indexOf('--provider') + 2), ['--provider', 'groq']);
+});
 
 test('extractJson: コードフェンス付きJSONを読む', () => {
   assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });

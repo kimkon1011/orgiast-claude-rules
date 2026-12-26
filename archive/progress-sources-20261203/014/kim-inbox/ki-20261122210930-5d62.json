@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261122210930-5d62",
+  "createdAt": "2026-11-22T21:09:30.183Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T21:09:30.183Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 公開repoの rescue 20261123-031604（スマホPush 送信失敗3回で個別再掲を止める・3ファイル）を PR#2612 にしました。作業用014 の Windows でテスト 13/13 合格、diff --check 問題なし、秘密値なし。\n判断してほしいこと: PR#2612 を main に取り込んでよいか。 https://github.com/kimkon1011/orgiast-claude-rules/pull/2612\n返事の例: 「マージして」→ CI 緑を確認して pr-merge.mjs 2612 で取り込みます／「不要」→ PR を閉じます。\n",
+  "status": "answered",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T05:43:21.408Z",
+  "answeredAt": "2026-11-24T17:30:17.398Z",
+  "answer": "PR #2612 は CLOSED（2026-11-24T15:09:42Z）のため自動クローズ。判断は不要です。",
+  "answerSession": "kim-inbox-autoclose",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "55603b9ca68e578745e5c74467fce00c76988194c7e25de8370b74a8b2c4f827",
+    "count": 1,
+    "lastAt": "2026-11-24T05:46:41.168Z",
+    "sessions": {
+      "69972fc6-7cb4-4d57-bcba-1c093f336eee": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T05:46:41.168Z"
+      }
+    }
+  }
+}

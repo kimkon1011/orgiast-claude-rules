@@ -824,6 +824,18 @@
       "reason": "Stop で kim への受信箱配達を検証する"
     },
     {
+      "path": "tools/lib/user-burden-preflight.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox / claim-gate がユーザーへの操作依頼の前の洗い出しを検査する実行時依存"
+    },
+    {
+      "path": "tools/lib/ai-success-routes.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox / claim-gate が成功経路台帳を引く実行時依存"
+    },
+    {
       "path": "tools/kim-inbox.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

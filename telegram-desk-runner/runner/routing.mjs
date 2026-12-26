@@ -1,3 +1,4 @@
+import { GOAL } from '../src/goal.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createEngine, cleanEnvironment, unavailable } from './engine.mjs';
@@ -36,7 +37,7 @@ export function configuredEngines(env = process.env) {
   return engines;
 }
 
-export function createRouting({ claude, codex, status }, now, call, pc) {
+export function createRouting({ claude, codex, status }, now, call, pc, claudeBlocked = () => false) {
   let login = { loggedIn:!status,expiresAt:null };
   let blocked, checkAt = 0, notified;
   async function check(signal, journal) {
@@ -78,8 +79,9 @@ export function createRouting({ claude, codex, status }, now, call, pc) {
       return codex(args);
     }
     return async args => {
+      if (!args.prompt.startsWith(GOAL + '\n')) args = { ...args, prompt: GOAL + '\n' + args.prompt };
       if (!claude) { launch('codex'); return codex(args); }
-      if (switched) return alternate(args);
+      if (switched || codex && claudeBlocked()) return alternate(args);
       if (blocked?.pause === 'quota' && blocked.retryAt <= now()) blocked = undefined;
       if (blocked && codex) return canSwitch(blocked,row?.dueAt,now()) ? alternate(args) : blocked;
       let run;

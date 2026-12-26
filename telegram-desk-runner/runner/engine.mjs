@@ -1,3 +1,4 @@
+import { GOAL } from '../src/goal.js';
 import { spawn, execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -59,6 +60,8 @@ export function createEngine({ command = process.platform === 'win32' ? 'claude.
   const childEnv = cleanEnvironment(env);
   return function execute({ cwd, prompt, signal, effort, timeoutMs = 45 * 60_000 }) {
     signal.throwIfAborted();
+    const prefix = GOAL + '\n';
+    if (prompt.startsWith(prefix)) prompt = prompt.slice(prefix.length);
     if (engine === 'claude') {
       const marker = '\n## 依頼票\n';
       const index = prompt.lastIndexOf(marker);
@@ -94,7 +97,7 @@ export function createEngine({ command = process.platform === 'win32' ? 'claude.
         resolve({ code, tail });
       });
       child.stdin.on('error', () => {}); // 起動直後の終了で発生する EPIPE は close で処理する。
-      child.stdin.end(prompt, 'utf8');
+      child.stdin.end(prefix + prompt, 'utf8');
     });
   };
 }

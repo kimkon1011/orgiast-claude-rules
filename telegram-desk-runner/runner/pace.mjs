@@ -2,6 +2,7 @@ import { readFile, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 
+const fiveLimit = 85, weekLimit = 95, humanLimit = 97;
 export const unknown = () => ({ status:'unknown',hold:false,until:null,fiveHourPct:null,sevenDayPct:null,measuredAt:null });
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 
@@ -26,17 +27,25 @@ export async function readPace(dir = join(homedir(),'.claude'), now = Date.now()
     if (!fresh(measuredAt) || !fresh(iso(hold.writtenAt)) || [entry,hold].some(x =>
       typeof x.status !== 'string' || x.status === 'unmeasurable' || typeof x.hold !== 'boolean')
       || ![entry.sevenDayPct,entry.fiveHourPct].every(n => Number.isFinite(n) && n>=0 && n<=100)) return unknown();
-    const { fiveHourPct,sevenDayPct } = entry;
+    const fiveReset = Date.parse(entry.fiveHourResetsAt) <= now;
+    const weekReset = Date.parse(entry.sevenDayResetsAt) <= now;
+    const fiveHourPct = fiveReset ? 0 : entry.fiveHourPct;
+    const sevenDayPct = weekReset ? 0 : entry.sevenDayPct;
+    // 人の依頼の解除時刻には、社内票だけを止める枠を含めない。
+    const claudeBlocked = Math.max(fiveHourPct,sevenDayPct) >= humanLimit;
     const resets = [];
-    if (fiveHourPct >= 85) resets.push(iso(entry.fiveHourResetsAt));
-    if (sevenDayPct >= 95) resets.push(iso(entry.sevenDayResetsAt));
-    const until = resets.length ? (resets.includes(null) ? null : resets.sort().at(-1)) : iso(hold.until);
-    return { status:resets.length ? 'limit' : hold.hold || entry.hold ? 'hold' : 'ok',
-      hold:!!resets.length || hold.hold || entry.hold,until,fiveHourPct,sevenDayPct,measuredAt };
+    if (fiveHourPct >= (claudeBlocked ? humanLimit : fiveLimit)) resets.push(iso(entry.fiveHourResetsAt));
+    if (sevenDayPct >= (claudeBlocked ? humanLimit : weekLimit)) resets.push(iso(entry.sevenDayResetsAt));
+    const held = (hold.hold || entry.hold) && !(Date.parse(hold.until) <= now)
+      && !(fiveReset && entry.fiveHourPct >= fiveLimit || weekReset && entry.sevenDayPct >= weekLimit);
+    const until = resets.length ? (resets.includes(null) ? null : resets.sort().at(-1)) : held ? iso(hold.until) : null;
+    return { status:resets.length ? 'limit' : held ? 'hold' : 'ok',
+      hold:!!resets.length || held,until,fiveHourPct,sevenDayPct,measuredAt };
   } catch { return unknown(); }
 }
 
-export function paceDecision(pace, count, max) {
-  return { stop:pace.status !== 'unknown' && (pace.fiveHourPct >= 85 || pace.sevenDayPct >= 95),
+export function paceDecision(pace, count = 0, max = Infinity) {
+  return { claudeBlocked:pace.status !== 'unknown' && Math.max(pace.fiveHourPct,pace.sevenDayPct) >= humanLimit,
+    stop:pace.status !== 'unknown' && (pace.fiveHourPct >= fiveLimit || pace.sevenDayPct >= weekLimit),
     urgentOnly:count >= max || pace.status !== 'unknown' && pace.hold };
 }

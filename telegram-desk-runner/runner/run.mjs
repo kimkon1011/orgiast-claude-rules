@@ -42,9 +42,10 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
     if (!Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647) throw new Error('実行設定が不正です');
   }
   const remote = pc !== undefined && pc !== defaultPc;
-  const routing = engines && createRouting(engines, now, call, pc);
-  const perTicket = !!(engines?.claude && engines.codex);
   let pace = unknown(), previousMode;
+  const routing = engines && createRouting(engines, now, call, pc, () => paceDecision(pace).claudeBlocked);
+  const perTicket = !!(engines?.claude && engines.codex);
+  const paceBlocked = mode => mode?.claudeBlocked && !engines?.codex;
   let retryAt = 0, seen = null;
   // next の1回の結果を空き枠へ順に渡す。同じ印で1件ずつDBを読み直さない。
   const queue = new Map();
@@ -52,7 +53,7 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
     const version = await readWake();
     const started = now();
     const mode = pc && paceDecision(pace,journal.starts(),maxJobs);
-    if (mode?.stop || pc && routing?.login().loggedIn === false) {
+    if (paceBlocked(mode) || pc && routing?.login().loggedIn === false) {
       // 取得休止中も台帳の回収は止めない。
       if (pc === defaultPc && (version && version !== seen || started-journal.lastCheck() >= RESCAN_MS)) {
         ledger.scan(call);
@@ -64,7 +65,7 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
     }
     const elapsed = started - journal.lastCheck();
     if (previousMode === mode?.urgentOnly && (!version || version === seen) && elapsed >= 0 && elapsed < RESCAN_MS) return;
-    const rows = await call('next', pc ? { pc,urgentOnly:mode.urgentOnly } : {}, signal);
+    const rows = await call('next', pc ? { pc,urgentOnly:false } : {}, signal);
     previousMode = mode?.urgentOnly;
     if (pc) queue.clear();
     if (!pc || pc === defaultPc) ledger.scan(call);
@@ -213,7 +214,9 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
           await routing?.check(active,journal);
           pace = await readPace(paceDir,now());
           const login = routing?.login() ?? { loggedIn:true,expiresAt:null };
-          const result = await call('heartbeat',{ pc,account,login,pace,share:share?.status() ?? 'off',version:runnerVersion },
+          const hold = paceBlocked(paceDecision(pace));
+          const reportPace = { ...pace,hold,until:hold ? pace.until : null };
+          const result = await call('heartbeat',{ pc,account,login,pace:reportPace,share:share?.status() ?? 'off',version:runnerVersion },
             AbortSignal.any([active,AbortSignal.timeout(10000)])).catch(() => {});
           if (initial || result?.cmds > 0) receive();
         }
@@ -251,10 +254,10 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
         if (pc) pace = await readPace(paceDir,now());
         await scan(active, journal, ledger, readWake);
         let result = { state: 'empty' };
-        for (const [key, { record, id, dueAt, caseId }] of [...queue].sort((a,b) => Number(!!a[1].internal) - Number(!!b[1].internal))) {
+        for (const [key, { record, id, dueAt, caseId, internal }] of [...queue].sort((a,b) => Number(!!a[1].internal) - Number(!!b[1].internal))) {
           const mode = pc && paceDecision(pace,journal.starts(),maxJobs);
-          if (mode?.stop || pc && routing?.login().loggedIn === false) break;
-          if (mode?.urgentOnly && !record && !urgent({dueAt},now())) continue;
+          if (paceBlocked(mode) || pc && routing?.login().loggedIn === false) break;
+          if (internal && (mode?.stop || mode?.urgentOnly && !urgent({dueAt},now()))) continue;
           if (running.size >= (pc && pace.status === 'unknown' ? 1 : concurrency) || active.aborted || retryAt > now()) break;
           if (busyCases.has(caseId) || record && running.has(record.token)) continue;
           if (perTicket) {
@@ -274,14 +277,14 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
             }
           } else {
             try {
-              claim = await call('claim', { id, worker, pc, urgentOnly:mode?.urgentOnly, requestId: randomUUID(), snapshot: true }, active);
+              claim = await call('claim', { id, worker, pc, urgentOnly:mode && internal && mode.urgentOnly, requestId: randomUUID(), snapshot: true }, active);
             } catch (error) {
               if (error.status !== 409) throw error;
               result = { state: 'lost' };
               continue;
             }
           }
-          if (pc && !record && !urgent(claim.row,now())) journal.started();
+          if (pc && !record && claim.row.incidentId && !urgent(claim.row,now())) journal.started();
           const work = execute(claim, active, journal);
           if (once) return await work;
           const token = claim.lease.token;

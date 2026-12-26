@@ -1,3 +1,4 @@
+import { failureNotice, shareCauses } from './failure-notice.js';
 import config from '../config/routing.json' with { type: 'json' };
 import { sensitive } from './text.js';
 import { queue } from './outbox.js';
@@ -46,7 +47,8 @@ export function validReport(body) {
     && typeof pace.status === 'string' && /^[a-z_-]{1,24}$/i.test(pace.status) && !sensitive(pace.status)
     && typeof pace.hold === 'boolean' && stamp(pace.until) && stamp(pace.measuredAt)
     && [pace.fiveHourPct,pace.sevenDayPct].every(p => p === null || Number.isFinite(p) && p >= 0 && p <= 100)
-    && (['off','on'].includes(share) || fields(share,['skipped','failures','consecutive'])
+    && (['off','on'].includes(share) || fields(share,['skipped','failures','consecutive','cause'])
+      && (!Object.hasOwn(share,'cause') || typeof share.cause === 'string' && Object.hasOwn(shareCauses,share.cause))
       && [share.skipped,share.failures,share.consecutive].every(count))
     && typeof version === 'string' && /^[a-z0-9._-]{1,32}$/i.test(version) && !sensitive(version);
 }
@@ -139,9 +141,13 @@ export function monitor(tx, now, chatId, threadId) {
       counts.set(owner,(counts.get(owner) ?? 0)+1);
     if (emergency && !fallback && age >= 30*minute)
       sent = dailyNotice(tx,now,chatId,threadId,'stuck/'+row.id,
-        '担当の'+owner+'も非常用も使えません。'+row.caseName+'の件が止まっています') || sent;
+        failureNotice('担当の'+owner+'も非常用も使えません。'+row.caseName+'の件が止まっています',
+          '担当は'+reason+'で、引き継げる非常用PCがありません',
+          '窓口が次の監視時に担当と非常用PCの稼働状況を再確認します。')) || sent;
   }
   for (const [pc,n] of counts) sent = dailyNotice(tx,now,chatId,threadId,'offline/'+pc,
-    pc+'の作業役が30分応答していません。'+n+'件が待っています') || sent;
+    failureNotice(pc+'の作業役が30分応答していません。'+n+'件が待っています',
+      'そのPCから30分以上状態報告がありません（停止の理由は窓口から確認できません）',
+      '応答のある非常用PCがあれば依頼をそちらへ回します。戻らない場合は、そのPCの定期タスク OrgiastTelegramDeskRunner の状態と ~/.claude/telegram-desk/run.log を確かめて起動し直します。')) || sent;
   return sent;
 }

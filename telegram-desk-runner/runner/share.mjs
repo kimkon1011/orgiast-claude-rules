@@ -1,8 +1,11 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { failureNotice, shareCauses } from '../src/failure-notice.js';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, lstat, writeFile, rename, utimes, unlink } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, readFile, readdir, lstat, writeFile, rename, utimes, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { sensitive, digest } from '../src/text.js';
 import { knownPc } from '../src/routing.js';
@@ -51,18 +54,38 @@ function validEntry(e) {
     && /^[a-f0-9]{64}$/.test(e.sha256) && Number.isFinite(Date.parse(e.modifiedAt)) && knownPc(e.pc);
 }
 
-// 保存先は案件単位で開く。マニフェストは全ファイルの書き込み成功後にだけ更新する。
-export function createShare({ pc, storage }) {
+const permissionError = () => Object.assign(Error(),{code:'EACCES'});
+const fileError = () => Object.assign(Error(),{code:'EIO'});
+
+function failure(error) {
+  const message = String(error?.message ?? '');
+  const status = Number(error?.status ?? error?.statusCode ?? message.match(/^([45]\d\d)\b/)?.[1]);
+  const code = error?.cause?.code ?? error?.code;
+  let cause = 'other';
+  if ([408,504].includes(status) || /time[ _-]?out|aborterror|timed[ _-]?out/i.test([error?.name,code,message].join(' '))) cause = 'timeout';
+  else if (status === 401 || /invalid_grant|invalid_token|unauthorized/i.test(message)) cause = 'auth';
+  else if (status === 429 || /quota|rateLimitExceeded/i.test(message)) cause = 'quota';
+  else if (status === 403 || ['EACCES','EPERM'].includes(code)) cause = 'permission';
+  else if (status >= 500 || /^(ECONN|ENET|EHOST|ENOTFOUND|EAI_AGAIN|UND_ERR)/.test(code) || /fetch failed|network error/i.test(message)) cause = 'network';
+  else if (status === 404 || ['ENOENT','EBUSY','EISDIR','ENOSPC','EIO'].includes(code)) cause = 'file';
+  console.warn(cause, ...(/^[45]\d\d$/.test(status) ? [status] : []));
+  return cause;
+}
+
+export function createShare({ pc, storage, now = Date.now, readLocal = readFile, onStuck }) {
   const stats = { skipped:0,failures:0,consecutive:0 };
   async function sync(push,id,dir) {
     if (!storage) return;
     try {
+      const start = now();
       if (!validCase(id) || !knownPc(pc)) throw Error();
       await directory(dir);
       const remote = await storage(id);
       const data = await remote.read('manifest.json');
-      const entries = data == null ? [] : JSON.parse(data.toString()).files;
-      if (!Array.isArray(entries)) throw Error();
+      let entries;
+      try { entries = data == null ? [] : JSON.parse(data.toString()).files; }
+      catch { throw fileError(); }
+      if (!Array.isArray(entries)) throw fileError();
       const files = new Map();
       for (const e of entries) {
         if (!validEntry(e)) { stats.skipped++; continue; }
@@ -75,7 +98,7 @@ export function createShare({ pc, storage }) {
           const mtime = Date.parse(e.modifiedAt);
           if (local && (!file(local) || Math.trunc(local.mtimeMs)>=mtime)) continue;
           const bytes = await remote.read(e.path);
-          if (!bytes || bytes.length !== e.size || digest(bytes) !== e.sha256) throw Error();
+          if (!bytes || bytes.length !== e.size || digest(bytes) !== e.sha256) throw fileError();
           if (hidden(bytes)) { stats.skipped++; continue; }
           await destination(dir,e.path);
           const tmp = join(dirname(path),'.desk-tmp-'+randomUUID());
@@ -86,20 +109,26 @@ export function createShare({ pc, storage }) {
           } finally { await unlink(tmp).catch(() => {}); }
         }
       } else {
-        const changes = [];
-        async function visit(base) {
+        function skipUnreadable(error) {
+          if (!['EACCES','EPERM','EBUSY'].includes(error.code)) throw error;
+          stats.skipped++;
+        }
+        async function* visit(base) {
           await directory(join(dir,base));
           for (const name of await readdir(join(dir,base))) {
             const path = base ? base+'/'+name : name;
             if (!safe(path)) { stats.skipped++; continue; }
             const local = join(dir,path);
-            const s = await lstat(local);
-            if (s.isDirectory()) { await visit(path); continue; }
+            const s = await lstat(local).catch(skipUnreadable);
+            if (!s) continue;
+            if (s.isDirectory()) { yield* visit(path); continue; }
             if (!file(s)) { stats.skipped++; continue; }
             const old = files.get(path);
             if (old && Date.parse(old.modifiedAt)>Math.trunc(s.mtimeMs)) continue;
-            const bytes = await readFile(local);
-            const after = await lstat(local);
+            const bytes = await readLocal(local).catch(skipUnreadable);
+            if (!bytes) continue;
+            const after = await lstat(local).catch(skipUnreadable);
+            if (!after) continue;
             if (!file(after) || after.ino !== s.ino || after.mtimeMs !== s.mtimeMs || bytes.length !== s.size) {
               stats.skipped++;
               continue;
@@ -107,30 +136,49 @@ export function createShare({ pc, storage }) {
             if (bytes.length>limit || hidden(bytes)) { stats.skipped++; continue; }
             const sha256 = digest(bytes);
             if (old?.sha256 === sha256) continue;
-            changes.push({ path,sha256 });
-            files.set(path,{ path,size:bytes.length,sha256,modifiedAt:s.mtime.toISOString(),pc });
+            yield { path,size:bytes.length,sha256,modifiedAt:s.mtime.toISOString(),pc };
           }
         }
-        await visit('');
-        if (changes.length || !data) {
-          // 後続のフォルダ・ファイルが公開状態なら、先頭の本文も送らない。
+        const changes = [];
+        async function flush() {
+          // まとまり内の全件と保存先を検査してから本文を送る。
           const manifest = 'manifest.json';
           for (const { path } of changes) await remote.prepare?.(path);
           await remote.prepare?.(manifest);
-          for (const { path,sha256 } of changes) {
-            const local = await destination(dir,path);
-            if (!file(await lstat(local))) throw Error();
-            const bytes = await readFile(local);
-            if (digest(bytes) !== sha256) throw Error();
-            await remote.write(path,bytes);
+          for (const entry of changes) {
+            const local = await destination(dir,entry.path);
+            const current = await lstat(local).catch(skipUnreadable);
+            if (!current) continue;
+            if (!file(current)) throw fileError();
+            const bytes = await readLocal(local).catch(skipUnreadable);
+            if (!bytes) continue;
+            if (digest(bytes) !== entry.sha256) throw fileError();
+            await remote.write(entry.path,bytes);
+            files.set(entry.path,entry);
           }
           await remote.write(manifest,Buffer.from(JSON.stringify({ files:[...files.values()] })));
+          changes.length = 0;
         }
+        let saved = false;
+        for await (const entry of visit('')) {
+          changes.push(entry);
+          if (changes.length < 20) continue;
+          await flush();
+          saved = true;
+          if (now() - start >= 90_000) break;
+        }
+        if (changes.length || (!saved && !data)) await flush();
       }
+      delete stats.cause;
       stats.consecutive = 0;
-    } catch {
+    } catch (error) {
+      stats.cause = failure(error);
       stats.failures++;
       stats.consecutive++;
+      if (stats.consecutive === 3 && onStuck) {
+        const event = { pc, caseId:id, cause:stats.cause };
+        Promise.resolve().then(() => onStuck(event)).catch(() => {});
+      }
     }
   }
   return { status:() => storage ? { ...stats } : 'off',
@@ -139,10 +187,9 @@ export function createShare({ pc, storage }) {
 
 export function driveStorage(parent,lib,auth) {
   return async id => {
-    const signal = AbortSignal.timeout(90_000);
-    const token = await auth.getDriveToken({signal});
+    const token = await auth.getDriveToken({signal:AbortSignal.timeout(90_000)});
     const apiFn = async (t,url,options={}) => {
-      const response = await auth.driveApi(t,url,{ ...options,signal });
+      const response = await auth.driveApi(t,url,{ ...options,signal:AbortSignal.timeout(90_000) });
       if (!response.ok) throw Error(response.status+' '+await response.text());
       return response;
     };
@@ -158,19 +205,18 @@ export function driveStorage(parent,lib,auth) {
         entries.push(...page.permissions);
         if (!page.nextPageToken) return entries;
         url.searchParams.set('pageToken',page.nextPageToken);
-      } while (!signal.aborted);
-      throw Error();
+      } while (true);
     };
     const broad = p => p.type === 'domain' || p.type === 'anyone';
     const inherited = p => p.permissionDetails?.length && p.permissionDetails.every(d => d.inherited === true);
     const narrow = async (target,parentId) => {
-      if (target === parent) throw Error();
+      if (target === parent) throw permissionError();
       let entries = await permissions(target);
       const denied = new Set();
       let changed = false;
       for (const p of entries) {
         if (!broad(p) || (parentId && inherited(p))) continue;
-        if (!p.id) throw Error();
+        if (!p.id) throw permissionError();
         const url = filesUrl+'/'+encodeURIComponent(target)+'/permissions/'+encodeURIComponent(p.id);
         try {
           await apiFn(token,url,{method:'DELETE'});
@@ -178,20 +224,21 @@ export function driveStorage(parent,lib,auth) {
         } catch (error) {
           // drive-auth は非2xxのステータスとJSON本文を例外にする。
           if (!parentId || !/^403\s/.test(error.message)) throw error;
-          const body = JSON.parse(error.message.slice(4));
-          if (!body.error?.errors?.some(e => e.reason === 'cannotDeletePermission')) throw error;
+          let body;
+          try { body = JSON.parse(error.message.slice(4)); } catch { throw error; }
+          if (!body?.error?.errors?.some(e => e.reason === 'cannotDeletePermission')) throw error;
           denied.add(p.id);
         }
       }
       if (changed || denied.size) entries = await permissions(target);
       if (denied.size || entries.some(p => broad(p) && inherited(p))) {
-        if (!parentId || (await permissions(parentId)).some(broad)) throw Error();
+        if (!parentId || (await permissions(parentId)).some(broad)) throw permissionError();
       }
       for (const p of entries) {
         if (p.type === 'user' || (p.type === 'group' && (parentId || inherited(p)))) continue;
         if (parentId && broad(p) && (inherited(p) || (denied.has(p.id)
           && !p.permissionDetails?.some(d => d.inherited === false)))) continue;
-        throw Error();
+        throw permissionError();
       }
     };
     const folders = new Map();
@@ -250,11 +297,28 @@ export function driveStorage(parent,lib,auth) {
   };
 }
 
+export async function shareInbox({pc,caseId,cause}, home = homedir(), run = promisify(execFile)) {
+  const script = join(home,'.claude','nightly-repo','tools','kim-inbox.mjs');
+  if (!existsSync(script)) return;
+  const dir = await mkdtemp(join(tmpdir(),'desk-share-'));
+  try {
+    const file = join(dir,'body.txt');
+    const body = failureNotice(`作業フォルダの共有が3回連続で失敗しました（${pc}、案件番号 ${caseId}）。`,
+      `${cause}（${shareCauses[cause]}）`,
+      'このPCの runner/share.mjs の同期を読み取りで再現し、原因を直して反映する。直せなければ具体的な手順を書く。');
+    await writeFile(file,body,{mode:0o600});
+    await run(process.execPath,[script,'--add','info','--body-file',file,'--dedupe-key','desk-share-failed-'+pc],
+      {windowsHide:true,timeout:15000});
+  } finally {
+    await rm(dir,{recursive:true,force:true});
+  }
+}
+
 export function configuredShare(env,pc) {
   const parent = env.RUNNER_SHARE_FOLDER_ID;
   const path = env.RUNNER_DRIVE_LIB || join(homedir(),'.claude','nightly-repo','tools','lib','drive-files.mjs');
   if (!parent || !existsSync(path)) return createShare({pc});
-  return createShare({pc,storage:async id => {
+  return createShare({pc,onStuck:shareInbox,storage:async id => {
     const lib = await import(pathToFileURL(path));
     const auth = await import(pathToFileURL(join(dirname(path),'drive-auth.mjs')));
     return driveStorage(parent,lib,auth)(id);

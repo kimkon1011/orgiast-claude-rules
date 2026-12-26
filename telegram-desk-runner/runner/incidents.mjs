@@ -1,9 +1,10 @@
+import { GOAL } from '../src/goal.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { appendFile, mkdir, readFile, writeFile, lstat, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { configuredStore } from '../src/store/index.js';
-import { board, home, regressionFile, checkCases } from './knowledge.mjs';
+import { board, home, regressionFile, checkCases, readRFromRulesRepo } from './knowledge.mjs';
 import { unavailable, withoutDeskKeys } from './engine.mjs';
 
 const instruction = [
@@ -49,7 +50,7 @@ async function exportProposal(row, k, { cases = regressionFile, outbox = process
 export async function prevent(row, engine, args, send, options = {}) {
   const copy = await board('カイゼン', options);
   await writeFile(join(args.cwd,'kaizen-board.json'),JSON.stringify(copy),{ flag:'wx', mode:0o600 });
-  const prompt = [args.prompt,instruction,JSON.stringify(row.incident),row.task].join('\n');
+  const prompt = [GOAL,args.prompt,instruction,JSON.stringify(row.incident),row.task].join('\n');
   await writeFile(join(args.cwd,'request.md'),prompt,{ flag:'wx', mode:0o600 });
   const file = join(args.cwd,'kaizen.json');
   for (let attempt=0; attempt<2; attempt++) {
@@ -80,8 +81,15 @@ export async function prevent(row, engine, args, send, options = {}) {
 export async function verifyIncident(store,id,evidence,options = {}) {
   let exists = false;
   if (/^R-\d+$/.test(evidence)) {
-    const copy = await board('決まり',options);
-    exists = copy.rows.some(r => r[0] === evidence && r[1] && r[2]);
+    // GitHub の写しを優先
+    const base = options.base ?? home;
+    const rulesRepo = options.rulesRepo ?? process.env.RULES_REPO_DIR ?? join(base, 'nightly-repo');
+    const ghContent = await readRFromRulesRepo(rulesRepo, evidence).catch(() => null);
+    exists = !!ghContent;
+    if (!exists) {
+      const copy = await board('決まり',options);
+      exists = copy.rows.some(r => r[0] === evidence && r[1] && r[2]);
+    }
   } else if (/^[0-9a-f]{7,64}$/i.test(evidence)) {
     const result = await promisify(execFile)('git',['cat-file','-t',evidence],{
       env:{ ...withoutDeskKeys(), GIT_NO_LAZY_FETCH:'1' },

@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { generalize } from './rules-generalize.mjs';
+import { spawnSync } from 'node:child_process';
+import { buildLlmEnv, generalize } from './rules-generalize.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -80,7 +81,7 @@ function makeMockAi(expectedNotContain, replacementMap) {
         return { error: `TEST FAIL: prompt contains forbidden text "${forbidden}"` };
       }
     }
-    return { stdout: JSON.stringify(replacementMap) };
+    return { stdout: JSON.stringify({ r1: replacementMap }) };
   };
 }
 
@@ -159,11 +160,12 @@ test('rules-generalize: 複数の行を処理する', () => {
     assert.ok(!promptText.includes('000-0000-0000'), 'プロンプトに元電話番号が含まれない');
     callCount++;
     const response = callCount === 1 ? replacements['R-002'] : replacements['R-003'];
-    return { stdout: JSON.stringify(response) };
+    return { stdout: JSON.stringify({ r1: response }) };
   };
 
   const report = generalize(inputDir, heldDir, outDir, {
     only: 'R-002,R-003',
+    batchSize: 1,
     aiCall: mockAi,
   });
 
@@ -230,7 +232,7 @@ test('rules-generalize: dry-run で AI を呼ばない', () => {
   let aiCalled = false;
   const mockAi = () => {
     aiCalled = true;
-    return { stdout: JSON.stringify({ 1: '担当者' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者' } }) };
   };
 
   const report = generalize(inputDir, heldDir, outDir, {
@@ -272,11 +274,12 @@ test('rules-generalize: 元の機密情報がAIに渡らない（全種）', () 
   const receivedPrompts = [];
   const mockAi = (promptText) => {
     receivedPrompts.push(promptText);
-    return { stdout: JSON.stringify({ 1: '担当者' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者' } }) };
   };
 
   generalize(inputDir, heldDir, outDir, {
     only: 'R-002,R-003,R-004,R-005,R-006',
+    batchSize: 1,
     aiCall: mockAi,
   });
 
@@ -321,6 +324,7 @@ test('rules-generalize: report.json に元の文字が入らない', () => {
 
   generalize(inputDir, heldDir, outDir, {
     only: 'R-002,R-003,R-004,R-005,R-006',
+    batchSize: 1,
     aiCall: mockAi,
   });
 
@@ -386,11 +390,12 @@ test('rules-generalize: --limit で処理数を制限する', () => {
   let callCount = 0;
   const mockAi = (promptText) => {
     callCount++;
-    return { stdout: JSON.stringify({ 1: '担当者' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者' } }) };
   };
 
   const report = generalize(inputDir, heldDir, outDir, {
     limit: 2,
+    batchSize: 1,
     aiCall: mockAi,
   });
 
@@ -421,11 +426,11 @@ test('rules-generalize: 運用ナレッジは項目名の id で行を探す', (
     seen.push(promptText);
     // 発注の窓口: 〈メール#1〉→「会社の共通アドレス」、連絡: 〈電話#1〉→消す
     if (promptText.includes('発注の窓口')) {
-      return { stdout: JSON.stringify({ 1: '会社の共通アドレス' }) };
+      return { stdout: JSON.stringify({ r1: { 1: '会社の共通アドレス' } }) };
     }
-    return { stdout: JSON.stringify({ 1: '' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '' } }) };
   };
-  const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
+  const report = generalize(inputDir, heldDir, outDir, { batchSize: 1, aiCall: mockAi });
   assert.equal(report.skipped.length, 0);
   assert.equal(seen.length, 2);
   assert.ok(seen.every(p => !p.includes('test@example.com') && !p.includes('000-0000-0000')));
@@ -452,15 +457,10 @@ test('rules-generalize: 複数行の本文がほかの欄へずれない・記�
   const prompts = [];
   const mockAi = (promptText) => {
     prompts.push(promptText);
-    if (promptText.includes('R-101')) {
-      // 置き換え語に記号を含む → bad_replacement → still_held
-      return { stdout: JSON.stringify({ 1: '担当者〈さん〉' }) };
-    }
-    // R-102: 〈電話#1〉→ 消す
-    return { stdout: JSON.stringify({ 1: '' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者〈さん〉' }, r2: { 1: '' } }) };
   };
   const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
-  const p101 = prompts.find(p => p.includes('R-101'));
+  const p101 = prompts.find(p => p.includes('複数行の決まり'));
   assert.ok(p101.includes('3. 三行目'), '本文の3行目が AI に渡っていない');
   assert.ok(/usage: 全業務/.test(p101), '使う場面の欄がずれている');
   assert.ok(report.still_held.some(r => r.id === 'R-101'), '記号を含む置き換え語が still_held になる');
@@ -481,9 +481,9 @@ test('rules-generalize: limit が null なら上限なしで処理する', () =>
   let callCount = 0;
   const mockAi = () => {
     callCount++;
-    return { stdout: JSON.stringify({ 1: '担当者' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者' } }) };
   };
-  generalize(inputDir, heldDir, outDir, { limit: null, aiCall: mockAi });
+  generalize(inputDir, heldDir, outDir, { limit: null, batchSize: 1, aiCall: mockAi });
   assert.ok(callCount > 2, `limit:null で ${callCount} 件しか処理されなかった`);
 });
 
@@ -625,7 +625,7 @@ test('rules-generalize: 偽物AIが受け取った文面を直接検証する', 
   const receivedTexts = [];
   const mockAi = (promptText) => {
     receivedTexts.push(promptText);
-    return { stdout: JSON.stringify({ 1: '担当者' }) };
+    return { stdout: JSON.stringify({ r1: { 1: '担当者' } }) };
   };
 
   generalize(inputDir, heldDir, outDir, {
@@ -899,11 +899,132 @@ test('rules-generalize: 人を伏せた記号に空が返ったら担当者を�
   ]));
   const mockAi = (promptText) => {
     const nums = [...promptText.matchAll(/#(\d+)〉/g)].map(m => m[1]);
-    return { stdout: JSON.stringify(Object.fromEntries(nums.map(n => [n, '']))) };
+    return { stdout: JSON.stringify({ r1: Object.fromEntries(nums.map(n => [n, ''])) }) };
   };
   const report = generalize(inputDir, heldDir, outDir, { aiCall: mockAi });
   assert.equal(report.done.length, 1);
   const out = JSON.parse(fs.readFileSync(path.join(outDir, '決まり-R-201.json'), 'utf-8'));
   assert.ok(out.fields.body.includes('担当者'), out.fields.body);
   assert.ok(!out.fields.body.includes('鈴木'));
+});
+
+function batchFixture(count, body = () => '連絡先 test@example.com') {
+  const dir = makeTempDir();
+  const out = path.join(dir, 'out');
+  const held = Array.from({ length: count }, (_, i) => ({ tab: '決まり', id: `R-${i + 1}` }));
+  fs.writeFileSync(path.join(dir, 'held.json'), JSON.stringify(held));
+  fs.writeFileSync(path.join(dir, 'tab-決まり.json'), JSON.stringify([
+    [], [], ...held.map(({ id }, i) => [id, '連絡', body(i), '']),
+  ]));
+  return {
+    dir, out, held,
+    run: (aiCall, options) => generalize(dir, dir, out, { aiCall, ...options }),
+    read: (file = 'report.json') => JSON.parse(fs.readFileSync(path.join(out, file), 'utf8')),
+  };
+}
+
+function goodBatch(prompt) {
+  const keys = [...prompt.matchAll(/^--- 行 (r\d+)/gm)].map(m => m[1]);
+  assert.ok(keys.length);
+  assert.deepEqual(keys, keys.map((_, i) => `r${i + 1}`));
+  assert.equal(prompt.match(/〈メール#1〉/g)?.length, keys.length);
+  assert.doesNotMatch(prompt, /test@example.com/);
+  return { stdout: JSON.stringify(Object.fromEntries(keys.map(key => [key, { 1: '担当者' }]))) };
+}
+
+test('25行は10・10・5行の3回で完了し、1行ずつでも同じ文面になる', () => {
+  const f = batchFixture(25);
+  const sizes = [];
+  const report = f.run(prompt => {
+    sizes.push(prompt.match(/^--- 行 /gm).length);
+    return goodBatch(prompt);
+  });
+  assert.deepEqual(sizes, [10, 10, 5]);
+  assert.deepEqual(report.done, f.held);
+  assert.equal(f.read().aiCalls, 3);
+  assert.equal(f.read().batchSize, 10);
+  const single = batchFixture(25);
+  assert.equal(single.run(goodBatch, { batchSize: 1 }).aiCalls, 25);
+  for (const { id } of f.held) {
+    const file = `決まり-${id}.json`;
+    assert.deepEqual(f.read(file).fields, single.read(file).fields);
+  }
+});
+
+test('不正な置き換え語・欠落行はそれぞれ隔離し、正常な行を保存して再試行しない', () => {
+  const f = batchFixture(5);
+  const report = f.run(() => ({ stdout: JSON.stringify({
+    r5: { 1: '窓口' }, r2: { 1: 123 }, r1: { 1: '担当者' }, r4: { 1: 'bad@example.com' },
+  }) }));
+  assert.equal(report.aiCalls, 1);
+  assert.deepEqual(report.done, [f.held[0], f.held[4]]);
+  assert.equal(f.read('決まり-R-5.json').fields.body, '連絡先 窓口');
+  assert.deepEqual(report.still_held.map(r => r.id), ['R-2', 'R-4']);
+  assert.deepEqual(report.errors, [{ ...f.held[2], error: 'missing row in AI response' }]);
+  assert.doesNotMatch(JSON.stringify(f.read()), /example.com|"match"/);
+  assert.deepEqual(f.run(goodBatch).done, f.held.slice(1, 4));
+});
+
+test('JSON全体が壊れたバッチのみ全行 error にする', () => {
+  const f = batchFixture(3);
+  let calls = 0;
+  const report = f.run(prompt => ++calls === 1 ? { stdout: '{"r1":{"1":"担当者"},' } : goodBatch(prompt),
+    { batchSize: 2 });
+  assert.deepEqual(report.errors.map(r => r.id), ['R-1', 'R-2']);
+  assert.deepEqual(report.done, [f.held[2]]);
+});
+
+test('説明を含めて24000字以内に分け、単独で超える行も欠かさない', () => {
+  const f = batchFixture(4, i => '文。'.repeat([5950, 5950, 12250, 5][i]) + ' test@example.com');
+  const prompts = [];
+  assert.deepEqual(f.run(p => { prompts.push(p); return goodBatch(p); }).done, f.held);
+  assert.deepEqual(prompts.map(p => p.length > 24000), [false, false, true, false]);
+  assert.ok(prompts[2].includes('文。'.repeat(12250)));
+  for (const batchSize of [0, 21, 1.5, NaN]) {
+    assert.throws(() => f.run(goodBatch, { batchSize }), /batch-size/);
+  }
+  assert.equal(batchFixture(21).run(goodBatch, { batchSize: 20 }).aiCalls, 2);
+});
+
+test('子プロセスの呼び出し元は固定し、既存ジョブと注文を維持する', () => {
+  const caller = { ORGIAST_CALLER: 'rules-generalize' };
+  assert.deepEqual(buildLlmEnv({ ORGIAST_CALLER: 'other' }), { ...caller, ORGIAST_JOB: 'bg:rules-generalize' });
+  for (const parent of [{ ORDER_ID: 'order' }, { ORGIAST_JOB: 'job' }, { ORDER_ID: 'order', ORGIAST_JOB: 'job' }]) {
+    assert.deepEqual(buildLlmEnv(parent), { ...parent, ...caller });
+  }
+});
+
+test('CLI は終了75のバッチ以降を保留し、完了分を残して再開できる', () => {
+  const f = batchFixture(7);
+  const tools = path.join(f.dir, 'tools');
+  fs.mkdirSync(tools);
+  for (const name of ['rules-generalize.mjs', 'public-text-check.mjs']) {
+    fs.copyFileSync(path.join(__dirname, name), path.join(tools, name));
+  }
+  fs.writeFileSync(path.join(tools, 'llm-ask.mjs'), `
+    import fs from 'node:fs';
+    import assert from 'node:assert/strict';
+    assert.equal(process.env.ORGIAST_JOB, 'bg:rules-generalize');
+    assert.equal(process.env.ORGIAST_CALLER, 'rules-generalize');
+    assert.equal(process.argv[process.argv.indexOf('--category') + 1], 'summarize');
+    fs.appendFileSync('calls', 'x');
+    if (fs.readFileSync('calls', 'utf8').length > 1) process.exit(75);
+    console.log(JSON.stringify({r1:{1:'担当者'},r2:{1:'窓口'}}));
+  `);
+  const cli = spawnSync(process.execPath, [path.join(tools, 'rules-generalize.mjs'),
+    '--in', f.dir, '--held', f.dir, '--out', f.out, '--batch-size', '2'], {
+    encoding: 'utf8', env: { ...process.env, ORGIAST_JOB: '', ORDER_ID: '' },
+  });
+  assert.equal(cli.status, 75, cli.stderr);
+  assert.match(cli.stderr, /^[^\r\n]*5 行[^\r\n]*\n$/);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'calls'), 'utf8'), 'xx');
+  const report = f.read();
+  assert.equal(report.aiCalls, 2);
+  assert.equal(report.batchSize, 2);
+  assert.deepEqual(report.stopped, { reason: 'cap', deferred: 5 });
+  assert.deepEqual(report.deferred, f.held.slice(2));
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.done, f.held.slice(0, 2));
+  assert.equal(f.read('決まり-R-2.json').fields.body, '連絡先 窓口');
+  assert.deepEqual(f.run(goodBatch).done, report.deferred);
 });

@@ -5,12 +5,19 @@
  * 安いAI（llm-ask）に置き換え語だけをJSONで答えさせ、
  * 手元で差し込んで board-to-github.mjs の --overrides が読める形で出力する。
  *
+ * 複数行をまとめて1回のAI呼び出しで処理する（--batch-size N、既定10、1〜20）。
+ * 1回の指示文の文字数にも上限を置き（既定 24000 字）、超えるなら行を減らす。
+ * 1行だけで上限を超える場合はそのまま単独で送る。
+ * llm-ask が終了コード75（上限到達）を返すと、残りの行は deferred として
+ * report.json に記録し、CLI も終了コード75で終わる。
+ *
  * Usage:
  *   node tools/rules-generalize.mjs \
  *     --in <ボード書き出しフォルダ> \
  *     --held <held.jsonのあるフォルダ> \
  *     --out <上書き文面の出力先フォルダ> \
- *     [--limit N] [--only R-012,R-028] [--dry-run] [--provider deepseek] [--force]
+ *     [--limit N] [--only R-012,R-028] [--dry-run] [--provider deepseek] [--force] \
+ *     [--batch-size N] [--prompt-max-chars N]
  */
 
 import fs from 'node:fs';
@@ -168,6 +175,20 @@ function maskAndCheck(text, names) {
   return { maskedText: masked, stillHasHits: recheck.hits.length > 0 };
 }
 
+// ── 子プロセスの env を構築 ──
+// ORGIAST_CALLER は必ず設定。ORGIAST_JOB と ORDER_ID が両方無ければ
+// ORGIAST_JOB=bg:rules-generalize も設定する（既存の値は上書きしない）。
+export function buildLlmEnv(parent = process.env) {
+  const env = {
+    ...parent,
+    ORGIAST_CALLER: 'rules-generalize',
+  };
+  if (!env.ORGIAST_JOB && !env.ORDER_ID) {
+    env.ORGIAST_JOB = 'bg:rules-generalize';
+  }
+  return env;
+}
+
 // ── AI呼び出し（llm-ask の子プロセス） ──
 function callLlm(promptText, provider) {
   const tmpDir = os.tmpdir();
@@ -190,6 +211,7 @@ function callLlm(promptText, provider) {
     encoding: 'utf-8',
     maxBuffer: 10 * 1024 * 1024,
     windowsHide: true,
+    env: buildLlmEnv(),
   });
 
   // 中身を空にしてからリソースを解放（削除関数は使わない）
@@ -203,7 +225,11 @@ function callLlm(promptText, provider) {
     return { error: `llm-ask spawn error: ${spawned.error.message}` };
   }
   if (spawned.status !== 0) {
-    return { error: `llm-ask exit ${spawned.status}: ${spawned.stderr?.slice(0, 200)}` };
+    const stderr = (spawned.stderr || '').slice(0, 200);
+    if (spawned.status === 75) {
+      return { error: `daily cap reached: ${stderr}`, status: 75 };
+    }
+    return { error: `llm-ask exit ${spawned.status}: ${stderr}` };
   }
   return { stdout: spawned.stdout || '' };
 }
@@ -226,55 +252,6 @@ function numberPlaceholders(maskedFields) {
     });
   }
   return { numberedFields, placeholderMap };
-}
-
-// ── AIへの指示文を作る（置き換え語だけを答えさせる） ──
-function buildLlmPrompt(tabName, id, numberedFields) {
-  const fieldDescriptions = TAB_CONFIG[tabName].fields.map((f, i) =>
-    `- ${f}: ${numberedFields[f] || ''}`
-  ).join('\n');
-
-  return `あなたは会社の決まり・手順を一般的な書き方に直すアシスタントです。
-以下の伏せ字を、文脈に合う短い言い方に置き換える語だけを答えてください。
-
-条件:
-- 各番号の記号に対する置き換え語だけをJSONで返す。文章そのものは書き直さない
-- 〈人〉〈相手〉〈会社〉→「社員」「お客様」「取引先」「外注先」「担当者」「代表」のどれか。分からなければ「担当者」
-- 〈メール〉〈電話〉〈番号〉〈URL〉〈住所〉〈口座〉→ 役割の言い方（例: 「案件フォルダ」「会社の共通アドレス」「該当の書類」）か空文字（消す）
-- 新しい事実を足さない。R番号（R-123）・ページ名・コマンド・ファイル名・コードは変えない
-- 〈 〉《 》の記号を出力に残さない
-- 改行なし・20文字以内
-
-入力のタブ: ${tabName}
-入力のID: ${id}
-
-フィールド:
-${fieldDescriptions}
-
-出力は以下のJSON形式だけを返してください。余計な説明やマークは付けないでください。
-{"1":"担当者","2":"","3":"お客様"}`;
-}
-
-// ── AIの応答（置き換えマップ）をパース ──
-// 戻り値: { 1: '担当者', 2: '', 3: 'お客様' } | null
-function parseReplacementResponse(stdout) {
-  const jsonMatch = String(stdout || '').match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-  try {
-    const parsed = JSON.parse(jsonMatch[0]);
-    if (typeof parsed !== 'object' || parsed === null) return null;
-    // 数値キーだけ取り出す（文字列キーも許容）
-    const result = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      const num = parseInt(key, 10);
-      if (Number.isFinite(num) && !isNaN(num)) {
-        result[num] = String(value ?? '');
-      }
-    }
-    return Object.keys(result).length > 0 ? result : null;
-  } catch {
-    return null;
-  }
 }
 
 // ── 番号付き伏せ字に置き換え語を差し込む ──
@@ -318,20 +295,16 @@ function applyReplacements(numberedFields, replacements, maxNum) {
   return { fields: result };
 }
 
-// ── 1行を処理 ──
-// 戻り値: { status: 'done'|'still_held'|'unmaskable'|'skipped'|'error', id, tab, fields?, kinds? }
-// aiCall: 外部から注入するAI呼び出し関数（試験用）。fn(promptText, provider) → { stdout?, error? }
-function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
-  // 1. 公開用テキストを結合して検査
+// ── 内部: 1行の準備（マスク・番号振り。AI呼び出しはしない） ──
+// 戻り値: { status: 'ready'|'skipped'|'unmaskable'|'dry_run', ...data }
+function prepareRow(tabName, id, rowFields, names, isDryRun) {
   const allText = joinFields(rowFields);
   const result = checkPublicText(allText, { names });
 
-  // hits がなければそもそも held ではなかった（飛ばす）
   if (result.hits.length === 0) {
     return { status: 'skipped', id, tab: tabName, reason: 'no hits (not held)' };
   }
 
-  // 2. 欄ごとに伏せる（欄を改行でつないで割り直すと、複数行の本文がほかの欄へずれるため）
   const config = TAB_CONFIG[tabName];
   const maskedFields = {};
   for (const fieldName of config.fields) {
@@ -343,47 +316,35 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
     }
     maskedFields[fieldName] = m.maskedText;
   }
-  // 欄をまたいだ組み合わせでも当たらないことを確かめる
   if (checkPublicText(joinFields(maskedFields), { names }).hits.length > 0) {
     return { status: 'unmaskable', id, tab: tabName, kinds: [...new Set(result.hits.map(h => h.kind))] };
   }
 
-  // 3. dry-run なら伏せた文面だけ返す
   if (isDryRun) {
     return { status: 'dry_run', id, tab: tabName, maskedFields };
   }
 
-  // 4. 伏せ字に番号を振る
   const { numberedFields, placeholderMap } = numberPlaceholders(maskedFields);
   const maxNum = Object.keys(placeholderMap).length;
+  return { status: 'ready', id, tab: tabName, numberedFields, maxNum };
+}
 
-  // 5. AI に送る（注入された関数があればそれを使う）
-  const prompt = buildLlmPrompt(tabName, id, numberedFields);
-  const aiFn = aiCall || callLlm;
-  const aiResult = aiFn(prompt, provider);
+// ── 内部: 準備済みの行にAIの応答を適用し検証 ──
+// prepared: prepareRow の戻り値（status='ready'）
+// replacements: { 1: '担当者', 2: '', ... }
+// 戻り値: { status: 'done'|'still_held'|'error', ... }
+function finishRow(tabName, id, prepared, replacements, names) {
+  const { numberedFields, maxNum } = prepared;
 
-  if (aiResult.error) {
-    return { status: 'error', id, tab: tabName, error: aiResult.error };
-  }
-
-  // 6. AI の応答をパース（置き換えマップ）
-  const replacements = parseReplacementResponse(aiResult.stdout);
-  if (!replacements) {
-    return { status: 'error', id, tab: tabName, error: 'failed to parse AI response' };
-  }
-
-  // 7. 置き換え語を差し込む（検証込み）
   const applied = applyReplacements(numberedFields, replacements, maxNum);
   if (applied.error) {
     return { status: 'still_held', id, tab: tabName, kinds: ['bad_replacement'] };
   }
 
-  // 8. 伏せ字の記号（〈…〉《…》）が残っていれば公開しない
   if (/[〈《][^〉》]{1,6}[〉》]/.test(joinFields(applied.fields))) {
     return { status: 'still_held', id, tab: tabName, kinds: ['placeholder_left'] };
   }
 
-  // 9. 差し込み結果を検査
   const responseText = joinFields(applied.fields);
   const checkResult = checkPublicText(responseText, { names });
   if (checkResult.hits.length > 0) {
@@ -398,6 +359,69 @@ function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
   return { status: 'done', id, tab: tabName, fields: applied.fields };
 }
 
+// 運用ナレッジなどのIDには原文が入るため、行の識別には連番だけを使う。
+function buildBatchPrompt(rows) {
+  const rowsText = rows.map(({ tab, numberedFields }, i) => {
+    const fields = Object.entries(numberedFields).map(([k, v]) => `- ${k}: ${v}`).join('\n');
+    return `--- 行 r${i + 1}（タブ: ${tab}）---\nフィールド:\n${fields}`;
+  }).join('\n\n');
+
+  return `あなたは会社の決まり・手順を一般的な書き方に直すアシスタントです。
+以下の各行の伏せ字を、文脈に合う短い言い方に置き換える語だけを答えてください。
+
+条件:
+- 各行の番号の記号に対する置き換え語だけをJSONで返す。文章そのものは書き直さない
+- 〈人〉〈相手〉〈会社〉→「社員」「お客様」「取引先」「外注先」「担当者」「代表」のどれか。分からなければ「担当者」
+- 〈メール〉〈電話〉〈番号〉〈URL〉〈住所〉〈口座〉→ 役割の言い方（例: 「案件フォルダ」「会社の共通アドレス」「該当の書類」）か空文字（消す）
+- 新しい事実を足さない。R番号（R-123）・ページ名・コマンド・ファイル名・コードは変えない
+- 〈 〉《 》の記号を出力に残さない
+- 改行なし・20文字以内
+
+各行の内容:
+${rowsText}
+
+番号は行ごとに1から始まります。全行のキーを含め、各行の全番号に答えてください。
+出力は次の形式のJSONだけにしてください。例: {"r1":{"1":"担当者","2":""},"r2":{"1":"取引先"}}`;
+}
+
+function parseBatchResponse(stdout) {
+  try {
+    const text = String(stdout).trim().replace(/^`{3}(?:json)?\s*/i, '').replace(/\s*`{3}$/, '');
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function processBatch(rows, prompt, provider, aiCall, names) {
+  const { stdout = '', error, status } = aiCall(prompt, provider);
+  if (status === 75) return { capped: true, responseChars: stdout.length };
+
+  const response = error ? null : parseBatchResponse(stdout);
+  const results = rows.map((row, i) => {
+    const { tab, id } = row;
+    if (!response) return { status: 'error', tab, id, error: error || 'failed to parse AI response' };
+    const key = `r${i + 1}`;
+    if (!Object.hasOwn(response, key)) {
+      return { status: 'error', tab, id, error: 'missing row in AI response' };
+    }
+    const values = response[key];
+    if (!values || typeof values !== 'object' || Array.isArray(values)) {
+      return { status: 'error', tab, id, error: 'invalid row in AI response' };
+    }
+    return finishRow(tab, id, row, values, names);
+  });
+  return { results, responseChars: stdout.length };
+}
+
+export function processRow(tabName, id, rowFields, names, provider, isDryRun, aiCall) {
+  const row = prepareRow(tabName, id, rowFields, names, isDryRun);
+  if (row.status !== 'ready') return row;
+  const batch = processBatch([row], buildBatchPrompt([row]), provider, aiCall || callLlm, names);
+  return batch.capped ? { status: 'error', tab: tabName, id, error: 'daily cap reached' } : batch.results[0];
+}
+
 // ── 主処理 ──
 export function generalize(inputDir, heldDir, outDir, options = {}) {
   const {
@@ -407,7 +431,15 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
     provider = 'deepseek',
     force = false,
     aiCall = null,
+    batchSize = 10,
+    promptMaxChars = 24000,
   } = options;
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 20) {
+    throw new RangeError('--batch-size は1〜20の整数で指定してください');
+  }
+  if (!Number.isSafeInteger(promptMaxChars) || promptMaxChars < 1) {
+    throw new RangeError('--prompt-max-chars は正の整数で指定してください');
+  }
   // null・NaN・0以下は「上限なし」（CLI で --limit を省くと null が来る）
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : Infinity;
 
@@ -421,8 +453,11 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
   // held.json を読む
   const heldPath = path.join(heldDir, 'held.json');
   const heldItems = loadJSON(heldPath);
-  if (!heldItems || !Array.isArray(heldItems)) {
-    const report = { done: [], still_held: [], unmaskable: [], skipped: [], errors: [], promptChars: 0, responseChars: 0 };
+  const report = {
+    done: [], still_held: [], unmaskable: [], skipped: [], errors: [], deferred: [],
+    promptChars: 0, responseChars: 0, aiCalls: 0, batchSize, provider,
+  };
+  if (!Array.isArray(heldItems)) {
     writeReport(outDir, report);
     return report;
   }
@@ -439,14 +474,73 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
   // ボードデータを読む
   const allRows = loadAllRows(inputDir);
 
-  const done = [];
-  const stillHeld = [];
-  const unmaskable = [];
-  const skipped = [];
-  const errors = [];
-  let promptChars = 0;
-  let responseChars = 0;
+  const { done, still_held: stillHeld, unmaskable, skipped, errors, deferred } = report;
   let processedCount = 0;
+  let pending = [];
+  let prompt = '';
+  let capped = false;
+
+  function record(rowResult) {
+    const { tab: tabName, id } = rowResult;
+    const outFile = path.join(outDir, `${tabName}-${id}.json`);
+    // --force で done 以外になったら前回のファイルを .rejected に退避
+    if (force && rowResult.status !== 'done' && fs.existsSync(outFile)) {
+      const rejectedFile = outFile + '.rejected';
+      fs.renameSync(outFile, rejectedFile);
+    }
+
+    switch (rowResult.status) {
+      case 'done': {
+        // 上書きJSONを書く
+        const overrideData = { tab: tabName, id, fields: rowResult.fields, provider, checkedAt: new Date().toISOString() };
+        fs.writeFileSync(outFile, JSON.stringify(overrideData, null, 2), 'utf-8');
+        done.push({ tab: tabName, id });
+        break;
+      }
+      case 'still_held': {
+        stillHeld.push({ tab: tabName, id, kinds: rowResult.kinds });
+        break;
+      }
+      case 'unmaskable': {
+        unmaskable.push({ tab: tabName, id, kinds: rowResult.kinds });
+        break;
+      }
+      case 'dry_run': {
+        const dryFile = path.join(outDir, 'dry-run', `${tabName}-${id}.txt`);
+        const dryContent = Object.entries(rowResult.maskedFields)
+          .filter(([, v]) => v)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('\n');
+        fs.writeFileSync(dryFile, dryContent, 'utf-8');
+        done.push({ tab: tabName, id, dryRun: true });
+        break;
+      }
+      case 'error': {
+        errors.push({ tab: tabName, id, error: rowResult.error });
+        break;
+      }
+      case 'skipped': {
+        skipped.push({ tab: tabName, id, reason: rowResult.reason });
+        break;
+      }
+    }
+  }
+
+  function flush() {
+    if (!pending.length) return;
+    report.aiCalls++;
+    report.promptChars += prompt.length;
+    const batch = processBatch(pending, prompt, provider, aiCall || callLlm, names);
+    report.responseChars += batch.responseChars;
+    if (batch.capped) {
+      capped = true;
+      for (const { tab, id } of pending) deferred.push({ tab, id });
+    } else {
+      batch.results.forEach(record);
+    }
+    pending = [];
+    prompt = '';
+  }
 
   for (const [tabName, idSet] of heldByTab) {
     const rows = allRows[tabName] || [];
@@ -494,69 +588,29 @@ export function generalize(inputDir, heldDir, outDir, options = {}) {
         continue;
       }
 
-      // 送った文字数・受けた文字数を数える（費用の見積もり用）
-      const countingAi = (promptText, prov) => {
-        promptChars += String(promptText || '').length;
-        const r = (aiCall || callLlm)(promptText, prov);
-        responseChars += String(r?.stdout || '').length;
-        return r;
-      };
-      const rowResult = processRow(tabName, id, rowFields, names, provider, dryRun, countingAi);
-
-      // --force で done 以外になったら前回のファイルを .rejected に退避
-      if (force && rowResult.status !== 'done' && fs.existsSync(outFile)) {
-        const rejectedFile = outFile + '.rejected';
-        fs.renameSync(outFile, rejectedFile);
+      const row = prepareRow(tabName, id, rowFields, names, dryRun);
+      if (row.status !== 'ready') {
+        record(row);
+        continue;
       }
 
-      switch (rowResult.status) {
-        case 'done': {
-          // 上書きJSONを書く
-          const overrideData = { tab: tabName, id, fields: rowResult.fields, provider, checkedAt: new Date().toISOString() };
-          fs.writeFileSync(outFile, JSON.stringify(overrideData, null, 2), 'utf-8');
-          done.push({ tab: tabName, id });
-          break;
-        }
-        case 'still_held': {
-          stillHeld.push({ tab: tabName, id, kinds: rowResult.kinds });
-          break;
-        }
-        case 'unmaskable': {
-          unmaskable.push({ tab: tabName, id, kinds: rowResult.kinds });
-          break;
-        }
-        case 'dry_run': {
-          const dryFile = path.join(outDir, 'dry-run', `${tabName}-${id}.txt`);
-          const dryContent = Object.entries(rowResult.maskedFields)
-            .filter(([, v]) => v)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join('\n');
-          fs.writeFileSync(dryFile, dryContent, 'utf-8');
-          done.push({ tab: tabName, id, dryRun: true });
-          break;
-        }
-        case 'error': {
-          errors.push({ tab: tabName, id, error: rowResult.error });
-          break;
-        }
-        case 'skipped': {
-          skipped.push({ tab: tabName, id, reason: rowResult.reason });
-          break;
-        }
+      // 説明・区切りも含めた実際の指示文で判定。単独で長い行は分割しない。
+      let candidate = capped ? '' : buildBatchPrompt([...pending, row]);
+      if (pending.length && candidate.length > promptMaxChars) {
+        flush();
+        candidate = buildBatchPrompt([row]);
       }
+      if (capped) {
+        deferred.push({ tab: tabName, id });
+        continue;
+      }
+      pending.push(row);
+      prompt = candidate;
+      if (pending.length === batchSize || prompt.length >= promptMaxChars) flush();
     }
   }
-
-  const report = {
-    done,
-    still_held: stillHeld,
-    unmaskable,
-    skipped,
-    errors,
-    promptChars,
-    responseChars,
-    provider,
-  };
+  flush();
+  if (capped) report.stopped = { reason: 'cap', deferred: deferred.length };
 
   writeReport(outDir, report);
   return report;
@@ -573,6 +627,10 @@ function writeReport(outDir, report) {
     promptChars: report.promptChars,
     responseChars: report.responseChars,
     provider: report.provider,
+    aiCalls: report.aiCalls,
+    batchSize: report.batchSize,
+    deferred: report.deferred,
+    stopped: report.stopped,
   };
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(safeReport, null, 2), 'utf-8');
 }
@@ -588,6 +646,7 @@ function main() {
   let dryRun = false;
   let provider = 'deepseek';
   let force = false;
+  let batchSize, promptMaxChars;
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--in' && args[i + 1]) inputDir = args[++i];
@@ -597,19 +656,27 @@ function main() {
     else if (args[i] === '--only' && args[i + 1]) only = args[++i];
     else if (args[i] === '--dry-run') dryRun = true;
     else if (args[i] === '--provider' && args[i + 1]) provider = args[++i];
+    else if (args[i] === '--batch-size') batchSize = Number(args[++i]);
+    else if (args[i] === '--prompt-max-chars') promptMaxChars = Number(args[++i]);
     else if (args[i] === '--force') force = true;
   }
 
   if (!inputDir || !heldDir || !outDir) {
     process.stderr.write(
       'Usage: node tools/rules-generalize.mjs --in <inputDir> --held <heldDir> --out <outDir> ' +
-      '[--limit N] [--only R-012,R-028] [--dry-run] [--provider deepseek] [--force]\n'
+      '[--limit N] [--only R-012,R-028] [--dry-run] [--provider deepseek] [--force] [--batch-size N] [--prompt-max-chars N]\n'
     );
     process.exit(1);
   }
 
   try {
-    generalize(inputDir, heldDir, outDir, { limit, only, dryRun, provider, force });
+    const report = generalize(inputDir, heldDir, outDir, {
+      limit, only, dryRun, provider, force, batchSize, promptMaxChars,
+    });
+    if (report.stopped) {
+      process.stderr.write(`rules-generalize: 1日の上限に達したため ${report.stopped.deferred} 行を保留しました。\n`);
+      process.exitCode = 75;
+    }
   } catch (e) {
     process.stderr.write(`Error: ${e.message}\n`);
     process.exit(1);

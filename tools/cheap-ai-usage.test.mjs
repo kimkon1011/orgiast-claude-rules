@@ -181,3 +181,19 @@ test('ふわの一致する結果を使い、期限切れはDeepSeekへ一度だ
   assert.equal(timeout.stderr.match(/MOCK_FETCH deepseek\/deepseek-v4-flash/g)?.length, 1);
   assert.deepEqual(f.rows().map(({ provider, lane }) => [provider, lane]), [['fuwa', 'fuwa'], ['openrouter', 'fuwa-fallback']]);
 });
+
+test('summarize は同じジョブの201回目だけを止め、台帳に1行記録する', async t => {
+  const f = fixture(t);
+  const job = 'bg:rules-generalize';
+  const call = job => enforceDailyCap({
+    home: f.home, ledger: f.ledger, category: 'summarize', meta: { job },
+    now: Date.parse('2026-12-26T09:00:00+09:00'), notify: () => {},
+  });
+  for (let i = 0; i < 200; i++) await call(job);
+  await assert.rejects(call(job), { exitCode: 75 });
+  await call('bg:other');
+  assert.deepEqual(f.rows().map(({ status, category, job, capScope, cap, used }) =>
+    ({ status, category, job, capScope, cap, used })), [
+    { status: 'daily_cap', category: 'summarize', job, capScope: 'job', cap: 200, used: 200 },
+  ]);
+});

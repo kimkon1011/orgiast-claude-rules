@@ -2,6 +2,22 @@
   "version": 1,
   "items": [
     {
+      "id": "task:boot-check",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": { "name": "OrgiastBootCheck" },
+      "description": "Sign-in recovery check. REQUESTED-BY: 金功勇 2026-12-23",
+      "repair": ["register-boot-check.mjs"]
+    },
+    {
+      "id": "task:grobo-watch",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": { "name": "OrgiastGroboWatch" },
+      "description": "REQUESTED-BY 金功勇 2026-12-23 「グロボが9台で切れている場合もすぐにキャッチして日常的に復旧できるようにして。Claude codeを復旧しようとおもったらグロボが切れていたという事態にならないように。」「これはふわにやらせることができるかな。フワのほうが圧倒的に安く使用量が多いので、ふわにできることはふわにやらせて、グロボにしかできないことをグロボにさせるようにして。」",
+      "repair": ["register-grobo-watch.mjs"]
+    },
+    {
       "id": "task:usage-reset-resume",
       "type": "scheduled-task",
       "severity": "optional",
@@ -1103,6 +1119,20 @@
       "repair": [
         "onboarding-sync.mjs",
         "--force"
+      ]
+    },
+    {
+      "id": "task:send-hold-chase",
+      "type": "scheduled-task",
+      "severity": "required",
+      "spec": {
+        "name": "OrgiastSendHoldChase",
+        "requireActionTarget": true,
+        "requiredActionPattern": "send-hold-chase.mjs"
+      },
+      "description": "送信前検査で止めた連絡の追跡（5分ごと）",
+      "repair": [
+        "register-send-hold-chase.mjs"
       ]
     },
     {

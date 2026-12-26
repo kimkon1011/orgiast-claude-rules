@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -435,7 +436,7 @@ test('hook denial for an external non-Google file keeps its reason on stdout and
   // exit 2 the wrapper used to replace the JSON reason with the empty stderr.
   const wrapped = await runHook(path.resolve('tools/share-before-send-gate.mjs'), JSON.stringify(input), {
     executeImpl: () => result,
-    policyOptions: { home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
+    policyOptions: { keepDenyFile: missingKeepDeny, home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
   });
   const merged = await dispatch('PreToolUse', JSON.stringify(input), {
     home: opts.dir, overloaded: false,
@@ -472,6 +473,36 @@ test('live ACL requires every explicit Google recipient and ignores expired gran
   }
 });
 
+test('live ACL passes internal recipients covered by matching group and domain grants', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL preserves access for an external recipient with a matching user grant', async () => {
+  const recipients = ['a@example.com'];
+  const permissions = [{ type: 'user', emailAddress: 'a@example.com', role: 'reader' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL still blocks when any recipient is external', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'outside@example.com'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+});
+
+test('live ACL blocks internal recipients when only an unrelated group has access', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [{ type: 'group', emailAddress: 'other-group@orgiast.jp', role: 'writer' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+});
+
 test('live hook uses current ACL for internal recipients, even with a stale share record', async t => {
   const opts = fixture(t);
   fs.writeFileSync(opts.ledgerPath, JSON.stringify({ ts: new Date().toISOString(), fileId: 'file123', emails: ['anyone-with-link'] }));
@@ -483,4 +514,23 @@ test('live hook uses current ACL for internal recipients, even with a stale shar
   input.tool_input.cc = 'second@orgiast.jp';
   assert.equal((await judge(input, { ...opts, checkLive })).decision, 'block');
   assert.equal((await judge(message(), { ...opts, checkLive })).decision, 'block');
+});
+
+test('Beeperの社内チャットだけ会社ドメイン共有を認め、公開を促さない', async () => {
+  const { companyDomain } = await import('./lib/drive-share.mjs');
+  const domain = { type: 'domain', role: 'reader', domain: companyDomain };
+  const anyone = { type: 'anyone', role: 'reader', allowFileDiscovery: false };
+  const check = (internalBeeperChat, permissions) => assertExternalLinks(url, {
+    internalBeeperChat, getToken: async () => 'fixture',
+    apiFetch: async () => Response.json({ permissions }), fetchImpl: async () => new Response('ok'),
+  });
+  await check(true, [domain]);
+  await check(true, [anyone]);
+  for (const permissions of [[], [{ ...domain, deleted: true }], [{ ...domain, domain: 'invalid' }], [{ ...domain, role: 'none' }]]) {
+    await assert.rejects(check(true, permissions), error =>
+      /会社のドメインに共有するか、相手を共有先に足す|相手を共有先に足してください/.test(error.message) &&
+      !/公開リンク|anyoneWithLink/.test(error.message));
+  }
+  await assert.rejects(check(false, [domain]), /anyoneWithLink/);
+  await check(false, [anyone]);
 });

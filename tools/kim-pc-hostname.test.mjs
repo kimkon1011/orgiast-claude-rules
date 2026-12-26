@@ -1,10 +1,10 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { rolloutMode } from './gate-runtime.mjs';
 import { readConfig, runScheduler } from './meet-cue-scheduler.mjs';
 
 const kimHosts = ['000KIMPC', '000KimPC', 'DESKTOP-2D0R4LI'];
@@ -35,9 +35,9 @@ test('configured kim-PC rollout applies to both hostnames and keeps another PC i
   const home = temporaryHome(t);
   const now = Date.parse('2026-11-19T00:00:00Z');
   for (const hostname of kimHosts) {
-    assert.equal(rolloutMode('bg-turn-report-gate', { home, hostname, now }), 'deny', hostname);
+    assertWarnAndFallback('bg-turn-report-gate', { home, hostname, now }, 'deny', hostname);
   }
-  assert.equal(rolloutMode('bg-turn-report-gate', { home, hostname: otherHost, now }), 'warn');
+  assertWarnAndFallback('bg-turn-report-gate', { home, hostname: otherHost, now }, 'warn');
 });
 
 test('secretary installer reaches preflight only on kim-PC (Windows PowerShell)', { skip: process.platform !== 'win32' }, t => {

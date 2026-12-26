@@ -7,6 +7,8 @@ import { gwsFetch, GWS_MARKER } from './lib/gws-proxy.mjs';
  *       作成時の内部宛は認証前に停止。送信時は下書きの宛先を再検査。
  * 使い方:
  *   node tools/gmail-draft.mjs --check [--user <addr>] [--json]
+ *   node tools/gmail-draft.mjs --update <draftId> --to <addr> [--cc <addr>] --subject <件名> --body-file <path> [--user <addr>] [--json]
+ *   --update は本文・宛先・件名（添付を含むメッセージ全体）を置換。作成と同じ宛先/CC規則と本文送信ガードを適用。
  *   node tools/gmail-draft.mjs --send <draftId> [--user <addr>] [--booth] [--ack-consistency <理由>] [--ack-attachment <理由>] [--json]
  *   node tools/gmail-draft.mjs --forward <messageId> --to <addr> [--cc <addr>] [--body <前置き> | --body-file <path>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
  *   返信作成: --thread-id <threadId>（返信先ヘッダ・省略時の件名を自動取得）
@@ -23,8 +25,9 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
-import { DEFAULT_KEY, mintDwdToken, safeFailure } from './lib/gmail-auth.mjs';
-export { mintDwdToken, classifyTokenError } from './lib/gmail-auth.mjs';
+import { DEFAULT_KEY, mintDwdToken as mintDefaultToken, safeFailure } from './lib/gmail-auth.mjs';
+export { classifyTokenError } from './lib/gmail-auth.mjs';
+import { tryRelayToken } from './lib/seisaku-gmail-token.mjs';
 import { loadLedger, isInternal, extractAddresses, shouldBlockInternal } from './internal-recipient-gmail-guard.mjs';
 import { bodyHash, checkConsistency, statePath, mimeText, render as renderConsistency } from './mail-consistency-check.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
@@ -196,6 +199,11 @@ export function guardRecipients(input, ledger) {
     : { blocked: false, internal: [] };
 }
 
+export async function mintDwdToken({ user, keyPath = DEFAULT_KEY, scope, fetchImpl = gwsFetch, statePath }) {
+  const token = await tryRelayToken({ keyPath, impersonate: user, scope, fetchImpl, statePath });
+  return token ?? mintDefaultToken({ user, keyPath, scope, fetchImpl });
+}
+
 export async function probeScopes({ user = DEFAULT_USER, keyPath = DEFAULT_KEY, scopes = SCOPES, mintToken = mintDwdToken, fetchImpl = gwsFetch }) {
   const results = [];
   for (const scope of scopes) {
@@ -229,7 +237,7 @@ async function getReplyHeaders({ user, threadId, fetchImpl, getToken }) {
   return { inReplyTo, references: references ? `${references} ${inReplyTo}` : inReplyTo, subject: header('subject') ?? '' };
 }
 
-export async function createDraft({ user = DEFAULT_USER, raw, threadId, fetchImpl = gwsFetch, getToken, home, temaRecord, addItemImpl }) {
+async function writeDraft({ id, user = DEFAULT_USER, raw, threadId, fetchImpl = gwsFetch, getToken, home, temaRecord, addItemImpl }) {
   try {
     let source = Buffer.from(raw, 'base64url').toString('utf8');
     const originalBody = findPlainText(source);
@@ -243,8 +251,8 @@ export async function createDraft({ user = DEFAULT_USER, raw, threadId, fetchImp
       raw = Buffer.from(source).toString('base64url');
     }
     const token = await (getToken ?? (args => mintDwdToken({ ...args, fetchImpl })))({ user, scope: GMAIL_COMPOSE_SCOPE });
-    const res = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
-      method: 'POST', signal: AbortSignal.timeout(25000),
+    const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/drafts${id === undefined ? '' : `/${id}`}`, {
+      method: id === undefined ? 'POST' : 'PUT', signal: AbortSignal.timeout(25000),
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: { raw, ...(threadId ? { threadId } : {}) } }),
     });
@@ -257,6 +265,16 @@ export async function createDraft({ user = DEFAULT_USER, raw, threadId, fetchImp
     registerCard({ draftId: json.id, to: headers.get('to'), subject: decodeHeader(headers.get('subject')), channel: 'gmail', shownTo: user }, { home });
     return { id: json.id, messageId: json.message?.id, threadId: json.message?.threadId };
   } catch (error) { if (/^TEMA_|^HANDBACK_/.test(error.code || '')) throw error; throw Object.assign(new Error(safeFailure(error).error), safeFailure(error)); }
+}
+
+export async function createDraft(options) {
+  return writeDraft({ ...options, id: undefined });
+}
+
+/** 既存下書きのメッセージ全体を置換する。送信・削除は行わない。 */
+export function updateDraft({ id, ...options }) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(id)) throw configError();
+  return writeDraft({ ...options, id });
 }
 
 export async function deleteDraft({ user = DEFAULT_USER, id, fetchImpl = gwsFetch, getToken }) {
@@ -350,7 +368,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
     if (['--check', '--json', '--dry-run', '--booth'].includes(name)) { args[name.slice(2)] = true; continue; }
-    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--from', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--ack-attachment', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
+    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--from', '--update', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--ack-attachment', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
     const field = name.slice(2);
     const value = argv[++i];
     if (field === 'to' || field === 'cc' || field === 'attach') (args[field] ??= []).push(value);
@@ -365,12 +383,17 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
   const jsonMode = argv.includes('--json');
   let user = DEFAULT_USER;
   let fromAddr = user;
-  let action = argv.includes('--send') ? 'send' : argv.includes('--forward') ? 'forward' : argv.includes('--delete') ? 'delete' : argv.includes('--check') ? 'check' : argv.includes('--dry-run') ? 'dry-run' : 'create-draft';
+  let action = argv.includes('--send') ? 'send' : argv.includes('--forward') ? 'forward' : argv.includes('--delete') ? 'delete' : argv.includes('--check') ? 'check' : argv.includes('--dry-run') ? 'dry-run' : argv.includes('--update') ? 'update-draft' : 'create-draft';
   let deletionId;
   let attachmentCheck;
   const emit = (report, human) => stdout(jsonMode ? JSON.stringify({ action, user, ...(fromAddr !== user ? { from: fromAddr } : {}), ...(attachmentCheck ? { attachmentCheck } : {}), ...report }) : human);
   try {
     const args = parseArgs(argv);
+    if (Object.hasOwn(args, 'update') && (
+      !/^[A-Za-z0-9_-]+$/u.test(args.update) ||
+      ['send', 'delete', 'check', 'forward', 'allow-repeat', 'ack-consistency'].some(k => Object.hasOwn(args, k)) ||
+      !Object.hasOwn(args, 'subject')
+    )) throw configError();
     if (Object.hasOwn(args, 'ack-attachment') && !args['ack-attachment'].trim()) throw configError();
     const inspectAttachments = async attachments => {
       attachmentCheck = await checkAttachments(attachments, { config: deps.attachmentConfig ?? loadAttachmentConfig(), deps: deps.attachmentDeps });
@@ -426,8 +449,9 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const draft = await draftResponse.json();
       const headers = draft?.message?.payload?.headers;
       const sendHeaders = Object.fromEntries((headers || []).map(h=>[h.name.toLowerCase(),h.value]));
+      const draftText = fullDraftText(draft?.message?.payload);
       // 必須検査の理由付き例外は他PC状態の取得不能だけ。重複・日付などは停止する。
-      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
+      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:draftText,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
       const isForward = Array.isArray(headers) && headers.some(header => String(header.name).toLowerCase() === 'x-orgiast-forward'
         && /^[A-Za-z0-9_-]+$/u.test(header.value));
       const inspect = deps.inspectDraft ?? (async () => {
@@ -442,7 +466,6 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         const current = await (deps.getDraftBody ?? (options => fetchDraftBody({ ...options, fetchImpl, getToken })))({ user, id: args.send });
         consistency = age <= 86400000 && cached.bodyHash === bodyHash(current) ? cached : await inspect();
       } catch { consistency = await inspect(); }
-      const draftText = fullDraftText(draft?.message?.payload);
       const draftHeader = name => (headers ?? []).filter(header => String(header.name).toLowerCase() === name).map(header => header.value);
       // 差し戻しガードは社内の人へ AI で済む作業を戻さないためのもの。
       // 顧客への質問まで同じ敬語パターンで止めると、通常の社外返信を誤検知する。
@@ -507,6 +530,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }
         stdout(`⚠️ ${warning}`);
       }
+      let contextMarker;
       let contextThreadId = draft?.message?.threadId;
       if (!deps.skipContextCheck) {
         if (!contextThreadId) {
@@ -518,7 +542,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }
         }
         if (!contextThreadId) throw Object.assign(new Error('送信前の履歴整合性チェック対象スレッドを特定できません'), { errorKind: 'send_context_required' });
-        await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'gmail', target: contextThreadId, text: draftText, home: deps.home, getLatest: async () => {
+        contextMarker = await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'gmail', target: contextThreadId, text: draftText, home: deps.home, getLatest: async () => {
         const response = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(contextThreadId)}?format=minimal`, { headers: { Authorization: `Bearer ${readonlyToken}` }, signal: AbortSignal.timeout(25000) });
         if (!response.ok) throw Object.assign(new Error(`Gmail 最新履歴取得失敗: threads.get ${response.status}`), { httpStatus: response.status });
         const thread = await response.json();
@@ -526,7 +550,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }});
       }
       assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'gmail', target: contextThreadId, draft: draftText, home: deps.home, fetchImpl, fetchHistory: deps.fetchHistory || fetchSendHistory, getGmailToken: async () => readonlyToken }));
-      const result = await sendDraft({ user, id: args.send, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
+      const result = await sendDraft({ user, id: args.send, draftReadAt: contextMarker?.checkedAt, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
         consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:{appendLedger:deps.appendLedger,...deps.consistencyDeps}, ackConsistency:args['ack-consistency'], temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
       });
       if (!deps.skipContextCheck) recordOutbound({ channel: 'gmail', target: result.threadId, mailbox: user, text: draftText, messageId: result.sentMessageId }, deps.home);
@@ -572,6 +596,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       return 3;
     }
     // 入力の検証と内部宛の停止を、認証・スレッド取得より先に行う。
+    if (args.update !== undefined) assertGmailBodySendable(body, { env: deps.env ?? process.env, skipHandbackGuard: deps.skipHandbackGuard });
     let raw = buildRawMessage(input);
     if (args['dry-run']) {
       let headers = Buffer.from(raw, 'base64url').toString('utf8').split('\r\n\r\n')[0];
@@ -590,10 +615,10 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         subject: args.subject ?? (/^Re:/iu.test(reply.subject) ? reply.subject : `Re: ${reply.subject}`),
       });
     }
-    const result = await createDraft({ user, raw, threadId: args['thread-id'], fetchImpl,
+    const result = await (args.update === undefined ? createDraft : updateDraft)({ user, id: args.update, raw, threadId: args['thread-id'], fetchImpl,
       getToken, home: deps.home, temaRecord, addItemImpl: deps.addItemImpl,
     });
-    emit({ ok: true, ...ccReport, ...result }, `下書きを作成しました: ${result.id} (${user})${ccHuman}`);
+    emit({ ok: true, ...ccReport, ...result }, `下書きを${args.update === undefined ? '作成' : '更新'}しました: ${result.id} (${user})${ccHuman}`);
     return 0;
   } catch (error) {
     if(error?.code==='SEND_CONSISTENCY_BLOCKED') {

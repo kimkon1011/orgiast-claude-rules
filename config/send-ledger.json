@@ -1,6 +1,8 @@
 {
   "folderName": "send-ledger",
   "hostPC": "014",
+  "fallbackHosts": ["000"],
+  "hostStaleMinutes": 180,
   "aiSendLogs": ["~/.claude/reply-queue/beeper-send-log.jsonl", "~/.claude/logs/beeper-gateway.jsonl"],
   "unsentAlertMinutes": 60,
   "stallMinutes": 30,

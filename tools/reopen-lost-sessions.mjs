@@ -85,10 +85,11 @@ function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
   catch (e) { if (e.code === 'ENOENT' && fallback !== undefined) return fallback; throw e; }
 }
-export function writeProgress(base, stage, detail, nowFn = Date.now) {
+export function writeProgress(base, stage, detail, nowFn = Date.now, startedAt) {
   const progressPath = path.join(base || path.join(os.homedir(), '.claude'), 'reopen-lost-sessions-progress.json');
-  const data = { pid: process.pid, stage, detail, at: new Date(nowFn()).toISOString() };
-  fs.writeFileSync(progressPath, JSON.stringify(data) + '\n');
+  const data = { pid: process.pid, startedAt, stage, detail, at: new Date(nowFn()).toISOString() };
+  // Progress is best-effort, even when the watchdog is about to exit.
+  try { fs.writeFileSync(progressPath, JSON.stringify(data) + '\n'); } catch {}
 }
 export function parseJsonTolerant(raw) {
   if (typeof raw !== 'string') return raw;
@@ -951,7 +952,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
   now = Date.now, windowReady, claudeCli, codeCli, env = process.env, fsImpl = fs, stateBased = false,
   checkCpu = true, checkClaude = false, cpusImpl, vscodeStartedAt, openDb, checkIdle = true, idleImpl, checkConcurrency = checkSessionConcurrency, concurrencyPlatform = process.platform } = {}) {
   const result = { at: new Date(now()).toISOString(), since, until, candidates: [], reopened: [], retriedViaExtension: [], skipped: { closed: 0, empty: 0, alive: 0, noLocal: 0, archivedByUser: 0, reopenLoop: 0, worktree: 0, standby: 0, closable: 0, closedInRunningVscode: 0, loadGuard: 0, reopenRepeat: 0, unverifiedStreak: 0, processRunning: 0 }, aliveSource: null, agentsError: null, agentsDiag: null, vscodeStartedAt: null };
-  const progress = (stage, detail) => { if (!dryRun) writeProgress(base, stage, detail); };
+  const progress = (stage, detail) => { if (!dryRun) writeProgress(base, stage, detail, Date.now, result.at); };
   const skipForPace = id => {
     const paceGate = shouldSkipForPace({ home: path.dirname(base), now: now(), job: 'reopen-lost-sessions', detail: id });
     if (paceGate.skip) result.skipped.pace = (result.skipped.pace ?? 0) + 1;
@@ -1096,6 +1097,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
     const seen = new Set(), seenIds = new Set();
     try {
       do {
+        progress('api-list', `page=${seen.size + 1}`);
         const body = await get(`${BASE}?${new URLSearchParams({ limit: '100', ...(cursor && { cursor }) })}`);
         if (!Array.isArray(body.data)) throw Error('Invalid sessions response');
         const sessions = stateBased ? body.data : body.data.filter(session => !Number.isFinite(Date.parse(session.updated_at)) || Date.parse(session.updated_at) >= Date.parse(since));
@@ -1152,6 +1154,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
         }
 
         for (let offset = 0; offset < sessions.length; offset += 6) {
+          progress('events-batch', `offset=${offset}/${sessions.length}`);
           const batch = await Promise.allSettled(sessions.slice(offset, offset + 6).map(async session => {
             const events = await get(`${BASE}/${encodeURIComponent(session.id)}/events?limit=20`);
             if (!Array.isArray(events.data)) throw Error('Invalid events response');
@@ -1200,6 +1203,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
         }
         return snapshot;
       };
+      progress('cpu', 'checking load');
       const loadStatus = await getLoadGuardStatus({ env, spawn: snapshotSpawn, cpusImpl, wait, checkCpu, checkClaude, sessionsDir: path.join(base, 'sessions'), isWaitingSession, now });
       if (loadStatus.error) {
         result.loadGuard = { claudeCount: loadStatus.claudeCount, cpuPct: loadStatus.cpuPct, reason: loadStatus.reason, error: loadStatus.error };
@@ -1284,7 +1288,9 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               // ウィンドウを開く
               windowOpened = true;
               const titlePattern = openedWith === 'workspace' ? path.basename(targetPath, '.code-workspace') : path.win32.basename(targetPath);
+              progress('code-start', `id=${candidate.id}`);
               ps(`& ${quotePS(code)} ${quotePS(targetPath)}; exit $LASTEXITCODE`, spawn);
+              progress('window-wait', `id=${candidate.id}`);
               const ready = windowReady || (() => ps(`$w = @(Get-Process Code -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle.Contains(${quotePS(titlePattern)}) }); if ($w.Count) { 'ready' }`, spawn) === 'ready');
               let found = false;
               for (let elapsed = 0; elapsed <= 60; elapsed++) {
@@ -1301,11 +1307,13 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               // A hold may have appeared while waiting for the window.
               if (skipForPace(candidate.id)) continue;
               // Focus again immediately before URI dispatch to reduce focus races.
+              progress('uri-send', `id=${candidate.id}`);
               ps(`& ${quotePS(code)} ${quotePS(targetPath)}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             } else {
               // URI のみ: code --open-url だけを撃つ（既存ウィンドウで開く）
               if (blockedBeforeOpen(refreshed)) continue;
               if (skipForPace(candidate.id)) continue;
+              progress('uri-send', `id=${candidate.id}`);
               ps(`& ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             }
             result.reopened.push({ ...candidate, openedWith, folder, target: targetPath, launch });
@@ -1369,7 +1377,10 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
     }
   } catch (error) { result.error = error.message; }
   finally {
-    try { if (!dryRun) appendReopenLog(base, result); }
+    try {
+      progress('log-write', 'writing log');
+      if (!dryRun) appendReopenLog(base, result);
+    }
     finally {
       try { progress('done', 'log written'); }
       finally { release(); }

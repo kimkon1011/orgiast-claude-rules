@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluate, effectiveDue, formatDigest, syncCalendar, hasSentReply, manualOperation, runWatch, main, parseArgs, vehicleRows } from './deadline-watch.mjs';
+import { evaluate, effectiveDue, formatDigest, syncCalendar, hasSentReply, manualOperation, runWatch, main, parseArgs, vehicleRows, supervise } from './deadline-watch.mjs';
 import { DEFAULT_CONFIG } from './deadline-ledger.mjs';
 import { AI_CALENDAR } from './lib/calendar-shared.mjs';
 import { readableEvent, isKimTask } from './lib/deadline-calendar.mjs';
@@ -288,6 +288,38 @@ test('鍵なし席はseat checkでスキップされる（注入seatCheck）', a
   assert.equal(heartbeats.length, 1);
   assert.equal(heartbeats[0].ok, true);
   assert.match(heartbeats[0].summary, /スキップ/);
+});
+
+test('進捗ログがEBUSYでも鍵なし席はheartbeatを記録して正常終了する', async t => {
+  const home = homeFor(t), errors = [], heartbeats = [];
+  const logFile = path.join(home, 'busy.log');
+  const append = fs.appendFileSync;
+  t.mock.method(fs, 'appendFileSync', (file, ...args) => {
+    if (file === logFile) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    return append(file, ...args);
+  });
+  const code = await main([], {
+    home, logFile, seatCheck: () => ({ kim: false }), stdout: () => {},
+    stderr: message => errors.push(message), heartbeat: async info => heartbeats.push(info),
+  });
+  assert.equal(code, 0);
+  assert.equal(heartbeats.length, 1);
+  assert.equal(heartbeats[0].ok, true);
+  assert.match(heartbeats[0].summary, /スキップ/);
+  assert.ok(errors.some(message => message.includes('EBUSY')));
+  assert.equal(fs.existsSync(path.join(home, '.claude/deadline-watch/config.json')), false);
+});
+
+test('監視ログがEBUSYでもタイムアウト時に子プロセスを停止する', async t => {
+  const home = homeFor(t), errors = [], signals = [];
+  t.mock.method(fs, 'appendFileSync', () => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); });
+  const code = await supervise([], {
+    home, timeoutMs: 5, stderr: message => errors.push(message),
+    spawnImpl: () => ({ once() {}, kill: signal => signals.push(signal) }),
+  });
+  assert.equal(code, 2);
+  assert.deepEqual(signals, ['SIGKILL']);
+  assert.ok(errors.some(message => message.includes('EBUSY')));
 });
 
 test('例外時はheartbeatがok=falseでsummaryに期限追跡エラーを含む', async t => {

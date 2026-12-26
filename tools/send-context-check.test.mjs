@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assertContextApproved, writeContextMarker } from './lib/send-context.mjs';
+import { validApprovalMarker } from './lib/send-approval.mjs';
+import { assertContextApproved, textHash, writeContextMarker } from './lib/send-context.mjs';
 import { classifyMessage, fetchHistory, labelHistory, loadInternalSenders, main as realMain, matchBeeperInternalChat, parseKimApprovedNote, resolveKimApprovedRecipient, runLlm } from './send-context-check.mjs';
 const main = (argv, deps = {}) => realMain(argv, { preSendCheck: async () => ({ ok: true, findings: [] }), ...deps });
 
@@ -568,3 +569,37 @@ test('parseKimApprovedAt は承認日時を検証する', () => {
   assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-11-20T09:36:00+09:00'], now));
   assert.throws(() => parseKimApprovedAt(['--kim-approved-at', '2026-12-03T09:36:00+09:00'], now));
 });
+
+const body = 'ご確認をお願いします。';
+const note = '代表さんの指示でAIが作成しています。';
+const annotated = body + '\n' + note;
+for (const [channel, input, expected, approved] of [
+  ['beeper', annotated, body, false],
+  ['line', annotated, annotated, false],
+  ['beeper', body, body, false],
+  ['beeper', annotated, body, true],
+]) {
+  test(`${channel} 注記${input === annotated ? 'あり' : 'なし'}の検査と承認マーカー${approved ? '（承認日時あり）' : ''}`, async t => {
+    const home = tmp(t);
+    const file = path.join(home, 'draft.txt');
+    fs.writeFileSync(file, `  ${input}\n`);
+    const target = 'test-target';
+    const args = ['--channel', channel, '--target', target, '--text-file', file];
+    if (approved) args.push('--kim-approved', '試験用の承認', '--kim-approved-at', new Date().toISOString());
+    const errors = [];
+    const checked = [];
+    const code = await main(args, {
+      home, stderr: line => errors.push(line),
+      fetchHistory: async () => ({ target, messages: [] }),
+      preSendCheck: async ({ draft }) => { checked.push(draft); return { ok: true, findings: [] }; },
+      runLlm: (_, text) => { checked.push(text); return { ok: true, reason: '整合', warnings: [] }; },
+      resolveKimApprovedRecipient: async () => ({ allowed: true, source: 'test' }),
+    });
+    assert.equal(code, 0);
+    assert.deepEqual(errors, input === expected ? [] : [JSON.stringify({ autoFix: 'ai-note-removed', removed: [note] })]);
+    assert.deepEqual(checked, [expected, expected]);
+    const marker = await assertContextApproved({ channel, target, text: expected, home, getLatest: async () => null });
+    assert.equal(marker.bodyHash, textHash(expected));
+    if (approved) assert.equal(validApprovalMarker(expected, { home }).ok, true);
+  });
+}

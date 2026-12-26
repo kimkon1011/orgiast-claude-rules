@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { acquireLock } from './progress-file-lock.mjs';
+import { renameWithRetry } from './rename-retry.mjs';
 
 export function readLlmState(file) {
   try {
@@ -26,7 +27,9 @@ export function updateLlmState(file, update) {
     const state = readLlmState(file);
     const result = update(state);
     fs.writeFileSync(temp, JSON.stringify(state) + '\n', { mode: 0o600 });
-    fs.renameSync(temp, file);
+    // Windows では、別のプロセスが状態ファイルを開いている一瞬に rename が EPERM になる。短く待ってやり直す。
+    // 6回まで（待ちは合計1.55秒）: ロック待ちの上限（2秒）より短くして、待っている側を時間切れにしない。
+    renameWithRetry(temp, file, { attempts: 6 });
     return result;
   } finally {
     fs.rmSync(temp, { force: true });

@@ -19,11 +19,12 @@ function fixture(t) {
   return home;
 }
 
-async function classify(t, provider, text, listWsl = () => 'Ubuntu', nativeWriteProbe) {
+async function classify(t, provider, text, listWsl = () => 'Ubuntu', nativeWriteProbe, runWsl) {
   const home = fixture(t);
   return laneDoctorProbe({ home, now, platform: 'win32', providers: [provider], listWsl,
     probe: async () => ({ code: 1, text }), notify: async () => ({ delivered: 'test' }),
-    ...(nativeWriteProbe ? { nativeWriteProbe } : {}) });
+    ...(nativeWriteProbe ? { nativeWriteProbe } : {}),
+    ...(runWsl ? { runWsl } : {}) });
 }
 
 for (const text of [
@@ -43,8 +44,15 @@ for (const text of [
 
 test('Codex の空エラーかつ WSL 列挙 null を物理操作に分類', async t => {
   // null WSL → ネイティブ書き込み probe 経路へ。短いエラー文字列で物理操作に分類される。
-  const result = await classify(t, 'codex', '', () => null, async () => ({ code: 1, text: '' }));
+  // wsl.exe --list --verbose は注入する（未注入だと実機の WSL 状態でテスト結果が変わる）。
+  const result = await classify(t, 'codex', '', () => null, async () => ({ code: 1, text: '' }), () => ({ status: 1 }));
   assert.equal(result.lanes.codex.reason, 'dead:physical_operation');
+});
+
+test('空エラーでも wsl.exe --list --verbose が正常なら物理操作に分類しない', async t => {
+  // WSL が健全なPCで誤って「要・物理操作」と出さない。注入が効いていることの対向テスト。
+  const result = await classify(t, 'codex', '', () => null, async () => ({ code: 1, text: '' }), () => ({ status: 0, stdout: 'Ubuntu Running 2' }));
+  assert.equal(result.lanes.codex.reason, 'probe_failed');
 });
 
 test('WSL 列挙で distro が返っても Codex probe のタイムアウトは物理操作に分類', async t => {

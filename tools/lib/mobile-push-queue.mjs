@@ -8,6 +8,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export const ATTEMPT_LIMIT = 3;
+export const ESCALATION_THRESHOLD = 5;
 /** 再掲回数がこの値以上の未送信は届かない席の滞留とみなし削除する */
 export const DEFAULT_OCCURRENCE_EXPIRE_THRESHOLD = 10;
 /** 配信不能とみなす経過時間の既定（時間）。MOBILE_PUSH_UNDELIVERABLE_HOURS で上書き可 */
@@ -28,7 +29,7 @@ function rowAgeBasisTime(row) {
 }
 
 function isTerminalStatus(row) {
-  return row.sent === true || row.status === 'expired' || row.status === 'undeliverable';
+  return row.sent === true || row.status === 'escalated' || row.status === 'expired' || row.status === 'undeliverable';
 }
 
 export function mobilePushMaxAttempts() {
@@ -221,7 +222,7 @@ export function readMobilePushQueue(home) {
 export function pendingMobilePush(home, { owners } = {}) {
   const wanted = owners?.map(owner => String(owner).trim().toLowerCase());
   return readMobilePushQueue(home)
-    .filter(row => row && row.id && row.sent !== true && row.status !== 'expired' && row.status !== 'undeliverable')
+    .filter(row => row && row.id && !isTerminalStatus(row))
     .filter(row => !wanted || wanted.includes(String(row.owner || '').trim().toLowerCase()))
     .sort((a, b) => (Date.parse(a.ts) || 0) - (Date.parse(b.ts) || 0));
 }
@@ -295,7 +296,7 @@ export function markMobilePushSent(home, ids, { now = Date.now() } = {}) {
   }
 }
 
-export function markMobilePushAttempt(home, ids, { now = Date.now() } = {}) {
+export function markMobilePushAttempt(home, ids, { now = Date.now(), onEscalate } = {}) {
   const file = mobilePushQueueFile(home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // append（notify-owner）との書き込み競合を避けるため、読み直しと書き換えはロック内で行う。
@@ -313,16 +314,27 @@ export function markMobilePushAttempt(home, ids, { now = Date.now() } = {}) {
     const wanted = new Set((ids || []).map(String));
     const lastAttemptAt = new Date(now).toISOString();
     const bumped = [];
+    const escalated = [];
     const merged = readMobilePushQueue(home).map(row => {
-      if (!wanted.has(String(row.id)) || row.sent === true) return row;
+      if (!wanted.has(String(row.id)) || isTerminalStatus(row)) return row;
       wanted.delete(String(row.id));
       bumped.push(String(row.id));
-      return { ...row, attempts: (Number(row.attempts) || 0) + 1, lastAttemptAt };
+      const newAttempts = (Number(row.attempts) || 0) + 1;
+      const updated = { ...row, attempts: newAttempts, lastAttemptAt };
+      if (newAttempts >= ESCALATION_THRESHOLD) {
+        // ロック内で同期転記し、失敗した通知は次回も試行できるよう残す。
+        if (onEscalate) {
+          if (onEscalate(updated) !== true) return updated;
+          updated.status = 'escalated';
+        }
+        escalated.push(updated);
+      }
+      return updated;
     });
     const temporary = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temporary, merged.map(JSON.stringify).join('\n') + (merged.length ? '\n' : ''), { mode: 0o600 });
     fs.renameSync(temporary, file);
-    return { bumped, unknown: [...wanted] };
+    return { bumped, escalated, unknown: [...wanted] };
   } finally {
     fs.closeSync(fd);
     try { fs.unlinkSync(lock); } catch { /* already removed */ }

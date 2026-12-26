@@ -10,7 +10,7 @@
 import os from 'node:os';
 import { isEntry } from './is-entry.mjs';
 import { readMobilePushQueue, pendingMobilePush, markMobilePushAttempt, markMobilePushSent, reactivateMobilePush, sweepMobilePushQueue } from './lib/mobile-push-queue.mjs';
-import { addItem } from './kim-inbox.mjs';
+import { addItem, spoolItem } from './kim-inbox.mjs';
 
 export async function main(args = process.argv.slice(2), {
   home = process.env.ORGIAST_HOME || os.homedir(),
@@ -69,7 +69,25 @@ export async function main(args = process.argv.slice(2), {
     return result.marked.length ? 0 : 1;
   }
   if (attemptIds.length) {
-    const result = markMobilePushAttempt(home, attemptIds);
+    const spooled = new Set();
+    const result = markMobilePushAttempt(home, attemptIds, {
+      onEscalate(item) {
+        const body = String(item.body || '').trim();
+        if (!body) return false;
+        if (spooled.has(body)) return true;
+        const title = String(item.title || '').trim();
+        const text = `【スマホ通知が送れなかったため転記】${title ? `（${title}）\n` : ''}${body}`;
+        try {
+          spoolItem(home, { kind: 'info', text, source: 'mobile-push-escalation', priority: 'high' });
+          spooled.add(body);
+          return true;
+        } catch (error) {
+          console.error(`mobile-push: kim-inbox への転記失敗: ${error.message}`);
+          return false;
+        }
+      },
+    });
+    if (result.escalated.length) result.spooled = spooled.size;
     out(JSON.stringify(result));
     return result.bumped.length ? 0 : 1;
   }

@@ -32,6 +32,8 @@ export function mergePr(options, { exec = execFileSync, mergeability } = {}) {
       try {
         return String(exec('gh', commandArgs, {
           cwd: repo, encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+          // 変更ファイルが数千件ある PR では files API の応答が既定の 1MB を超える（2026-12-26 #4618 で ENOBUFS）。
+          maxBuffer: 256 * 1024 * 1024,
         })).trim();
       } catch (error) {
         if (error.code !== 'ETIMEDOUT') throw error;

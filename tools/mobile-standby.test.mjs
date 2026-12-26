@@ -404,3 +404,18 @@ test('RC接頭辞: PC番号があればASCII数字を設定する', () => {
   assert.equal(convergeRcNamePrefix({ ...options, readUserEnv: () => '018' }).changed, false);
   assert.equal(writes.length, 1);
 });
+
+test('converge は既定 60、PC の 0、mobile-refresh.json 明示値の順に反映', () => {
+  const f = extFixture();
+  const run = () => convergeMobileStandby({ ...f, settingsPath: path.join(f.home, 'settings.json'), rcPrefix: { platform: 'linux' } });
+  const minutes = () => JSON.parse(fs.readFileSync(cfg(f.home), 'utf8')).refreshMinutes;
+  run();
+  assert.equal(minutes(), 60);
+  fs.writeFileSync(cfg(f.home), JSON.stringify({ count: 1, refreshMinutes: 0 }));
+  run();
+  assert.equal(minutes(), 0);
+  fs.mkdirSync(path.join(f.repoRoot, 'tools'), { recursive: true });
+  fs.writeFileSync(path.join(f.repoRoot, 'tools', 'mobile-refresh.json'), '{"minutes":15}');
+  run();
+  assert.equal(minutes(), 15);
+});

@@ -86,7 +86,7 @@ function createPool({ tabs, open, publish, own = () => true, stopped = () => fal
   let running;
   let retry = newRetryState();
   return {
-    ensure(count) {
+    ensure(count, canOpen = () => true) {
       if (stopped()) return Promise.resolve();
       if (running) return running;
       running = (async () => {
@@ -94,7 +94,7 @@ function createPool({ tabs, open, publish, own = () => true, stopped = () => fal
         let waiting = tabs().filter(isWaitingTab).length;
         publish(waiting, count);
         while (!stopped() && waiting < count) {
-          if (!canAttemptMobileOpen(retry, now())) break;
+          if (!canOpen() || !canAttemptMobileOpen(retry, now())) break;
           const opened = await open();
           retry = recordMobileOpenAttempt(retry, now(), opened);
           if (!opened) break;
@@ -198,9 +198,19 @@ function selectExcessEmptySpares(sessions, { keep = EMPTY_SPARE_KEEP } = {}) {
   return closable.slice(0, empty.length - keep);
 }
 
+// 利用者が VS Code ウィンドウを操作中か判定する純粋関数。
+// vscode.window.state.focused && vscode.window.state.active !== false。
+// active が無い古い VS Code では focused だけで判定する。
+function isUserActive(windowState) {
+  if (!windowState) return false;
+  if (windowState.focused !== true) return false;
+  if (typeof windowState.active === 'boolean' && windowState.active === false) return false;
+  return true;
+}
+
 module.exports = {
   get AUTO_TITLE_RE() { return autoTitleRe; },
-  DEFAULT_AUTO_TITLE_PREFIXES, buildAutoTitleRe, setAutoTitlePrefixes, targetCount, readConfig, readSnapshot, createOwnershipLease, isWaitingTab, createPool,
+  DEFAULT_AUTO_TITLE_PREFIXES, buildAutoTitleRe, setAutoTitlePrefixes, targetCount, readConfig, readSnapshot, createOwnershipLease, isWaitingTab, createPool, isUserActive,
   REFRESH_MIN_AGE_MS, RC_IN_USE_THRESHOLD_MS, decideRefresh, readRefreshConfig, readLastRefreshAt, inRefreshHours,
   isWorktreeFolder, decideWorktreeCleanup, decideTrimExcess, EMPTY_SPARE_KEEP, selectExcessEmptySpares,
 };

@@ -153,7 +153,7 @@ function loadExtension({ onCommand, onExternal, onReadState, clock = Date }) {
       showErrorMessage(message) { assert.fail(message); },
     },
     workspace: { onDidChangeConfiguration() { return { dispose() {} }; }, getConfiguration() { return { get(key) { return key === 'mobileTabs' ? 0 : undefined; } }; } },
-    commands: { async executeCommand(command) { return onCommand(command, tabs, TabInputWebview); } },
+    commands: { async executeCommand(command) { return onCommand(command, tabs, TabInputWebview, arguments[1]); } },
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), {
@@ -172,7 +172,7 @@ function loadExtension({ onCommand, onExternal, onReadState, clock = Date }) {
   module.exports.setOpenWaitMs(60);
   const storageUri = onReadState ? { fsPath: path.join(__dirname, 'workspace', 'orgiast.next-session') } : undefined;
   module.exports.activate({ subscriptions: [], storageUri });
-  return { handler, tabs, logs, snapshots, closed, Input: TabInputWebview, ensure: module.exports.ensureMobileTabs };
+  return { window: vscode.window, handler, tabs, logs, snapshots, closed, Input: TabInputWebview, ensure: module.exports.ensureMobileTabs };
 }
 
 test('creation uses only externalUri (safe method), logs labels', async () => {
@@ -379,3 +379,55 @@ test('/reopen は保存済みの ID とタイトルで対象を見つけ、閉�
   assert.deepEqual(closed, [target]);
   assert.deepEqual(opened, ['vscode://anthropic.claude-code/open?session=target-id']);
 });
+
+test('操作中も publish し、retry を消費せず再開。各タブで再判定し明示 URI は通す', async () => {
+  const ext = loadExtension({
+    onExternal(uri, tabs, Input) {
+      tabs.push({ input: new Input(), label: 'Claude Code' });
+      ext.window.state.active = true;
+      return true;
+    },
+  });
+  ext.window.state = { focused: true };
+  for (let i = 0; i < 10; i++) await ext.ensure({ count: 3 });
+  assert.equal(ext.tabs.length, 0);
+  assert.equal(ext.snapshots.length, 10);
+  assert.equal(ext.logs.filter(l => l.includes('mobile user-active')).length, 1);
+  ext.window.state.active = false;
+  await ext.ensure({ count: 3 });
+  assert.equal(ext.tabs.length, 1);
+  assert.equal(ext.logs.filter(l => l.includes('mobile user-active')).length, 3);
+  await ext.handler.handleUri({ path: '/mobile', query: 'count=3' });
+  assert.equal(ext.tabs.length, 3);
+});
+
+for (const mode of ['original', 'moved', 'unique', 'ambiguous', 'error']) {
+  test('mobile focus restore ' + mode, async () => {
+    const calls = [];
+    const original = { label: 'work', input: { uri: 'file:///work' } };
+    const other = { label: 'other', input: { uri: 'file:///other' } };
+    const ext = loadExtension({
+      onCommand(command, tabs, Input, index) {
+        calls.push([command, index]);
+        if (mode === 'error') throw new Error('restore failed');
+      },
+      onExternal(uri, tabs, Input) {
+        if (mode === 'unique' || mode === 'ambiguous') tabs[0] = { ...original };
+        if (mode === 'ambiguous') tabs.push({ ...original });
+        const added = { input: new Input(), label: 'Claude Code' };
+        tabs.unshift(added);
+        group.activeTab = mode === 'moved' ? other : added;
+        return true;
+      },
+    });
+    const groups = ext.window.tabGroups;
+    const group = groups.activeTabGroup = groups.all[0];
+    group.activeTab = original;
+    ext.tabs.push(original, other);
+    await ext.ensure({ count: 1 });
+    const skip = ['moved', 'ambiguous'].includes(mode);
+    assert.deepEqual(calls, skip ? [] : [['workbench.action.openEditorAtIndex', 1]]);
+    assert.ok(ext.logs.some(l => l.includes('mobile focus restore ok=' + (!skip && mode !== 'error'))));
+    assert.equal(JSON.parse(ext.snapshots.at(-1)).waiting, 1);
+  });
+}

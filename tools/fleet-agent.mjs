@@ -16,6 +16,7 @@ import { redactForShare } from './lib/share-secrets.mjs';
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { evaluateClaudeSeatGuard, syncGbOffloadFlags } from './lib/claude-seat-guard.mjs';
 import { recordRun } from './lib/change-gate.mjs';
+import { readFromDrive as driveRead, readConfig as driveReadConfig } from './lib/fleet-directives-drive.mjs';
 
 const ALLOWED_KINDS = new Set(['status', 'prompt', 'enable-auto-session', 'run']);
 const RUN_TASKS = Object.freeze({
@@ -380,16 +381,34 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     (dependencies.auditLaunch || launchAudit)({ home, platform, intervalHours: 24 });
   }
   let payload;
+  let driveSource = false;
   try {
-    const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || DEFAULT_URL;
-    const separator = base.includes('?') ? '&' : '?';
-    const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
-    if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
-    payload = await response.json();
+    // まず Drive を試す（非公開）。設定ファイルがあれば Drive が使えると判断。
+    const driveConfig = driveReadConfig({ home, repoDir: repo });
+    if (driveConfig?.driveFileId) {
+      try {
+        const driveResult = await (dependencies.readFromDrive || driveRead)({ home, repoDir: repo, fetchImpl: dependencies.fetch, getToken: dependencies.getDriveToken });
+        payload = driveResult.data;
+        driveSource = true;
+      } catch (driveError) {
+        // Drive が読めなければ HTTP へフォールバック（移行期間）
+        console.error(`fleet-agent: Drive read failed (${driveError.message}), falling back to HTTP`);
+      }
+    }
+    if (!payload) {
+      const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || DEFAULT_URL;
+      const separator = base.includes('?') ? '&' : '?';
+      const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
+      payload = await response.json();
+      if (driveConfig?.driveFileId) {
+        console.error('fleet-agent: WARNING: Drive が読めず HTTP フォールバックで動作中');
+      }
+    }
     if (!Array.isArray(payload?.directives)) throw new Error('fleet directives: missing directives array');
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: true, cycleMinutes: 15,
-      phase: 'poll', directives: payload.directives.length,
+      phase: driveSource ? 'drive' : 'poll', directives: payload.directives.length,
     });
   } catch (error) {
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {

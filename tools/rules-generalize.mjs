@@ -185,7 +185,7 @@ function callLlm(promptText, provider) {
     '--prompt-file', promptFile,
   ];
 
-  const spawned = spawnSync('node', args, {
+  const spawned = spawnSync(process.execPath, args, {
     cwd: REPO_ROOT,
     encoding: 'utf-8',
     maxBuffer: 10 * 1024 * 1024,

@@ -54,14 +54,15 @@ function notify(state, types, now, dir, append) {
   const id = `${stamp}-${orderIdPart(pc)}-watch-core-stale-${orderIdPart(job)}`;
   const hours = time => ((now - Date.parse(time)) / 3600000).toFixed(1);
   const core = lastCoreRanAt ? `本体停止 ${hours(lastCoreRanAt)}時間` : '本体実行記録なし';
-  const body = `指示ID: ${id}\n${job}（${types.join(', ')}）${core}、最終記録から${hours(lastRecordAt)}時間。本体を実行し watch-core-heartbeat record --core ran で記録してください。`;
+  const last = lastRecordAt ? `、最終記録から${hours(lastRecordAt)}時間` : "";
+  const body = `指示ID: ${id}\n${job}（${types.join(', ')}）${core}${last}。本体を実行し watch-core-heartbeat record --core ran で記録してください。`;
   const result = append(path.join(dir, `order-${pc}.md`), body);
   if (result?.problems?.length) throw new Error(result.problems.join(' / '));
 }
 
 export function main([command, ...args], {
   dir = process.env.WATCH_HEARTBEAT_DIR || path.join(reports, 'watch-heartbeat'),
-  orderDir = path.dirname(dir), append = appendOrder, now = new Date(), log = console.log,
+  expected, orderDir = path.dirname(dir), append = appendOrder, now = new Date(), log = console.log,
 } = {}) {
   const { values } = parseArgs({ args, options: {
     job: { type: 'string' }, pc: { type: 'string' }, 'interval-min': { type: 'string' },
@@ -80,9 +81,14 @@ export function main([command, ...args], {
   const notified = readJson(file, {});
   const alerts = [];
   const pending = [];
+  expected ??= readJson(new URL('../config/watch-core-expected.json', import.meta.url));
+  const targets = new Map(expected.map(job => [`${job.pc}__${job.job}.json`, job]));
   for (const name of fs.readdirSync(dir).filter(n => /^.+__.+\.json$/.test(n))) {
-    const state = readJson(path.join(dir, name));
-    const types = detect(state, now);
+    targets.set(name, null);
+  }
+  for (const [name, missing] of targets) {
+    const state = missing ?? readJson(path.join(dir, name));
+    const types = missing ? ['never_recorded'] : detect(state, now);
     alerts.push(...types.map(type => ({ ...state, type, detectedAt: at })));
     if (!types.length) {
       if (Object.hasOwn(notified, name)) {
@@ -93,7 +99,7 @@ export function main([command, ...args], {
       pending.push({ state, types, name });
     }
   }
-  const report = render(alerts, at);
+  const report = targets.size ? render(alerts, at) : '監視対象が0件（異常の有無は判定できない）\n';
   writeAtomic(path.join(dir, 'ALERTS.md'), report);
   log(values.json ? JSON.stringify(alerts) : report.trimEnd());
   for (const { state, types, name } of pending) {

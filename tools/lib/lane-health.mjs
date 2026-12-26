@@ -40,11 +40,12 @@ export function repairAdvice(lane, reason, { via } = {}) {
   if (/payment_required/.test(r)) return { fixNow: false, auto: false, human: 'まず無料枠・既存契約内の他AIレーンを実測して切り替える。追加費用案は代替不可の証拠と比較表がある場合だけ最後に提示' };
   if (/physical_operation/.test(r)) return { fixNow: false, auto: false, human: '管理者 PowerShell で wsl.exe --install --no-distribution を実行して Windows を再起動する（管理者権限が必要）' };
   if (/^cooldown|demoted/.test(r)) return { fixNow: false, auto: true, human: null, note: '利用上限のクールダウン中。期限が来れば自動復帰する' };
-  if (/^(?:quota_wait|usage_limit|rate_limit)/.test(r)) return { fixNow: false, auto: true, silent: true, human: null, note: '利用上限・レート制限の一時待ち。自動再確認で復帰する' };
+  if (/^(?:quota_wait|usage_limit|rate_limit|daily_limit|lane_doctor_usage_limit)/.test(r)) return { fixNow: false, auto: true, silent: true, human: null, note: '利用上限・レート制限の一時待ち。自動再確認で復帰する' };
   if (lane === 'codex') {
     if (/oauth_consent|login|not_logged|unauthorized|auth/i.test(r)) return { fixNow: true, auto: false, human: 'Codex の OAuth 同意が必要。そのPCで担当アカウントの ChatGPT にブラウザーでログインして許可する' };
     if (/plan.?free|free/i.test(r)) return { fixNow: true, auto: false, human: 'ChatGPT が free プラン。有料プラン契約のアカウントでログインし直す' };
     if (/wsl|native|read_only|probe_failed|stale/i.test(r)) return { fixNow: true, auto: true, human: null, note: 'WSL 不在・probe 失敗は fleet-fix-now（native 切替・再 probe）で自動修復を試行' };
+    if (/^(?:disabled|codex_disabled)$/.test(r)) return { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' };
     return { fixNow: true, auto: false, human: '原因未分類。fleet-fix-now を試行したうえで lane-doctor --probe の結果を確認する' };
   }
   if (/auth_invalid/.test(r)) return { fixNow: false, auto: false, human: `${lane} の API キーが無効。キーを更新する` };

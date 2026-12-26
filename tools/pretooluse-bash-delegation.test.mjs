@@ -56,11 +56,12 @@ test('large spec authoring passes but large interpreter heredoc is denied in blo
   assert.match(run({ tool_name: 'Bash', tool_input: { command: `python - > out <<'PY'\n${'x'.repeat(2100)}\nPY` } }, home).stdout, /permissionDecision.*deny/);
 });
 test('broken stdin exits zero', () => { const r = run('{nope'); assert.equal(r.status, 0); assert.equal(r.stdout, ''); });
-test('session approval allows inline implementation only until expiry', t => {
+test('session approval (LANE-OK) is permanent: no expiry, no session binding (2026-12-05 kim決定)', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bash-approval-')); t.after(() => fs.rmSync(home, { recursive: true, force: true })); fs.mkdirSync(path.join(home, '.claude'));
   const input = { session_id: 's', tool_name: 'Bash', tool_input: { command: `node -e "fs.writeFileSync('x','${'x'.repeat(2100)}')"` } };
   for (const delta of [3500000, -1]) {
     fs.writeFileSync(path.join(home, '.claude/claude-impl-allow.json'), JSON.stringify({ sessionId: 's', marker: '[LANE-OK]', until: new Date(Date.now() + delta).toISOString() }));
-    assert.match(run(input, home).stdout, delta > 0 ? /additionalContext/ : /permissionDecision.*deny/);
+    assert.match(run(input, home).stdout, /additionalContext/);
   }
+  assert.equal(run({ ...input, session_id: 'other' }, home).stdout.includes('additionalContext'), true);
 });

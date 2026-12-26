@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261109183138-1bd8",
+  "createdAt": "2026-11-09T18:31:38.604Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-09T18:31:38.604Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "今日のお知らせ\n\n## 📋 Googleタスク: kim の操作・判断待ち（35件 / 最終更新 00:32）\n### 送信待ちの下書き（3件）\n- **カフェのケータリング準備** — ソニー生命への見積書再送メール＋第一総合企画 北浦様への電話メモ → 下書き: `~/.claude/gtasks-drafts/NkJIRmhhYTYzV1ZZaVM2Qg.md`（**未送信*…\n- **住民票（ハンサードのため）** — 湯谷さんに提出形式（日本語原本可否・英訳要否・提出先）を確認するメール → 下書き: `~/.claude/gtasks-drafts/WndzdXRZUXhIOHhGdml2Wg.md`（**…\n- **岐阜の申し込み — 申込フォームに書く会社の情報一式（企業名・住所・電話・小間仕様・振込口座・事務局連絡先）: 保存してあるファイル → 下書き: …\n### kim の操作が要る（23件）\n- **OCBC100円両替（6ヶ月しないと凍結） - 、https://drive.google.com/file/d/1TQzUtBV0XDh8-Redy_XPNopm_DVibaEQ/view?usp=drive_link** — …\n- **西遊馬解約連絡** — 3操作\n- **社内イベントのお店の値段の見直し — 1つのお願い: (1) 各商品の条件（送料/設営/撤去/人件費）を確認して、提案書の3番の内容を認めるか、やり直してもらうか決める。(2) イベントのお店の管理先（リポジトリ/業者）を教えてもらうと…\n- **テグスとスリーブとカシメ機を基本セットに** —\n- **MicroUSBケーブルを出張バッグにいれる** —\n- **空也もなか買う** — 「空也もなか買う」は kim 本人の店頭購入（銀座6丁目・空也）で Claude は代行できません。購入後にこのタスクを完了にしてください。\n- **取締役 - 2030年の3月末までに取締役の再任をしないと罰金** — 東邦鋼業㈱の取締役 野村喜広・野村功勇と監査役 野村恵子は、2030年6月30日までに開催する定時株主総会で再任決議→終結日から2週間以内に重任登記（3名とも…\n- **年始挨拶、組織図作って挨拶してるしてない調べる - 名刺交換していない人は必ず自分から挨拶する** — 1操作: 実際の挨拶（訪問／連絡）。Claudeは外部送信しないため、案内文が必要なら下書きのみ用意します。下書き: ~/.c…\n- **AI使って人事評価** — 1操作: 上長に配るAI**法人プラン**をどちらにするか決める（Claude Team か ChatGPT Business）。それ以外（プロンプト雛形・社内規程ドラフト・Phase1のGAS実装）は…\n- 他23件\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://drive.google.com/file/d/1TQzUtBV0XDh8-Redy_XPNopm_DVibaEQ/view?usp=drive_link**",
+  "status": "open",
+  "shownSessions": [
+    "ec04f386-e5c1-4fcc-9958-f9996856e3d2",
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-13T10:13:44.970Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f7f4329a6a2a7ebefbd079253e643bd4582f1f216181dba729c003197768f372",
+    "count": 1,
+    "lastAt": "2026-11-13T10:16:09.961Z",
+    "sessions": {
+      "91b78549-3b3e-4d75-acd8-fe9bbab5d336": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:16:09.961Z"
+      }
+    }
+  }
+}

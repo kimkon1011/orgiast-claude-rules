@@ -1,0 +1,342 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { recover, codes, record, output } from './claude-code-recover.mjs';
+
+const now = Date.parse('2026-12-23T07:00:00Z');
+const at = minutes => new Date(now + minutes * 60000).toISOString();
+const secret = 'sk-ant-123456789012345678901234';
+const email = 'person@example.org';
+
+function fixture(t, pc = '000') {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'recover-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  function save(file, value) {
+    const target = path.join(home, '.claude', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, JSON.stringify(value));
+  }
+  const names = ['OrgiastTelegramDeskRunner' + (pc === '000' ? '' : pc), 'OrgiastOrderPoll' + pc,
+    'OrgiastFleetAgent'];
+  const tasks = names.map(name => ({ name, state: 'Ready', interval: 300, last: at(-2) }));
+  const calls = [], starts = [];
+  const f = {
+    tasks, home, save, calls, starts, auth: { loggedIn: true, expiresAt: at(5000), email, secret },
+    worker: 'alive', counts: '0\t0', hold: () => save('claude-pace-hold.json', { hold: true, until: at(60), reason: secret }),
+    check: (options = {}) => recover({
+      now, home, platform: 'win32', env: { COMPUTERNAME: pc + 'PC', ANTHROPIC_API_KEY: secret, OTHER_SECRET: secret },
+      disk: () => ({ bavail: 2, bsize: 2 ** 30 }),
+      async run(file, args, settings) {
+        calls.push({ file, args, settings });
+        if (file === 'claude') return JSON.stringify(f.auth);
+        if (file === 'git') return f.counts;
+        if (file !== 'powershell.exe') throw Error();
+        const requested = JSON.parse(settings.env.RECOVER_START || '[]');
+        starts.push(...requested);
+        return JSON.stringify({ worker: f.worker, tasks: tasks.map(row => ({
+          ...row, ...(requested.includes(row.name) ? f.response || { started: true } : {}),
+        })) });
+      }, ...options,
+    }),
+  };
+  return f;
+}
+
+test('healthy 0、PC別の名前、コマンド引数、環境の制限', async t => {
+  for (const pc of ['000', '008']) {
+    const f = fixture(t, pc);
+    const r = await f.check();
+    assert.equal(r.state, 'healthy');
+    assert.equal(codes[r.state], 0);
+    assert.equal(r.checks.find(c => c.name === '使用量').detail, 'unknown');
+    assert.deepEqual(f.starts, []);
+    const [auth, git, ps] = f.calls;
+    assert.deepEqual(auth.args, ['auth', 'status', '--json']);
+    assert.equal(auth.settings.timeout, 10000);
+    assert.equal(git.args.at(-1), 'HEAD...origin/main');
+    assert.deepEqual(ps.args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);
+    assert.equal(ps.settings.env.RECOVER_RUNNER, f.tasks[0].name);
+    assert.equal(ps.settings.env.RECOVER_ORDER, f.tasks[1].name);
+    for (const call of f.calls) assert.ok(!JSON.stringify(call.settings.env).includes(secret));
+  }
+});
+
+test('fixed 0、不在・3倍超の重複を排除し、境界と実行中を除外', async t => {
+  const f = fixture(t, '008');
+  f.worker = 'absent';
+  f.tasks[0].last = at(-16);
+  f.tasks[1].last = at(-15);
+  Object.assign(f.tasks[2], { last: at(-99), state: 'Running' });
+  const r = await f.check();
+  assert.equal(r.state, 'fixed');
+  assert.equal(codes[r.state], 0);
+  assert.deepEqual(f.starts, [f.tasks[0].name]);
+  assert.equal(r.checks.filter(c => c.action).length, 1);
+  assert.equal(f.calls[2].args[3], f.calls[3].args[3]);
+});
+
+test('nightly-bootstrap.ps1 経由の業務タスクは Disabled でも3倍超の Ready でも診断・起動しない', async t => {
+  const f = fixture(t);
+  const wrapper = { bootstrap: true, interval: 300, last: at(-16) };
+  f.tasks.push(
+    { ...wrapper, name: 'ClaudeDailyDriveBackup', state: 'Disabled' },
+    { ...wrapper, name: 'OrgiastCustomerReplyWatch', state: 'Ready' },
+  );
+  const diagnosis = await f.check({ diagnoseOnly: true });
+  assert.equal(diagnosis.state, 'healthy');
+  f.tasks[1].last = at(-16);
+  const recovery = await f.check();
+  assert.equal(recovery.state, 'fixed');
+  assert.deepEqual(f.starts, ['OrgiastOrderPoll000']);
+  for (const result of [diagnosis, recovery]) {
+    assert.doesNotMatch(output(result, true), /ClaudeDailyDriveBackup|OrgiastCustomerReplyWatch|nightly-bootstrap/);
+  }
+  assert.doesNotMatch(f.calls[2].args[3], /nightly-bootstrap/i);
+});
+
+test('不在なら直近の起動役だけを起動。生存不明なら見送る', async t => {
+  const f = fixture(t);
+  f.worker = 'unknown';
+  assert.equal((await f.check()).state, 'needs-human');
+  f.worker = 'absent';
+  assert.equal((await f.check()).state, 'fixed');
+  assert.deepEqual(f.starts, [f.tasks[0].name]);
+});
+
+test('diagnose-only は不在でも遅延でも起動しない', async t => {
+  const f = fixture(t);
+  f.worker = 'absent';
+  f.tasks[1].last = at(-70);
+  const r = await f.check({ diagnoseOnly: true });
+  assert.equal(r.state, 'needs-human');
+  assert.deepEqual(f.starts, []);
+  assert.equal(f.calls.length, 3);
+});
+
+test('Disabled は needs-human 12、起動直前の変更も反映', async t => {
+  const f = fixture(t);
+  f.tasks[0].state = 'Disabled';
+  f.worker = 'absent';
+  const r = await f.check();
+  assert.equal(r.state, 'needs-human');
+  assert.equal(codes[r.state], 12);
+  assert.deepEqual(f.starts, []);
+  f.tasks[0].state = 'Ready';
+  f.response = { state: 'Disabled', started: false };
+  assert.equal((await f.check()).state, 'needs-human');
+});
+
+test('needs-login 10 > needs-human > usage-wait 11 > fixed', async t => {
+  const f = fixture(t);
+  f.hold();
+  f.tasks[1].last = at(-16);
+  const r = await f.check();
+  assert.equal(r.state, 'usage-wait');
+  assert.equal(codes[r.state], 11);
+  assert.equal(r.until, at(60));
+  assert.ok(r.checks.some(c => c.action));
+  f.tasks[2].state = 'Disabled';
+  assert.equal((await f.check()).state, 'needs-human');
+  f.auth.loggedIn = false;
+  const loggedOut = await f.check();
+  assert.equal(loggedOut.state, 'needs-login');
+  assert.equal(codes[loggedOut.state], 10);
+  assert.equal(loggedOut.until, at(60));
+});
+
+test('期限切れhold、Claude以外の上限、解除時刻未定の再開待ち', async t => {
+  const f = fixture(t);
+  f.save('claude-pace-hold.json', { hold: true, until: at(-1) });
+  const file = 'usage-reset-resume/' + 'a'.repeat(24) + '.json';
+  const job = { state: 'pending', kind: 'auto-session', executable: 'codex', resetAt: null };
+  f.save(file, job);
+  assert.equal((await f.check()).state, 'healthy');
+  job.executable = 'C:/local/claude.exe';
+  f.save(file, job);
+  const r = await f.check();
+  // 解除時刻のない古い記録だけでは、現在も上限待ちとは判断できない。
+  assert.equal(r.state, 'healthy');
+  assert.equal(r.until, null);
+  const usage = r.checks.find(c => c.name === '使用量');
+  assert.equal(usage.ok, true);
+  assert.equal(usage.detail, '再開待ちの記録あり（解除時刻なし）');
+  // 上限を見た時刻（stoppedAt）が最近の記録だけを根拠にする（2026-12-23 000 の誤判定の直し）。
+  f.save(file, { ...job, resetAt: at(120), stoppedAt: at(-30) });
+  const waiting = await f.check();
+  assert.equal(waiting.state, 'usage-wait');
+  assert.equal(waiting.until, at(120));
+});
+
+test('auth status の loginExpiresAt を優先し、日時・秒・ミリ秒で期限を判定する', async t => {
+  const f = fixture(t);
+  f.auth.loginExpiresAt = at(4320);
+  const valid = await f.check();
+  assert.equal(valid.state, 'healthy');
+  assert.equal(valid.checks.find(c => c.name === 'ログイン').detail, 'ログイン済み 期限 ' + at(4320));
+  f.auth.loginExpiresAt = Date.parse(at(4319)) / 1000;
+  const warning = await f.check();
+  assert.equal(warning.state, 'needs-human');
+  assert.match(warning.checks.find(c => c.name === 'ログイン').detail, /warn（72時間未満）/);
+  f.auth.loginExpiresAt = now - 1;
+  assert.equal((await f.check()).state, 'needs-login');
+  f.auth = { loggedIn: true };
+  assert.match(output(await f.check(), false), /期限 unknown/);
+});
+
+test('72時間未満・期限切れ・2GiB未満・同期遅れ・未登録', async t => {
+  const f = fixture(t);
+  f.auth.expiresAt = at(4320);
+  assert.equal((await f.check()).state, 'healthy');
+  f.auth.expiresAt = at(4319);
+  assert.match(output(await f.check(), false), /warn/);
+  f.auth.expiresAt = at(-1);
+  assert.equal((await f.check()).state, 'needs-login');
+  delete f.auth.expiresAt;
+  assert.match(output(await f.check({ disk: () => ({ bavail: 1, bsize: 1 }) }), false), /GiB warn/);
+  f.counts = '0 1';
+  assert.equal((await f.check()).state, 'needs-human');
+  f.counts = '0 0';
+  f.tasks.pop();
+  assert.equal((await f.check()).state, 'needs-human');
+});
+
+test('標準出力・last.json・日次追記に鍵やメールを残さない', async t => {
+  const f = fixture(t);
+  f.hold();
+  f.tasks.push({ name: email });
+  const r = await f.check();
+  const date = new Date(2026, 11, 23);
+  record(r, f.home, date);
+  record(r, f.home, date);
+  const last = fs.readFileSync(path.join(f.home, '.claude/state/claude-code-recover/last.json'), 'utf8');
+  const log = fs.readFileSync(path.join(f.home, '.claude/logs/claude-code-recover-2026-12-23.log'), 'utf8');
+  assert.equal(log, last.repeat(2));
+  assert.equal(last, output(r, true) + '\n');
+  assert.deepEqual(JSON.parse(last), r);
+  assert.equal(last.trim().split('\n').length, 1);
+  for (const s of [last, log, output(r, false)]) {
+    assert.ok(!s.includes(secret) && !s.includes(email));
+  }
+});
+
+test('failed 1、起動エラーを成功扱いしない', async t => {
+  const f = fixture(t);
+  f.worker = 'absent';
+  f.response = { started: false, error: true };
+  const r = await f.check();
+  assert.equal(r.state, 'failed');
+  assert.equal(codes[r.state], 1);
+  assert.ok(!r.checks.some(c => c.action));
+});
+
+test('60秒の全体制限を仮想時計で確認。応答なしでも後続の起動なし', async t => {
+  const f = fixture(t);
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  const signals = [];
+  const pending = f.check({ run: (file, args, { signal }) => {
+    signals.push(signal);
+    return new Promise(() => {});
+  } });
+  for (let i = 0; i < 60; i++) {
+    t.mock.timers.tick(1000);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal((await pending).state, 'failed');
+  assert.equal(signals.length, 3);
+  assert.ok(signals.every(s => s.aborted));
+});
+
+test('非Windowsは診断のみ skipped 0', async t => {
+  const f = fixture(t);
+  const r = await f.check({ platform: 'linux' });
+  assert.equal(r.state, 'skipped');
+  assert.equal(codes[r.state], 0);
+  assert.deepEqual(f.calls.map(c => c.file), ['claude', 'git']);
+});
+
+test('全体の残り時間が起動コマンドの上限より短ければそこで打ち切る', async t => {
+  const f = fixture(t);
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
+  let startTimeout, aborted = false;
+  const pending = f.check({ budgetMs: 37_000, run(file, args, { timeout, signal, env }) {
+    if (env.RECOVER_START) {
+      startTimeout = timeout;
+      signal.addEventListener('abort', () => { aborted = true; });
+      return new Promise(() => {});
+    }
+    const value = file === 'claude' ? JSON.stringify(f.auth) : file === 'git' ? '0 0'
+      : JSON.stringify({ tasks: f.tasks, worker: 'absent' });
+    return new Promise(resolve => setTimeout(() => resolve(value), timeout - 1000));
+  } });
+  for (const ms of [9000, 7000, 17000, 4000]) {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(startTimeout, 4000);
+  assert.equal(aborted, true);
+  assert.equal((await pending).state, 'failed');
+});
+
+function savePending(f, fields) {
+  f.save('usage-reset-resume/' + 'b'.repeat(24) + '.json', {
+    state: 'pending', kind: 'auto-session', executable: 'C:/local/claude.exe', resetAt: at(120), ...fields,
+  });
+}
+
+test('5日前の停止は解除見込みが未来でも待機せず、日本時間で説明する', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-5 * 1440), alertedAt: at(-1) });
+  const r = await f.check();
+  assert.equal(r.state, 'healthy');
+  assert.equal(r.until, null);
+  assert.match(r.checks.find(c => c.name === '使用量').detail,
+    /再開待ちの古い記録あり.*2026\/12\/18 16:00:00 JST.*いまの上限の根拠にしない/);
+});
+
+test('1時間前の停止は usage-wait 11', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-60) });
+  const r = await f.check();
+  assert.equal(r.state, 'usage-wait');
+  assert.equal(codes[r.state], 11);
+  assert.equal(r.until, at(120));
+});
+
+test('停止から5時間ちょうどまで待機し、1ミリ秒超えたら除外する', async t => {
+  const f = fixture(t);
+  savePending(f, { stoppedAt: at(-300), lastReason: '上限待ち' });
+  assert.equal((await f.check()).state, 'usage-wait');
+  assert.equal((await f.check({ now: now + 1 })).state, 'healthy');
+});
+
+test('停止時刻が欠落・不正・未来の場合は待機しない', async t => {
+  const f = fixture(t);
+  for (const stoppedAt of [undefined, 'invalid', at(1)]) {
+    savePending(f, { stoppedAt });
+    const r = await f.check();
+    assert.equal(r.state, 'healthy');
+    assert.equal(r.until, null);
+    assert.match(r.checks.find(c => c.name === '使用量').detail, /再開待ちの古い記録あり.*時刻不明/);
+  }
+});
+
+test('古い記録があっても有効な hold の解除見込みで待機する', async t => {
+  const f = fixture(t);
+  f.hold();
+  savePending(f, { stoppedAt: at(-301) });
+  const r = await f.check();
+  assert.equal(r.state, 'usage-wait');
+  assert.equal(r.until, at(60));
+  assert.match(r.checks.find(c => c.name === '使用量').detail, /解除見込み .*再開待ちの古い記録あり/);
+});
+
+test('再試行で上限継続を確認したときだけ startedAt も使う', async t => {
+  const f = fixture(t);
+  const retry = { stoppedAt: at(-301), startedAt: at(-10) };
+  savePending(f, retry);
+  assert.equal((await f.check()).state, 'healthy');
+  savePending(f, { ...retry, lastReason: '上限継続' });
+  assert.equal((await f.check()).state, 'usage-wait');
+});

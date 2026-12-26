@@ -40,14 +40,23 @@ test('SessionStart launches guarded audit and injects at most three previous lin
   assert.doesNotMatch(result.hookSpecificOutput.additionalContext, /four/);
 });
 
-test('SessionStart auto-probes only eligible lanes and throttles each provider for 30 minutes', t => {
+test('SessionStart auto-probes only eligible lanes and throttles each provider for 60 minutes', t => {
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'lane-auto-probe-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const now=Date.parse('2026-10-26T03:00:00Z'), calls=[];
   const spawnProbe=(cmd,args,options)=>{calls.push({cmd,args,options});return {unref(){}};};
   const health={lanes:{codex:{alive:false,reason:'probe_failed:stale'},deepseek:{alive:false,reason:'dead:payment_required',probedAt:new Date(now-25*3600000).toISOString()},glm:{alive:false,reason:'cooldown',until:now+3600000},openrouter:{alive:true,reason:'probe_ok'},gemini:{alive:false,reason:'dead:payment_required',probedAt:new Date(now-3600000).toISOString()}}};
   assert.deepEqual(launchLaneAutoProbes(health,{home,now,spawnProbe}),['codex','deepseek']);
   assert.equal(calls.length,2); assert.ok(calls.every(c=>c.options.detached&&c.options.windowsHide&&c.options.stdio==='ignore'));
-  assert.deepEqual(launchLaneAutoProbes(health,{home,now:now+29*60000,spawnProbe}),[]);
+  assert.deepEqual(launchLaneAutoProbes(health,{home,now:now+59*60000,spawnProbe}),[]);
   health.lanes.codex.autoProbeStarted=false; health.lanes.deepseek.autoProbeStarted=false;
-  assert.deepEqual(launchLaneAutoProbes(health,{home,now:now+30*60000,spawnProbe}),['codex','deepseek']);
+  assert.deepEqual(launchLaneAutoProbes(health,{home,now:now+60*60000,spawnProbe}),['codex','deepseek']);
+});
+
+test('SessionStart auto-probes disabled:expired lanes but not disabled lanes', t => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'lane-auto-probe-disabled-expired-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const now=Date.parse('2026-10-26T03:00:00Z'), calls=[];
+  const spawnProbe=(cmd,args,options)=>{calls.push({cmd,args,options});return {unref(){}};};
+  const health={lanes:{deepseek:{alive:false,reason:'disabled:expired',until:new Date(now-1).toISOString()},gemini:{alive:false,reason:'disabled',until:new Date(now+3600000).toISOString()}}};
+  assert.deepEqual(launchLaneAutoProbes(health,{home,now,spawnProbe}),['deepseek']);
+  assert.equal(calls.length,1); assert.ok(calls.every(c=>c.options.detached&&c.options.windowsHide&&c.options.stdio==='ignore'));
 });

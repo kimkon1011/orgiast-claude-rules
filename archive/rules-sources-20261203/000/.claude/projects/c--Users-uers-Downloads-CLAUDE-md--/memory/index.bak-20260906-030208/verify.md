@@ -1,0 +1,54 @@
+# 検証と失敗の型
+
+（MEMORY.md から辿られるサブ索引。新規はここへ1行足す）
+
+- [検査が赤い時はまず検査側を疑う](../feedback_checker_model_wrong_not_data.md)
+- [配信は実物を見るまで完了と言わない](../feedback_delivery_verify_real_render.md)
+- [eval で半数以上が落ちる課題は、](../feedback_eval_task_defect_split_prompt_vs_rubric.md)
+- [実行→検証→完了報告をClaude側で](../feedback_execute_verify_before_done.md)
+- [exit 0 は夜間バッチの失敗を隠す](../feedback_exit_zero_hides_nightly_batch_failure.md)
+- [ヘッドレスでターンを終えるとバックグラウンドの子は kill される(exit 0 で気付けない)](../feedback_headless_session_kills_background_work.md)
+- [LLMスタブテストは契約ズレを隠す](../feedback_llm_stub_tests_hide_prompt_defects.md)
+- [LLMにAPI結果を転記させる取り込みは欠落と幻を同時に作る](../feedback_llm_transcription_is_not_a_data_pipeline.md)
+- [マーカー検索は行完全一致](../feedback_onboarding_marker_false_match.md)
+- [テンプレの伏字を照合キーにするな](../feedback_placeholder_glyph_lookup_breaks_silently.md)
+- [取込済み集合は専用の主キー空間で持つ](../feedback_processed_set_needs_own_key_space.md)
+- [N回失敗の打ち切りは試行レート依存](../feedback_retry_thresholds_are_rate_dependent.md)
+- [自己更新するランチャが作業コピーを上書きしテストを偽装する](../feedback_self_updating_launcher_clobbers_working_copy.md)
+- [フラグと配列で同じキー名を使うと常時truthy](../feedback_status_flag_vs_array_same_name.md)
+- [Feedback: 同期は「更新しました」と嘘をつく(ブランチ停泊で凍結)](../feedback_sync_reports_success_while_frozen.md)
+- [永続状態を持つ機能はテストが実ファイルを書き換えて本番を壊す。](../feedback_test_state_leaks_into_real_environment.md)
+- [配布物は「配布後のファイル配置」でテストする(CIは構造的に見逃す)](../feedback_test_the_distributed_layout.md)
+- [テストは本番条件で/状態が実環境に漏れる](../feedback_test_under_real_runtime_conditions.md)
+- [新規インストールでなく"既存PCの更新"経路をテストする](../feedback_test_upgrade_path_not_just_fresh_install.md)
+- [時間帯ゲート付き夜間スクリプトは日中exit 0でスキップ](../feedback_time_gated_script_skips_in_daytime.md)
+- [「判定できない」と「不在という証拠」を分ける(fail-openガードが空振りする)](../feedback_unknown_is_not_absent.md)
+- [手作業依頼前に根本診断](../feedback_verify_before_manual_request.md)
+- [「配布した＝各PCで動いている」ではない。](../feedback_verify_distribution_by_blob_sha.md)
+- [不変条件は人間が読む全フィールドに掛ける](../feedback_verify_every_field_a_human_reads.md)
+- [モデル事実は公式で確認](../feedback_verify_model_facts_against_official.md)
+- [常時赤の整合チェックは検査側のモデルを疑う](../feedback_verify_must_measure_the_producers_model.md)
+- [実プロセスspawn検証は本番launcher.logを汚す(io.bootLogが効かない)](../feedback_real_process_verification_pollutes_launcher_log.md)
+- [配線したのに毎晩 skip する(発火条件を実データが満たさない)](../feedback_wiring_that_never_fires.md)
+- [ルール遵守監査ループ](../project_rule_compliance_loop.md)
+- [否定断定は一次ソースを叩いてから(検索要約を根拠にしない)](../feedback_never_assert_nonexistence_from_search.md) — 「APIが無い」と断定→実在した事故
+- [スタブは実物の出力をcaptureしてから作る](../feedback_stub_must_be_built_from_real_output.md) — 想像で書いたstub(stdout)でテスト6/6緑・実物はstderrで500
+- [共有クローンの同時同期が黙って壊れる(ログ欠落＋一瞬消えるファイル)](../feedback_shared_clone_concurrent_sync_breaks_silently.md) — 8本同時でログ24行中5行、Test-Path が 0.33% 偽
+- [走行中プロセスは起動時のコードのまま(当夜のexit codeを修正の反証にしない)](../feedback_running_process_keeps_prefix_code.md) — verdict:okでもLastTaskResult=1、だが本体起動は修正マージの2〜3時間前
+- [認証必須アプリはHTTPステータスで本番反映を判定できない(未実装routeも307)](../feedback_auth_gated_app_deploy_needs_e2e.md) — 実装PR付属のe2eを本番baseURLへ向けるのが唯一のLayer2
+- [健全性の真値は自己申告の鮮度、終了コードではない](../feedback_health_signal_is_self_report_not_exit_code.md) — rc=1でも38/38完走、rc=1で通知未送＋ログ0行。「申告が無い」を異常にする
+- [codex は上限でもexit 0 / 前後スナップショット比較でないと変更なしを検知できない](../feedback_codex_exit0_on_usage_limit.md)
+- [同秒起動の定期タスクが rc=1・ログ0行で死ぬ真因は cmd `>>` の排他(共有ログ -NoProfile.log)](../feedback_hidden_runner_shared_log_kills_concurrent_tasks.md) — main の修正は設置版に届かない。同一秒起動テストで verify
+- [自分のprobeの200ではなく実クライアントで受け取れた件数を見る](../feedback_verify_with_the_real_client_not_your_own_probe.md) — GET/POST不一致とMEMORY.md未反映で「200なのに0件」が2件同時に起きた
+- [Stop hookのゲートは stop_hook_active で1回限りになる](../feedback_stop_hook_active_makes_the_gate_a_one_shot.md) — 監査コストは誤差／warnは無視されblockは効く／スキップは件数少ないが原因は実在のバグ(実害8.3%)
+- [番人の本文抽出が3重複で全部盲目だった](../feedback_guard_text_extraction_was_blind_in_three_copies.md) — 末尾tool_useで空を返す／実害は実Stop地点の8.3%で台帳の32.5%ではない／見えないスキップが温床
+- [委譲先LLMの根拠URLは実在確認まで採用しない](../feedback_delegated_llm_fabricates_citations.md) — Geminiは価格は概ね正しいのにURL 2本とも404。方向づけは委譲、確定は自分で一次確認
+- [Discord Bot は376ch中7chしか読めない(403を0件と誤読)](../feedback_discord_bot_rest_reads_7_of_376_channels.md) — 返信検出は MCP コネクタで
+- [gh pr list は数分で陳腐化する。処理直前に取り直す](../feedback_pr_list_goes_stale_within_minutes.md) — 差分ゼロは「superseded」と「マージ済み」の両方で起きる。誤ったクローズコメントを公開した
+- [一覧→個別取得ループは個別404で全滅させない(60通が1通の消滅で消えた)](../feedback_per_item_404_must_not_kill_the_batch.md) — 404/410だけskip、それ以外はthrow。skipped件数をstderrに1行
+- [「テスト緑」は完了条件にならない(Codex納品2本とも実データで動いていなかった)](../feedback_green_tests_are_not_real_data_verification.md) — 完了条件に「実行して出力を貼る」と観測可能な合格条件を書く
+- [hookは古いチェックアウトのツールを黙って実行し続ける(68コミット遅れ・12ツール不一致を実測)](../feedback_hooks_can_silently_run_stale_tool_versions.md) — 判定は遅れ数でなく「実行されるファイルの内容がmainと一致するか」
+- [全展開系は「対象から漏れる母集団」を疑い、必ず棚卸しコマンドで確定させる](../feedback_rollout_needs_inventory_check.md) — 名前で数えない
+- [「gate判定スキップN件」は調べるな(3回調査済み・直せない)](../feedback_gate_skips_are_transcriptless_sessions_stop_investigating.md) — transcriptが生成されないセッションが原因。reasonCode が unreadable 以外に変わった時だけ調べる
+- [夜間ランナー用ツールは push まで実装](../feedback_untracked_tool_breaks_nightly.md) — 未追跡のままだと無人セッションが別実装を作り直して詰まる
+- [フォールバック実行者の「検証済み」は未検証](../feedback_fallback_executor_report_is_unverified.md)

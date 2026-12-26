@@ -35,9 +35,17 @@ const PROVIDERS = {
   openrouter: { provider: 'openrouter', model: 'openai/gpt-oss-120b', label: 'OpenRouter GPT OSS 120B' },
   deepseek: { provider: 'openrouter', model: 'deepseek/deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
   kimi:    { provider: 'openrouter', model: 'moonshotai/kimi-k3', label: 'Kimi K3' },
-  mistral: { provider: 'openrouter', model: 'mistralai/mistral-medium-3.1', label: 'Mistral Medium 3.1' },
+  mistral: { provider: 'openrouter', model: 'mistralai/mistral-medium-3-5', label: 'Mistral Medium 3.5' },
   claude_haiku: { provider: 'openrouter', model: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
 };
+
+const ROUTING_CATEGORY = { creative: 'other', extraction: 'extraction', document: 'summarize', operations: 'other' };
+export function llmArgsForTask(provider, task) {
+  const p = PROVIDERS[provider];
+  return [LLM_ASK, '--provider', p.provider, '--model', p.model,
+    '--category', ROUTING_CATEGORY[task.category] || 'other', '--prefer-provider',
+    '--max', '800', '--no-fallback', task.prompt];
+}
 
 const DEFAULT_PROVIDERS = ['gemini', 'groq', 'deepseek', 'kimi'];
 
@@ -239,13 +247,9 @@ async function runTask(providerKey, task, timeoutMs = DEFAULT_TIMEOUT_MS) {
 
   const start = Date.now();
   try {
-    const args = [
-      LLM_ASK, '--provider', p.provider, '--model', p.model,
-      '--max', '800', '--no-fallback',
-      task.prompt,
-    ];
+    const args = llmArgsForTask(providerKey, task);
     const { stdout, stderr } = await execute(process.execPath, args, {
-      env: process.env, maxBuffer: 1024 * 100, timeout: timeoutMs,
+      env: { ...process.env, ORGIAST_CALLER: 'benchmark-20tasks.mjs' }, maxBuffer: 1024 * 100, timeout: timeoutMs,
     });
     const content = stdout || '';
     const passed = task.evalFn(content) ? 1 : 0;

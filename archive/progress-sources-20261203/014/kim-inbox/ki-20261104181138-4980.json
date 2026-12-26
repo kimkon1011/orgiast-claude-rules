@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261104181138-4980",
+  "createdAt": "2026-11-04T18:11:38.539Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-04T18:11:38.539Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "夜間に作業を再開\n本番への公開を自動で承認し、人がいなくても実行する設定：進展あり\n使用量の確認作業を1回だけ行い、記録を更新して`git commit -F <msg> -- <paths>`で保存。終わった時だけ報告：進展なし\n使用量の確認作業を1回だけ行い、記録を更新して`git commit -F <msg> -- <paths>`で保存。終わった時だけ報告：進展なし",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

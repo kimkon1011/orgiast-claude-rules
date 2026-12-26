@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タスク別モデルルーティングでコーディングコスト1/20</title>
+<style>
+body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; line-height: 1.8; max-width: 720px; margin: 0 auto; padding: 40px 20px; color: #333; }
+h1 { font-size: 1.8em; border-bottom: 3px solid #1a73e8; padding-bottom: 8px; }
+h2 { font-size: 1.4em; margin-top: 2em; padding: 8px 0 4px 12px; border-left: 4px solid #1a73e8; }
+h3 { font-size: 1.15em; margin-top: 1.5em; }
+p { margin: 1em 0; }
+table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f5f7fa; font-weight: 600; }
+code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+pre { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 16px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+ul { padding-left: 20px; }
+li { margin: 0.5em 0; }
+strong { color: #1a1a1a; }
+hr { border: none; border-top: 1px solid #e0e0e0; margin: 2em 0; }
+</style>
+</head>
+<body>
+<h1>タスク別モデルルーティングでコーディングコスト1/20</h1>
+<section>
+<h2>コーディングに使うAI、コストだけ気にしてる？</h2>
+<h2>背景</h2>
+<p>AIコーディングアシスタントの普及で、開発生産性は飛躍的に向上した。しかし同時に、企業によっては<strong>月額10万円超のAI費用</strong>が普通になりつつある。</p>
+<blockquote><p>「とりあえずClaude Opus maxで全部回せば間違いない」</p></blockquote>
+<p>この考え方が、じわじわとコストを押し上げている。全てのタスクに最高性能モデルは必要ない。バグの修正、テストの生成、簡単なリファクタリング、コメントの追加…。これらの「ルーチン作業」に毎回最高額モデルを使うのは、オーバースペックだ。</p>
+<p>本記事では、タスクの種類に応じてモデルを切り替える「モデルルーティング」によって、コーディングのAI費用を<strong>最大1/20に削減</strong>する具体的な方法を紹介する。</p>
+</section>
+<section>
+<h2>なぜコストが膨らむのか</h2>
+<h2>「max一択」の落とし穴</h2>
+<p>多くの開発者が無意識にやっていること：</p>
+<table><thead><tr><th>タスク</th><th>使っているモデル</th><th>1回あたりの費用</th></tr></thead><tbody><tr><td>変数名の修正（1行）</td><td>Claude Opus max</td><td>約$5〜$15</td></tr><tr><td>テストケース追加（10行）</td><td>Claude Opus max</td><td>約$5〜$15</td></tr><tr><td>簡単なリファクタリング</td><td>Claude Opus max</td><td>約$5〜$15</td></tr><tr><td>難しいアーキテクチャ設計</td><td>Claude Opus max</td><td>これだけは妥当</td></tr></tbody></table>
+<strong>問題は「ルーチン作業にmaxを使ってしまっている」こと</strong>。
+<p>Claude Code は <code>effort</code> パラメータで思考の深さを制御できる。<code>max</code> だと徹底的に検討するが、ルーチン作業なら <code>high</code> でも十分、<code>medium</code> で間に合うケースも多い。</p>
+<h2>金額にするとどれくらい違うか</h2>
+<p>1日50回のルーチン修正タスクを想定：</p>
+<ul><li><strong>全部max（現状）</strong>: 50回 × $10 = <strong>$500/日</strong> = <strong>約$10,000/月（20営業日）</strong></li>
+<li><strong>ルーチンだけ安いモデル</strong>: 45回 × $0.50 + 5回 × $10 = <strong>$72.50/日</strong> = <strong>約$1,450/月</strong></li>
+</ul>
+→ <strong>月額約$8,500（約120万円）の差</strong>。小さくない。
+</section>
+<section>
+<h2>タスク別モデルルーティングの設計</h2>
+<h2>基本戦略</h2>
+<p>「難しいタスクは高性能モデルに、ルーチンタスクは安いモデルに」 — シンプルだが効果が大きい。</p>
+<h3>モデル選定基準（実測ベース）</h3>
+<table><thead><tr><th>タスク種別</th><th>推奨モデル</th><th>コスト（1回）</th><th>備考</th></tr></thead><tbody><tr><td>ルーチン修正（変数名・コメント・軽微バグ）</td><td>Astra high</td><td>$2.15</td><td>速い、十分な精度</td></tr><tr><td>同上（予算重視）</td><td>mai 2.1</td><td>$0.52</td><td>最も安い、単純作業向き</td></tr><tr><td>テスト生成・簡単なリファクタリング</td><td>DeepSeek / Gemini</td><td>$0.20〜$0.80</td><td>費用対効果が高い</td></tr><tr><td>難しいPRレビュー・設計</td><td>Copilot Fusion</td><td>$4.13</td><td>コンテキスト理解に優れる</td></tr><tr><td>同上（品質最重視）</td><td>Fable high</td><td>$7.51</td><td>最高品質だがコスト高</td></tr><tr><td>アーキテクチャ設計・複雑な新規実装</td><td>Claude Opus (effort=high)</td><td>$5〜$15</td><td>判断が必要な場面に限定</td></tr></tbody></table>
+<h3>ルーティングの考え方</h3>
+<pre><code>タスク投入
+│
+├─ ルーチン作業（単純修正・定形作業）
+│   → Astra high / mai 2.1
+│
+├─ 中程度の作業（リファクタリング・テスト追加）
+│   → DeepSeek / Gemini / Copilot Fusion
+│
+└─ 高度な判断が必要な作業（設計・複雑な新規コード）
+    → Claude Opus / Fable (effort=high)</code></pre>
+<strong>「難しいかどうか」の判断は、タスクの説明文から推定するか、事前に軽量モデルに分類させる。</strong>
+<h2>具体設定</h2>
+<p>Claude Code の場合：</p>
+<pre><code class="lang-bash">claude -p "変数xをyにリネーム" --effort high
+claude -p "この新機能のアーキテクチャを設計" --effort max</code></pre>
+<p>Codex の場合：</p>
+<pre><code class="lang-javascript">// codex.mjs の設定
+const configs = {
+  routine: {
+    model: "gpt-4o-mini",
+    reasoningEffort: "medium"
+  },
+  complex: {
+    model: "gpt-4o",
+    reasoningEffort: "high"
+  }
+};</code></pre>
+</section>
+<section>
+<h2>オージャストでの実測：本当に効くのか</h2>
+<p>オージャスト（株式会社オージャスト）では、実際にこのルーティングを導入し、コスト削減効果を計測した。</p>
+<h2>適用領域</h2>
+<p>1. <strong>イベントブースのレイアウト自動化</strong>
+   - 図面データのパースや定形変換は Astra / mai にルーティング
+   - 実際のレイアウト最適化判断だけ Opus が担当
+   - → <strong>全体のAI費用を従来の約1/8に削減</strong></p>
+<p>2. <strong>見積ツールのコード修正</strong>
+   - バグ修正・小数パラメータ調整は安いモデル
+   - ロジックの再設計のみ高性能モデル
+   - → <strong>ルーチン修正のコストを約1/15に削減</strong></p>
+<h2>効果</h2>
+<table><thead><tr><th>指標</th><th>導入前</th><th>導入後</th><th>削減率</th></tr></thead><tbody><tr><td>月間AIコーディング費用</td><td>約¥15万</td><td>約¥2万</td><td>87%減</td></tr><tr><td>ルーチン作業完了時間</td><td>変わらず</td><td>同等</td><td>—</td></tr><tr><td>複雑タスクの品質</td><td>基準</td><td>同等</td><td>—</td></tr></tbody></table>
+<strong>「品質は維持したまま、コストだけ減らす」</strong> ことに成功した。
+<h2>注意点</h2>
+<p>ルーティングの導入にあたって、次の2つを守った：</p>
+<p>1. <strong>分類は努力目標にしない</strong> — タスクの種類をコード側で自動判定させ、ルーチンと複雑を分けるゲートを実装
+2. <strong>不適切なルーティングの検出</strong> — 安いモデルが間違えたら自動で高性能モデルにエスカレーション</p>
+</section>
+<section>
+<h2>今すぐコストを減らす3ステップ</h2>
+<h2>Step 1: 現在のモデル使用状況を把握する</h2>
+<p>まず、どのタスクにどのモデルを使っているかをログで確認する。</p>
+<pre><code class="lang-bash">claude usage history --days 30</code></pre>
+<strong>コスト上位のタスクを一覧し、その中に「明らかにmax不要」な作業がどれだけあるかを調べる。</strong>
+<h2>Step 2: 作業の「難しさ」で分けるルールを決める</h2>
+<p>明確な基準を作る。曖昧なままではルーティングが機能しない。</p>
+<strong>良い例</strong>:
+<ul><li>「ファイルパスの修正、変数名の変更、コメント追加」→ Astra / mai</li>
+<li>「単体テストの追加」→ DeepSeek</li>
+<li>「データフローの変更を伴うリファクタリング」→ Fable high</li>
+<li>「アーキテクチャ全体の設計」→ Claude Opus max</li>
+</ul>
+<strong>悪い例</strong>:
+<ul><li>「簡単なやつは安いので」→ 判断基準が不明確で人依存になる</li>
+</ul>
+<h2>Step 3: 自動ルーティングを導入する</h2>
+<p>手動で切り替えると面倒で続かない。必ず自動ルーティングの仕組みを入れる。</p>
+<pre><code class="lang-javascript">// ルーティング設定例
+const taskRouter = {
+  route(taskDescription) {
+    if (isRoutine(taskDescription)) {
+      return { model: 'astra', effort: 'high' };
+    }
+    if (isModerate(taskDescription)) {
+      return { model: 'deepseek', effort: 'high' };
+    }
+    // 複雑なタスク
+    return { model: 'claude-opus', effort: 'max' };
+  }
+};</code></pre>
+<h2>まとめ</h2>
+<ul><li><strong>全部maxで回すのはコスト面でもったいない</strong></li>
+<li><strong>ルーチン作業は安いモデルで十分、品質は落ちない</strong></li>
+<li><strong>自動ルーティングの仕組みを入れて、人間は判断に集中</strong></li>
+<li><strong>効果は最大1/20のコスト削減</strong>（オージャスト実測）</li>
+</ul>
+まずは「今使っているモデルと、本当にそれが必要か」を見直してみよう。
+<p>---</p>
+<p>*この記事は、オージャストでの実測データに基づいています。各社の利用規模やタスク構成により効果は異なります。*</p>
+</section>
+</body>
+</html>

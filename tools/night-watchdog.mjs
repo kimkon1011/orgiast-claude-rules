@@ -78,10 +78,12 @@ export function buildWatchdogMessage({ found, fixed, problems, dryRun = false, n
   return lines.join('\n');
 }
 
-function appendLogLine() {
+function appendLogLine(logFile) {
   return (line) => {
-    // run-hidden.vbs が stdout/stderr をこのログへリダイレクトする。ここで同じ
-    // ファイルを開くと Windows では EBUSY になり得るため stdout へ一本化する。
+    // run-hidden.vbs already redirects stdout/stderr to the same logFile path
+    // via cmd.exe >> ... 2>&1. fs.appendFileSync would conflict with the open
+    // handle held by cmd.exe, causing EBUSY on Windows. Use console.log instead
+    // (it goes to stdout, which run-hidden.vbs captures to the log file).
     console.log(line);
   };
 }

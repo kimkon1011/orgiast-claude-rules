@@ -52,6 +52,43 @@ test('draft dispatch encodes UTF-8 body and accepts Drive attachments', async t 
   assert.equal(existsSync(f.downloaded()), false);
 });
 
+test('ブース件名は佐藤さんをCCへ自動追加しJSONで報告する', async t => {
+  const f = fixture(t);
+  const argv = writeArgs(f);
+  argv[argv.indexOf('件名')] = '展示会ブースのご提案';
+  assert.equal(await f.run(argv), 0);
+  assert.ok(f.calls[0].args.includes('cc=satou@orgiast.jp'));
+  assert.equal(JSON.parse(f.output()).boothCcAdded, 'satou@orgiast.jp');
+});
+
+test('--booth は非ブース件名でも佐藤さんをCCへ自動追加する', async t => {
+  const f = fixture(t);
+  assert.equal(await f.run([...writeArgs(f), '--booth']), 0);
+  assert.ok(f.calls[0].args.includes('cc=satou@orgiast.jp'));
+});
+
+test('請求書件名は経理をCCへ自動追加しJSONで報告する', async t => {
+  const f = fixture(t);
+  const argv = writeArgs(f);
+  argv[argv.indexOf('件名')] = '請求書のご送付';
+  assert.equal(await f.run(argv), 0);
+  assert.ok(f.calls[0].args.includes('cc=keiri2@orgiast.jp'));
+  assert.equal(JSON.parse(f.output()).invoiceCcAdded, 'keiri2@orgiast.jp');
+});
+
+test('--booth と請求書件名の併用で佐藤さんと経理の両方をCCする', async t => {
+  const f = fixture(t);
+  const argv = [...writeArgs(f), '--booth'];
+  argv[argv.indexOf('件名')] = '請求書のご送付';
+  assert.equal(await f.run(argv), 0);
+  const ccArg = f.calls[0].args.find(arg => String(arg).startsWith('cc='));
+  assert.match(ccArg, /satou@orgiast\.jp/);
+  assert.match(ccArg, /keiri2@orgiast\.jp/);
+  const report = JSON.parse(f.output());
+  assert.equal(report.boothCcAdded, 'satou@orgiast.jp');
+  assert.equal(report.invoiceCcAdded, 'keiri2@orgiast.jp');
+});
+
 test('send preview exits 64 before any gh call; --yes dispatches send', async t => {
   const f = fixture(t);
   assert.equal(await f.run([...writeArgs(f, 'send'), '--attach-drive', 'a,b']), 64);
@@ -63,6 +100,23 @@ test('send preview exits 64 before any gh call; --yes dispatches send', async t 
   const approved = fixture(t);
   assert.equal(await approved.run([...writeArgs(approved, 'send'), '--yes']), 0);
   assert.ok(approved.calls[0].args.includes('mode=send'));
+});
+
+test('正当な仕事が通る: seisaku-mail は別本文の2通目を許可し、引用を除いた同文は止める', async t => {
+  const queries = [];
+  const f = fixture(t, { searchSent: async (_, query) => {
+    queries.push(query);
+    return queries.slice(0, -1).includes(query) ? [{ date: '2026-11-18' }] : [];
+  } });
+  const send = () => f.run([...writeArgs(f, 'send'), '--yes']);
+  assert.equal(await send(), 0);
+  writeFileSync(f.body, '  > ' + '引用'.repeat(60) + '\n補足です\n"会場"の' + '地図'.repeat(40));
+  assert.equal(await send(), 0);
+  assert.equal(await send(), 4);
+  const prefix = 'in:sent to:info@example.com newer_than:1d ';
+  assert.equal(queries[0], prefix + 'subject:"件名"');
+  assert.equal(queries[1], prefix + '"会場の' + '地図'.repeat(40).slice(0, 77) + '"');
+  assert.equal(f.calls.filter(c => c.args.includes('mode=send')).length, 2);
 });
 
 test('send は各Toを送信済み検索し、検出・検索失敗を exit 4 で拒否する', async t => {

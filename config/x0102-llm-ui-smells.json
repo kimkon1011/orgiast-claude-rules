@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-17T00:00:00+09:00",
+  "modelRegistry": "https://openrouter.ai/api/v1/models",
+  "fallback": null,
+  "runsPerVariant": 1,
+  "models": [
+    { "label": "astra-6.3", "id": "openai/gpt-6.3-astra", "provider": "openrouter", "status": "available" },
+    { "label": "juice-1", "id": "juice/juice-1", "provider": "openrouter", "status": "available" },
+    { "label": "gemini-3.6-flash", "id": "google/gemini-3.6-flash", "provider": "openrouter", "status": "available" },
+    { "label": "grok-4.6", "id": "x-ai/grok-4.6", "provider": "openrouter", "status": "available" },
+    { "label": "deepseek-v4-flash", "id": "deepseek/deepseek-v4-flash", "provider": "openrouter", "status": "available" },
+    { "label": "kimi-k3", "id": "moonshotai/kimi-k3", "provider": "openrouter", "status": "available" },
+    { "label": "gpt-oss-120b", "id": "openai/gpt-oss-120b", "provider": "openrouter", "status": "available" }
+  ],
+  "rejectedCandidates": [
+    { "id": "gemini-3.6-pro", "reason": "OpenRouter・Gemini双方のモデル一覧に完全一致なし（2026-12-17確認）", "replacement": "google/gemini-3.6-flash" }
+  ],
+  "targets": [
+    { "id": "saas-hr", "brief": "架空の日本企業向け人事労務SaaS。入退社、給与、年末調整を一画面で扱う。実績値や顧客名は与えられていない。" },
+    { "id": "orgiast-corporate", "brief": "株式会社オージャストのコーポレートLP。展示会ブース制作とイベント運営の範囲、価格目安、相談時に必要な情報を冒頭で説明する。未提供の実績値は作らない。" },
+    { "id": "orgiast-exhibition", "brief": "株式会社オージャストの展示会・イベントブース紹介LP。対応範囲、準備工程、概算相談への具体的導線を冒頭で説明する。未提供の顧客名や受賞歴は作らない。" }
+  ],
+  "references": [
+    { "id": "smarthr", "url": "https://smarthr.jp/", "observedAt": "2026-12-17T00:00:00+09:00" },
+    { "id": "cloudsign", "url": "https://www.cloudsign.jp/", "observedAt": "2026-12-17T00:00:00+09:00" }
+  ]
+}

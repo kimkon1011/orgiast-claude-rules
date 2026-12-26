@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261104032245-0940",
+  "createdAt": "2026-11-04T03:22:45.341Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=shallow-answer-gate verdict=warn remedy=tools/gate-remedies.md:available",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "repeatCount": 2,
+  "lastAt": "2026-11-04T03:22:45.341Z"
+}

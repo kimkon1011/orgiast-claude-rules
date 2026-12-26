@@ -1,0 +1,9 @@
+{
+  "印刷-チラシA4片面カラー": [
+    { "name": "グラフィック", "url": "https://www.graphic.jp/", "sameDayDeadline": "11:00", "note": null },
+    { "name": "WAVE", "url": "https://www.wave-inc.co.jp/", "sameDayDeadline": null, "note": null },
+    { "name": "プリントパック", "url": "https://www.printpac.co.jp/", "sameDayDeadline": "10:00", "note": null },
+    { "name": "ラクスル", "url": "https://raksul.com/", "sameDayDeadline": null, "note": null },
+    { "name": "スプリント", "url": "https://www.suprint.jp/", "sameDayDeadline": "10:00", "note": "当日割増が大きい（事故45）" }
+  ]
+}

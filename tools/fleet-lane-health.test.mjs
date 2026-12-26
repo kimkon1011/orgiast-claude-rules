@@ -82,12 +82,16 @@ test('repairAdvice: 自動修復と人の操作の区別', () => {
   assert.match(repairAdvice('codex', 'dead:physical_operation').human, /wsl/);
   assert.equal(repairAdvice('deepseek', 'dead:payment_required').fixNow, false);
   assert.match(repairAdvice('codex', 'oauth_consent', { via: 'x' }).human, /OAuth/);
-  for (const reason of ['quota_wait', 'usage_limit:daily', 'rate_limit:retry']) {
+  for (const reason of ['quota_wait', 'usage_limit:daily', 'rate_limit:retry', 'daily_limit', 'lane_doctor_usage_limit']) {
     assert.deepEqual(repairAdvice('codex', reason), {
       fixNow: false, auto: true, silent: true, human: null,
       note: '利用上限・レート制限の一時待ち。自動再確認で復帰する',
     });
   }
+  assert.deepEqual(repairAdvice('groq', 'daily_limit'), {
+    fixNow: false, auto: true, silent: true, human: null,
+    note: '利用上限・レート制限の一時待ち。自動再確認で復帰する',
+  });
 });
 
 function mailFor(pc, dead, at, extra = {}) {
@@ -185,20 +189,23 @@ test('probe起動失敗は当日済みにせず次回再試行する', async t =
   assert.equal(fs.existsSync(path.join(r.dir, '.fleet-lane-health-day')), false);
   assert.deepEqual(await r.call(), { healthy: true });
 });
-test('同日でもstaleがあればprobeを再実行する', async t => {
+const T0 = Date.parse('2026-10-15T08:00:00Z');
+test('同日でもstaleがあれば、前回probeから6時間以上空いた時だけprobeを再実行する', async t => {
   const r = run(t, { codex: alive });
-  await r.call();
+  await r.call({ now: () => T0 });
   fs.writeFileSync(path.join(r.dir, 'lane-health.json'), JSON.stringify({ lanes: { codex: { alive: false, reason: 'probe_failed:stale' } } }));
-  assert.deepEqual(await r.call(), { healthy: true });
+  assert.deepEqual(await r.call({ now: () => T0 + 35 * 60_000 }), { skipped: 'stale-recent' });
+  assert.equal(r.spawns.length, 1);
+  assert.deepEqual(await r.call({ now: () => T0 + 6 * 3600_000 }), { healthy: true });
   assert.equal(r.spawns.length, 2);
   assert.equal(r.spawns[1].opts.env.ORGIAST_HOME, path.dirname(r.dir));
 });
 
 test('staleで同日再probeし停止理由が変わってもfix-nowは1回だけ起動する', async t => {
   const r = run(t, { codex: { alive: false, reason: 'probe_failed' } });
-  assert.equal((await r.call()).autoFix, 'launched');
+  assert.equal((await r.call({ now: () => T0 })).autoFix, 'launched');
   fs.writeFileSync(path.join(r.dir, 'lane-health.json'), health({ codex: { alive: false, reason: 'probe_failed:stale' } }));
-  const result = await r.call({ spawnSyncImpl: () => ({ status: 0, stdout: health({ codex: { alive: false, reason: 'native_failed:wsl' } }) }) });
+  const result = await r.call({ now: () => T0 + 6 * 3600_000, spawnSyncImpl: () => ({ status: 0, stdout: health({ codex: { alive: false, reason: 'native_failed:wsl' } }) }) });
   assert.equal(result.autoFix, 'none');
   assert.equal(r.sent.length, 2);
   assert.equal(r.launched.length, 1);

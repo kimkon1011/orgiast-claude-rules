@@ -45,7 +45,7 @@ export function verifyApp(app, {registryFile = registryPath} = {}) {
   };
   for (const feature of kit.requiredFeatures) if (!checks[feature]) missing.push(feature);
   if (missing.includes('submitter-history-link')) details['submitter-history-link'] = 'フォームに送信内容を見るリンクがありません';
-  const integrated = kind === 'gas' ? all.some(f => /FeedbackKitIntegration\.gs$/.test(f) && /function doGet\(/.test(read(f)) && /FeedbackRelay_serveForm/.test(read(f))) : all.some(f => /[/\\]layout\.(tsx|jsx)$/.test(f) && /<FeedbackWidget\b/.test(read(f)) && /import.*FeedbackWidget/.test(read(f)));
+  const integrated = kind === 'gas' ? all.some(f => /FeedbackKitIntegration\.gs$/.test(f) && /function doGet\(/.test(read(f)) && /\bFeedbackRelay_serveForm_?\s*\(/.test(read(f))) : all.some(f => /[/\\]layout\.(tsx|jsx)$/.test(f) && /<FeedbackWidget\b/.test(read(f)) && /import.*FeedbackWidget/.test(read(f)));
   if (!integrated) missing.push('ui-integration');
   return {ok:!missing.length, appName:meta.appName || path.basename(root), kind, kitVersion:meta.kitVersion || null, requiredVersion:kit.version, missing, details};
 }

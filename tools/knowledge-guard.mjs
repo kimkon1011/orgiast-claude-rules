@@ -18,6 +18,8 @@ const save = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(value), { mode: 0o600 });
 };
+const sleepBuffer = new Int32Array(new SharedArrayBuffer(4));
+const defaultSleepSync = ms => Atomics.wait(sleepBuffer, 0, 0, ms);
 const normalize = value => path.posix.normalize(String(value).replaceAll('\\', '/')).toLowerCase().replace(/\/$/, '');
 function absolute(value, home, cwd) {
   let text = String(value).replaceAll('\\', '/');
@@ -58,6 +60,25 @@ export function protectedTarget(event, home = os.homedir()) {
   }
   return null;
 }
+function readEmail(ctx) {
+  const readJson = ctx.readJson || read;
+  const sleepSync = ctx.sleepSync || defaultSleepSync;
+  const jsonFile = path.join(ctx.home, '.claude.json');
+  for (let i = 0; i < 5; i++) {
+    let data;
+    try {
+      data = readJson(jsonFile);
+    } catch {
+      data = null;
+    }
+    if (data !== null) {
+      const email = data?.oauthAccount?.emailAddress || '';
+      return email;
+    }
+    if (i < 4) sleepSync(100);
+  }
+  return '';
+}
 function context(deps) {
   return { ...deps, home: deps.home || os.homedir(), toolsDir: deps.toolsDir || toolsDir,
     env: deps.env || process.env, now: deps.now || Date.now, spawn: deps.spawn || spawn };
@@ -69,7 +90,7 @@ export async function accountDecision(deps = {}) {
   const ctx = context(deps);
   const pubFile = path.join(ctx.toolsDir, 'knowledge-lock-pubkey.pem');
   if (!fs.existsSync(pubFile)) return { allow: true, email: '', reason: 'disabled' };
-  const email = read(path.join(ctx.home, '.claude.json'))?.oauthAccount?.emailAddress || '';
+  const email = readEmail(ctx);
   const result = (allow, reason, outside = false) => ({ allow, email, reason, outside });
   const pem = fs.readFileSync(pubFile, 'utf8');
   const cacheFile = path.join(ctx.home, '.claude/state/knowledge-verdict.json');
@@ -108,7 +129,9 @@ export async function runHook(event, deps = {}) {
   let decision;
   try { decision = await accountDecision(ctx); log(ctx, decision, event.tool_name, target); }
   catch {
-    decision = { allow: false, email: read(path.join(ctx.home, '.claude.json'))?.oauthAccount?.emailAddress || '', reason: 'hook-error' };
+    let email = '';
+    try { email = readEmail(ctx); } catch {}
+    decision = { allow: false, email, reason: 'hook-error' };
     try { log(ctx, decision, event.tool_name, target); } catch {}
   }
   if (!decision.allow) (deps.stdout || (text => process.stdout.write(text)))(JSON.stringify({ hookSpecificOutput: {
@@ -162,6 +185,8 @@ export async function runRawHook(raw, deps = {}) {
     return { allow: false, reason: 'hook-error' };
   }
 }
+export { readEmail };
+
 if (isEntry(import.meta.url)) {
   if (process.argv.includes('--session-start')) await sessionStart();
   else await runRawHook(await readStdinWithTimeout(500));

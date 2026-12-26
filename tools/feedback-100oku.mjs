@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimDelivered } from './lib/kim-delivery.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -147,7 +148,7 @@ function parseArgs(args) {
 
 export function runLlm(prompt, { spawnImpl = spawn, toolDir = import.meta.dirname, timeoutMs = 90_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawnImpl(process.execPath, [path.join(toolDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--no-fallback', prompt], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnImpl(process.execPath, [path.join(toolDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--no-fallback', prompt], { env: { ...process.env, ORGIAST_CALLER: 'feedback-100oku.mjs' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout?.on('data', (chunk) => { stdout += chunk; });
@@ -240,7 +241,7 @@ export async function runMain({ args = process.argv.slice(2), home = process.env
   else {
     try {
       const result = await notifyImpl(report, { home, fetchImpl });
-      sent = ['dm', 'session-inbox'].includes(result?.delivered) || result?.delivered === 'webhook';
+      sent = isKimDelivered(result, { extra: ['webhook'] });
       if (!sent) io.stderr(`feedback-100oku: Discord 送信失敗: ${oneLine(result?.reason || '送信されませんでした')}`);
       if (options.json) io.stdout(JSON.stringify({ ok: true, sent, report, health: health.results }));
     } catch (error) { io.stderr(`feedback-100oku: Discord 送信失敗: ${oneLine(error?.message || error)}`); }

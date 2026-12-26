@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261111134900-c7b2",
+  "createdAt": "2026-11-11T13:49:00.354Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-11T13:49:00.354Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "【期限切れ再開 3回失敗】014｜【11/11/21:13まで】TOE様案件：管理画面シートに月別集計（納品・原価・利益）と請求済み◯欄を作り、 (16930ded-ed55-4f8a-82af-73e4eb92d93b)\n期限: 11/11 21:13\n最終 executorAttempts: [{\"executor\":\"claude\",\"status\":\"failure\"}]\n最終 outcome: error\n最終 reason: failure\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 3463e7d042a2e8fb39ec）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

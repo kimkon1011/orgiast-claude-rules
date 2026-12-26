@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261126230738-0f75",
+  "createdAt": "2026-11-26T23:07:38.566Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T23:07:38.566Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-26T23:07:38.566Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "（なし）待機しているものが足りません。目標3つ必要ですが、今は0つです。新しく3つ開きましたが、30秒たってもまだ足りていません。",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-27T10:47:03.877Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

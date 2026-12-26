@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, tokyoToday, retryUuid } from './lahaina-daily-post.mjs';
+import { formatMessage } from './lahaina-daily-message.mjs';
+import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
+import { install } from './install-lahaina-daily-post.mjs';
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-post-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -43,4 +48,52 @@ test('bot success and approved Beeper sent state prevent repeat; malformed resul
 test('09:00 schedule guard and Tokyo date', async t => {
   assert.equal(tokyoToday(new Date('2026-11-17T16:00:00Z')), '2026-11-18');
   await run({ ...fixture(t), scheduled: true, now: new Date('2026-11-17T23:00:00Z'), sender: () => { throw new Error('too early'); } });
+});
+
+test('installed runtime carries TEMA into a fresh LINE child without changing the body or saving dry-run state', async t => {
+  const f = fixture(t);
+  const entry = { date: '2026-12-01', theme: '12月スタート', ask: '玄関や看板を1枚。冬の飾りをしていれば飾りも。' };
+  const text = formatMessage(entry);
+  const dir = path.join(f.home, '.claude', 'lahaina-daily-post');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'calendar.json'), JSON.stringify([entry]));
+  fs.writeFileSync(path.join(dir, 'send-today.mjs'), '// old runtime');
+  const sourceRepo = fileURLToPath(new URL('..', import.meta.url));
+  install({ home: f.home, sourceRepo, dependencyRepo: sourceRepo });
+  const installed = await import(pathToFileURL(path.join(dir, 'send-today.mjs')));
+  const snapshot = () => fs.readdirSync(f.home, { recursive: true }).sort().map(name => {
+    const file = path.join(f.home, name);
+    return [name, fs.statSync(file).isFile() ? fs.readFileSync(file, 'hex') : null];
+  });
+  const before = snapshot();
+  assert.throws(() => assertNoHandback(text, { home: f.home, dryRun: true }),
+    error => error.code === 'TEMA_BLOCKED' && /TEMA_NO_RECORD/.test(error.message));
+  let calls = 0;
+  const sender = options => installed.invokeSender({ ...options, exec(node, args, execOptions) {
+    calls++;
+    assert.equal(options.home, f.home);
+    assert.ok(args.includes('--dry-run'));
+    const body = fs.readFileSync(args[args.indexOf('--text-file') + 1], 'utf8');
+    // line-group-send trims after prepareTemaSend strips internal metadata.
+    assert.equal(stripHumanOnly(body).trim(), text);
+    // Exercise the actual LINE CLI's TEMA gate in a separate process. All
+    // external reads are fixtures; any send/API request fails the test.
+    const script = `
+      import assert from 'node:assert/strict';
+      import { main } from ${JSON.stringify(pathToFileURL(args[0]).href)};
+      await main(process.argv.slice(1), {
+        loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }),
+        resolveGroup: async () => 'fixture-group',
+        fetchImpl: async (url, options) => {
+          assert.equal(url, 'https://api.line.me/v2/bot/group/fixture-group/summary');
+          assert.equal(options.method ?? 'GET', 'GET');
+          return { json: async () => ({ groupName: 'fixture' }) };
+        }
+      });`;
+    return execFileSync(node, ['--input-type=module', '-e', script, '--', ...args.slice(1)], execOptions);
+  } });
+  assert.equal(await installed.run({ ...f, date: entry.date, calendarPath: path.join(dir, 'calendar.json'),
+    dryRun: true, sender }), 0);
+  assert.equal(calls, 1);
+  assert.deepEqual(snapshot(), before);
 });

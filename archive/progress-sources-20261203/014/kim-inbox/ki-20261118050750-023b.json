@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261118050750-023b",
+  "createdAt": "2026-11-18T05:07:50.764Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T05:07:50.764Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "サイト英語化の作業が進んでいて、201ページの英語版が完成（日本語残存 最大3.2%）し、公開されているページも問題なく表示されることを確認済み（まだドライラン）。もう一つのサイトの作成と、検索エンジンに表示されない設定を始めた。英語版のフォームはまだ送信先につながっていないので、しばらくはメールや電話での連絡を案内することにした。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

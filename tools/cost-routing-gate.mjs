@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { preferredForCategory } from './llm-fallback.mjs';
+import { modelLaneBlock } from './lib/llm-model-health.mjs';
+import { llmProbeCandidate } from './llm-ask.mjs';
 import { isUserFacingPrompt, RESEARCH_FIRST_CONTEXT } from './lib/user-facing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,21 +32,20 @@ function bulkCategory(prompt) {
   return 'summarize';
 }
 function routedBulkProvider(category, home = process.env.ORGIAST_HOME || os.homedir()) {
-  let provider = '';
-  try { provider = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'routing-table.json'), 'utf8').replace(/^\uFEFF/, '')).categories?.[category]?.provider || ''; } catch {}
+  const provider = preferredForCategory(category, { home })?.provider || '';
   let cooldown = {};
   try { cooldown = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'provider-cooldown.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
-  const active = (name) => Number(cooldown?.[name]?.until) > Date.now();
+  const active = name => Number(cooldown?.[name]?.until) > Date.now() || modelLaneBlock(path.join(home, '.claude'), llmProbeCandidate(name));
   if (provider && !active(provider)) return provider;
   for (const candidate of ['gemini', 'deepseek', 'groq', 'openrouter']) if (candidate !== provider && !active(candidate)) return candidate;
-  return 'openrouter';
+  return '';
 }
 export function laneAdvice(lane, repoDir = repoRoot(), options = {}) {
   const codex = `node "${path.join(repoDir, 'tools', 'codex-do.mjs')}"`;
   if (lane === 'implement') return { primary: `${codex} --prompt-file <指示> --cwd <対象> --timeout 1800`, fallback: 'codex-do 内蔵 Gemini/DeepSeek → Agent(model:"sonnet")' };
   if (lane === 'edit-small') return { primary: `${codex} --prompt-file <指示> --cwd <対象> --timeout 600（または gemini -p）`, fallback: 'Agent(model:"sonnet")' };
   if (lane === 'verify') return { primary: `${codex} --review --prompt-file <file>（または gemini -p --include-directories <dir>）`, fallback: 'Agent(model:"sonnet")' };
-  if (lane === 'bulk') { const cat = options.category || 'summarize', provider = options.provider || routedBulkProvider(cat, options.home); return { primary: `node "${path.join(repoDir, 'tools', 'llm-ask.mjs')}" --category ${cat} --provider ${provider} "指示"`, fallback: 'Agent(model:"sonnet")' }; }
+  if (lane === 'bulk') { const cat = options.category || 'summarize', provider = options.provider || routedBulkProvider(cat, options.home); return { primary: `node "${path.join(repoDir, 'tools', 'llm-ask.mjs')}" --category ${cat}${provider ? ` --provider ${provider}` : ''} "指示"`, fallback: 'Agent(model:"sonnet")' }; }
   if (lane === 'mcp') return { primary: 'Agent(model:"sonnet") で MCP コネクタ操作', fallback: 'Fable/Opus 本体が結果確認' };
   if (lane === 'design') return { primary: 'Fable 本体で判断（複数仮説の検証時だけ Agent(model:"opus")）', fallback: 'Sonnet で材料整理' };
   return { primary: 'Fable 本体（ツールなし、または Read/Grep 数回）', fallback: '実装・調査に踏み込むなら該当レーンへ委譲' };
@@ -89,13 +91,9 @@ export async function classifyWithJev(prompt, options = {}) {
   return fallback;
 }
 
-if (isEntry(import.meta.url)) await runHook();
-async function runHook() {
-const raw = await readStdinWithTimeout();
-
 // ---- 仕様C: eval 実測のルーティング表(routing-table.json)を読み、分類・抽出・要約・返信の各タスクに
 // 「実測で最安の安いAI」を1行出す。計測が無い・provisional でも表があれば参照し、なければ黙る。 ----
-function measuredRoutingLines(prompt) {
+export function measuredRoutingLines(prompt, { home = process.env.ORGIAST_HOME || os.homedir() } = {}) {
   const repo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   let table = null;
   try { table = JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'routing-table.json'), 'utf8')); } catch {}
@@ -108,7 +106,7 @@ function measuredRoutingLines(prompt) {
   const lines = [];
   for (const cat of cats) {
     const e = table.categories[cat];
-    if (!e?.provider) continue;
+    if (!e?.provider || !(e.samples >= 20) || modelLaneBlock(path.join(home, '.claude'), e) || !preferredForCategory(cat, { home })) continue;
     const rate = e.rate == null ? '成功率不明' : `成功率${Math.round(e.rate * 100)}%`;
     const usd = e.usdPerTask == null ? '単価不明' : `$${Number(e.usdPerTask).toPrecision(2).replace(/0+$/, '').replace(/\.$/, '')}/task`;
     const ms = e.msAvg ? `平均${Math.round(e.msAvg)}ms` : '';
@@ -117,6 +115,10 @@ function measuredRoutingLines(prompt) {
   }
   return lines;
 }
+if (isEntry(import.meta.url)) await runHook();
+async function runHook() {
+const raw = await readStdinWithTimeout();
+
 try {
   if (!raw) return;
   const input = JSON.parse(raw);

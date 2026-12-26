@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261106155410-b730",
+  "createdAt": "2026-11-06T15:54:10.284Z",
+  "repeatCount": 3,
+  "lastAt": "2026-11-13T04:04:16.404Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "nightly-bootstrap: 変更を rescue/auto-session-20261113-130403 に退避しました。レビューが必要です。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

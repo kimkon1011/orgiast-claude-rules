@@ -107,7 +107,7 @@ test('終了案内の定型文はお礼・途中通過条件・辞退手続き�
   assert.match(started, /トライアルは終了とさせていただきます/);
   assert.match(started, new RegExp(TRIAL_DOC_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(started, new RegExp(TRIAL_RESIGN_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(started, /月末締め翌月末払い/);
+  assert.match(started, /月末締め・翌月25日払い/);
   assert.equal(started.includes('まだ入社手続きをしていない場合は不要です。'), false);
   assert.equal(notStarted.includes('まだ入社手続きをしていない場合は不要です。'), true);
   assert.doesNotMatch(started, /090-\d{4}-\d{4}/);

@@ -556,6 +556,16 @@
       "reason": "予定の逆算プッシュの共通実装。タスク登録はkim操作席(000)だけで実行"
     },
     {
+      "path": "tools/trial-pay-watch.mjs",
+      "scope": "kim-only",
+      "reason": "契約・賃金の点検は金さんのPCだけで毎朝07:20に実行し、多重更新と重複通知を防ぐ"
+    },
+    {
+      "path": "tools/trial-pay-watch-register.mjs",
+      "scope": "kim-only",
+      "reason": "契約・賃金の点検は金さんのPCだけで毎朝07:20に実行し、多重更新と重複通知を防ぐ"
+    },
+    {
       "path": "tools/delegation-ratio-watch.mjs",
       "scope": "fleet",
       "step": "task:delegation-ratio-watch",

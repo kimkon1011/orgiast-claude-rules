@@ -188,6 +188,11 @@ export function detectChatGptAuth(authJsonText) {
   let parsed;
   try { parsed = JSON.parse(authJsonText); } catch { return null; }
   if (!parsed || typeof parsed !== 'object') return null;
+  // auth_mode が明示されている場合、それが最優先。Codex は ChatGPT アカウントの auth.json に
+  // "auth_mode": "chatgpt" を書き、API キー環境では "auth_mode": "apikey" を書くことがある。
+  // OPENAI_API_KEY が null 以外で設定されていても auth_mode が chatgpt なら ChatGPT 認証。
+  if (parsed.auth_mode === 'chatgpt') return true;
+  if (parsed.auth_mode === 'apikey') return false;
   if (parsed.OPENAI_API_KEY || parsed.api_key) return false;
   if (parsed.tokens && (parsed.tokens.id_token || parsed.tokens.access_token)) return true;
   return null;

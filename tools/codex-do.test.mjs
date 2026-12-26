@@ -2617,6 +2617,15 @@ for (const [name, json, expected] of [
   ['tokens.access_token だけでも chatgpt(true)', JSON.stringify({ tokens: { access_token: 'x' } }), true],
   ['tokens はあるが中身が空なら null', JSON.stringify({ tokens: {} }), null],
   ['どちらの目印も無ければ null', JSON.stringify({ other: 1 }), null],
+  // auth_mode の明示がある場合、OPENAI_API_KEY より優先（2026-12-27 追記: 実測 auth.json の auth_mode
+  // が chatgpt でも OPENAI_API_KEY: null なら従来コードでも true だったが、将来のエッジケース対策）。
+  ['auth_mode=chatgpt なら tokens 無しでも true', JSON.stringify({ auth_mode: 'chatgpt' }), true],
+  ['auth_mode=chatgpt + OPENAI_API_KEY でも true', JSON.stringify({ auth_mode: 'chatgpt', OPENAI_API_KEY: 'sk-x' }), true],
+  ['auth_mode=chatgpt + api_key でも true', JSON.stringify({ auth_mode: 'chatgpt', api_key: 'sk-x' }), true],
+  ['auth_mode=apikey なら tokens があっても false', JSON.stringify({ auth_mode: 'apikey', tokens: { id_token: 'x' } }), false],
+  ['auth_mode=apikey + OPENAI_API_KEY で false', JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: 'sk-x' }), false],
+  ['auth_mode=unknown なら従来の判定に委ねる(null)', JSON.stringify({ auth_mode: 'unknown', other: 1 }), null],
+  ['auth_mode=unknown + tokens は従来どおり true', JSON.stringify({ auth_mode: 'unknown', tokens: { id_token: 'x' } }), true],
 ]) {
   test(`detectChatGptAuth: ${name}`, () => {
     assert.equal(detectChatGptAuth(json), expected);
@@ -2750,6 +2759,19 @@ test('decideCodexLane: detectChatGptAuth との判定照合 — true→slug unde
   const unknownJson = JSON.stringify({ other: 1 });
   assert.equal(detectChatGptAuth(unknownJson), null);
   assert.deepEqual(decideCodexLane({ chatgptAuth: null }), { slug: undefined, effort: undefined, reason: 'chatgpt_auth_default:default_sol' });
+});
+
+test('decideCodexLane: detectChatGptAuth auth_mode との判定照合 — auth_mode=chatgpt が OPENAI_API_KEY より優先', () => {
+  // auth_mode=chatgpt + OPENAI_API_KEY のエッジケース: detectChatGptAuth が true を返し、
+  // decideCodexLane が sol/astra を選ばないことを検証（2026-12-27 追記）。
+  const edgeJson = JSON.stringify({ auth_mode: 'chatgpt', OPENAI_API_KEY: 'sk-x' });
+  assert.equal(detectChatGptAuth(edgeJson), true, 'auth_mode=chatgpt が優先される');
+  assert.deepEqual(decideCodexLane({ chatgptAuth: true }), { slug: undefined, effort: undefined, reason: 'chatgpt_auth_default:default_sol' });
+
+  // auth_mode=apikey + tokens は false を返し sol を選ぶ（auth_mode が明示的ならそちらを信じる）
+  const apikeyEdge = JSON.stringify({ auth_mode: 'apikey', tokens: { id_token: 'x' } });
+  assert.equal(detectChatGptAuth(apikeyEdge), false, 'auth_mode=apikey が優先される');
+  assert.deepEqual(decideCodexLane({ chatgptAuth: false }), { slug: SOL, effort: undefined, reason: 'default_sol' });
 });
 
 test('decideCodexLane: probe失敗(null)でも明示--modelは尊重される', () => {

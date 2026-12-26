@@ -44,6 +44,29 @@ test('2ページ目まで探し、古い投稿・自分・ふわ・別の日を�
   assert.equal(check.decision, 'conflict');
 });
 
+test('他者の投稿がすべて未来なら該当リンクなし、now と同時なら照合する', async () => {
+  const opts = options();
+  const [post] = fixture.searchPages['12月27日'][1].items;
+  const msg = { ...post, timestamp: new Date(opts.now.getTime() + 1).toISOString() };
+  opts.searchMessages = () => ({ items: [msg], hasMore: false });
+  assert.deepEqual(await checkMeetingLinkConflict(opts), { decision: 'ok', reason: '該当リンクなし' });
+  msg.timestamp = opts.now.toISOString();
+  assert.equal((await checkMeetingLinkConflict(opts)).decision, 'conflict');
+});
+
+test('再投稿が先に見つかっても初回の投稿者・日付・チャットを示す', async () => {
+  const opts = options();
+  const [later, first] = fixture.searchPages['12月27日'][1].items;
+  const [other] = fixture.searchPages['12月27日'][0].items;
+  const repost = { ...other, chatID: later.chatID, text: first.text };
+  opts.searchMessages = () => ({ items: [repost, first, later], hasMore: false });
+  const result = await checkMeetingLinkConflict(opts);
+  assert.equal(result.decision, 'conflict');
+  assert.ok(result.message.includes(first.senderName));
+  assert.ok(result.message.includes('2026-12-07'));
+  assert.ok(result.message.includes(fixture.chats[first.chatID].title));
+});
+
 test('例外はunknown、ページ上限・カーソル循環は未完了', async () => {
   const opts = options();
   assert.equal((await checkMeetingLinkConflict({ ...opts, searchMessages() { throw Error(); } })).decision, 'unknown');

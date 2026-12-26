@@ -27,6 +27,7 @@
     ]
   },
   "chats": {
+    "!chatJUKU:beeper.local": { "title": "瞑想会グループ（塾）", "type": "group" },
     "!chatAPPLICANT_B:beeper.local": { "title": "申込者B", "type": "single" },
     "!chatAPPLICANT_C:beeper.local": { "title": "申込者C", "type": "single" },
     "!chatSOUL:beeper.local": { "title": "グループS（参加者7名）", "type": "group" },

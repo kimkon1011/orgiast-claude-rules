@@ -686,13 +686,14 @@ for (const [status, option, header] of [
   const bodyFile = path.join(home, 'draft.txt');
   fs.writeFileSync(bodyFile, withTema(text));
   const options = { home, queueID, chatID, receiptID: receiptId, bodyFile, env: { PREMISE_GATE: 'off' } };
+  const postedAt = new Date().toISOString();
   const sent = [];
   const deps = {
     assertContextApproved: async () => {}, preSendCheck: async () => ({ ok: true, findings: [] }),
     consistencyCheck: async () => ({}), cleanup: async () => ({}), sleep: async () => {},
     readMessages: async () => ({ items: sent.map(() => ({ id: 'sent', text, isSender: true })) }),
     readChat: async () => ({ type: status === 409 ? 'single' : 'group' }),
-    searchMessages: async () => ({ items: [{ text: '12/27 ' + f.existingLink, timestamp: new Date().toISOString() }] }),
+    searchMessages: async () => ({ items: [{ text: '12/27 ' + f.existingLink, timestamp: postedAt }] }),
     announcementLogger: () => {},
     send: async (_, body, params, request) => { sent.push(request.headers); return { pendingMessageID: 'pending' }; },
   };

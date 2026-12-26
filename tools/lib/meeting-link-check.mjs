@@ -44,7 +44,8 @@ export async function findExistingMeetingLinks({ text, now = new Date(), searchM
   selfSenderIDs = [], fuwaSenderPrefix, maxPages = 5, lookbackDays = 90 }) {
   const dates = extractEventDates(text, { now });
   const queries = dates.flatMap(dateSearchQueries);
-  const cutoff = +new Date(now) - lookbackDays * dayMs;
+  const nowMs = +new Date(now);
+  const cutoff = nowMs - lookbackDays * dayMs;
   const links = [], seen = new Set();
   let pages = 0, complete = true;
   for (const query of queries) {
@@ -56,7 +57,8 @@ export async function findExistingMeetingLinks({ text, now = new Date(), searchM
       for (const msg of page.items) {
         if (msg.isSender || selfSenderIDs.includes(msg.senderID) ||
             (fuwaSenderPrefix && msg.senderID?.startsWith(fuwaSenderPrefix))) continue;
-        if (!(Date.parse(msg.timestamp) >= cutoff)) continue;
+        const postedAt = Date.parse(msg.timestamp);
+        if (!(postedAt >= cutoff && postedAt <= nowMs)) continue;
         const body = msg.text || '';
         const sameDay = extractEventDates(body, { now: msg.timestamp })
           .some(day => dates.some(d => d.month === day.month && d.day === day.day));
@@ -93,7 +95,8 @@ export async function checkMeetingLinkConflict(opts) {
   if (existing.some(e => outgoing.some(o => o.key === e.key))) return { decision: 'ok', reason: '既存リンクと一致' };
   if (!existing.length && !result.complete) return { decision: 'unknown', reason: '会議リンク検索未完了' };
   if (!existing.length) return { decision: 'ok', reason: '該当リンクなし' };
-  const first = existing[0];
+  const first = existing.reduce((oldest, link) =>
+    Date.parse(link.timestamp) < Date.parse(oldest.timestamp) ? link : oldest);
   let title = first.chatID;
   try {
     title = (await opts.readChat?.(first.chatID))?.title || title;

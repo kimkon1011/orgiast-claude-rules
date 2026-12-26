@@ -460,6 +460,8 @@ export function generate(inputDir, outputDir, heldDir, overridesDir) {
     '- **決まりの正本**: `kimari/`（R-番号ごとのファイル）',
     '- **手順書の正本**: `portable-knowhow/`（公開・鍵不要）',
     '',
+    '**初めて読むAIへ**: これはオージャストの全AI共通の決まりと手順の正本で、公開の GitHub（kimkon1011/orgiast-claude-rules）にあり、ログインも鍵も要りません。表のリンク（例 `kimari/R-059.md`）は、頭に `https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/` を付けて開いてください（例 https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/kimari/R-059.md ）。「（未移行）」の決まりは作戦ボード「決まり」タブの同じR番号にあります。',
+    '',
     '**読む順**: 業務の行を探す → 読む決まり → 読む手順 → 運用ナレッジ',
     '',
     '| 業務 | こんなとき | 読む決まり | 読む手順 | 運用ナレッジ |',

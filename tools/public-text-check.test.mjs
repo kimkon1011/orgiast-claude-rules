@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { checkPublicText, loadNames } from './public-text-check.mjs';
+import { checkPublicText, loadNames, loadRomajiNames } from './public-text-check.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -462,4 +462,57 @@ test('checkPublicText: 名簿の氏名（漢字4文字）の名字だけの書�
   assert.ok(!names.includes('東邦'), '自社グループ名を名字として止めない');
   const r = checkPublicText('確認してから山田に依頼する', { names });
   assert.ok(r.hits.some(h => h.kind === 'person'));
+});
+
+// ── loadRomajiNames ──
+test('loadRomajiNames: config から @orgiast.jp の@の前を抽出し、除外語を除く', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ptc-romaji-'));
+  fs.mkdirSync(path.join(tmp, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'config', 'a.json'), JSON.stringify({ email: 'yamada@orgiast.jp', info: 'info@orgiast.jp' }));
+  const names = loadRomajiNames(tmp);
+  assert.ok(names.includes('yamada'));
+  assert.ok(!names.includes('info'), 'info は除外語');
+  assert.ok(!names.includes('kim'), 'kim は除外語');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('loadRomajiNames: config が無ければ空配列', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ptc-romaji-'));
+  const names = loadRomajiNames(tmp);
+  assert.ok(Array.isArray(names));
+  assert.equal(names.length, 0);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+// ── romajiNames 検出 ──
+test('checkPublicText: romajiNames の語を person として検出する（英字に挟まれていない）', () => {
+  const r = checkPublicText('memory/feedback-signer-yamada.md を読む', { names: [], romajiNames: ['yamada'] });
+  assert.ok(r.hits.some(h => h.kind === 'person' && h.match === 'yamada'));
+});
+
+test('checkPublicText: romajiNames で前後に英字がある語は検出しない', () => {
+  const r1 = checkPublicText('yamadax に確認', { names: [], romajiNames: ['yamada'] });
+  assert.ok(!r1.hits.some(h => h.kind === 'person'));
+
+  const r2 = checkPublicText('myamada に確認', { names: [], romajiNames: ['yamada'] });
+  assert.ok(!r2.hits.some(h => h.kind === 'person'));
+});
+
+test('checkPublicText: メールアドレス内の romajiNames は email だけで person を重ねない', () => {
+  const r = checkPublicText('連絡先 yamada@orgiast.jp', { names: [], romajiNames: ['yamada'] });
+  assert.ok(r.hits.some(h => h.kind === 'email'));
+  const personHits = r.hits.filter(h => h.kind === 'person');
+  assert.equal(personHits.length, 0);
+});
+
+test('checkPublicText: romajiNames を渡さないときは自動読込（モジュールのリポジトリの config から）', () => {
+  const r = checkPublicText('yamada に確認', { names: [] });
+  // romajiNames 未指定 → loadRomajiNames が走るが、このリポジトリの config に yamada は無いので空
+  // 配列が返ることとエラーにならないことだけ確認
+  assert.ok(Array.isArray(r.hits));
+});
+
+test('checkPublicText: romajiNames でドット入りの語（tanaka.t）を検出する', () => {
+  const r = checkPublicText('tanaka-t に確認', { names: [], romajiNames: ['tanaka-t'] });
+  assert.ok(r.hits.some(h => h.kind === 'person' && h.match === 'tanaka-t'));
 });

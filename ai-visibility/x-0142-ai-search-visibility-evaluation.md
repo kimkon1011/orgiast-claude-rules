@@ -233,3 +233,12 @@
 **評価者:** AI自動セッション (2026-12-13)
 **フレームワーク:** checklists.seofomo.co (Aleyda Solis) — AI Search Optimization Checklist, Agentic Findability & Experience Checklist, Content Prioritization Framework, Third-Party Citation Optimization Framework
 **次回推奨レビュー:** 3ヶ月後（フェーズ1-2実行後）
+
+---
+
+## 更新履歴
+
+| 日付 | 変更内容 |
+|------|---------|
+| 2026-12-13 | 初版作成 |
+| 2026-12-19 | P1アクション「コアプロンプトセット作成」を具体化: `docs/ai-news-x0142-llmo-prompt-inventory.md` に44件のプロンプト棚卸し・軸戦略・週次観測プロトコルを追加 (PR #4281) |

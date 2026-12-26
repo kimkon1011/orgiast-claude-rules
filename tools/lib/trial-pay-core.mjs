@@ -159,7 +159,6 @@ export function indexLedger(rows) {
 export function review(contracts, ledger, today, wages) {
   const index = indexLedger(ledger);
   const out = [];
-  let line = Math.max(2, ledger.length+1);
   for (const c of contracts) {
     const missingContract = c.status === '回答シートに契約なし';
     const overlap = !missingContract && contracts.some(b => b !== c && c.mail === b.mail && b.start <= c.end && c.start <= b.end);
@@ -212,7 +211,7 @@ export function review(contracts, ledger, today, wages) {
       const hours = book ? Math.floor(mins/60) + ':' + pad(mins%60) : '';
       const cells = [key,c.name,c.start,c.end,c.form,c.status,c.doc.rate ?? '',c.doc.payday,c.doc.renewal,
         month,due.pay,hours,book?.total ?? '',draft ?? '',warnings.join('、'),pending.sort()[0] ?? '',today];
-      out.push({ key, line: existing?.line ?? line++, cells, warnings, month, name:c.name, person:hash(c.mail || c.fileId || c.name) });
+      out.push({ key, line: existing?.line, cells, warnings, month, name:c.name, person:hash(c.mail || c.fileId || c.name) });
     }
   }
   return out;

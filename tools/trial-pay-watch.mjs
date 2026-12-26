@@ -35,8 +35,9 @@ export function google(token = getLocalGoogleToken, api = driveApi, wait = ms =>
     }
   }
   return {
-    async read(id, name, range, user = kim) {
-      const url = sheets + enc(id) + '/values/' + enc(tab(name) + range);
+    async read(id, name, range, user = kim, unformatted = false) {
+      const url = sheets + enc(id) + '/values/' + enc(tab(name) + range)
+        + (unformatted ? '?valueRenderOption=UNFORMATTED_VALUE' : '');
       const data = await (await request(user,url)).json();
       if (!data.range && !Array.isArray(data.values)) throw Error();
       return data.values ?? [];
@@ -255,18 +256,28 @@ async function load(io, config, rows, failures) {
   return contracts.concat(extra.filter(c => Object.keys(c.books).length));
 }
 
+const roundCell = value => typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+
+function matchesCell(expected, actual) {
+  if (typeof expected === 'number' && typeof actual === 'number') {
+    return Math.abs(expected - roundCell(actual)) < 0.005;
+  }
+  return expected === actual;
+}
+
 export async function sync(io, config, before, items) {
   const { managementSheetId:id, managementTab:name } = config;
   const read = () => io.read(id,name,'A:Z');
   if (JSON.stringify(await read()) !== JSON.stringify(before)) throw Error();
-  const data = items.map(({ line,cells }) => ({ range:tab(name) + 'A' + line + ':Q' + line, values:[cells] }));
+  const updates = items.map(({line,cells}) => ({line,cells:cells.map(roundCell)}));
+  const data = updates.map(({ line,cells }) => ({ range:tab(name) + 'A' + line + ':Q' + line, values:[cells] }));
   if (!before.length) data.unshift({ range:tab(name)+'A1:Z1',values:[headers] });
   if (!data.length) return;
   await io.write(id,data);
-  const after = await read();
+  const after = await io.read(id,name,'A:Z',kim,true);
   if (headers.some((v,i) => v !== after[0]?.[i])) throw Error();
-  for (const { line,cells } of items) {
-    if (cells.some((v,i) => String(v) !== String(after[line-1]?.[i] ?? ''))) throw Error();
+  for (const { line,cells } of updates) {
+    if (cells.some((v,i) => !matchesCell(v,after[line-1]?.[i] ?? ''))) throw Error();
   }
 }
 
@@ -327,6 +338,13 @@ export async function run({ home = homedir(), io = google(), storage = local(hom
       } else unique.set(item.key,item);
     }
     const output = [...unique.values()];
+    let next = 2;
+    for (const item of output) {
+      if (item.line != null) continue;
+      // キーがなくても、A〜Zのどこかに記入があれば使わない。
+      while (next <= ledger.length && ledger[next-1].some(v => v != null && v !== '')) next++;
+      item.line = next++;
+    }
     summary = '対象 ' + new Set(contracts.map(c => c.mail ?? c.fileId)).size + '人、契約 ' + contracts.filter(c => c.mail).length + '件、勤務月 ' + output.length
       + '件、警告 ' + output.reduce((n,it) => n+it.warnings.length,0) + '件、読めなかった対象 ' + failures.length + '件';
     log(summary);

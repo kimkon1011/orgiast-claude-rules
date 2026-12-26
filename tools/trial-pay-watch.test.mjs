@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from './lib/jp-business-days.mjs';
 import { attendance, contract, deadlines, hash, headers, months, notification, parseDoc, payroll, review } from './lib/trial-pay-core.mjs';
-import { google, run } from './trial-pay-watch.mjs';
+import { google, run, sync } from './trial-pay-watch.mjs';
 import { TASK_NAME, TASK_TIME, taskCommand } from './trial-pay-watch-register.mjs';
 
 const row = ['', '架空 花子','hana@example.invalid','架空住所','2026/10/01','2026-10-31','','','','','短期','発行済です','https://docs.google.com/document/d/fiction/edit'];
@@ -149,6 +149,55 @@ function fixture() {
     heartbeat:async h=>{ assert.equal(h.job,TASK_NAME); events.push(h.ok?'ok':'failed'); } };
   return {ledger,events,logs,notices,users,deps,io,config};
 }
+
+test('同期は数値を小数2桁で書き、シートの丸めだけを許容する',async () => {
+  const check = async (column,value) => {
+    const f = fixture();
+    const item = inspect();
+    item.cells[12] = 14247.333333333334;
+    const read = f.io.read;
+    f.io.read = async (...args) => {
+      const rows = await read(...args);
+      if (rows.length) rows[1][column] = value;
+      return rows;
+    };
+    await sync(f.io,f.config,[],[item]);
+    assert.equal(f.ledger[1][12],14247.33);
+  };
+  await check(12,14247.3333333333);
+  await assert.rejects(check(12,14247.34));
+  await assert.rejects(check(1,c.name+' '));
+  await assert.rejects(check(11,'09:00'));
+});
+
+test('Google同期は書き込み後だけ表示形式に依存しない数値を読み戻す',async () => {
+  const reads = [];
+  const item = inspect();
+  const api = google(async ()=>'fake',async (_,url,opts) => {
+    if (opts?.body) return {};
+    const mode = new URL(url).searchParams.get('valueRenderOption');
+    reads.push(mode);
+    return {json:async()=>({values:mode === 'UNFORMATTED_VALUE' ? [headers,item.cells] : []})};
+  });
+  await sync(api,fixture().config,[],[item]);
+  assert.deepEqual(reads,[null,'UNFORMATTED_VALUE']);
+});
+
+test('重複回答をまとめて空行と末尾に連番で追加し、既存行と手入力を守る',async () => {
+  const f = fixture();
+  const manual = ['確認',13200,today,today,today,'証拠',today,'加入','備考'];
+  const note = [...Array(25).fill(''),'手入力'];
+  f.ledger.push(headers,note,[],ledgerRow(...manual));
+  const person = n => ['', '架空'+n,n+'@example.invalid',...row.slice(3)];
+  const read = f.io.read;
+  f.io.read = async id => id === 'answers'
+    ? [['見出し'],person(1),person(1),row,person(2),person(2),person(3)] : read(id);
+  assert.equal(await run(f.deps),0);
+  assert.deepEqual(f.ledger[1],note);
+  assert.equal(f.ledger[3][0],key);
+  assert.deepEqual(f.ledger[3].slice(17),manual);
+  assert.deepEqual(f.ledger.slice(2).map(r=>r[1]),['架空1',c.name,'架空2','架空3']);
+});
 
 test('dry-run は書込・通知・心拍・履歴なし。通常出力は氏名と金額なし',async () => {
   const f = fixture();

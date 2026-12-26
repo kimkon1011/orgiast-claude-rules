@@ -689,6 +689,30 @@ test('3トピック連続で新規追加0件の場合、4トピック目以降�
   assert.match(result.status, /打ち切り:無収穫3連続/);
 });
 
+test('無収穫2連続の次に残高切れなら支払い待ちを記録し、翌日もx.aiを呼ばない', async t => {
+  let calls = 0;
+  const ctx = setup(t, {
+    openRouterKey: 'or-unavailable',
+    errorLog: () => {},
+    searchImpl: async () => ({ answer: '', urls: [] }),
+    fetchFn: async url => {
+      if (url.includes('x.ai') && ++calls <= 2) return response([]);
+      return { ok: false, status: 403, text: async () => 'credits exhausted' };
+    },
+  });
+  ctx.options.config.topics = defaults.topics;
+  const result = await runCollect(ctx.options);
+  assert.match(result.status, /^skip:支払い待ち/);
+  assert.equal(calls, 3);
+  assert.equal(readState(ctx).creditBlockedAt, now.toISOString());
+  assert.deepEqual(readRuns(ctx).map(run => [run.added, run.creditBlocked]), [
+    [0, false], [0, false], [0, true],
+  ]);
+
+  await runCollect({ ...ctx.options, now: new Date(now.getTime() + 86400000) });
+  assert.equal(calls, 3);
+});
+
 // ----- 自社発信URL除外 回帰テスト -----
 
 test('collectFallback: 全URLが自社発信の場合は空itemsを返す', async (t) => {

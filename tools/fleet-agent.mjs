@@ -382,42 +382,93 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
   }
   let payload;
   let driveSource = false;
+  let httpSource = false;
   let driveFailReason = '';
+  const driveConfig = driveReadConfig({ home, repoDir: repo });
   try {
-    // まず Drive を試す（非公開）。設定ファイルがあれば Drive が使えると判断。
-    const driveConfig = driveReadConfig({ home, repoDir: repo });
+    // 移行期間: Drive と公開URLの両方を読み、id で重ね合わせる（同じ id は Drive 側を優先）
+    // どちらか片方が読めなくても、読めた方で続ける。
+
+    // 1. Drive を試す
+    let drivePayload = null;
     if (driveConfig?.driveFileId) {
       try {
         const driveResult = await (dependencies.readFromDrive || driveRead)({ home, repoDir: repo, fetchImpl: dependencies.fetch, getToken: dependencies.getDriveToken });
-        payload = driveResult.data;
+        drivePayload = driveResult.data;
         driveSource = true;
       } catch (driveError) {
-        // Drive が読めなければ HTTP へフォールバック（移行期間）
         driveFailReason = driveError.message?.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]').replace(/\b[0-9a-fA-F]{20,}\b/g, '[KEY]').slice(0, 120) || 'unknown';
-        console.error(`fleet-agent: Drive read failed (${driveError.message}), falling back to HTTP`);
+        console.error(`fleet-agent: Drive read failed (${driveError.message}), continuing with HTTP`);
       }
     }
-    if (!payload) {
+
+    // 2. 公開URLを試す
+    let httpPayload = null;
+    try {
       const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || DEFAULT_URL;
       const separator = base.includes('?') ? '&' : '?';
       const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
       if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
-      payload = await response.json();
-      if (driveConfig?.driveFileId) {
-        console.error('fleet-agent: WARNING: Drive が読めず HTTP フォールバックで動作中');
+      httpPayload = await response.json();
+      httpSource = true;
+    } catch (httpError) {
+      console.error(`fleet-agent: HTTP read failed (${httpError.message})`);
+    }
+
+    // 3. 重ね合わせ
+    if (!drivePayload && !httpPayload) {
+      throw new Error('fleet directives: no readable source (Drive and HTTP both failed)');
+    }
+
+    const mergedDirectives = [];
+    const seenIds = new Set();
+
+    // Drive 側を優先（同じ id は Drive が勝つ）
+    if (drivePayload && Array.isArray(drivePayload.directives)) {
+      for (const d of drivePayload.directives) {
+        if (d && typeof d.id === 'string') {
+          mergedDirectives.push(d);
+          seenIds.add(d.id);
+        }
       }
     }
+
+    // HTTP 側（Drive に無い id だけ追加）
+    if (httpPayload && Array.isArray(httpPayload.directives)) {
+      for (const d of httpPayload.directives) {
+        if (d && typeof d.id === 'string' && !seenIds.has(d.id)) {
+          mergedDirectives.push(d);
+          seenIds.add(d.id);
+        }
+      }
+    }
+
+    payload = { ...(drivePayload || httpPayload), directives: mergedDirectives };
+    // version 情報を引き継ぐ（両方あれば Drive 優先）
+    if (drivePayload?.version == null && httpPayload?.version != null) {
+      payload.version = httpPayload.version;
+    }
+
     if (!Array.isArray(payload?.directives)) throw new Error('fleet directives: missing directives array');
+
+    // 4. ハートビートの source 判定
+    let source;
+    if (driveSource && httpSource) source = 'drive+http';
+    else if (driveSource) source = 'drive';
+    else if (httpSource && driveConfig?.driveFileId) source = 'http-fallback';
+    else if (httpSource) source = 'http';
+    else source = 'unknown';
+
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: true, cycleMinutes: 15,
-      source: driveSource ? 'drive' : (driveFailReason ? 'http-fallback' : 'http'),
+      source,
       ...(driveFailReason ? { driveFailReason } : {}),
       directives: payload.directives.length,
     });
   } catch (error) {
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: false, cycleMinutes: 15,
-      source: driveSource ? 'drive' : (driveFailReason ? 'http-fallback' : 'http'),
+      source: driveSource && httpSource ? 'drive+http' : driveSource ? 'drive' : httpSource && driveConfig?.driveFileId ? 'http-fallback' : httpSource ? 'http' : 'unknown',
       ...(driveFailReason ? { driveFailReason } : {}),
       error: redactSecrets(String(error?.message || error)),
     });

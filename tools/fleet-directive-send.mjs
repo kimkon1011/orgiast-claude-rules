@@ -3,11 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { publishSeatPr } from './pr-land.mjs';
-import { readFromDrive, writeToDrive, resolveToken } from './lib/fleet-directives-drive.mjs';
 
 /** 10分以上古い index.lock は残骸扱い（稼働中の git は秒単位で解放する）。 */
 export const STALE_INDEX_LOCK_MS = 10 * 60 * 1000;
@@ -287,12 +285,11 @@ export function resolvePushRepo({
   return { dir, dedicated: true };
 }
 
-export async function main(argv = process.argv.slice(2), options = {}) {
+export function main(argv = process.argv.slice(2), options = {}) {
   const repo = options.repo || path.resolve(import.meta.dirname, '..');
   const sweepOnly = argv.includes('--sweep');
   const dryRun = argv.includes('--dry-run');
   const push = argv.includes('--push') || sweepOnly;
-  const legacyGithub = argv.includes('--legacy-github');
   const spawnSync = options.spawnSync || defaultSpawnSync;
   const now = (options.now || Date.now)();
   const pruneOnly = argv.includes('--prune') && !valueAfter(argv, '--kind');
@@ -354,7 +351,7 @@ export async function main(argv = process.argv.slice(2), options = {}) {
   if (Number.isFinite(timeoutSeconds) && timeoutSeconds > 0) directive.timeoutSeconds = timeoutSeconds;
   if (!push) {
     writeDirective(repo, directive);
-  } else if (legacyGithub) {
+  } else {
     const home = options.home ?? os.homedir();
     const publishPr = options.publishPr ?? publishSeatPr;
     const branch = directiveBranchName(options.hostname ?? os.hostname(), createdAt);
@@ -422,78 +419,12 @@ export async function main(argv = process.argv.slice(2), options = {}) {
     } finally {
       if (releaseDirectiveLock) releaseDirectiveLock();
     }
-  } else {
-    // Drive 書き込み（既定）: Drive から既存を読み、マージして書き戻す
-    const home = options.home ?? os.homedir();
-    const fetchImpl = options.fetch || globalThis.fetch;
-    const getDriveToken = options.getDriveToken;
-    const driveApiFn = options.driveApi;
-    const driveMaxRetries = options.driveMaxRetries;
-    const repoDir = repo;
-    const readDrive = options.readFromDrive || readFromDrive;
-    const writeDrive = options.writeToDrive || writeToDrive;
-    try {
-      const existing = await readDrive({ home, repoDir, fetchImpl, getToken: getDriveToken, apiFn: driveApiFn });
-      const seen = new Set();
-      const merged = pruneDirectives([
-        ...(Array.isArray(existing.data.directives) ? existing.data.directives : []),
-        ...(sweepOnly || pruneOnly ? [] : [directive]),
-      ].filter(item => {
-        if (seen.has(item.id)) return false;
-        seen.add(item.id);
-        return true;
-      }), now);
-      const payload = { ...existing.data, directives: merged };
-      const writeResult = await writeDrive(payload, {
-        home, repoDir, token: existing.fileId ? undefined : undefined,
-        fileId: existing.fileId, etag: existing.etag, apiFn: driveApiFn, fetchImpl,
-        maxRetries: driveMaxRetries, getToken: getDriveToken,
-      });
-      const result = { id: directive.id, fileId: writeResult.fileId, etag: writeResult.etag };
-      if (directive.id) console.log(directive.id);
-      return result;
-    } catch (error) {
-      throw new Error(`fleet-directive-send: Drive 書き込み失敗: ${error.message}`);
-    }
   }
   if (pruneOnly) return { pruned: true };
   console.log(directive.id);
   return directive;
 }
 
-/**
- * ローカルに書き込まれた指令を Drive へ同期する（非同期）。
- * main() の後で呼び出す想定。--drive --push のときに CLI から呼ばれる。
- *
- * @param {object} options
- * @param {string} [options.home]
- * @param {Function} [options.getDriveToken]
- * @param {Function} [options.driveApiFn]
- * @param {Function} [options.fetchImpl]
- * @param {number} [options.driveMaxRetries]
- * @returns {Promise<{fileId: string, etag: string|null}>}
- */
-export async function syncToDrive({
-  home = os.homedir(),
-  getDriveToken,
-  driveApiFn,
-  fetchImpl,
-  driveMaxRetries,
-  repo: repoDir,
-} = {}) {
-  const repo = repoDir || path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
-  const token = await resolveToken({ getToken: getDriveToken, fetchImpl });
-  const existing = await readFromDrive({ home, repoDir: repo, token, apiFn: driveApiFn, fetchImpl });
-  const local = JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8').replace(/^\uFEFF/, ''));
-  return writeToDrive(local, { home, repoDir: repo, token, fileId: existing.fileId, etag: existing.etag, apiFn: driveApiFn, fetchImpl, maxRetries: driveMaxRetries });
-}
-
 if (isEntry(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  try {
-    await main(argv);
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  }
+  try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

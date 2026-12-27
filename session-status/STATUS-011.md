@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-28 00:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-28 01:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 470
@@ -12,7 +12,7 @@
 - 011・auto-session-runs・停止・最終更新 12/21 01:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・better-place-register-1203-011-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・board-cache・停止・最終更新 12/26 01:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・STATUS（制作アプリ 改善設計書の実装）・金さん待ち（実装は34件中29件完了・一部5件）・送信の承認者・取り込み済みの枝の削除・自動実行の1日の上限は金さんの判断が要る・期限なし・次:上記修正の実装とデプロイ → 翌朝(12/27)再確認。金さんの返事が来たら APPROVERS / 枝削除 / TASKLEDGER_AUTO_DAILY_CAP を設定
+- 011・STATUS（制作アプリ 改善設計書の実装）・金さん待ち（実装は34件中29件完了・一部5件）。⚠ Scheduler.js 修正は未着手・送信の承認者・取り込み済みの枝の削除・自動実行の1日の上限は金さんの判断が要る。加えて Scheduler.js 修正（クールダウン30分→10分・上限420秒→600秒）は12/27セッションが「保存済み」と記録したが、実際の master に存在しない（該当行は修正前の値のまま）。修正からやり直しが必要。・期限なし・次:booth-production-app master から worktree 作成 → Scheduler.js 2行修正（1800000→600000・420000→600000）→ PR → マージ → `node tools/ship.mjs --apply --deploy` → トリガー再作成 → 翌朝確認。※デプロイ（公開）は本人承認が必要（金
 - 011・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・cc-usage-standard・停止・最終更新 12/10 22:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-011-1130・停止・最終更新 11/30 21:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -35,7 +35,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/28 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/28 01:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -461,7 +461,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/28 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/28 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // repo-sync-stuck-alert.mjs — nightly-repo の main 同期停止（rescue 張り付き）を早期通知
-// bootstrap の DIRTY_WORKTREE_SKIP 直後に best-effort で呼ばれる。
+// bootstrap のツリー別 mutex 内で --dirty / --synced を受け取る。
 // スタンドアロン実行可能（--dry-run で通知せず判定結果を JSON で出力）。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scan as stallScan } from './stall-scan.mjs';
-import { notifyKim as realNotifyKim } from './notify-kim.mjs';
+import { execFileSync } from 'node:child_process';
+import { redactAll } from './lib/redact.mjs';
+import { statusPaths } from './dirty-worktree-guard.mjs';
+import { resolveFleetLabel } from './lib/fleet-label.mjs';
+import { buildPcIdentityIndex } from './fleet-pc-identity.mjs';
 import { isEntry } from './is-entry.mjs';
 import { isKimDelivered } from './lib/kim-delivery.mjs';
 
@@ -20,6 +23,7 @@ export function getStoppedKey(detected) {
 
 /** stall-scan を再利用して repo_sync_stuck を検出。state 保存は行わない。 */
 export async function detectStuck({ home, now, repoSyncStuckHours = 6 } = {}) {
+  const { scan: stallScan } = await import('./stall-scan.mjs');
   const result = await stallScan({
     home: home ?? (process.env.ORGIAST_HOME || os.homedir()),
     now: now ?? Date.now(),
@@ -48,58 +52,115 @@ export function writeState(stateFile, state) {
   fs.renameSync(tmp, stateFile);
 }
 
-/** kim-inbox へ送るやさしい日本語の通知文。英語コード・コマンドは含まない。 */
-export function buildAlertText(hostname) {
-  return `パソコンの作業フォルダが6時間以上、最新の状態に更新されていません。保存されていない変更が残っているためです。（${hostname}）`;
+const WAIT = 30 * 60_000;
+const REPEAT = 6 * 3600_000;
+const reasons = {
+  locked: '退避用の状態ファイルをロックできず、変更を残しました。',
+  excluded: '秘密情報の候補として全件が退避対象から外れました。',
+  throttled: '同じ変更の退避は再試行待ちです。',
+  preserved: '変更が残っているため同期を見送りました。',
+};
+
+function pcLabel(home) {
+  const label = resolveFleetLabel(home);
+  try {
+    const index = buildPcIdentityIndex(JSON.parse(fs.readFileSync(new URL('../fleet-pc-map.json', import.meta.url), 'utf8')));
+    const pc = index.find(label) || index.find(os.hostname());
+    return [pc?.mapped.hostname, label, os.hostname(), ...(pc?.names || [])]
+      .find(name => /\d{3}/.test(name || '')) || label;
+  } catch { return label; }
 }
 
-export async function main(args = process.argv.slice(2), {
-  notifyKim = realNotifyKim,
-  stateFile = null,
-  home = null,
-  now = null,
-} = {}) {
-  const dryRun = args.includes('--dry-run');
-  const resolvedHome = home || process.env.ORGIAST_HOME || os.homedir();
-  const resolvedNow = now ?? Date.now();
-  const stateFilePath = stateFile || path.join(resolvedHome, '.claude', 'state', 'repo-sync-stuck-alert.json');
-
+function dirtyNames(tree) {
   try {
-    const { detected, stoppedKey } = await detectStuck({ home: resolvedHome, now: resolvedNow });
+    const status = execFileSync('git', ['-C', tree, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all'],
+      { encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    return statusPaths(status).slice(0, 10).map(name => redactAll(name).replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\S+@\S+/g, '[非表示]'));
+  } catch { return []; }
+}
 
-    if (detected.length === 0 || !stoppedKey) {
-      if (dryRun) console.log(JSON.stringify({ alerted: false, reason: 'no_repo_sync_stuck', stoppedKey }));
-      return 0;
-    }
+export function buildAlertText(hostname, { since, lastSynced, reason, names = [] } = {}) {
+  return [
+    `パソコンの作業フォルダの同期が30分以上止まっています（PC ${hostname}）。`,
+    `停止開始　${since || '未確認'}`,
+    // kim-inbox masks long hexadecimal strings as possible credentials.
+    `最後に同期できたコミット　${lastSynced?.slice(0, 12) || '未確認'}`,
+    reasons[reason] || reasons.preserved,
+    '変更が残るパス（最大10件）', ...(names.length ? names : ['未確認']),
+  ].join('\n');
+}
 
-    const state = readState(stateFilePath);
-    if (state.notifiedAt?.[stoppedKey]) {
-      if (dryRun) console.log(JSON.stringify({ alerted: false, reason: 'already_notified', stoppedKey }));
-      return 0;
-    }
-
-    const alertText = buildAlertText(os.hostname());
-
-    if (dryRun) {
-      console.log(JSON.stringify({ alerted: false, reason: 'dry_run', stoppedKey, message: alertText }));
-      return 0;
-    }
-
-    const delivery = await notifyKim(alertText, { kind: 'info', source: 'repo-sync-stuck-alert' });
-    if (isKimDelivered(delivery, { extra: ['webhook'] })) {
-      // 通知成功→状態ファイルに追記（同じ張り付きでは再通知しない）
-      const stateData = readState(stateFilePath);
-      stateData.notifiedAt = stateData.notifiedAt || {};
-      stateData.notifiedAt[stoppedKey] = Date.now();
-      writeState(stateFilePath, stateData);
-    } else {
-      console.error('[repo-sync-stuck-alert] 通知が届きませんでした: ' + JSON.stringify(delivery));
-    }
-  } catch (e) {
-    // 例外時も exit 0。エラー内容は stderr に1行
-    console.error('[repo-sync-stuck-alert] ' + (e.message || String(e)));
+async function deliverInfo(message, { home, ...options }) {
+  const { addItem, spoolItem } = await import('./kim-inbox.mjs');
+  const item = { ...options, text: message };
+  try {
+    const saved = await addItem(home, item, { lockWaitMs: 10_000 });
+    return { delivered: saved.id ? 'session-inbox' : 'none' };
+  } catch {
+    return spoolItem(home, item);
   }
-  return 0;
+}
+
+export async function main(args = process.argv.slice(2), { notifyKim, stateFile, home, now = Date.now() } = {}) {
+  const [event, tree, root, file, detail] = args;
+  const live = event === '--dirty' || event === '--synced';
+  const dryRun = args.includes('--dry-run');
+  home ||= (live && root) || process.env.ORGIAST_HOME || os.homedir();
+  stateFile ||= (live && file) || path.join(home, '.claude', 'state', 'repo-sync-stuck-alert.json');
+  try {
+    // Only the last verified sync survives recovery. Never use a rescue HEAD as a successful sync.
+    if (event === '--synced') {
+      if (!dryRun) writeState(stateFile, { lastSynced: detail });
+      return 0;
+    }
+    const state = readState(stateFile);
+    let started = state.started ?? now;
+    let reason = detail;
+    if (!live) {
+      // Compatibility with installed bootstraps that only supply the log.
+      const { stoppedKey, detected } = await detectStuck({ home, now, repoSyncStuckHours: 0.5 });
+      if (!stoppedKey) {
+        if (dryRun) console.log(JSON.stringify({ alerted: false, reason: 'no_repo_sync_stuck' }));
+        return 0;
+      }
+      started = Date.parse(stoppedKey.replace(' ', 'T'));
+      state.lastSynced = detected[0].lastSynced;
+      reason = 'preserved';
+    }
+    const since = new Date(started).toLocaleString('sv-SE');
+    if (live && state.started == null && !dryRun) {
+      state.started = started;
+      writeState(stateFile, state);
+    }
+    const key = live ? String(started) : since;
+    const previous = state.notifiedAt?.[key];
+    if (now - started < WAIT || (previous != null && now - previous < REPEAT)) return 0;
+    if (live && !state.lastSynced && path.resolve(tree) === path.resolve(home, '.claude', 'nightly-repo')) {
+      // First run after an upgrade may predate the per-tree success checkpoint.
+      const history = await detectStuck({ home, now, repoSyncStuckHours: 0 }).catch(() => null);
+      state.lastSynced = history?.detected[0]?.lastSynced;
+    }
+    const message = buildAlertText(pcLabel(home), {
+      since, reason, lastSynced: state.lastSynced,
+      names: dirtyNames(live ? tree : path.join(home, '.claude', 'nightly-repo')),
+    });
+    if (dryRun) {
+      console.log(JSON.stringify({ alerted: false, reason: 'dry_run', stoppedKey: since, message }));
+      return 0;
+    }
+    notifyKim ||= deliverInfo;
+    const result = await notifyKim(message, {
+      home, kind: 'info', priority: 'high', source: 'repo-sync-stuck-alert', forceKind: true,
+      dedupeKey: `repo-sync:${os.hostname()}:${started}:${previous ?? 0}`,
+    });
+    if (!isKimDelivered(result)) throw new Error('kim-inbox delivery failed');
+    state.notifiedAt = { [key]: now };
+    writeState(stateFile, state);
+    return 0;
+  } catch (error) {
+    console.error('[repo-sync-stuck-alert]', error.code || 'alert failed');
+    return 1;
+  }
 }
 
 if (isEntry(import.meta.url)) process.exitCode = await main();

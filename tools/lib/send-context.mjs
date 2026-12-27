@@ -23,8 +23,18 @@ export function readContextMarker(text, home) {
   try { return JSON.parse(fs.readFileSync(markerPath(text, home), 'utf8')); } catch { return null; }
 }
 
+function markerProblem(marker, { channel, target, text, now }) {
+  if (marker.bodyHash !== textHash(text) || marker.channel !== channel || String(marker.target) !== String(target)) return '本文または宛先がチェック時と異なります';
+  if (!Number.isFinite(Date.parse(marker.checkedAt)) || now - Date.parse(marker.checkedAt) > MAX_MARKER_AGE_MS || now < Date.parse(marker.checkedAt)) return 'チェックから30分を超えています';
+}
+
+export function validCheckedAt({ channel, target, text, home, now = Date.now() }) {
+  const marker = readContextMarker(text, home);
+  if (marker && !markerProblem(marker, { channel, target, text, now })) return marker.checkedAt;
+}
+
 const sameLatest = (a, b) => String(a?.id ?? '') === String(b?.id ?? '') && String(a?.at ?? '') === String(b?.at ?? '');
-export async function assertContextApproved({ channel, target, text, home, getLatest, now = Date.now(), internalOptIn = false }) {
+export async function assertContextApproved({ channel, target, text, home, getLatest, getNewer, now = Date.now(), internalOptIn = false }) {
   const command = `node tools/send-context-check.mjs --channel ${channel} --target ${JSON.stringify(target)} --text-file <送る本文>`;
   const fail = why => { const error = new Error(`送信前の履歴整合性チェックが必要です: ${why}\n実行: ${command}`); error.code = 'SEND_CONTEXT_REQUIRED'; throw error; };
   const marker = readContextMarker(text, home);
@@ -39,10 +49,12 @@ export async function assertContextApproved({ channel, target, text, home, getLa
     }
     fail('承認マーカーがありません');
   }
-  if (marker.bodyHash !== textHash(text) || marker.channel !== channel || String(marker.target) !== String(target)) fail('本文または宛先がチェック時と異なります');
-  if (!Number.isFinite(Date.parse(marker.checkedAt)) || now - Date.parse(marker.checkedAt) > MAX_MARKER_AGE_MS || now < Date.parse(marker.checkedAt)) fail('チェックから30分を超えています');
-  const latest = await getLatest();
-  if (!sameLatest(marker.latest, latest)) fail('チェック後に宛先の新着があります');
+  const problem = markerProblem(marker, { channel, target, text, now });
+  if (problem) fail(problem);
+  const changed = getNewer
+    ? (await getNewer(marker.checkedAt)).blocking.length > 0
+    : !sameLatest(marker.latest, await getLatest());
+  if (changed) fail('チェック後に宛先の新着があります');
   return marker;
 }
 

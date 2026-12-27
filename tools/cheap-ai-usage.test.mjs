@@ -135,10 +135,10 @@ test('停止済みモデルは明示指定でも外れ、同じモデルの成�
 test('10件連続の失敗、認証系5件、停止解除とGroq TPDの復帰時刻', t => {
   const f = fixture(t);
   const model = { provider: 'openrouter', model: 'test-model' };
-  for (const status of Array(9).fill('http_503')) noteModelOutcome(f.dir, model, { status });
+  for (const status of Array(9).fill('http_503')) noteModelOutcome(f.dir, model, { status, stopAfter: 11 });
   assert.equal(modelLaneBlock(f.dir, model), '');
   noteModelOutcome(f.dir, model, { status: 'ok' });
-  for (const status of Array(10).fill('http_503')) noteModelOutcome(f.dir, model, { status });
+  for (const status of Array(10).fill('http_503')) noteModelOutcome(f.dir, model, { status, stopAfter: 11 });
   assert.equal(modelLaneBlock(f.dir, model), 'suspended');
   const now = Date.now();
   assert.equal(claimModelProbe(f.dir, model, now), true);

@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { evaluateLaneClaimEvidence as evaluate } from './lane-claim-evidence-gate.mjs';
 import { atomicJson, PROVIDERS } from './lane-doctor.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const now = Date.parse('2026-11-17T08:00:00Z'), at = new Date(now).toISOString();
 const marker = (lane = 'codex', time = at) => `[LANE-PROBE: lane=${lane} at=${time} direct=yes result=fail evidence=exit 1]`;
 function fixture(t) {
@@ -73,7 +73,7 @@ test('registered in shared Stop runner, rollout and converge; tests auto-discove
   const name = 'lane-claim-evidence-gate';
   assert.ok(fs.readFileSync('tools/stop-gate-runner.mjs', 'utf8').includes(`[\'${name}\', () => evaluateLaneClaimEvidence`));
   const manifest = JSON.parse(fs.readFileSync('tools/gate-rollout-manifest.json'));
-  assert.equal(rolloutMode(name, { home, manifest, hostname: 'new-PC' }), 'deny');
+  assertWarnAndFallback(name, { home, manifest, hostname: 'new-PC' }, 'deny');
   const setup = JSON.parse(fs.readFileSync('tools/setup-manifest.json'));
   assert.ok(setup.items.some(item => item.id === `hook:${name}`));
 });

@@ -1,3 +1,4 @@
+import { autoStopConfig, excludedProviders } from './lib/cheap-ai-routing.mjs';
 import { runCodex, hasImageInput } from './lib/codex-llm.mjs';
 import { withAbsoluteRules } from './lib/absolute-rules.mjs';
 import { categoryConfig, canonicalCategory, isMeteredBlockedCategory, isXCategory, isGrokCandidate, usageCategory } from './llm-category.mjs';
@@ -26,8 +27,6 @@ export const FALLBACK_CHAIN = Object.freeze([
   { provider: 'openrouter', model: 'openai/gpt-oss-120b' },
   { provider: 'deepseek', model: 'deepseek-flash' },
   { provider: 'mistral', model: 'mistral-medium-3-5' },
-  { provider: 'gemini', model: 'gemini-3.6-flash' },
-  { provider: 'grok', model: 'grok-3' },
   { provider: 'kimi', model: 'kimi-k3' },
 ]);
 
@@ -93,6 +92,7 @@ export function allowedForCategory(candidate, category) {
   if (candidate.provider === 'codex' && !isMeteredBlockedCategory(category)) return false;
   // Explicit provider evaluations without a task category retain access to grok.
   const name = canonicalCategory(category);
+  if (excludedProviders(name, categoryConfig).includes(candidate.provider)) return false;
   // general（batch-run の既定など）は grok を使わない。空カテゴリ＝明示 provider の評価だけ許す。
   if (isGrokCandidate(candidate) && name && !isXCategory(name)) return false;
   if (isMeteredBlockedCategory(category) && categoryConfig.meteredProviders.includes(candidate.provider)) return false;
@@ -273,6 +273,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   const recoveryProbe = healthProbe && !chain.length;
   category = usageCategoryOverride === undefined ? routingMeta.category : canonicalCategory(category);
   chain = chainForCategory(category, chain);
+  if (start && excludedProviders(category, categoryConfig).includes(start.provider)) start = null;
   const originalProviders = [start, ...chain].map(candidate => candidate?.provider);
   start = routeCandidate(start);
   if (start?.provider === 'codex') start = { ...start, model: 'codex-cli/default' };
@@ -496,10 +497,12 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   const useBudget = budgetFile != null || !process.env.NODE_TEST_CONTEXT;
   const budgetPath = budgetFile || path.join(home, '.claude', 'provider-budget.json');
 
+  const { consecutiveFailures: stopAfter, defaultHours } = autoStopConfig(measuredCategory, categoryConfig);
   async function noteAttempt(info) {
     if (persistState) {
       try {
-        noteModelOutcome(stateDir, info.candidate, { status: info.status, reason: info.reason, probe: recoveryProbe, now: now() });
+        noteModelOutcome(stateDir, info.candidate, { status: info.status, reason: redactSecrets(info.reason || ''),
+          category: measuredCategory, stopAfter, defaultHours, probe: recoveryProbe, now: now() });
       } catch (error) { console.error(`[lane-state] ${error.message}`); }
     }
     await onAttempt?.(info);

@@ -1,4 +1,7 @@
 // cheap-ai-routing.mjs — cheap-ai-routing.json を安全に読み、カテゴリからレーンを引く
+import os from 'node:os';
+import { routeCandidate } from '../provider-routing.mjs';
+import { modelLaneBlock } from './llm-model-health.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,4 +36,29 @@ export function laneForCategory(category, cfg = null) {
 export function extractionFallback({ hasImages = false } = {}) {
   const { extraction } = readCheapAiRouting(ROUTING_FILE).categories;
   return hasImages ? extraction.imageFallback : extraction.fallback;
+}
+
+function categoryEntry(category, cfg) {
+  return (cfg ?? readCheapAiRouting(ROUTING_FILE)).categories?.[String(category || '').trim().toLowerCase()];
+}
+
+export function excludedProviders(category, cfg) {
+  return categoryEntry(category, cfg)?.excludeProviders ?? [];
+}
+
+export function autoStopConfig(category, cfg) {
+  return { consecutiveFailures: 5, defaultHours: 6, ...categoryEntry(category, cfg)?.autoStop };
+}
+
+export function categoryCandidates(category, { home = process.env.ORGIAST_HOME || os.homedir(), cfg = readCheapAiRouting(ROUTING_FILE), health = true } = {}) {
+  const entry = categoryEntry(category, cfg);
+  const candidates = entry?.candidates ?? (entry?.provider && entry.model ? [{ provider: entry.provider, model: entry.model }] : []);
+  const exclude = excludedProviders(category, cfg);
+  const dir = path.join(home, '.claude');
+  return candidates.filter(candidate => {
+    const routed = routeCandidate(candidate);
+    if (exclude.includes(candidate.provider) || exclude.includes(routed.provider)) return false;
+    if (!health) return true;
+    return !modelLaneBlock(dir, routed) && (routed === candidate || !modelLaneBlock(dir, candidate));
+  });
 }

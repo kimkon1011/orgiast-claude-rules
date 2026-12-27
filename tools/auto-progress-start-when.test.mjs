@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addCheck, isTimeOnlyCheck, main } from './auto-progress.mjs';
+import { addCheck, isTimeOnlyCheck, main, startWhenDisabledWarning } from './auto-progress.mjs';
 import { run as runWatch, resumeSession, MAX_RESUMES_PER_RUN, MAX_RESUMES, migrateTimeOnlyChecks, migrateLegacyAddChecks, TIME_ONLY_REASON, LEGACY_ADD_CHECK_REASON } from './auto-progress-watch.mjs';
 import { ledgerFile, readLedger, writeLedger, applyPromise } from './auto-progress-ledger.mjs';
 import { formatDigest, run as digest } from './auto-progress-digest.mjs';
@@ -19,6 +19,15 @@ function setup(t, extra = {}) {
 }
 const ioBase = { addKimInboxItem: (home, options) => addItem(home, { ...options, execImpl: async () => { throw Error('test: no forwarding'); } }), clock: () => now, sheetConfig: () => null, transcriptFiles: [], digest: async () => ({}),
   askLlm: () => assert.fail('予約中は停滞判定しない') };
+test('自動再開が無効なら --start-when の登録時に注意を返し、有効なら黙る', () => {
+  const disabled = startWhenDisabledWarning({ env: {}, policy: { enabled: false, eventResume: true } });
+  assert.match(disabled, /--start-when の予約は開始条件を満たしてもセッションを起こしません/);
+  assert.match(disabled, /--add-check/);
+  assert.equal(startWhenDisabledWarning({ env: {}, policy: { enabled: true } }), '');
+  assert.equal(startWhenDisabledWarning({ env: { ORGIAST_AUTO_RESUME: '1' }, policy: { enabled: false } }), '');
+  // 設定ファイルを読めない場所（テスト用の写しなど）では何も言わない。実物の設定があるときはその値に従う。
+  assert.equal(typeof startWhenDisabledWarning({ env: {} }), 'string');
+});
 test('時計だけの判定は拒否し、成果物の判定は許可する', t => {
   const { options } = setup(t);
   for (const check of [

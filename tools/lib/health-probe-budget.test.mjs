@@ -89,6 +89,24 @@ for (const [method, code] of [['mkdirSync', 'EPERM'], ['statSync', 'EACCES'], ['
     assert.equal(JSON.parse(fs.readFileSync(o.file)).refused, 1);
   });
 }
+test('transient EPERM during renameSync still records the reservation', t => {
+  const o = fixture(t);
+  const rename = t.mock.method(fs, 'renameSync', () => {
+    throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+  }, { times: 1 });
+  assert.deepEqual(decideProbe(o), { action: 'probe' });
+  assert.equal(rename.mock.callCount(), 1);
+  assert.equal(JSON.parse(fs.readFileSync(o.file)).count, 1);
+});
+test('transient EBUSY during lock release preserves the decision and removes the lock', t => {
+  const o = fixture(t);
+  const remove = t.mock.method(fs, 'rmSync', () => {
+    throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+  }, { times: 1 });
+  assert.deepEqual(decideProbe(o), { action: 'probe' });
+  assert.equal(remove.mock.callCount(), 1);
+  assert.equal(fs.existsSync(`${o.file}.lock`), false);
+});
 test('stale lock older than 30 seconds is removed and reservation succeeds', t => {
   const o = fixture(t), lock = `${o.file}.lock`;
   fs.mkdirSync(lock, { recursive: true });

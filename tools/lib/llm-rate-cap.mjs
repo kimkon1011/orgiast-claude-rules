@@ -5,12 +5,21 @@ import path from 'node:path';
 // 超過分は実行せず exit 75 で返し、呼び出し側は「後で再試行」として扱う。0 以下で無効。
 export const RATE_CAP_EXIT = 75;
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const DEFAULT_CAPS = { classification: 150 };
+// 2026-12-18 order-015 指示 classification-batching-cap: classification は目安800件/日。
+export const DEFAULT_DAILY_CAPS = { classification: 800 };
 
 export function capFor(category, env = process.env) {
   const raw = env[`ORGIAST_LLM_CAP_${String(category || '').toUpperCase()}_PER_HOUR`];
   if (raw !== undefined && raw !== '') { const n = Number(raw); return Number.isFinite(n) ? n : 0; }
   return DEFAULT_CAPS[category] || 0;
+}
+
+export function dailyCapFor(category, env = process.env) {
+  const raw = env[`ORGIAST_LLM_CAP_${String(category || '').toUpperCase()}_PER_DAY`];
+  if (raw !== undefined && raw !== '') { const n = Number(raw); return Number.isFinite(n) ? n : 0; }
+  return DEFAULT_DAILY_CAPS[category] || 0;
 }
 
 // 1実行（予約ジョブの1回の起動）あたりの上限。根本対策が効くまでの安全弁（2026-12-11 指示 014-cheap-ai-root-cause）。
@@ -63,5 +72,19 @@ export function takeSlot({ category, file, now = Date.now(), env = process.env }
   recent.push(now);
   state[category] = recent;
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(state)); } catch {}
+  return { ok: true, cap, used: recent.length };
+}
+
+// 許可なら ok:true を返し、その1回を直近24時間の state に記録する。指示実行は止めずに記録だけ行う。
+export function takeDailySlot({ category, file, now = Date.now(), env = process.env, exempt = false }) {
+  const cap = dailyCapFor(category, env);
+  if (!category || cap <= 0) return { ok: true, cap, used: 0 };
+  let state = {};
+  try { state = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {}
+  const recent = (Array.isArray(state[category]) ? state[category] : []).filter(t => Number.isFinite(t) && now - t < DAY);
+  if (!exempt && recent.length >= cap) return { ok: false, cap, used: recent.length };
+  recent.push(now);
+  state[category] = recent;
+  writeState(file, state);
   return { ok: true, cap, used: recent.length };
 }

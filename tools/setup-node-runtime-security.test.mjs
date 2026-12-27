@@ -307,6 +307,7 @@ test('setup integration emits exactly one runtime result, skips verify and custo
   await fs.mkdir(path.join(root, 'lib'));
   await fs.copyFile(new URL('./setup.mjs', import.meta.url), path.join(root, 'setup.mjs'));
   await fs.copyFile(new URL('./lib/setup-converge-lock.mjs', import.meta.url), path.join(root, 'lib', 'setup-converge-lock.mjs'));
+  await fs.copyFile(new URL('./lib/task-path-guard.mjs', import.meta.url), path.join(root, 'lib', 'task-path-guard.mjs'));
   for (const name of ['hook-dispatch-registry.mjs', 'gate-contracts.mjs']) {
     await fs.copyFile(new URL(`./${name}`, import.meta.url), path.join(root, name));
   }
@@ -319,6 +320,7 @@ test('setup integration emits exactly one runtime result, skips verify and custo
 	    'setup-nightly-reload.mjs': 'export const convergeNightlyReload = () => ({status: "OK", checked: true, repaired: false, description: "VS Code night restart"});',
     'setup-dangling-token-optimizer.mjs': 'export const inspectDanglingTokenOptimizer = () => ({status: "ok", reason: "no-references"});',
     'setup-deadline-watch.mjs': 'export const convergeDeadlineTasks = () => ({status: "NOTICE", checked: true, repaired: false, description: "Deadline tasks"});',
+    'setup-usage-beat.mjs': 'export const convergeUsageBeat = () => ({status: "NOTICE", checked: true, repaired: false, description: "usage-beat task"});',
     'allow-rules.mjs': 'export const convergeAllowRules = () => false;',
     'mobile-standby.mjs': 'export const convergeMobileStandby = () => ({ok: true, lines: []});',
     'register-hooks.mjs': '',

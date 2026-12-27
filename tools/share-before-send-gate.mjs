@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { extractFileId, shareLedgerPath } from './lib/drive-share.mjs';
+import { companyDomain, extractFileId, shareLedgerPath } from './lib/drive-share.mjs';
 import { extractAddresses } from './internal-recipient-gmail-guard.mjs';
 import { readStdin } from './transcript-tail.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -41,6 +41,22 @@ export async function checkExternalLinks(text, dependencies = {}) {
 }
 
 const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
+const INTERNAL_DOMAIN = companyDomain;
+const internalHint = '会社のドメインに共有するか、相手を共有先に足してください。';
+
+function hasRecipientAccess(activePermissions, email) {
+  const normalizedEmail = email.toLowerCase();
+  const isInternal = normalizedEmail.endsWith(`@${INTERNAL_DOMAIN}`);
+  return activePermissions.some(permission => {
+    if (!VIEW_ROLES.has(permission.role)) return false;
+    const permissionEmail = permission.emailAddress?.toLowerCase();
+    if (permission.type === 'user' && permissionEmail === normalizedEmail) return true;
+    if (!isInternal) return false;
+    if (permission.type === 'group' && permissionEmail === normalizedEmail) return true;
+    return permission.type === 'domain' &&
+      (permission.domain?.toLowerCase() === INTERNAL_DOMAIN || permissionEmail === INTERNAL_DOMAIN);
+  });
+}
 
 export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
   const urls = driveUrls(text);
@@ -86,7 +102,7 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
         const permissions = [];
         let pageToken;
         do {
-          const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, permissionToken);
+          const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,domain,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, permissionToken);
           permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
         } while (pageToken);
         return permissions;
@@ -106,8 +122,13 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
           (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
         // Form ACLs do not prove that the recipient-facing form is published.
         if (check.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
-            recipients.every(email => active.some(p => p.type === 'user' &&
-              p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
+            recipients.every(email => hasRecipientAccess(active, email))) {
+          check.ok = true;
+          checks.push(check);
+          continue;
+        }
+        if (dependencies.internalBeeperChat === true && check.mimeType !== 'application/vnd.google-apps.form' &&
+            active.some(p => p.type === 'domain' && p.domain?.toLowerCase() === INTERNAL_DOMAIN && VIEW_ROLES.has(p.role))) {
           check.ok = true;
           checks.push(check);
           continue;
@@ -147,6 +168,9 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
       check.ok = false;
       check.reason = controller.signal.aborted || ['AbortError', 'TimeoutError'].includes(error?.name) ? '確認がタイムアウトしました' :
         /^(?:Drive API HTTP \d{3}|Google形式|Office形式|rtpof=true|Drive\/Docs URL|anyoneWithLink|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
+      if (dependencies.internalBeeperChat === true) {
+        check.reason = check.reason.startsWith('anyoneWithLink') ? internalHint : `${check.reason}。${internalHint}`;
+      }
     } finally { clearTimeout(timer); }
     checks.push(check);
   }

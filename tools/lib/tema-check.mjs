@@ -19,8 +19,13 @@ const PUBLIC_WIFI_RE = /空港|カフェ|ホテルのWi-?Fi|公共Wi-?Fi|フリ�
 const MANUAL_RE = /(?:ユーザー|本人|金さん).{0,12}(?:手入力|入力してもら|パスワードを入力)/;
 const NEG = /(?:しない|不要|禁止|求めない|頼まない|案内しない)/;
 
+// 頼む形（依頼・勧誘・質問・言い切りの指示）。どれにも当たらない平叙文だけの報告は、名詞（依頼・押印など）が出てきても対象にしない。
+// 理由の「〜ますから」「〜ですから」、お礼の「〜くださいまして」、伝聞の「〜とのこと」、URL の ? は頼む形に数えない。
+const REQUEST_FORM = /お願い|願います|願いたい|願えま|依頼(?:します|いたします|致します|申し上げます|したい)|(?:へ|を)[。！!]|(?:くだ|下)さい(?!まし)|[てで]いただけ|いただきたい|[てで]もらえ(?:ま(?:すか|せんか)|る|ない|れば|たら)|もらいたい|[てで]くれ(?:ま(?:すか|せんか)|る[？?]|ない|ると|れば|たら)|[てで](?:ほしい|欲しい)|頼みます|頼みたい|ましょう|ませんか(?!ら)|ますか(?!ら)|ですか(?!ら)|でしょうか(?!ら)|？|\?(?![\w=&%#\/-])|(?:頼む|すること|(?<!と)のこと|して|って|いて|きて|来て|けて|せて|めて|べて|げて|えて|れて|ねて|みて|見て|てて|りて|じて|びて|ぎて|ちて|んで|いで)[。！？!?））」』\s]*$/m;
+const OPTIONAL = /なしで|[要い]りません|必要は?ありません|しなくて(?:よい|いい|大丈夫|構いません|かまいません)/;
+
 function activeSentences(text) {
-  return String(text || '').split(/(?<=[。！？])|\r?\n/).filter((s) => s && !NEG.test(s)).join('\n');
+  return String(text || '').split(/(?<=[。！？])|\r?\n/).filter((s) => s && !NEG.test(s) && (!OPTIONAL.test(s) || REQUEST_FORM.test(s))).join('\n');
 }
 export function stripPoliteClosings(text) {
   // 作業対象が前にある「ご確認をよろしくお願いします」は依頼として残す。
@@ -48,7 +53,8 @@ export function checkTema(text, opts = {}) {
   const source = String(text || '');
   const body = activeSentences(stripPoliteClosings(stripTemaRecord(source)));
   const record = parseTemaRecord(source);
-  const applies = REQUEST_RE.test(body.replace(/認証(?!して|コードを入力して)/g, ''));
+  const wasRequest = REQUEST_RE.test(body.replace(/認証(?!して|コードを入力して)/g, ''));
+  const applies = wasRequest && (REQUEST_FORM.test(body) || !!record || EXTRA_RE.test(body));
   const findings = [];
   findings.push(...checkNumbering(source).findings, ...checkLiteralApplication(source).findings);
   findings.push(...checkKimOp(source).findings.filter(row => row.severity === 'reject'));

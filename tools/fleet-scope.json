@@ -2674,6 +2674,18 @@
       "reason": "送信前の新着判定の実行時依存"
     },
     {
+      "path": "tools/lib/completion-time-check.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前整合性チェックが使う完了時刻の点検の実行時依存"
+    },
+    {
+      "path": "tools/lib/first-sentence-answer.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前整合性チェックが使う完了時刻の点検の実行時依存"
+    },
+    {
       "path": "tools/lib/send-consistency.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

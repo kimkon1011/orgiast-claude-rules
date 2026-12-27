@@ -482,6 +482,7 @@ export function mergeItemsInto(home, dedupeKey, ids) {
     if (items.some(item => !item)) throw new Error('指定された受信箱IDが見つかりません');
     const kept = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))[0];
     const branches = rescueBranches(items);
+    if (branches.length === 0) throw new Error('--merge-into は rescue ブランチ項目専用です。通常の項目は --drop <旧ID> --reason \'集約先: <新ID>\' を使ってください');
     const total = items.reduce((sum, item) => sum + (item.count ?? item.repeatCount ?? 1), 0);
     const lastSeenAt = items.map(item => item.lastSeenAt || item.lastAt || item.createdAt).sort().at(-1);
     const latest = branches.slice().sort().at(-1) || '不明';
@@ -1489,7 +1490,7 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
         for (const [source, count] of sourceTop) lines.push(`  ${source}: ${count}件`);
         stdout(lines.join('\n'));
       }
-    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...> / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --sweep-notification-replies [--dry|--apply] / --auto-close を指定してください');
+    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...>（rescue 専用） / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --sweep-notification-replies [--dry|--apply] / --auto-close を指定してください');
     return 0;
   } catch (error) { stderr(`kim-inbox: ${clean(error.message).replace(/[\r\n]+/g, ' ')}`); return args.includes('--context') ? 0 : (error.exitCode || 1); }
 }

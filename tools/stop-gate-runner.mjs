@@ -4,6 +4,7 @@ export const GATE_CONTRACT = {"name": "stop-gate-runner", "remedies": [{"kind": 
 // 9プロセスの逐次差し戻しを1回の評価・1つのblockへまとめ、userの再読を最大1回にする。
 import { evaluateKimInboxRelay, commitKimInboxDelivery } from './kim-inbox-relay.mjs';
 import { evaluatePastLogSearch, listPlaybookNames, classifyHandoff } from './past-log-search-gate.mjs';
+import { evaluatePastSessionAbsence } from './past-session-absence-gate.mjs';
 import { judgeDeliverableDriveLink, registerDeliverableCheck } from './deliverable-drive-link-gate.mjs';
 import { evaluateInvitePermissions } from './hooks/discord-invite-permission-gate.mjs';
 import { evaluateNoResponse } from './no-response-gate.mjs';
@@ -72,6 +73,7 @@ import { evaluateExternalChannelPromise } from './external-channel-unmonitored-g
 import { buildRecord, extractPromise, ledgerFile as progressLedgerFile, readLedger, writeLedger, applyPromise, latestOpenPromises, rollingSessionFields } from './auto-progress-ledger.mjs';
 import { appendInbox } from './lib/auto-progress-inbox.mjs';
 import { isUnchangedPeriodicReport } from './lib/unchanged-periodic-report.mjs';
+import { checkUnread } from './unread-shortcut-check.mjs';
 import { evaluateProgressHandoff } from './progress-handoff-check.mjs';
 
 
@@ -112,6 +114,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['progress-handoff-check', () => evaluateProgressHandoff(ctx, { home: home() })],
     ['response-language-gate', () => judgeTurnLanguage([...currentTurnEntries(ctx.transcriptRaw).filter(e => e.type === 'assistant').flatMap(e => blocks([e], 'text').map(b => b.text || '')), ctx.assistantText], ctx.humanText)],
     ['past-log-search-gate', () => evaluatePastLogSearch({ text: ctx.assistantText, humanText: ctx.humanText, transcriptRaw: ctx.transcriptRaw, playbookNames: listPlaybookNames(home()) })],
+    ['past-session-absence-gate', () => evaluatePastSessionAbsence({ text: ctx.assistantText, humanText: ctx.humanText, transcriptRaw: ctx.transcriptRaw })],
     ['handoff-quality-gate', () => evaluateQuality({ ...ctx.input, assistant_text: ctx.assistantText, transcript_raw: ctx.transcriptRaw })],
     ['handoff-action-gate', () => evaluateHandoffActionFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw })],
     ['manual-request-fullsteps-gate', () => { if (desktopLauncherPattern.test(ctx.assistantText) && judgeUserBurden(ctx.assistantText, ctx.humanText).decision === 'pass') return { decision: 'pass' }; const result = judgeFullSteps(ctx.assistantText); return result.triggered && result.missing.length ? { decision: 'block', reason: fullStepsReason(result.missing), code: 'FULL-STEPS' } : { decision: 'pass' }; }],
@@ -231,7 +234,10 @@ export function advisoryOnlyReason(reason) {
 export async function run(input, context, auditOptions = {}) {
   // Permission failures must be checked even when the inbox has consumed the
   // rewrite budget. Never demote these or a failed watch registration.
-  const invite = evaluateInvitePermissions(input?.last_assistant_message ?? input?.assistant_text ?? context.assistantText);
+  const finalText = input?.last_assistant_message ?? input?.assistant_text ?? context.assistantText;
+  const unread = checkUnread(finalText);
+  if (unread) return { decision: 'block', reason: unread, code: 'SKIPPED-VERIFICATION' };
+  const invite = evaluateInvitePermissions(finalText);
   if (invite.decision === 'block') return invite;
   const result = await runWithRelay(input, context, auditOptions);
   if (result.decision !== 'block' || result.record?.reasonCodes?.includes('AUTOPILOT-REGISTRATION-FAILED')) return result;
@@ -245,6 +251,23 @@ export async function run(input, context, auditOptions = {}) {
   if (failure) return failure;
   ledger(record);
   return { record, systemMessage: [CAP_CONTEXT, result.reason, result.systemMessage].filter(Boolean).join('\n') };
+}
+
+// 束ね処理の早期 return・例外・監視登録失敗を含め、Stop の全 block を最後に
+// 共通 rollout へ通す。子ゲートで既に判定済みの block は blockedBy の名前を
+// 再利用するため、KEEP_DENY の判定を失わない。
+export async function applyStopRunnerPolicy(result, auditOptions = {}) {
+  if (result?.decision !== 'block' || result.code === 'SKIPPED-VERIFICATION') return result;
+  const names = result.record?.blockedBy?.length ? result.record.blockedBy : [result.gateName || 'stop-gate-runner'];
+  const policies = await Promise.all(names.map(name => applyNamedGatePolicy(name, {
+    decision: 'block', reason: result.reason,
+  }, { home: home(), ...auditOptions.policyOptions })));
+  if (policies.some(policy => policy.decision === 'block')) return result;
+  return {
+    ...result,
+    decision: 'warn',
+    systemMessage: [result.systemMessage, ...policies.map((policy, index) => `${names[index]}: ${policy.reason}`)].filter(Boolean).join('\n'),
+  };
 }
 
 async function runWithRelay(input, context, auditOptions = {}) {
@@ -427,7 +450,7 @@ async function main() {
     if (!raw.trim()) return;
     let input; try { input = JSON.parse(raw); } catch { ledger({ sessionId: '', verdict: 'skipped', blockedBy: [], reasonCodes: ['invalid-json'], excerpt: raw.slice(0, 200) }); return; }
     const context = readTranscriptContext(input?.transcript_path);
-    const result = await run(input, context);
+    const result = await applyStopRunnerPolicy(await run(input, context));
     if (result.decision === 'block') process.stdout.write(JSON.stringify({ decision: 'block', reason: result.reason, ...(result.systemMessage ? { systemMessage: result.systemMessage } : {}) }) + '\n');
     else if (result.systemMessage) process.stdout.write(JSON.stringify({ systemMessage: result.systemMessage }) + '\n');
   } catch { /* 1本の例外で Claude の応答を止めないため、ランナー全体も fail-open。 */ }

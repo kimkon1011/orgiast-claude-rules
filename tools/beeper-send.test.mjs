@@ -649,3 +649,28 @@ test('送信前ガード: HUMAN-ONLY 付き依頼も human-ask-gate で止まり
   ], { ORGIAST_HOME: home });
   assert.equal(ok.code, 0);
 });
+
+test('注記行を検査前に除き、no-ai-note を通過した本文だけを送る', async t => {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const queueID = 'fixture-queue', chatID = 'fixture-room';
+  const { receiptId } = setupQueue(home, queueID);
+  const text = '承知しました。', note = '※この返信は代表の指示でAIが作成・送信しています。';
+  const bodyFile = path.join(home, 'draft.txt');
+  fs.writeFileSync(bodyFile, withTema(text) + '\n\n' + note + '\n');
+  writeContextMarker({ channel: 'beeper', target: chatID, text, latest: null, reason: 'fixture', home });
+  const directives = JSON.parse(fs.readFileSync(new URL('../config/send-directives.json', import.meta.url), 'utf8'));
+  assert.match(note, new RegExp(directives.find(d => d.id === 'no-ai-note').pattern));
+  const errors = t.mock.method(console, 'error', () => {});
+  const sent = [];
+  const result = await beeperSend({ home, queueID, chatID, receiptID: receiptId, bodyFile, env: { PREMISE_GATE: 'off' } }, {
+    preSendCheck: async ({ draft }) => { assert.equal(draft, text); return { ok: true, findings: [] }; },
+    consistencyDeps: { collect: async input => ({ ...input, directives }) },
+    readMessages: async () => ({ items: sent.map(body => ({ id: 'fixture-id', text: body, isSender: true })) }),
+    send: async (_, body) => { sent.push(body); return { pendingMessageID: 'fixture-pending' }; },
+    cleanup: async () => ({}), sleep: async () => {},
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(sent, [text]);
+  assert.deepEqual(errors.mock.calls.map(call => call.arguments), [[JSON.stringify({ autoFix: 'ai-note-removed', removed: [note] })]]);
+});

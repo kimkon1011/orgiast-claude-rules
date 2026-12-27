@@ -1,3 +1,4 @@
+import { inboundKind, isOwnMessage } from './newer-inbound.mjs';
 // 送信前の8項目。外部I/Oを持たず、取得不能と空の履歴を区別する。
 export const normalizeSubject = value => String(value ?? '').normalize('NFKC').replace(/(?:(?:re|fwd?)\s*:|\s)/gi, '').toLowerCase();
 export const addresses = value => (Array.isArray(value) ? value : [value]).flatMap(v => String(v ?? '').split(/[,;]+/)).map(v => (v.match(/<([^>]+)>/)?.[1] || v).trim().toLowerCase()).filter(Boolean);
@@ -103,11 +104,23 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`UNAVAILABLE_${field}`, CONSISTENCY_ITEM[field] || 3, `${item.account ? `${item.account} ` : ''}${field}`, '照合済み', item.reason, `この席では取得できません: ${item.reason}`, { severity: 'warning' });
   }
   for (const field of input.unsupported || []) {
+    // Windowsタスクが存在しない席でも、予約台帳の読み取り失敗は別途停止する。
+    if (field === 'scheduledSends') {
+      add('UNSUPPORTED_scheduledSends', 2, field, '照合済み', '読み取り未対応', '未確認: scheduledSends（この席にWindowsタスクスケジューラが無い）', { severity:'warning' });
+      continue;
+    }
     const support = CHANNEL_ITEM_SUPPORT[input.channel]?.[field];
     const warning = support === 'optional' || support === 'unsupported';
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});
   }
   const subjectMatches = row => Boolean(normalizeSubject(input.subject)) && normalizeSubject(row.subject) === normalizeSubject(input.subject);
+  const readAt = Date.parse(input.draftReadAt);
+  const unseenSubject = (row, at) => !(readAt > at && readAt <= now)
+    && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash));
+  // 時刻不明でも件名一致は止める。本文・ID等の照合期間は変えない。
+  const inWindow = (at, windowMs, subjectOnlyMatch) => Number.isFinite(at)
+    ? at <= now && now - at <= windowMs
+    : subjectOnlyMatch;
   const inboundAfter = row => {
     if (input.channel !== 'gmail' || !input.threadId || row.threadId !== input.threadId) return false;
     const inThread = message => message.threadId === input.threadId && (!message.account || !input.account || message.account === input.account);
@@ -122,24 +135,37 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
       && sameTo(message.sender, input.to) && atOf(message) > lastSentAt && atOf(message) <= now);
   };
   const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.length > 0 ? input.dedupeKey : undefined;
+  // 個別の重複キーがある定型通知でも、同文の再送は止める。台帳には本文を残さない。
+  const exactAiBody = row => Boolean(opts.aiBodyHash && text && (row.bodyHash === opts.aiBodyHash || bodyOf(row) === text));
   for (const row of input.recentSent || []) {
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
+    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
     const duplicateId = input.draftId && row.draftId === input.draftId;
-    const at = atOf(row), recent = Number.isFinite(at) && at <= now && now-at <= 14*86400000;
+    const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
     const similarBody = similarity(text,bodyOf(row)) >= .8;
-    const subjectOnlyMatch = (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)) && !inboundAfter(row);
-    if (duplicateId || (recent && sameTo(input.to,row.to) && (dedupeMatch || (!dedupeKey && (similarBody || subjectOnlyMatch))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
+    const subjectOnlyMatch = !dedupeKey && unseenSubject(row, at) && !inboundAfter(row);
+    const recent = inWindow(at, 14*86400000, subjectOnlyMatch);
+    if (duplicateId || (recent && sameTo(input.to,row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (similarBody || subjectOnlyMatch))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
   }
   for (const row of input.scheduledSends || []) if (!['sent','done','completed','送信済み','完了'].includes(row.status) && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to,row.to) && subjectMatches(row)))) add('DUP_SCHEDULED',2,row.where || row.path || row.draftId,'送信予定なし',row.subject || row.draftId,'別の送信予定が残っています');
   for (const row of input.otherDrafts || []) if (!(input.draftId && row.draftId === input.draftId && (!row.account || !input.account || row.account === input.account)) && sameTo(input.to,row.to) && subjectMatches(row)) add('DUP_OTHER_DRAFT',2,row.where || row.account || row.draftId,'他の下書きなし',row.draftId,'同じ用件の下書きが残っています');
   for (const line of text.split(/\r?\n/)) {
     for (const d of datesIn(line, now, true)) if (d.weekday && d.weekday !== d.actualWeekday) add('DATE_WEEKDAY_MISMATCH',3,line,d.actualWeekday,d.weekday,'日付と曜日が不一致');
-    if (/候補|締切|〆切|期限|まで|開催|日程|ご都合/.test(line) && !/いただいた|送付した|ありがとう|先日/.test(line)) for (const d of datesIn(line, now)) if ((d.timed ? d.at : d.at + 86400000) <= now) add('DATE_PAST',6,line,'未来の日付',d.raw,'期日が過ぎています');
+    for (const sentence of line.split(/[。？?！!\r]/)) {
+      if (!/候補|締切|〆切|期限|まで|開催|日程|ご都合/.test(sentence) ||
+          /いただいた|送付した|ありがとう|先日|過ぎて|過ぎた|超過|遅れて/.test(sentence)) continue;
+      let offset = 0;
+      for (const d of datesIn(sentence, now)) {
+        offset = sentence.indexOf(d.raw, offset) + d.raw.length;
+        const after = sentence.slice(offset).trimStart();
+        if (/^(?:入社|付|発行|取得|受領|時点|現在|以降|から|に[^、,。\d\s]{0,24}?(?:ました|でした|した|った|いた|んだ|けた|れた|えた)(?=$|[、,のでがとこも]))/.test(after)) continue;
+        if ((d.timed ? d.at : d.at + 86400000) <= now) add('DATE_PAST',6,sentence,'未来の日付',d.raw,'期日が過ぎています');
+      }
+    }
   }
   const names = Array.isArray(input.knownNames) ? input.knownNames : Object.values(input.knownNames || {}).flat();
   const nameKey = v => String(v).replace(/[\s　様]/g,'');
@@ -160,13 +186,18 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     const eventText = event.text || event.start?.dateTime || event.start?.date || event.start || '';
     if (conflict(text,eventText,now).length) add('CAL_MISMATCH',3,`${event.summary || event.subject}: ${eventText}\n本文: ${text}`,eventText,text,'同じ案件の予定と不一致');
   }
+  const scoped = ['isGroup', 'addresseeIds', 'aiChat', 'ignoreSenderIds'].some(key => input[key] !== undefined);
   for (const row of input.threadMessages || []) {
-    const body = bodyOf(row), self = row.side === 'self' || row.isSelf === true || row.isSender === true || row.direction === 'outbound';
+    const body = bodyOf(row), self = isOwnMessage(row);
     const chatTopicFilter = ['discord', 'line', 'beeper'].includes(input.channel);
     const declaredChange = Array.isArray(input.intendedChanges) && input.intendedChanges.length > 0;
     if (self && !declaredChange && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
-    if (!self && atOf(row) > Date.parse(input.draftReadAt)) {
-      add('INBOUND_NEWER',7,body,input.draftReadAt,row.at || row.timestamp,'下書き確認後に新着があります');
+    const kind = scoped ? inboundKind(row, input.draftReadAt, input)
+      : (!self && atOf(row) > readAt ? 'blocking' : null);
+    if (kind) {
+      const timestamp = row.at || row.timestamp || (scoped ? row.ts : undefined);
+      if (kind === 'others') add('INBOUND_NEWER_OTHER',7,body,input.draftReadAt,timestamp,'停止対象外の新着があります',{severity:'warning'});
+      else add('INBOUND_NEWER',7,body,input.draftReadAt,timestamp,'下書き確認後に新着があります');
       if (conflict(body,text,now).length) add('INBOUND_CONFLICT',7,`新着: ${body}\n本文: ${text}`,body,text,'新着と本文が不一致');
     }
   }

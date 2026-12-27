@@ -43,14 +43,14 @@ async function offlineFetch(url, init = {}) {
     const reply = await new Promise((resolve, reject) => {
       const listener = data => {
         if (data.mockReply !== id) return;
-        process.off('message', listener); data.error ? reject(new Error(data.error)) : resolve(data);
+        process.off('message', listener); data.error ? reject(new Error(data.error, { cause: { code: data.errorCode } })) : resolve(data);
       };
       process.on('message', listener);
       process.send({ mockFetch: id, url: String(url), init: { method: init.method, headers: Object.fromEntries(new Headers(init.headers)), body: init.body } });
     });
     return new Response(reply.body, { status: reply.status, headers: reply.headers });
   }
-  throw new Error(`ネットワーク禁止: 未登録のモック ${new URL(url).pathname}`);
+  throw new Error(`ネットワーク禁止: 未登録のモック ${new URL(url).pathname}`, { cause: { code: 'ECONNREFUSED' } });
 }
 
 export function bridgeMockFetch(child) {
@@ -59,7 +59,7 @@ export function bridgeMockFetch(child) {
     try {
       const response = await offlineFetch(data.url, data.init);
       child.send({ mockReply: data.mockFetch, status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
-    } catch (error) { child.send({ mockReply: data.mockFetch, error: error.message }); }
+    } catch (error) { child.send({ mockReply: data.mockFetch, error: error.message, errorCode: error.cause?.code }); }
   });
 }
 

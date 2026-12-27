@@ -1,3 +1,4 @@
+import { routeCandidate } from './provider-routing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -101,24 +102,25 @@ test('事前判定: 指定順でのみ試行、秘密を伏せ、cursor/Claude�
   const call = async opts => {
     attempts.push(opts.start.provider);
     assert.deepEqual(opts.chain, []); assert.equal(opts.allowGatewayFallback, false);
-    const routed = opts.start.provider === 'mistral' ? { ...opts.start, provider: 'openrouter' } : opts.start;
+    const routed = routeCandidate(opts.start);
     const request = opts.payloadFor(routed); assert.ok(request); assert.ok(!request.init.body.includes('a'.repeat(64)));
     assert.throws(() => opts.payloadFor({ provider: 'cursor', model: 'auto' }), /forbidden/);
     assert.throws(() => opts.payloadFor({ provider: 'openrouter', model: 'anthropic/claude-test' }), /forbidden/);
-    if (opts.start.provider !== 'mistral') throw new Error('unavailable');
-    const payload = JSON.parse(request.init.body);
-    assert.equal(payload.response_format.type, 'json_schema');
-    assert.deepEqual(payload.response_format.json_schema.schema.required, ['action', 'reason', 'nextStep']);
-    assert.equal(payload.provider.require_parameters, true);
-    assert.equal(payload.reasoning, undefined);
+    assert.throws(() => opts.payloadFor({ provider: 'openrouter', model: 'openai/gpt-oss-120b' }), /forbidden/);
+    assert.equal(JSON.parse(request.init.body).response_format.type, 'json_object');
+    if (opts.start.provider === 'deepseek') throw new Error('unavailable');
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ action: 'resume', reason: '未実装', nextStep: 'テストを実行' }) } }] })) };
   };
   const first = await classifyHourly(record, { home, cache, call, loadKey: () => 'fixture' });
   assert.equal(first.action, 'resume'); assert.equal(first.cached, false);
-  assert.deepEqual(attempts, ['openrouter', 'openrouter', 'gemini', 'groq', 'mistral']);
-  const second = await classifyHourly(record, { home, cache, call }); assert.equal(second.cached, true); assert.equal(attempts.length, 5);
+  assert.deepEqual(attempts, ['deepseek', 'groq']);
+  const second = await classifyHourly(record, { home, cache, call }); assert.equal(second.cached, true); assert.equal(attempts.length, 2);
+  assert.deepEqual(HOURLY_CLASSIFIERS, [
+    { provider: 'deepseek', model: 'deepseek/deepseek-v4-flash' },
+    { provider: 'groq', model: 'openai/gpt-oss-120b' },
+  ]);
   assert.ok(HOURLY_EXCLUDED_PROVIDERS.includes('cursor-agent')); assert.ok(HOURLY_CLASSIFIERS.every(c => !/claude|cursor/.test(c.model)));
-  const third = await classifyHourly({ ...record, lastLineHash: 'b' }, { home, cache, call, loadKey: () => 'fixture' }); assert.equal(third.cached, false); assert.equal(attempts.length, 10);
+  const third = await classifyHourly({ ...record, lastLineHash: 'b' }, { home, cache, call, loadKey: () => 'fixture' }); assert.equal(third.cached, false); assert.equal(attempts.length, 4);
 });
 
 test('fork: 元と先のロックが起動前に存在し、引数とnextStepが一致、fork transcriptを検証', async t => {
@@ -138,21 +140,21 @@ test('fork: 元と先のロックが起動前に存在し、引数とnextStepが
   assert.deepEqual(fs.readdirSync(path.join(home, '.claude', 'stalled-resume-locks')), []);
 });
 
-test('429の無料枠モデルは6時間待機し（次の毎時実行でも再試行しない）、他の安価モデルを使う', async t => {
+test('DeepSeek の429は1時間待機し、Groqを使う', async t => {
   resetHourlyRunBudget();
   const home = homeFor(t), cache = memoryCache(), starts = [];
   const call = async opts => {
     starts.push(opts.start.model);
-    if (opts.start.model.endsWith(':free')) {
+    if (opts.start.provider === 'deepseek') {
       await opts.onAttempt({ candidate: opts.start, status: 'http_429' }); throw new Error('HTTP429');
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
   const before = Date.now();
   for (const sessionId of ['one', 'two']) await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call });
-  assert.deepEqual(starts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
-  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/google/gemma-4-31b-it:free'];
-  assert.ok(until - before >= 359 * 60_000, '無料枠の429は6時間待機');
+  assert.deepEqual(starts, ['deepseek/deepseek-v4-flash', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/deepseek/deepseek-v4-flash'];
+  assert.ok(until - before >= 59 * 60_000);
   assert.equal(hourlyCooldownMinutes('http_429', 'openai/gpt-oss-120b'), 60);
   assert.equal(hourlyCooldownMinutes('http_402', 'google/gemma-4-31b-it:free'), 60);
 });
@@ -233,7 +235,7 @@ test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由
   const limited = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
     home, now: () => 1000, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
     readOauthExpiresAt: () => 2000, fetchClaudePlanUsage: async () => ({ available: false, reason: 'HTTP 429' }),
-    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'),
+    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'), usageRetryMs: 0,
   });
   assert.equal(refreshed, 0); assert.match(limited.reason, /usage-unknown-or-blocked: HTTP 429/);
 });
@@ -637,21 +639,15 @@ test('ハートビート: rebase 失敗時に abort してエラーログに記�
   assert.match(JSON.parse(result.line).error, /rebase conflict/);
 });
 
-test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休止、試行を二重記録しない', async t => {
+for (const status of ['http_400', 'unusable']) test(`hourly: ${status} はモデル単位で休止、試行を二重記録しない`, async t => {
   const home = homeFor(t), cache = memoryCache(), attempts = [];
   const call = async opts => {
     attempts.push(opts.start.model);
-    const payload = JSON.parse(opts.payloadFor(opts.start).init.body);
-    if (opts.start.model === 'openai/gpt-oss-120b' && opts.start.provider === 'openrouter') {
-      assert.deepEqual(payload.reasoning, { effort: 'low' });
+    if (opts.start.provider === 'deepseek') {
       assert.equal(opts.validateResponse({ choices: [{ message: { content: '' } }] }).reason, 'empty-decision');
-      await opts.onAttempt({ status: 'http_400', candidate: opts.start });
-      throw new Error('HTTP400');
-    }
-    if (opts.start.model.endsWith(':free')) {
       assert.equal(opts.validateResponse({ choices: [{ message: { content: 'not JSON' } }] }).reason, 'invalid-json-decision');
-      await opts.onAttempt({ status: 'unusable', candidate: opts.start });
-      throw new Error('invalid-json-decision');
+      await opts.onAttempt({ status, candidate: opts.start });
+      throw new Error(status);
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
@@ -659,8 +655,23 @@ test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休�
     const result = await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, loadKey: () => 'fixture' });
     assert.equal(result.action, 'done');
   }
-  assert.deepEqual(attempts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'gemini-3.6-flash', 'gemini-3.6-flash']);
+  assert.deepEqual(attempts, ['deepseek/deepseek-v4-flash', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('OAuth refresh strips inherited model overrides without changing the parent env', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-model-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = Object.freeze({
+    ANTHROPIC_MODEL: 'override',
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: 'override',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: 'override',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: 'override',
+  });
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env, execFile: async (_exe, _args, options) => {
+    for (const key of Object.keys(env)) assert.equal(Object.hasOwn(options.env, key), false, key);
+    return { stdout: '{}' };
+  } });
 });
 
 test('OAuth refresh logs health_probe on success and failure without credentials', async t => {

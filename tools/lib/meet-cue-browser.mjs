@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+// ここで開くのはBot用の画面。人のログインは meet-cue.mjs login が runHumanLogin で行う（human-login-guard が読み込みを検査する）。
 import { resolveBrowserExecutable, runHumanLogin } from './human-login.mjs';
 import { findChromium } from '../gpage-fetch.mjs';
 import { MEET_SELECTORS, normalizeCaptionRows } from './meet-cue-core.mjs';
@@ -235,6 +236,10 @@ export async function detectMeetJoinState(page, code) {
   if (!code || meetingCode(page.url()) !== code) return 'home';
   if (await page.locator(inCallSelector).first().isVisible()) return 'in_call';
 
+  for (const message of await page.getByText(/参加できません|You can['’]t join this video call/i).all()) {
+    if (await message.isVisible()) return 'blocked';
+  }
+
   // ボタンの「Ask to join」は待機メッセージに含めない。
   const lobbyText = page.getByText(MEET_SELECTORS.lobbyTexts[0]);
   for (const element of await lobbyText.all()) {
@@ -459,7 +464,7 @@ export function readMeetCaptions(root, selectors, excludedContainer, identifyRow
 
 export async function joinMeetPage(page, {
   url, preparePrejoin, onJoinState, log, uiTimeoutMs,
-  testAudio, onMediaMode,
+  testAudio, onMediaMode, isSignedIn = () => true, blockedMs = 5000,
 }) {
   let meetingUrl = url;
   let code = meetingCode(url);
@@ -487,7 +492,7 @@ export async function joinMeetPage(page, {
     log(`[meet-cue-browser] Meet URL へ移動中: ${meetingUrl}`);
     await page.goto(meetingUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     let uiDeadline = Date.now() + uiTimeoutMs;
-    let lobbyDeadline;
+    let lobbyDeadline, blockedSince;
     let prepared = false;
     let clicked = false;
 
@@ -502,14 +507,21 @@ export async function joinMeetPage(page, {
         onJoinState(state);
         previousState = state;
       }
+      if (state === 'blocked') {
+        if (!await isSignedIn()) return 'signin_required';
+        blockedSince ??= Date.now();
+        if (Date.now() - blockedSince >= blockedMs) return 'join_denied';
+        await page.waitForTimeout(500);
+        continue;
+      }
+      blockedSince = undefined;
       if (state === 'home') {
         if (parseMeetUrl(currentUrl)?.pathname === '/new' && createsMeeting && !code &&
             Date.now() < uiDeadline) {
           await page.waitForTimeout(250);
           continue;
         }
-        if (attempt === 0 && !clicked && URL.canParse(currentUrl) &&
-            new URL(currentUrl).hostname === 'accounts.google.com') {
+        if (!await isSignedIn() || (URL.canParse(currentUrl) && new URL(currentUrl).hostname === 'accounts.google.com')) {
           return 'signin_required';
         }
         if (attempt === 0 && (code || createsMeeting)) break;
@@ -518,11 +530,14 @@ export async function joinMeetPage(page, {
       if (state === 'in_call') return null;
       if (state === 'in_lobby') {
         lobbyDeadline ??= Date.now() + 600000;
-        if (Date.now() >= lobbyDeadline) return 'lobby_timeout';
+        if (Date.now() >= lobbyDeadline) return await isSignedIn() ? 'lobby_timeout' : 'signin_required';
       } else {
         if (lobbyDeadline) uiDeadline = Date.now() + uiTimeoutMs;
         lobbyDeadline = undefined;
-        if (Date.now() >= uiDeadline) return clicked ? 'join_confirmation_timeout' : 'join_button_not_found';
+        if (Date.now() >= uiDeadline) {
+          if (!await isSignedIn()) return 'signin_required';
+          return clicked ? 'join_confirmation_timeout' : 'join_button_not_found';
+        }
         if (!clicked) {
           // 参加ボタン探索の前にメディア許可ダイアログを処理する。
           await declineMedia();
@@ -574,10 +589,11 @@ export function writeSilentMeetAudio(directory) {
   return file;
 }
 
-export function buildMeetBotArgs({ testAudio, silentAudio } = {}) {
+export function buildMeetBotArgs({ testAudio, silentAudio, mode = 'profile' } = {}) {
   const audio = testAudio || silentAudio;
   if (!audio) throw new Error('偽マイク用の音声ファイルが必要です');
   return [
+    ...(mode === 'profile' ? ['--profile-directory=Default'] : []),
     ...(testAudio ? ['--use-fake-ui-for-media-stream'] : []),
     `--use-file-for-fake-audio-capture=${audio}`,
     '--use-fake-device-for-media-stream',
@@ -589,17 +605,95 @@ export function buildMeetBotArgs({ testAudio, silentAudio } = {}) {
   ];
 }
 
-export function copyMeetBotProfile(source, destination) {
-  if (!fs.lstatSync(source).isDirectory()) {
-    throw new Error(`ブラウザプロファイルのディレクトリが見つかりません: ${source}`);
+const masterProfile = home => path.join(home, '.claude', 'browser-profiles', 'meet-bot-seisaku');
+
+export function hasGoogleSession(cookies) {
+  const names = new Set(cookies.filter(c => /(^|\.)google\.com$/i.test(c.domain) &&
+    (c.expires === -1 || c.expires > Date.now() / 1000)).map(c => c.name));
+  return names.has('SID') && names.has('__Secure-1PSID');
+}
+
+const signedIn = async context => hasGoogleSession(await context.cookies('https://meet.google.com'));
+
+function profileCopyOptions(source, signal) {
+  if (!fs.lstatSync(source).isDirectory() || !fs.lstatSync(path.join(source, 'Default')).isDirectory()) {
+    throw new Error('Default プロファイルがありません');
   }
-  fs.cpSync(source, destination, {
+  return {
     recursive: true,
-    filter: (entry) => {
+    filter(entry) {
+      signal?.throwIfAborted();
+      const relative = path.relative(source, entry);
+      if (!relative) return true;
+      const top = relative.split(path.sep)[0];
+      if (top !== 'Local State' && top !== 'Default') return false;
       const name = path.basename(entry).toLowerCase();
-      return !name.startsWith('singleton') && name !== 'lockfile' && !fs.lstatSync(entry).isSymbolicLink();
+      const stat = fs.lstatSync(entry);
+      return !name.startsWith('singleton') && name !== 'lockfile' && !stat.isSymbolicLink() &&
+        !(stat.isDirectory() && (name.includes('cache') || name === 'service worker' || top === 'Local State'));
     },
-  });
+  };
+}
+
+export function copyMeetBotProfile(source, destination) {
+  try {
+    fs.cpSync(source, destination, profileCopyOptions(source));
+  } catch (error) {
+    throw Object.assign(error, { reason: 'profile_copy_failed' });
+  }
+}
+
+export async function verifyBotLogin({ home = process.env.ORGIAST_HOME || os.homedir(), deps = {} } = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Math.min(deps.timeoutMs ?? 60000, 60000));
+  try {
+    return await Promise.race([
+      probeLogin(home, deps, controller.signal),
+      new Promise(resolve => controller.signal.addEventListener('abort', () =>
+        resolve({ ok: false, reason: 'verification_failed' }), { once: true })),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function probeLogin(home, deps, signal) {
+  let context, dir, closing;
+  const close = () => closing ??= Promise.resolve().then(() => context?.close())
+    .catch(error => console.error(error.message));
+  try {
+    const { chromium, executablePath } = deps.chromium ? deps : await (deps.checkPlaywrightAvailable ?? checkPlaywrightAvailable)();
+    signal.throwIfAborted();
+    dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'meet-verify-'));
+    const source = masterProfile(home);
+    try {
+      await fs.promises.cp(source, dir, profileCopyOptions(source, signal));
+    } catch (error) {
+      signal.throwIfAborted();
+      throw Object.assign(error, { reason: 'profile_copy_failed' });
+    }
+    signal.throwIfAborted();
+    context = await chromium.launchPersistentContext(dir, {
+      executablePath, headless: true, args: ['--profile-directory=Default'], timeout: 25000,
+    });
+    signal.throwIfAborted();
+    signal.addEventListener('abort', close, { once: true });
+    if (!await signedIn(context)) return { ok: false, reason: 'signin_required' };
+    const page = context.pages?.()[0] ?? await context.newPage();
+    const response = await page.goto('https://meet.google.com/', { waitUntil: 'domcontentloaded', timeout: 25000 });
+    if (response && !response.ok()) return { ok: false, reason: 'verification_failed' };
+    await page.waitForTimeout(3000);
+    const host = new URL(page.url()).hostname;
+    if (['workspace.google.com', 'accounts.google.com'].includes(host)) return { ok: false, reason: 'signin_required' };
+    if (host !== 'meet.google.com') return { ok: false, reason: 'verification_failed' };
+    return { ok: true, reason: null };
+  } catch (error) {
+    return { ok: false, reason: error.reason || 'verification_failed' };
+  } finally {
+    signal.removeEventListener('abort', close);
+    await close();
+    try { if (dir) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3 }); } catch (error) { console.error(error.message); }
+  }
 }
 
 export async function startMeetBot({
@@ -616,9 +710,9 @@ export async function startMeetBot({
   onCaptionsOn = () => {},
   getCaptionLineCount = () => 0,
   log = console.error,
-  uiTimeoutMs = 90000,
+  uiTimeoutMs = 90000, home = process.env.ORGIAST_HOME || os.homedir(), deps = {},
 } = {}) {
-  const { available, executablePath, chromium } = await checkPlaywrightAvailable();
+  const { available, executablePath, chromium } = await (deps.checkPlaywrightAvailable ?? checkPlaywrightAvailable)();
   if (!available || !executablePath) {
     throw new Error('playwright-core または Chrome 実行ファイルが見つかりません。doctor を確認してください。');
   }
@@ -629,11 +723,24 @@ export async function startMeetBot({
   let ownsProfile = !sessionDir;
   let context;
   let audioDir;
+  let joined = false;
   const close = async () => {
+    let persist = false;
+    try {
+      persist = joined && mode === 'profile' && await signedIn(context);
+    } catch (err) { log(`cookie 確認失敗: ${err.message}`); }
     try {
       await context?.close();
+      if (persist) {
+        const relative = path.join('Default', 'Network', 'Cookies');
+        const target = path.join(masterProfile(home), relative);
+        const tmp = `${target}.${process.pid}.tmp`;
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(path.join(profileDir, relative), tmp);
+        fs.renameSync(tmp, target);
+      }
     } catch (err) {
-      log(`[meet-cue-browser] ブラウザ終了失敗: ${err.message}`);
+      log(`[meet-cue-browser] ブラウザ終了・cookie 保存失敗: ${err.message}`);
     }
     if (audioDir) {
       try {
@@ -659,8 +766,7 @@ export async function startMeetBot({
         ownsProfile = true;
       }
       if (mode !== 'guest') {
-        const home = process.env.ORGIAST_HOME || os.homedir();
-        copyMeetBotProfile(path.join(home, '.claude', 'browser-profiles', 'meet-bot-seisaku'), profileDir);
+        copyMeetBotProfile(masterProfile(home), profileDir);
       }
     } catch (err) {
       err.reason = 'profile_copy_failed';
@@ -674,12 +780,18 @@ export async function startMeetBot({
       executablePath,
       headless: false,
       viewport: { width: 1280, height: 720 },
-      args: buildMeetBotArgs({ testAudio, silentAudio }),
+      args: buildMeetBotArgs({ testAudio, silentAudio, mode }),
     });
 
-    return await runMeetBot(context, close, {
+    if (mode === 'profile' && !await signedIn(context)) {
+      throw Object.assign(new Error('Bot 未ログイン'), { reason: 'signin_required' });
+    }
+    return await (deps.runMeetBot ?? runMeetBot)(context, close, {
       url, mode, maxMinutes, debugDom, sessionDir, botDisplayName, testAudio,
-      onCaption, onJoinState, onMediaMode, onCaptionsOn, getCaptionLineCount, log, uiTimeoutMs,
+      onCaption, onJoinState(state) {
+        if (state === 'in_call') joined = true;
+        onJoinState(state);
+      }, onMediaMode, onCaptionsOn, getCaptionLineCount, log, uiTimeoutMs,
     });
   } catch (err) {
     await close();
@@ -773,7 +885,7 @@ async function runMeetBot(context, close, {
     }
   };
   const reason = await joinMeetPage(page, {
-    url, preparePrejoin, onJoinState, log, uiTimeoutMs, testAudio, onMediaMode,
+    url, preparePrejoin, onJoinState, log, uiTimeoutMs, testAudio, onMediaMode, isSignedIn: () => signedIn(context),
   });
   if (reason) {
     log(`[meet-cue-browser] Meet 参加失敗 (理由: ${reason}, URL: ${page.url()})`);
@@ -892,7 +1004,7 @@ async function runMeetBot(context, close, {
           if (isStopped) return 'stopped';
           page = await context.newPage();
           const reason = await joinMeetPage(page, {
-            url: rejoinUrl, preparePrejoin, onJoinState, log, uiTimeoutMs, testAudio, onMediaMode,
+            url: rejoinUrl, preparePrejoin, onJoinState, log, uiTimeoutMs, testAudio, onMediaMode, isSignedIn: () => signedIn(context),
           });
           if (isStopped) return 'stopped';
           if (reason) return `page_closed: 再参加失敗 (${reason})`;

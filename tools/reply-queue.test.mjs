@@ -312,3 +312,24 @@ test('11. ロック競合: queue.lock がある状態で lockWaitMs 200 で thro
   assert.ok(elapsed >= 150, `elapsed expected >= 150ms, got ${elapsed}ms`);
 });
 
+
+test('reconcile は送信時刻のずれを2分先まで許容し、範囲外と不正な日時を拒む', async t => {
+  const home = createTempHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const now = new Date('2026-01-01T00:00:00Z');
+  const ahead = ms => new Date(now.getTime() + ms).toISOString();
+  for (const offset of [5000, 120000]) {
+    const id = enqueueItems(home, [{ channel: 'line', thread: 'fixture', message: 'fixture-' + offset, body: 'body', from: { name: 'fixture' } }]).added[0];
+    saveDraft(home, id, { text: 'body' });
+    await decide(home, id, { verdict: 'approved', reason: 'fixture' });
+    markUncertain(home, id, { reason: 'fixture' });
+    const record = sentAt => reconcile(home, id, { messageId: 'fixture', sentAt, now });
+    for (const invalid of [ahead(120001), ahead(600000), 'invalid']) {
+      assert.throws(() => record(invalid), /送信時刻が不正です/);
+      assert.equal(getItem(home, id).state, 'uncertain');
+    }
+    const result = record(ahead(offset));
+    assert.equal(result.state, 'sent');
+    assert.equal(result.sent.at, ahead(offset));
+  }
+});

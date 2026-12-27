@@ -27,6 +27,21 @@ test('--why 無しは失敗し、ファイルを書き換えない', () => {
   assert.equal(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8'), before);
 });
 
+test('run の sync-now を指示ファイルに保存する', () => {
+  const repo = tempRepo();
+  main(['--kind', 'run', '--task', 'sync-now', '--targets', '008', '--why', '当日中に同期'], { repo });
+  const [saved] = JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8')).directives;
+  assert.equal(saved.kind, 'run');
+  assert.equal(saved.task, 'sync-now');
+});
+
+test('run の未知の task は許可一覧を示して拒否し、指示を書き込まない', () => {
+  const repo = tempRepo();
+  assert.throws(() => main(['--kind', 'run', '--task', 'unknown', '--why', '確認'], { repo }),
+    /fleet-sheet-report \/ cost-self-heal \/ sync-now/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(repo, 'fleet-directives.json'), 'utf8')).directives, []);
+});
+
 test('id は同時刻・同 kind でも乱数で毎回ユニーク', () => {
   const date = new Date('2026-09-02T12:34:56Z');
   assert.notEqual(directiveId('status', date, () => 1), directiveId('status', date, () => 2));

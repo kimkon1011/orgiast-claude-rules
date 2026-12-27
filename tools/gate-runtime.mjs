@@ -10,10 +10,21 @@ import { notifyKim, KIM_DISCORD_USER_ID } from './notify-kim.mjs';
 const DAY = 86400000;
 const homeDir = () => process.env.ORGIAST_HOME || os.homedir();
 function readRollout() { try { return JSON.parse(fs.readFileSync(path.join(toolsDir, 'gate-rollout-manifest.json'), 'utf8')); } catch { return { gates: {} }; } }
+function readKeepDeny(file = process.env.ORGIAST_GATE_KEEP_DENY_FILE || path.join(repoDir, 'config', 'gate-keep-deny.json')) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(parsed?.keepDeny) ? new Set(parsed.keepDeny) : null;
+  } catch { return null; }
+}
 // ホスト名はテストから固定できるようにする。pilotHosts 判定が実行機のホスト名に依存すると、
 // 同じテストが kim-PC では pass、CI では fail になる(2026-10-10 実測)。
 const hostName = () => process.env.ORGIAST_HOSTNAME || os.hostname();
-export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now() } = {}) {
+export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now(), keepDenyFile } = {}) {
+  // 金さん 2026-12-15 10:42 決定。正本が読めた場合は、不可逆操作の15件以外を
+  // legacy / pilot / immediatePolicy / rule-enforcement より先に警告へ格下げする。
+  // 読めない場合だけ、従来判定へ戻して安全側に倒す。
+  const keepDeny = readKeepDeny(keepDenyFile);
+  if (keepDeny && !keepDeny.has(name)) return 'warn';
   const entry = manifest?.gates?.[name];
   if (name === 'claim-gate-stop' && entry?.rollout === 'deny'
     && entry.immediatePolicy === 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める') return 'deny';

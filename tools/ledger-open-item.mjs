@@ -410,7 +410,16 @@ const GB_REPORT_PREFIXES = ['gb-', 'GB-', 'gb_', 'GB_'];
  * @param {{ root: string, pc?: string, existingRows: object[], now: Date, fs?: object, scanSessionStatus?: boolean, dryRun?: boolean, exclude?: string[] }} opts
  * @returns {Promise<{dir: string, id: string, action: string, reasons: string[]}[]>}
  */
-export async function scanReports({ root, pc, existingRows = [], now = new Date(), fs: fsImpl = fs, scanSessionStatus = true, dryRun = false, exclude = [] } = {}) {
+export async function scanReports({ root, pc, existingRows = [], now = new Date(), fs: fsImpl = fs, scanSessionStatus = true, dryRun = false, exclude = [], runAdd, signal } = {}) {
+  async function register(item, options) {
+    signal?.throwIfAborted();
+    const result = openItem(item, { ...options, dryRun: dryRun || Boolean(runAdd) });
+    if (runAdd && !dryRun && result.action === 'would-add') {
+      await runAdd(result.args);
+      return { action: 'added' };
+    }
+    return result;
+  }
   const results = [];
   if (!fsImpl.existsSync(root)) return results;
   const checkExisting = Array.isArray(existingRows) ? existingRows : [];
@@ -420,6 +429,8 @@ export async function scanReports({ root, pc, existingRows = [], now = new Date(
   const dirs = entries.filter(e => e.isDirectory()).map(e => e.name);
 
   for (const dirName of dirs) {
+    if (signal) await new Promise(resolve => setImmediate(resolve));
+    signal?.throwIfAborted();
     if (EXCLUDED_DIRS.has(dirName)) continue;
     if (exclude.includes(dirName)) continue;
     // LEDGER_SELF_DIR で指定された自分自身のフォルダを除外
@@ -459,7 +470,7 @@ export async function scanReports({ root, pc, existingRows = [], now = new Date(
       `未完: ${dirName}（${classification.reasons.join('、')}）`;
     const reason = classification.reasons.join('／');
 
-    const result = openItem({
+    const result = await register({
       id, task,
       ownerPc: classification.ownerPc || pc || '',
       ownerAi: 'Claude Code',
@@ -524,7 +535,7 @@ export async function scanReports({ root, pc, existingRows = [], now = new Date(
             if (dm) { dueFromLine = `${dm[1]} 09:00`; break; }
           }
 
-          const result = openItem({
+          const result = await register({
             id: idFromStatus,
             task: taskFromLine.slice(0, 500),
             ownerPc: parts[0]?.trim() || pc || '',

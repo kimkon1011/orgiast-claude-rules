@@ -403,8 +403,8 @@
       {
         "matcher": "*",
         "type": "command",
-        "command": "node \"${repo}/tools/grobo-exec-gate.mjs\"",
-        "timeout": 5
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 15
       },
       {
         "matcher": "Write|Edit|MultiEdit",

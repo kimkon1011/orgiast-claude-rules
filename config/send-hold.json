@@ -1,0 +1,7 @@
+{
+  "repairMinutes": 10,
+  "delegateMinutes": 20,
+  "askMinutes": 45,
+  "fiveHourPct": 85,
+  "sevenDayPct": 95
+}

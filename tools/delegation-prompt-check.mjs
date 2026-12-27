@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track, cliTarget } from './lib/send-hold.mjs';
 // 委任文（他AI・グロボ・ふわ・サブエージェントへの指示文）を検査する
 // 探す→広げて再捜索→それでも無ければ聞く の順序と広い検索語を要求する
 //
@@ -132,6 +133,7 @@ if (isEntry(import.meta.url)) {
 
   const result = judge(text);
   console.log(JSON.stringify(result, null, 2));
+  track({ ...cliTarget(args), text, check:'delegation-prompt-check', reasons:result.reasons }, result.verdict !== 'block');
   if (result.verdict === 'block') {
     process.exit(2);
   }

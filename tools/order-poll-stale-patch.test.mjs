@@ -30,6 +30,7 @@ test('patch inserts each marked line once and passes node --check', t => {
   const again = patchWrapperText(text);
   assert.equal(again.changed, false);
   assert.equal(again.text, text);
+  assert.equal(again.reason, 'already-patched');
   const file = path.join(tempDir(t), 'wrapper.mjs');
   fs.writeFileSync(file, text);
   const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
@@ -39,6 +40,8 @@ test('patch inserts each marked line once and passes node --check', t => {
 test('unknown wrapper shapes stay unchanged', () => {
   for (const [input, reason] of [
     [source + source, 'no-isRunning'], ['', 'not-a-poller'],
+    ['const x = 1;', 'not-a-poller'],
+    ['import fs from "fs";\n// no isRunning here', 'not-a-poller'],
     [source.replace('function caseDirForId', 'function other'), 'missing-helpers'],
   ]) {
     assert.deepEqual(patchWrapperText(input), { changed: false, text: input, reason });
@@ -115,4 +118,29 @@ test('patchAll excludes .test.mjs files', t => {
   const poller = results.find(r => r.file.endsWith('order-poll-019.mjs'));
   assert.ok(poller);
   assert.equal(poller.reason, 'would-patch');
+});
+
+test('patchAll patches PC wrappers once and skips the shared implementation', t => {
+  const toolsDir = tempDir(t);
+  const shared = path.join(toolsDir, 'order-poll-standard.mjs');
+  fs.writeFileSync(shared, "import fs from 'node:fs';\n");
+  fs.writeFileSync(path.join(toolsDir, 'order-poll-standard-000.test.mjs'), source);
+  const wrappers = ['018', '019'].map(pc => {
+    const file = path.join(toolsDir, `order-poll-${pc}.mjs`);
+    fs.writeFileSync(file, caseDirSource.replace("'019'", `'${pc}'`));
+    return file;
+  });
+
+  for (const reason of ['would-patch', 'patched', 'already-patched']) {
+    const results = patchAll({ toolsDir, dryRun: reason === 'would-patch' });
+    assert.equal(results.length, 3);
+    for (const file of wrappers) {
+      assert.deepEqual(results.find(r => r.file === file), {
+        file, status: 'OK', changed: reason === 'patched', reason,
+      });
+    }
+    assert.deepEqual(results.find(r => r.file === shared), {
+      file: shared, status: 'SKIP', changed: false, reason: 'not-a-poller',
+    });
+  }
 });

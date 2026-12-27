@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { convergeGbReportsSync } from './setup-gbreports-sync.mjs';
+import { convergeGbReportsSync, parseTimeLimitMinutes } from './setup-gbreports-sync.mjs';
 import { buildBeacon } from './fleet-beacon.mjs';
 
 const common = { TaskName: 'OrgiastGbReportsDriveSync011', TaskPath: '\\', Enabled: true, State: 'Ready', Actions: [{ Execute: 'powershell.exe', Arguments: '-File C:\\reports\\gcopy.ps1 -Pc 011' }] };
@@ -109,4 +109,56 @@ test('000 の titleLabel は既存 resolver のホスト名フォールバック
   const result = convergeGbReportsSync({ ...f.options, hostname: '000KIMPC' });
   assert.equal(result.detail.pc, '000'); assert.equal(result.status, 'OK');
   assert.equal(result.detail.disabledTasks.length, 1);
+});
+
+test('parseTimeLimitMinutes の単体表', () => {
+  assert.equal(parseTimeLimitMinutes('PT30M'), 30);
+  assert.equal(parseTimeLimitMinutes('PT10M'), 10);
+  assert.equal(parseTimeLimitMinutes('PT1H'), 60);
+  assert.equal(parseTimeLimitMinutes('PT1H30M'), 90);
+  assert.equal(parseTimeLimitMinutes('PT90S'), 1.5);
+  assert.equal(parseTimeLimitMinutes('PT0S'), 0);
+  assert.equal(parseTimeLimitMinutes(''), null);
+  assert.equal(parseTimeLimitMinutes(null), null);
+  assert.equal(parseTimeLimitMinutes(undefined), null);
+  assert.equal(parseTimeLimitMinutes('bogus'), null);
+});
+
+test('common タスクが PT10M のとき Set-ScheduledTask で延長する', t => {
+  const commonWithLimit = { ...common, ExecutionTimeLimit: 'PT10M' };
+  const f = fixture(t, [commonWithLimit]);
+  const result = convergeGbReportsSync(f.options);
+  assert.equal(result.status, 'OK');
+  assert.equal(result.repaired, true);
+  assert.equal(result.detail.extendedTimeLimit.from, 'PT10M');
+  assert.equal(result.detail.extendedTimeLimit.to, 'PT30M');
+  assert.ok(f.calls.some(c => c.includes('Set-ScheduledTask') && c.includes('PT30M')));
+});
+
+test('common タスクが PT30M のとき延長しない', t => {
+  const commonWithLimit = { ...common, ExecutionTimeLimit: 'PT30M' };
+  const f = fixture(t, [commonWithLimit]);
+  const result = convergeGbReportsSync(f.options);
+  assert.equal(result.status, 'OK');
+  assert.equal(result.detail.extendedTimeLimit, undefined);
+  assert.ok(!f.calls.some(c => c.includes('Set-ScheduledTask')));
+});
+
+test('common タスクが PT0S（無制限）のとき延長しない', t => {
+  const commonWithLimit = { ...common, ExecutionTimeLimit: 'PT0S' };
+  const f = fixture(t, [commonWithLimit]);
+  const result = convergeGbReportsSync(f.options);
+  assert.equal(result.status, 'OK');
+  assert.equal(result.detail.extendedTimeLimit, undefined);
+  assert.ok(!f.calls.some(c => c.includes('Set-ScheduledTask')));
+});
+
+test('dryRun のときは wouldExtendTimeLimit を設定し Set-ScheduledTask を呼ばない', t => {
+  const commonWithLimit = { ...common, ExecutionTimeLimit: 'PT10M' };
+  const f = fixture(t, [commonWithLimit]);
+  const result = convergeGbReportsSync({ ...f.options, dryRun: true });
+  assert.equal(result.status, 'OK');
+  assert.equal(result.repaired, false);
+  assert.deepEqual(result.detail.wouldExtendTimeLimit, { task: commonWithLimit.TaskName, from: 'PT10M', to: 'PT30M' });
+  assert.ok(!f.calls.some(c => c.includes('Set-ScheduledTask')));
 });

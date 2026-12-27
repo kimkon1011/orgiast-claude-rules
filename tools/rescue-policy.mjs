@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { syncEol } from './nightly-eol.mjs';
 import { notifyKim } from './notify-kim.mjs';
 import { listItems } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
@@ -217,6 +218,12 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     if (status.clean) {
       if (key in state.dirtySince) { delete state.dirtySince[key]; save(); }
       return { clean: true, dirtyCount, events };
+    }
+    const normalized = syncEol(tree, { fetch: preserveTree });
+    if (normalized) {
+      if (key in state.dirtySince) { delete state.dirtySince[key]; save(); }
+      log('EOL_NORMALIZED', `改行だけの差 ${normalized}件を正規化して同期を進めた`);
+      return { clean: true, dirtyCount: 0, normalized, events };
     }
     const scan = scanRescuePaths(tree, status.snapshotPaths);
     const excludedPaths = new Set(scan.excluded.map(item => item.path));

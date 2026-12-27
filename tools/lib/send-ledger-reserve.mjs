@@ -1,16 +1,12 @@
-// Ledger reservation for the Gmail approval gate. Only imports from lib/send-ledger.mjs
-// (no adapters) to avoid the cycle:
-//   lib/send-ledger-adapters.mjs -> mail-send-approval-gate.mjs -> send-ledger.mjs -> adapters
+// Keep reservation independent of adapters to avoid a cycle through mail-send-approval-gate.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { keyservePcId } from '../keyserve-auth.mjs';
+import { assertLedgerHost } from './send-ledger-host.mjs';
 import { emptyLedger, findLedgerApproval, renderStatus, transition } from './send-ledger.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
 const iso = now => new Date(now).toISOString();
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const reports = path.join('G:', '.shortcut-targets-by-id', '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi', 'gb-reports');
 
 export function writeAtomic(file, content) {
@@ -65,13 +61,6 @@ export function loadConfig() {
     staffAddresses: optional(new URL('../../config/staff-addresses.json', import.meta.url)) };
 }
 
-function assertHost(home, cfg) {
-  const fleet = readJson(path.join(root, 'fleet-pc-map.json')), pc = keyservePcId(home), row = fleet[pc];
-  if (![row?.remoteName, ...(row?.aliases || [])].some(name => String(name).includes(cfg.hostPC))) {
-    throw Error(`台帳の更新・送信はホストPC ${cfg.hostPC} で実行してください。他の席はrequestを使用します。`);
-  }
-}
-
 function shared(name) {
   if (!fs.existsSync(reports)) throw Error('Drive共有gb-reportsが利用できません');
   const resolved = path.resolve(reports, ...name.split('/'));
@@ -80,7 +69,7 @@ function shared(name) {
 }
 
 async function saveLedger(state, now, { home, dir, cfg }) {
-  assertHost(home, cfg);
+  await assertLedgerHost(home, cfg);
   const text = JSON.stringify(state, null, 2) + '\n', status = renderStatus(state, now);
   writeAtomic(path.join(dir, 'state.json'), text);
   writeAtomic(path.join(dir, 'status.md'), status);

@@ -97,7 +97,8 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
     const stopped = failures[0];
     if (!stopped || now-stopped.at < repoSyncStuckHours*3600000) return;
     const latest = failures.at(-1);
-    rows.push(row('repo_sync_stuck','nightly-repo の main 同期が止まっている',`${stopped.logPath}: 最後のok=${lastOk?.stamp || '未確認'}; 停止開始=${stopped.stamp}; 該当行=${failures.length}; 最新=${latest.result}`,'未コミット変更で rescue ブランチに張り付き・HEAD 不一致','rescue ブランチへ退避済みか確認し、作業ツリーを origin/main に戻す（削除せず退避）'));
+    rows.push(row('repo_sync_stuck','nightly-repo の main 同期が止まっている',`${stopped.logPath}: 最後のok=${lastOk?.stamp || '未確認'}; 停止開始=${stopped.stamp}; 該当行=${failures.length}; 最新=${latest.result}`,'未コミット変更で rescue ブランチに張り付き・HEAD 不一致','rescue ブランチへ退避済みか確認し、作業ツリーを origin/main に戻す（削除せず退避）',
+      { lastSynced: lastOk?.result.match(/^ok:origin\/main ([0-9a-f]+)/)?.[1] }));
   });
   for (const exp of expectations.filter(e => !e.ignore && (!e.fleetLabel || e.fleetLabel === label) && (!e.platform || e.platform === platform))) {
     await source(`log:${exp.label}`, () => {

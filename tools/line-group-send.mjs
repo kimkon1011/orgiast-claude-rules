@@ -14,6 +14,7 @@ import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
 import { assertContextApproved, latestOf, readOutbound, recordOutbound } from './lib/send-context.mjs';
+import { acquireChatSendGuard } from './lib/chat-send-guard.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
@@ -165,50 +166,55 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
   const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
-  const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
-  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  const guard = standing ? null : acquireChatSendGuard({ ...checkInput, home: deps.home, now: deps.now });
   try {
-    if (deps.premiseReadMessages) premiseMessages = normalizeBeeperMessages(await deps.premiseReadMessages(groupId));
-    else {
-      const url = `${s.SUPABASE_URL}/rest/v1/channel_messages?select=created_at,sender_name,body,attachments&channel=eq.line&external_thread_id=eq.${encodeURIComponent(groupId)}&order=created_at.desc&limit=60`;
-      const rows = await (await fetch(url, { headers: sbHeaders(s) })).json();
-      if (!Array.isArray(rows)) throw new Error('履歴取得失敗');
-      premiseMessages = rows.map(row => ({ at: row.created_at, sender: row.sender_name || '不明', text: row.body || '', attachments: row.attachments || [] }));
-      if (!premiseMessages.length || premiseMessages.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
-    }
-  } catch { retrievalFailed = true; }
-  const premiseReadSource = deps.premiseReadSource || listMessages;
-  for (const sourceID of o.premiseSources) {
+    const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
+    let premiseMessages = [], premiseSources = [], retrievalFailed = false;
     try {
-      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: deps.now || new Date() }) });
-    } catch {
-      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+      if (deps.premiseReadMessages) premiseMessages = normalizeBeeperMessages(await deps.premiseReadMessages(groupId));
+      else {
+        const url = `${s.SUPABASE_URL}/rest/v1/channel_messages?select=created_at,sender_name,body,attachments&channel=eq.line&external_thread_id=eq.${encodeURIComponent(groupId)}&order=created_at.desc&limit=60`;
+        const rows = await (await fetch(url, { headers: sbHeaders(s) })).json();
+        if (!Array.isArray(rows)) throw new Error('履歴取得失敗');
+        premiseMessages = rows.map(row => ({ at: row.created_at, sender: row.sender_name || '不明', text: row.body || '', attachments: row.attachments || [] }));
+        if (!premiseMessages.length || premiseMessages.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
+      }
+    } catch { retrievalFailed = true; }
+    const premiseReadSource = deps.premiseReadSource || listMessages;
+    for (const sourceID of o.premiseSources) {
+      try {
+        premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: deps.now || new Date() }) });
+      } catch {
+        premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+      }
     }
-  }
-  const premise = await runPremiseGate({ action: text, chatID: groupId, messages: premiseMessages, sources: premiseSources,
-    routesConfig: deps.routesConfig || loadRoutes(), rechecked: o.premiseRechecked, entry: 'line-group-send', env: gateEnv,
-    home: deps.home, judge: deps.premiseJudge, logger: deps.premiseLogger, now: deps.now || new Date(), retrievalFailed });
-  if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
-    throw Object.assign(new Error(premiseStopMessage(premise)), { code: 'PREMISE_BLOCKED', result: premise });
-  }
-  if ((premise.decision === 'stop' && premiseMode(gateEnv) === 'warn') || premise.decision === 'warn' || premise.warned) {
-    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
-  }
-  for (const [i, messages] of chunks.entries()) {
-    const retryKey = i === 0 ? baseKey : randomUUID();
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
-      method: 'POST', headers: { ...L, 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey },
-      body: JSON.stringify({ to: groupId, messages }),
-    });
-    const body = await r.text();
-    assertPushSucceeded(r, body);
-    const sent = JSON.parse(body).sentMessages || [];
-    await (deps.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sent[0]?.id || retryKey,scheduledSends:checked?.input?.scheduledSends},deps);
-    for (const message of sent) recordOutbound({ channel: 'line', target: groupId, text: messages.find(m => m.type === 'text')?.text ?? '', messageId: message.id },deps.home);
-    console.log(`push ${i + 1}/${chunks.length}: HTTP ${r.status} sentMessages=${sent.length} ids=${sent.map((m) => m.id).join(',')} retryKey=${retryKey}`);
+    const premise = await runPremiseGate({ action: text, chatID: groupId, messages: premiseMessages, sources: premiseSources,
+      routesConfig: deps.routesConfig || loadRoutes(), rechecked: o.premiseRechecked, entry: 'line-group-send', env: gateEnv,
+      home: deps.home, judge: deps.premiseJudge, logger: deps.premiseLogger, now: deps.now || new Date(), retrievalFailed });
+    if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
+      throw Object.assign(new Error(premiseStopMessage(premise)), { code: 'PREMISE_BLOCKED', result: premise });
+    }
+    if ((premise.decision === 'stop' && premiseMode(gateEnv) === 'warn') || premise.decision === 'warn' || premise.warned) {
+      console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+    }
+    for (const [i, messages] of chunks.entries()) {
+      const retryKey = i === 0 ? baseKey : randomUUID();
+      const r = await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST', headers: { ...L, 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey },
+        body: JSON.stringify({ to: groupId, messages }),
+      });
+      const body = await r.text();
+      assertPushSucceeded(r, body);
+      const sent = JSON.parse(body).sentMessages || [];
+      await (deps.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sent[0]?.id || retryKey,scheduledSends:checked?.input?.scheduledSends},deps);
+      for (const message of sent) recordOutbound({ channel: 'line', target: groupId, text: messages.find(m => m.type === 'text')?.text ?? '', messageId: message.id },deps.home);
+      console.log(`push ${i + 1}/${chunks.length}: HTTP ${r.status} sentMessages=${sent.length} ids=${sent.map((m) => m.id).join(',')} retryKey=${retryKey}`);
+    }
+  } finally {
+    guard?.release();
   }
 }
 
 if (isEntry(import.meta.url)) {
-  main().catch((e) => { console.error(e.message || e); process.exit(e.code === 'HANDBACK_BLOCKED' ? 4 : 1); });
+  main().catch((e) => { console.error(e.message || e); process.exit(e.code === 'HANDBACK_BLOCKED' || e.code === 'DUP_CHAT_SEND' ? 4 : 1); });
 }

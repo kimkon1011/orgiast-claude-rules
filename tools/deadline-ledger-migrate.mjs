@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
-import { ARCHIVE_TAB, HEADERS, createLedger, googleClient, isDuplicate, nextId, normalizeStatus, serializeRow, withLedgerLock, defaultHome } from './deadline-ledger.mjs';
+import { ARCHIVE_TAB, readArchive, HEADERS, createLedger, googleClient, isDuplicate, nextId, normalizeStatus, serializeRow, withLedgerLock, defaultHome } from './deadline-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const MAIN = '期限台帳', CAND = '候補';
@@ -17,7 +17,7 @@ const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const batchUrl = id => `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}:batchUpdate`;
 
 export function plan({ target, sources }) {
-  const all = [...target.main, ...target.candidates];
+  const all = [...target.main, ...target.candidates, ...(target.archive || [])];
   const incoming = [], skipped = [];
   for (const source of sources) {
     // 未承認の旧候補は旧「候補」シートに据え置く（取り込むと期限切れ通知が溢れるため）。承認済みは主シート側にある。
@@ -45,6 +45,7 @@ async function readAll(sheets, id) {
 export async function migrate({ target: targetId, from, apply = false, backupDir, sheets = createSheetsClient({ fetchImpl: gwsFetch }), request = googleClient() }) {
   const ledger = createLedger({ sheets, config: { sheetId: targetId } });
   const target = await readAll(sheets, targetId);
+  target.archive = await readArchive(ledger);
   const sources = [];
   for (const id of from) sources.push(await readAll(sheets, id));
   if (apply && sources.length) {
@@ -64,13 +65,15 @@ export async function migrate({ target: targetId, from, apply = false, backupDir
     await request(batchUrl(targetId), { scope: SCOPE, method: 'POST', body: { requests: [{ addSheet: { properties: { title: ARCHIVE_TAB, gridProperties: { columnCount: 17, frozenRowCount: 1 } } } }] } });
     await sheets.update(targetId, `${quoteTab(ARCHIVE_TAB)}!A1`, [HEADERS]);
   }
-  const archivedBefore = new Set((await ledger.read(ARCHIVE_TAB)).map(r => r.id));
+  // 過去に再利用されたIDだけでは別案件のコピーを確認できない。
+  const archiveKey = r => JSON.stringify([r.id, r.sourceId, r.title, r.due, r.detectedAt]);
+  const archivedBefore = new Set(target.archive.map(archiveKey));
   const live = incoming.filter(r => r.status !== '完了');
   if (live.length) await sheets.append(targetId, `${quoteTab(MAIN)}!A:Q`, live.map(serializeRow));
-  const toArchive = [...doneTarget, ...doneIncoming].filter(r => !archivedBefore.has(r.id));
+  const toArchive = [...doneTarget, ...doneIncoming].filter(r => !archivedBefore.has(archiveKey(r)));
   if (toArchive.length) await sheets.append(targetId, `${quoteTab(ARCHIVE_TAB)}!A:Q`, toArchive.map(serializeRow));
-  const archived = new Set((await ledger.read(ARCHIVE_TAB)).map(r => r.id));
-  const removable = doneTarget.filter(r => archived.has(r.id));
+  const archived = new Set((await ledger.read(ARCHIVE_TAB)).map(archiveKey));
+  const removable = doneTarget.filter(r => archived.has(archiveKey(r)));
   if (rewrites.length) await sheets.batchUpdate(targetId, rewrites.map(r => ({ range: `${quoteTab(MAIN)}!G${r.rowNumber}`, values: [[r.status]] })));
   if (removable.length) {
     const sheetId = (await sheets.metadata(targetId)).sheets.find(s => s.properties.title === MAIN).properties.sheetId;

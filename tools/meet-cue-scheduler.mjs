@@ -9,22 +9,21 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { spawn, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 
+import { extractMeetInfo, resolveCueDoc, sameMeeting } from './lib/meet-cue-resolve.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { isEntry } from './is-entry.mjs';
 import { askJev } from './jev.mjs';
 import { getDriveToken, driveApi, DRIVE_SCOPE } from './lib/drive-auth.mjs';
-import { setupCueDocument, insertGreetingIfNeeded } from './lib/meet-cue-doc.mjs';
-import { DEFAULT_SEAT_HOSTNAMES, matchesSeatHostname, resolveBotDisplayName, resolveSeatHostnames } from './lib/meet-cue-core.mjs';
-import { generateCardsFromBrief, generateSessionId } from './meet-cue.mjs';
-import { matchMeetingInquiries, INQUIRY_SHEET, INQUIRY_TAB, readSheet } from './lib/inquiry-sheet.mjs';
+import { readCueDocument, setupCueDocument, insertGreetingIfNeeded } from './lib/meet-cue-doc.mjs';
+import { DEFAULT_SEAT_HOSTNAMES, STANDARD_CARDS, matchesSeatHostname, resolveBotDisplayName, resolveSeatHostnames } from './lib/meet-cue-core.mjs';
+import { generateCardsFromBrief, generateSessionId, verifyAndRecordLogin } from './meet-cue.mjs';
+import { companyName, matchMeetingInquiries, INQUIRY_SHEET, INQUIRY_TAB, readSheet } from './lib/inquiry-sheet.mjs';
 import { addItem } from './kim-inbox.mjs';
 import { calendarStartMs, isInternalEmail, loadStaffAddresses, logCalendarGuardSkip, titleTimeMatchesEvent } from './lib/calendar-shared.mjs';
 
-const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -91,21 +90,7 @@ export function isExternalEmail(email, staffAddresses = loadStaffAddresses()) {
   return typeof email === 'string' && Boolean(email.trim()) && !isInternalEmail(email, staffAddresses);
 }
 
-export function extractMeetInfo(event) {
-  const hangoutLink = event.hangoutLink || '';
-  let meetUrl = hangoutLink;
-  if (!meetUrl && event.conferenceData?.entryPoints) {
-    const videoEntry = event.conferenceData.entryPoints.find(e => e.entryPointType === 'video');
-    if (videoEntry?.uri) meetUrl = videoEntry.uri;
-  }
-  if (!meetUrl) return null;
-
-  const match = meetUrl.match(/meet\.google\.com\/([a-z0-9-]+)/i);
-  const conferenceCode = match ? match[1].toLowerCase() : (event.conferenceData?.conferenceId || null);
-  if (!conferenceCode) return null;
-
-  return { meetUrl, conferenceCode };
-}
+export { extractMeetInfo };
 
 export function checkMechanicalConditions(event, { staffAddresses = loadStaffAddresses(), ownerEmail = '', now = new Date(), hours = 24 } = {}) {
   if (!event || event.status === 'cancelled') return { ok: false, reason: 'cancelled' };
@@ -362,62 +347,26 @@ export async function listCalendarEvents({ calendarId, token, now = new Date(), 
   return items;
 }
 
-export function findSeisakuProfileName(userDataDir) {
-  const localStatePath = path.join(userDataDir, 'Local State');
-  try {
-    if (fs.existsSync(localStatePath)) {
-      const state = JSON.parse(fs.readFileSync(localStatePath, 'utf8'));
-      const cache = state.profile?.info_cache;
-      if (cache && typeof cache === 'object') {
-        for (const [profName, info] of Object.entries(cache)) {
-          if (info.user_name && info.user_name.toLowerCase() === 'seisaku-team@orgiast.jp') {
-            return profName;
-          }
-        }
-      }
-    }
-  } catch { /* ignore */ }
-  return null;
+function readBotLogin(home) {
+  try { return JSON.parse(fs.readFileSync(botLoginPath(home), 'utf8')); }
+  catch { return {}; }
 }
 
-export async function attemptAutoLogin({ home = homeDir(), fetchImpl = globalThis.fetch, execImpl = execFileAsync } = {}) {
-  const loginFile = botLoginPath(home);
-  if (fs.existsSync(loginFile)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(loginFile, 'utf8'));
-      if (data.ok) return { ok: true, skipped: 'already_logged_in' };
-    } catch { /* ignore */ }
+export async function checkScheduledLogin({ home, now, verifyBotLogin, addInfo = addItem }) {
+  let login = readBotLogin(home);
+  const age = now - Date.parse(login.at);
+  if (!Number.isFinite(age) || age >= (login.ok ? 12 : 3) * 3600000) {
+    login = await verifyAndRecordLogin({ home, now, verify: verifyBotLogin });
   }
-
-  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  const userDataDir = path.join(localAppData, 'Google', 'Chrome', 'User Data');
-  const profileName = findSeisakuProfileName(userDataDir);
-
-  if (!profileName) {
-    return { ok: false, reason: 'profile_not_found' };
+  if (!login.ok && login.reason === 'signin_required') {
+    const date = new Date(+now + 9 * 3600000).toISOString().slice(0, 10);
+    await addInfo(home, { kind: 'info', forceKind: true, source: 'meet-cue-scheduler',
+      dedupeKey: `meet-cue-signin-${date}`,
+      text: '【Meetカンペ】Bot用ブラウザの再ログインが必要です。000 のデスクトップの『Meet Bot を seisaku-team でログイン（1回だけ）（ダブルクリック）』を開いてログインしてください。' });
   }
-
-  const scriptPath = fileURLToPath(new URL('./meet-cue.mjs', import.meta.url));
-  try {
-    await execImpl(process.execPath, [
-      scriptPath,
-      'login',
-      '--from-chrome-profile',
-      profileName,
-    ], { windowsHide: true, timeout: 60000 });
-    return { ok: true, profileName };
-  } catch (err) {
-    if (err.code === 75 || (err.stdout && err.stdout.includes('chrome_running'))) {
-      return { ok: false, reason: 'chrome_running' };
-    }
-    return { ok: false, reason: err.message };
-  }
+  return login;
 }
 
-/**
- * 社内のみの予定の説明欄にカンペ URL を追記（「📝カンペ（社内用）」行）。
- * 既に同じ URL があれば何もしない。重複防止。
- */
 export async function appendCueUrlToDescription({ token, calendarId, event, docUrl, fetchImpl = globalThis.fetch, signal }) {
   if (titleTimeMatchesEvent(event.summary, event.start, event.end) === false) {
     logCalendarGuardSkip('title-time-mismatch', 'meet-cue-scheduler');
@@ -470,60 +419,52 @@ async function shareCueDocument(itemState, recipients, getToken) {
   }
 }
 
-/**
- * B: 社内のみの予定 → 説明欄へ追記。C: お客様あり → kim-inbox に通知。
- * staffAddresses で社員個人 Gmail も社内扱い。
- *
- * 変更: Discord DM 送信機能を削除し、外部参加者がいる場合は kim-inbox に通知のみとする。
- */
+export async function grantCueAccess({ event, original = event, copies = [], itemState, getToken, staffAddresses = loadStaffAddresses(),
+  grantAccess = recipients => shareCueDocument(itemState, recipients, getToken) }) {
+  if (itemState.docCreated !== true || !isInternalEmail(event.organizer?.email, [])) return;
+  const views = [event, original, ...copies.map(copy => copy.event ?? copy)];
+  const addresses = views.flatMap(copy => (copy.attendees || []).map(a => a.email));
+  if (views.some(copy => copy.attendeesOmitted || (copy.organizer?.email && !isInternalEmail(copy.organizer.email, []))) || addresses.some(email => !isInternalEmail(email, staffAddresses))) return;
+  const recipients = [...new Set([event.organizer.email, ...addresses]
+    .filter(email => isInternalEmail(email, [])).map(email => email.trim().toLowerCase()))];
+  try {
+    await grantAccess(recipients);
+    delete itemState.cueAccessError;
+  } catch (error) {
+    itemState.cueAccessError = error.message;
+  }
+}
+
 export async function deliverCueUrl({
   event, itemState, getToken, fetchImpl, home,
-  calendarId, grantAccess = async () => {},
+  calendarId,
   checkpoint = () => {}, onError = () => {}, addInfo = addItem, staffAddresses = loadStaffAddresses(),
 }) {
   if (!itemState.staffUrl) return;
   const docUrl = new URL(itemState.staffUrl);
   docUrl.searchParams.delete('authuser');
   const organizer = event.organizer?.email;
-  const attendees = event.attendees || [];
-
-  // 社内メール一覧（orgiast.jp + staffAddresses）
-  const internalEmails = [...new Set(
-    [organizer, ...attendees.map(a => a.email)]
-      .filter(e => isInternalEmail(e, staffAddresses))
-      .map(email => email.trim().toLowerCase())
-  )].filter(Boolean);
-
-  // 外部参加者がいるか
-  const hasExternal = attendees.some(a => a.email && !isInternalEmail(a.email, staffAddresses)) ||
-    (organizer && !isInternalEmail(organizer, staffAddresses));
-  itemState.needsClientRemoval = Boolean(hasExternal);
-
-  // 社内のみの予定の場合、説明欄にカンペURLを追記
+  itemState.needsClientRemoval = (event.attendees || []).some(a => a.email && !isInternalEmail(a.email, staffAddresses));
+  let original;
   try {
-    if (hasExternal) throw new Error('外部参加者または社外主催者がいます');
-    if (event.attendeesOmitted) throw new Error('参加者一覧が不完全です');
     if (!isInternalEmail(organizer, [])) throw new Error('主催者のカレンダーを DWD で編集できません');
     const token = await getToken({ impersonate: organizer, scope: CALENDAR_SCOPE });
-    let original = event;
-    if (calendarId?.toLowerCase() !== organizer.toLowerCase()) {
+    if (calendarId?.toLowerCase() === organizer.toLowerCase()) {
+      original = event;
+    } else {
       const url = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(organizer) + '/events/' + encodeURIComponent(event.id);
       const res = await fetchImpl(url, { headers: { Authorization: 'Bearer ' + token } });
       if (!res.ok) throw new Error('主催者予定取得失敗 HTTP ' + res.status);
-      original = await res.json();
+      const copy = await res.json();
+      if (extractMeetInfo(event) && !sameMeeting(event, copy)) throw new Error('主催者予定の会議コード・日時が一致しません');
+      original = copy;
     }
-    if ((original.attendees || []).some(a => a.email && !isInternalEmail(a.email, staffAddresses))) {
-      itemState.needsClientRemoval = true;
-      throw new Error('主催者予定に外部参加者がいます');
-    }
-    if (original.attendeesOmitted) throw new Error('主催者予定の参加者一覧が不完全です');
-    await grantAccess([...new Set([...internalEmails, ...(original.attendees || []).map(a => a.email)
-      .filter(e => isInternalEmail(e, staffAddresses)).map(e => e.trim().toLowerCase())])]);
+    itemState.needsClientRemoval ||= (original.attendees || []).some(a => a.email && !isInternalEmail(a.email, staffAddresses));
     await appendCueUrlToDescription({ token, calendarId: organizer, event: original, docUrl: docUrl.href, fetchImpl });
     itemState.cueUrlAppended = true;
     delete itemState.cueUrlWriteFailed;
     delete itemState.cueUrlWriteError;
-    return;
+    return original;
   } catch (error) {
     itemState.cueUrlWriteFailed = true;
     itemState.cueUrlWriteError = error.message;
@@ -541,6 +482,7 @@ export async function deliverCueUrl({
       checkpoint();
     } catch (error) { onError('kim', error); }
   }
+  return original;
 }
 
 export function isPidAlive(pid) {
@@ -568,7 +510,7 @@ function liveSessionEventKeys(home) {
     try {
       const session = JSON.parse(fs.readFileSync(path.join(baseDir, id, 'session.json'), 'utf8'));
       if (session.eventKey && !session.endReason &&
-          ['joining', 'prejoin', 'in_lobby', 'in_call'].includes(session.joinState) &&
+          ['joining', 'prejoin', 'blocked', 'in_lobby', 'in_call'].includes(session.joinState) &&
           isPidAlive(session.pid)) {
         keys.add(session.eventKey);
       }
@@ -625,24 +567,6 @@ async function runSchedulerPass(options = {}) {
     return { ok: true, skipped: 'disabled', actions: [], skippedEvents: [] };
   }
 
-  // Try auto login if needed
-  if (!dryRun) {
-    await attemptAutoLogin({ home, fetchImpl });
-  }
-
-  if (!dryRun) {
-    for (const [eventKey, itemState] of Object.entries(state)) {
-      const start = Date.parse(eventKey.slice(eventKey.lastIndexOf('_') + 1));
-      if (!itemState.docId || itemState.greetingChecked || !(start > now.getTime())) continue;
-      try {
-        await ensureDocGreeting({ docId: itemState.docId, getToken });
-        itemState.greetingChecked = true;
-      } catch (err) {
-        console.error(`[meet-cue-scheduler] 冒頭案内の追加に失敗 (${eventKey}):`, err.message);
-      }
-    }
-  }
-
   // Fetch target calendars
   const targetCalendars = await fetchTargetCalendars({ getToken, fetchImpl, baseCalendars: config.calendars });
   console.log(`[meet-cue-scheduler] 巡回対象カレンダー (${targetCalendars.length}件):`, targetCalendars.join(', '));
@@ -657,11 +581,12 @@ async function runSchedulerPass(options = {}) {
       const events = await listCalendarEvents({ calendarId: calId, token, now, hours, fetchImpl });
       for (const ev of events) {
         const meetInfo = extractMeetInfo(ev);
-        const startStr = ev.start?.dateTime || ev.start?.date || '';
-        const key = meetInfo ? `${meetInfo.conferenceCode}_${startStr}` : `${ev.id}_${startStr}`;
-        if (!uniqueCalendarEvents.has(key) || ev.organizer?.self) {
-          uniqueCalendarEvents.set(key, { event: ev, calendarId: calId });
-        }
+        const startStr = ev.start?.dateTime || ev.start?.date;
+        const key = `${meetInfo?.conferenceCode || ev.id}_${Date.parse(startStr)}`;
+        const group = uniqueCalendarEvents.get(key) ?? { event: ev, calendarId: calId, copies: [] };
+        group.copies.push({ event: ev, calendarId: calId });
+        if (ev.organizer?.self || ev.organizer?.email === calId) Object.assign(group, { event: ev, calendarId: calId });
+        uniqueCalendarEvents.set(key, group);
       }
     } catch (err) {
       console.error(`[meet-cue-scheduler] カレンダー取得エラー (${calId}):`, err.message);
@@ -672,7 +597,7 @@ async function runSchedulerPass(options = {}) {
   const targetEvents = [];
   const skippedEvents = [];
 
-  for (const { event, calendarId } of uniqueCalendarEvents.values()) {
+  for (const { event, calendarId, copies } of uniqueCalendarEvents.values()) {
     const startIso = new Date(event.start?.dateTime || event.start?.date || 0).toISOString();
 
     // 1. Mechanical check
@@ -691,11 +616,15 @@ async function runSchedulerPass(options = {}) {
     const meetInfo = extractMeetInfo(event);
     const eventKey = `${meetInfo.conferenceCode}_${startIso}`;
     const itemState = state[eventKey] || {};
-    // 前日に meeting-prep が貼ったカンペを当日も使う（別 Doc を作らない）
-    const existingCue = (event.description || '').match(/📝カンペ（社内用）\s*[:：]\s*(?:<a\b[^>]*>)?\s*https:\/\/docs\.google\.com\/document\/d\/([\w-]+)\/([^\s"<]*)/u);
-    if (!itemState.docId && existingCue) {
-      itemState.docId = existingCue[1];
-      itemState.staffUrl = `https://docs.google.com/document/d/${existingCue[1]}/edit`;
+    const resolved = resolveCueDoc({ event, copies, stateDocId: itemState.docId });
+    if (resolved.docId && resolved.docId !== itemState.docId) {
+      if (itemState.docId) itemState.previousDocIds = [...new Set([...(itemState.previousDocIds || []), itemState.docId])];
+      for (const key of ['greetingChecked', 'cardsFile', 'briefFile', 'cueDocReaders', 'cueUrlAppended',
+        'docCreated', 'prepared', 'memoHash', 'cueAccessError', 'cueUrlNotifiedToKim']) delete itemState[key];
+      itemState.docId = resolved.docId;
+    }
+    if (resolved.docId && !itemState.staffUrl?.includes(`/d/${resolved.docId}/`)) {
+      itemState.staffUrl = `https://docs.google.com/document/d/${resolved.docId}/edit`;
     }
 
     // 2. Jev / Opt-in / Cache classification
@@ -712,7 +641,7 @@ async function runSchedulerPass(options = {}) {
       targetEvents.push({
         event,
         calendarId,
-        classification: classRes.classification,
+        copies, classification: classRes.classification,
       });
     } else {
       skippedEvents.push({
@@ -725,6 +654,26 @@ async function runSchedulerPass(options = {}) {
 
   console.log(`[meet-cue-scheduler] 対象 Meet 予定: ${targetEvents.length}件 (スキップ: ${skippedEvents.length}件)`);
 
+  if (!dryRun) {
+    for (const [eventKey, itemState] of Object.entries(state)) {
+      const start = Date.parse(eventKey.slice(eventKey.lastIndexOf('_') + 1));
+      if (!itemState.docId || itemState.greetingChecked || !(start > now.getTime())) continue;
+      try {
+        await ensureDocGreeting({ docId: itemState.docId, getToken });
+        itemState.greetingChecked = true;
+      } catch (err) {
+        console.error(`[meet-cue-scheduler] 冒頭案内の追加に失敗 (${eventKey}):`, err.message);
+      }
+    }
+  }
+
+  const withinDay = event => calendarStartMs(event) - now <= 86400000;
+  if (!dryRun && targetEvents.some(({ event }) => withinDay(event))) {
+    try {
+      await checkScheduledLogin({ ...options, home, now });
+    } catch (error) { errors.push({ stage: 'verify-login', error: error.message }); }
+  }
+
   // Load inquiry sheet data once if available
   let sheetValues = [];
   try {
@@ -736,7 +685,7 @@ async function runSchedulerPass(options = {}) {
   const plannedActions = [];
   const activeSessionKeys = liveSessionEventKeys(home);
 
-  for (const { event, calendarId, classification } of targetEvents) {
+  for (const { event, calendarId, copies, classification } of targetEvents) {
     const meetInfo = extractMeetInfo(event);
     if (!meetInfo) continue;
 
@@ -764,53 +713,57 @@ async function runSchedulerPass(options = {}) {
 
     let docId = itemState.docId;
 
-    if ((!docId || !itemState.cardsFile) && !dryRun) {
+    if (!dryRun && withinDay(event)) {
       try {
-        console.log(`[meet-cue-scheduler] カンペ Doc 作成開始: "${event.summary}" (${staffEmail})`);
-        const docInfo = docId ? { docId, staffUrl: itemState.staffUrl } : await setupCueDocument({
-          title: event.summary || '打合せ',
-          staff: staffEmail,
-          impersonate: 'seisaku-team@orgiast.jp',
-          getToken,
-        });
-
-        docId = docInfo.docId;
-        itemState.docId = docId;
-        itemState.greetingChecked = true;
-        itemState.staffUrl = docInfo.staffUrl;
-
-        // Build brief
-        const cleanDesc = (event.description || '').replace(/<[^>]+>/g, ' ').slice(0, 2000);
-        const externalDomains = Array.from(new Set(
-          attendees
-            .filter(a => a.email && isExternalEmail(a.email, staffAddresses))
-            .map(a => a.email.split('@')[1])
-        ));
-
-        let inquiryText = '';
+        if (!docId) {
+          const info = await (options.setupCueDocument ?? setupCueDocument)({
+            title: event.summary || '打合せ', staff: staffEmail,
+            start: event.start.dateTime, end: event.end?.dateTime, getToken,
+          });
+          docId = info.docId;
+          Object.assign(itemState, { docId, docCreated: true, greetingChecked: true, staffUrl: info.staffUrl });
+        }
+        let memoText = '', memoHash;
         try {
-          const matchedInquiries = matchMeetingInquiries(sheetValues, { event });
-          if (matchedInquiries.length > 0) {
-            inquiryText = '\n【関連問い合わせ台帳】\n' + matchedInquiries.map(r => {
-              const row = r.row || r;
-              return `- 社名: ${row[5] || '不明'} / 内容: ${row[12] || row[6] || ''} / 予算: ${row[13] || '未記載'} / 会場: ${row[14] || ''}`;
-            }).join('\n');
+          ({ memoText } = await (options.readCueDocument ?? readCueDocument)({ docId, getToken }));
+          memoHash = crypto.createHash('sha256').update(memoText).digest('hex');
+        } catch (error) {
+          errors.push({ event: event.summary, stage: 'memo', error: error.message });
+          memoHash = itemState.memoHash;
+        }
+        if (itemState.memoHash !== memoHash || !fs.existsSync(itemState.cardsFile) || !fs.existsSync(itemState.briefFile)) {
+          // Build brief
+          const cleanDesc = (event.description || '').replace(/<[^>]+>/g, ' ').slice(0, 2000);
+          let inquiryText = '';
+          try {
+            const rows = matchMeetingInquiries(sheetValues, { event }).map(hit => sheetValues[hit.row - 1]);
+            const companies = new Set(rows.map(row => companyName(row[5])));
+            if (companies.size === 1 && !companies.has('')) {
+              inquiryText = '\n【関連問い合わせ台帳】\n' + rows.map(row => {
+                return `- 社名: ${row[5] || '不明'} / 内容: ${row[12] || row[6] || ''} / 予算: ${row[13] || '未記載'} / 会場: ${row[14] || ''}`;
+              }).join('\n');
+            }
+          } catch { /* ignore inquiry match errors */ }
+
+          const brief = `予定名: ${event.summary || '打合せ'}\n説明:\n${cleanDesc}\n事前メモ:\n${memoText}${inquiryText}`;
+          const prepDir = path.join(meetCueBaseDir(home), 'prep', `${meetInfo.conferenceCode}-${startMs}`);
+          fs.mkdirSync(prepDir, { recursive: true });
+
+          fs.writeFileSync(path.join(prepDir, 'brief.txt'), brief, 'utf8');
+
+          // Generate cards
+          const cards = await (options.generateCardsFromBrief ?? generateCardsFromBrief)(brief, home);
+          fs.writeFileSync(path.join(prepDir, 'cards.json'), JSON.stringify(cards, null, 2), 'utf8');
+
+          itemState.cardsFile = path.join(prepDir, 'cards.json');
+          itemState.briefFile = path.join(prepDir, 'brief.txt');
+
+          if (cards.every(card => STANDARD_CARDS.some(c => c.id === card.id))) {
+            delete itemState.memoHash; // 標準カードで入室し、次の巡回で専用カードを再生成する
+          } else {
+            itemState.memoHash = memoHash;
           }
-        } catch { /* ignore inquiry match errors */ }
-
-        const brief = `予定名: ${event.summary || '打合せ'}\n参加ドメイン: ${externalDomains.join(', ')}\n説明:\n${cleanDesc}${inquiryText}`;
-        const prepDir = path.join(meetCueBaseDir(home), 'prep', `${meetInfo.conferenceCode}-${startMs}`);
-        fs.mkdirSync(prepDir, { recursive: true });
-
-        fs.writeFileSync(path.join(prepDir, 'brief.txt'), brief, 'utf8');
-
-        // Generate cards
-        const cards = await generateCardsFromBrief(brief, home);
-        fs.writeFileSync(path.join(prepDir, 'cards.json'), JSON.stringify(cards, null, 2), 'utf8');
-
-        itemState.cardsFile = path.join(prepDir, 'cards.json');
-        itemState.briefFile = path.join(prepDir, 'brief.txt');
-
+        }
         itemState.prepared = true;
       } catch (err) {
         console.error(`[meet-cue-scheduler] 準備失敗 (${event.summary}):`, err.message);
@@ -818,15 +771,16 @@ async function runSchedulerPass(options = {}) {
       }
     }
 
-    if (!dryRun && itemState.prepared) {
+    if (!dryRun && docId && withinDay(event)) {
       try {
-        await deliverCueUrl({
+        const original = await deliverCueUrl({
           event, itemState, getToken, fetchImpl, home, calendarId,
-          grantAccess: recipients => shareCueDocument(itemState, recipients, getToken),
+          addInfo: options.addInfo,
           checkpoint: () => saveSchedulerState(state, home),
           onError: (target, error) => errors.push({ event: event.summary, stage: 'cueInbox', target, error: error.message }),
           staffAddresses,
         });
+        if (original) await grantCueAccess({ event, original, copies, itemState, getToken, staffAddresses, grantAccess: options.grantAccess });
       } catch (error) {
         errors.push({ event: event.summary, stage: 'cueDelivery', error: error.message });
       }

@@ -1,3 +1,4 @@
+import { checkCompletionTime } from './completion-time-check.mjs';
 import { inboundKind, isOwnMessage } from './newer-inbound.mjs';
 // 送信前の8項目。外部I/Oを持たず、取得不能と空の履歴を区別する。
 export const normalizeSubject = value => String(value ?? '').normalize('NFKC').replace(/(?:(?:re|fwd?)\s*:|\s)/gi, '').toLowerCase();
@@ -96,6 +97,10 @@ export function sameTopic(a, b) {
 export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const findings = [], now = new Date(input.now ?? Date.now()).getTime(), text = String(input.text ?? '');
   const add = (code, item, where, expected, actual, message = code, extra = {}) => findings.push({ code, item, where, expected, actual, message, ...extra });
+  for (const f of checkCompletionTime({ text, messages: input.threadMessages, now })) {
+    const severity = opts.aiBodyHash ? 'warning' : f.severity;
+    add(f.code, 7, f.sentence, '完了時刻の明記', f.fix, f.message, severity ? { severity } : {});
+  }
   for (const field of input.unverified || []) {
     add(`UNVERIFIED_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '取得不能', '実装済みの読み取りに失敗したため停止');
   }

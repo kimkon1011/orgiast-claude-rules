@@ -591,3 +591,16 @@ test('DATE_PAST は文ごとに期日と出来事の日付を区別する', () =
   }
   assert.deepEqual(past('12/1が期限を過ぎた件です！12/2ですか？締切は12/3です。'), ['12/3']);
 });
+
+test('完了時刻は項目7で停止し、AI宛てと発送の証跡だけなら警告', () => {
+  const input = { text: '振込が完了しました。', now: base.now, threadMessages: [{ at: base.draftReadAt, text: '振込はまだですか？' }] };
+  const result = checkSendConsistency(input);
+  assert.equal(result.ok, false);
+  assert.equal(result.findings[0].item, 7);
+  assert.equal(result.findings[0].code, 'COMPLETION_TIME_MISSING');
+  for (const r of [checkSendConsistency(input, { aiBodyHash: 'fixture' }), checkSendConsistency({ text: '発送しました。控えを添付します。' })]) {
+    assert.equal(r.ok, true);
+    assert.equal(r.findings[0].severity, 'warning');
+  }
+  assert.equal(checkSendConsistency({ ...input, text: '9時に振込が完了しました。' }).ok, true);
+});

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { hostExitArchive } from './lib/host-exit-archive.mjs';
+import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
@@ -437,11 +438,9 @@ export function agentsFromRegistry(sessionsDir) {
     }
     if (data.kind !== 'interactive' || !data.sessionId) continue;
     if (data.pid) {
-      try {
-        process.kill(data.pid, 0);
-      } catch (e) {
-        if (e.code === 'ESRCH') continue;
-      }
+      // Verify the PID is actually a Claude Code process (not a recycled PID),
+      // using WMI start-time check when startedAt is available.
+      if (!pidIsSessionProcess(data.pid, data.startedAt)) continue;
     }
     result.add(data.sessionId);
   }

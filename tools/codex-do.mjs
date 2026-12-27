@@ -2154,7 +2154,9 @@ function execute(command, commandArgs, options = {}) {
       // ref されたタイマーは常に発火し、予算+猶予内で打ち切る。
       killProcessTree(child);
     }, callTimeoutSeconds * 1000);
-    timer.unref?.(); // timer は unref（子プロセスのイベントリスナーがループを生かす）
+    // timer は unref しない。子プロセスのイベントリスナーだけではループを生かせないことがある
+    // （2026-12-15〜22 実測: WSL codex の主経路が timeoutSecs+10〜55秒）。timer が ref されていれば
+    // 常に発火し、settle() で clearTimeout されるため正常終了時の滞留は発生しない。
     // 拒否が閾値秒より前に出尽くして以後 stderr が静かになる停滞（2026-10-23 実測: gemini が拒否3回後に
     // 無音で600秒）は chunk 到着時の判定では再評価されないため、周期タイマーでも同じ判定を回す。
     const checkPolicyStall = () => {

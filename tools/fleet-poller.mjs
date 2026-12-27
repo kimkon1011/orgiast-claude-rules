@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { fetchRulesFile } from './lib/rules-repo-fetch.mjs';
 
 const dry = process.argv.includes('--dry');
 const home = process.env.ORGIAST_HOME || os.homedir();
@@ -12,6 +13,7 @@ const scriptRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const candidates = [process.env.ORGIAST_REPO, path.join(home, 'orgiast-claude-rules'), path.join(home, 'Downloads', 'orgiast-claude-rules'), scriptRepo].filter(Boolean);
 const repo = candidates.find(p => fs.existsSync(path.join(p, 'tools')));
 const claudeDir = path.join(home, '.claude');
+const COMMAND_PATH = 'fleet-command.json';
 
 function readEnv(file) {
   const values = {};
@@ -27,7 +29,7 @@ function readEnv(file) {
 const env = readEnv(path.join(claudeDir, 'cost-reporter.env'));
 const label = env.REPORTER_LABEL || (process.platform === 'win32' ? process.env.COMPUTERNAME : os.hostname()) || 'unknown';
 const webhook = env.DISCORD_COST_WEBHOOK || env.COST_WEBHOOK || '';
-const commandUrl = process.env.ORGIAST_FLEET_COMMAND_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-command.json';
+const commandUrl = process.env.ORGIAST_FLEET_COMMAND_URL || '';
 
 async function post(message) {
   if (dry) {
@@ -126,9 +128,18 @@ if (dueDaily && repo) {
 
 // B) 中央キュー。runId は実行前に記録し、ホワイトリスト以外は決して実行しない。
 try {
-  const response = await fetch(commandUrl, { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const command = await response.json();
+  let command;
+  if (commandUrl) {
+    // 環境変数でURL指定時は従来のfetch（テスト用・カスタムURL）
+    const response = await fetch(commandUrl, { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    command = await response.json();
+  } else {
+    // 既定: rules-repo-fetch で認証付き取得
+    const result = await fetchRulesFile(COMMAND_PATH, { ref: 'main', repoPath: false });
+    if (!result.ok) throw new Error(`fleet-command fetch failed: ${result.reason}`);
+    command = JSON.parse(result.content);
+  }
   const runId = String(command.runId || '');
   const task = String(command.task || '');
   const targets = String(command.targets || '');
@@ -149,4 +160,4 @@ try {
       }
     }
   }
-} catch {}
+} catch { console.warn('[fleet-poller] command poll failed'); }

@@ -453,3 +453,30 @@ test('headless fleet poll audits even when hub fetch fails; dry-run does not lau
   await main([], dependencies); await main(['--dry-run'], dependencies);
   assert.equal(calls.length, 1); assert.equal(calls[0].intervalHours, 24);
 });
+
+test('指示の取得失敗と正常な空配列を区別し、復旧後に新しい指示だけを処理する', async t => {
+  const home = tempHome();
+  const previous = process.env.ORGIAST_HOME;
+  const url = process.env.ORGIAST_FLEET_DIRECTIVES_URL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = previous;
+    if (url !== undefined) process.env.ORGIAST_FLEET_DIRECTIVES_URL = url;
+  });
+  process.env.ORGIAST_HOME = home;
+  delete process.env.ORGIAST_FLEET_DIRECTIVES_URL;
+  const file = path.join(home, '.claude', '.fleet-agent-processed');
+  const heartbeat = () => JSON.parse(fs.readFileSync(path.join(home, '.claude', 'heartbeat', 'fleet-agent.json')));
+  fs.writeFileSync(file, 'old\n');
+  const posts = [];
+  const poll = result => main(['--once'], { fetchRulesFile: async () => result, post: async msg => posts.push(msg) });
+  const content = JSON.stringify({ directives: ['old', 'new'].map(id => ({ id, targets: 'all', kind: 'prompt' })) });
+  await poll({ ok: false, content });
+  assert.equal(heartbeat().ok, false);
+  assert.equal(heartbeat().directives, undefined);
+  assert.equal(posts.length, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'old\n');
+  await poll({ ok: true, content: '{"directives":[]}' });
+  assert.equal(heartbeat().directives, 0);
+  await poll({ ok: true, content });
+  assert.equal(fs.readFileSync(file, 'utf8'), 'old\nnew\n');
+});

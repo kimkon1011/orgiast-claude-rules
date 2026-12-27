@@ -16,6 +16,7 @@ import { redactForShare } from './lib/share-secrets.mjs';
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { evaluateClaudeSeatGuard, syncGbOffloadFlags } from './lib/claude-seat-guard.mjs';
 import { recordRun } from './lib/change-gate.mjs';
+import { fetchRulesFile } from './lib/rules-repo-fetch.mjs';
 
 const ALLOWED_KINDS = new Set(['status', 'prompt', 'enable-auto-session', 'run']);
 const RUN_TASKS = Object.freeze({
@@ -23,7 +24,7 @@ const RUN_TASKS = Object.freeze({
   'sync-now': [['node', ['tools/onboarding-sync.mjs', '--force']]],
   'cost-self-heal': [['node', ['tools/tool-adoption-check.mjs', '--fix']], ['node', ['tools/hook-selfcheck.mjs']], ['node', ['tools/onboarding-sync.mjs']]]
 });
-const DEFAULT_URL = 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
+const DIRECTIVES_PATH = 'fleet-directives.json';
 const SECRET_PATTERN = /(https?:\/\/[^\s]*?(?:webhook|token|key)[^\s]*|[A-Za-z0-9_]*(?:api[_-]?key|token|secret|webhook)\s*[=:]\s*[^\s]+|(?<![A-Za-z0-9_])(?:api[_-]?key|token|secret|webhook)\s+[^\s]+)/gi;
 const STATUS_TEXT_LIMIT = 1800;
 const NON_FAILURE_TASK_RESULTS = new Set([0, 267009, 267011]);
@@ -381,11 +382,20 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
   }
   let payload;
   try {
-    const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || DEFAULT_URL;
-    const separator = base.includes('?') ? '&' : '?';
-    const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
-    if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
-    payload = await response.json();
+    if (process.env.ORGIAST_FLEET_DIRECTIVES_URL || dependencies.fetch) {
+      // 環境変数でURL指定時、またはテストで dependencies.fetch が渡されたときは従来のfetch
+      const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
+      const separator = base.includes('?') ? '&' : '?';
+      const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
+      payload = await response.json();
+    } else {
+      // 既定: rules-repo-fetch で認証付き取得
+      const doFetchRules = dependencies.fetchRulesFile || fetchRulesFile;
+      const result = await doFetchRules(DIRECTIVES_PATH, { ref: 'main', repoPath: false });
+      if (!result.ok) throw new Error(`fleet directives fetch failed: ${result.reason}`);
+      payload = JSON.parse(result.content);
+    }
     if (!Array.isArray(payload?.directives)) throw new Error('fleet directives: missing directives array');
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: true, cycleMinutes: 15,

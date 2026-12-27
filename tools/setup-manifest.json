@@ -2,6 +2,19 @@
   "version": 1,
   "items": [
     {
+      "id": "task:kimari-reader-sync",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "scope": "kim-only",
+      "spec": {
+        "name": "OrgiastKimariReaderSync"
+      },
+      "description": "000 専用の閲覧サイト更新（15分ごと）",
+      "repair": [
+        "register-kimari-reader-sync.mjs"
+      ]
+    },
+    {
       "id": "task:boot-check",
       "type": "scheduled-task",
       "severity": "optional",

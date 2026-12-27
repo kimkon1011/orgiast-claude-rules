@@ -36,12 +36,16 @@ async function middleware(request) {
   return new Response(null, { headers: { ...headers, 'x-middleware-rewrite': url.href } });
 }
 
-function namesFrom(file) {
+function namesFrom(file, required) {
+  if (!file && required) throw new Error('名簿なし');
   if (!file) return [];
   let data;
   try { data = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
   catch (error) {
-    if (error.code === 'ENOENT') return [];
+    if (error.code === 'ENOENT') {
+      if (required) throw new Error('名簿なし', { cause: error });
+      return [];
+    }
     throw new Error('伏せ字名簿を読み込めません');
   }
   const names = Array.isArray(data) ? data : data?.names;
@@ -90,9 +94,9 @@ function render(body, file, paths, names) {
 const stat = file => lstatSync(file, { throwIfNoEntry: false });
 const json = value => JSON.stringify(value, null, 2) + '\n';
 
-export function build({ root = process.cwd(), out = '.reader-out', maskFile = process.env.KIMARI_READER_MASK_FILE } = {}) {
+export function build({ root = process.cwd(), out = '.reader-out', maskFile = process.env.KIMARI_READER_MASK_FILE, requireMask = false, dryRun = false } = {}) {
   const dest = path.resolve(root, out);
-  const names = namesFrom(maskFile);
+  const names = namesFrom(maskFile, requireMask);
   const paths = new Set(['INDEX.md']);
   if (!stat(path.join(root, 'INDEX.md'))?.isFile()) throw new Error('INDEX.md が必要です');
   for (const dir of folders) {
@@ -121,13 +125,31 @@ export default ${middleware.toString()}
       { source: '/(.*)\\.md', headers: [{ key: 'Content-Type', value: 'text/markdown; charset=utf-8' }] },
     ],
   }));
+  output.set('HANDOVER.md', `# 閲覧サイトの引き継ぎ
+
+Vercel の kimkon-s-projects / orgiast-kimari-reader を使用する。
+READER_KEY は本番環境変数。照合用の控えは %USERPROFILE%/.claude/private/kimari-reader-key.txt に置き、値を記録・表示しない。
+
+000 の %USERPROFILE%/.claude/nightly-repo で origin/main との同期を確認する。
+private/kimari-reader-mask.json（.claude 配下）を用意し、次の順で予定確認、再生成と変更時の再公開を行う。
+
+    node tools/kimari-reader-sync.mjs --dry-run
+    node tools/kimari-reader-sync.mjs --json
+
+合言葉変更などで同じ内容を再公開するときは、承認後にこのフォルダで次を実行し、docs/kimari-reader.md に沿って確認する。
+
+    vercel deploy --prod --yes --scope kimkon-s-projects
+
+ロックは %USERPROFILE%/.claude/telegram-desk/reader-site.lock、
+自動公開の記録は %USERPROFILE%/.claude/telegram-desk/reader-site-deploy.json。
+`);
   const hash = createHash('sha256').update(JSON.stringify([...output])).digest('hex');
   output.set('.build-hash', hash + '\n');
 
   // Never deploy leftovers from an earlier build, or overwrite an unrelated directory.
-  mkdirSync(dest, { recursive: true });
+  if (!dryRun) mkdirSync(dest, { recursive: true });
   const allowed = new Set(['public', '.vercel', '.gitignore', ...output.keys()]);
-  if (!stat(dest).isDirectory() || readdirSync(dest).some(name => !allowed.has(name))) {
+  if (stat(dest) && (!stat(dest).isDirectory() || readdirSync(dest).some(name => !allowed.has(name)))) {
     throw new Error('専用の出力フォルダを指定してください');
   }
   let stale = false;
@@ -141,17 +163,19 @@ export default ${middleware.toString()}
   const pub = path.join(dest, 'public');
   if (stat(pub)?.isDirectory()) inspect('public');
   else if (stat(pub)) throw new Error('public がディレクトリではありません');
-  if (stale) renameSync(pub, path.join(mkdtempSync(dest + '-backup-'), 'public'));
+  if (stale && !dryRun) renameSync(pub, path.join(mkdtempSync(dest + '-backup-'), 'public'));
   let changed = stale;
   for (const [file, body] of output) {
     const target = path.join(dest, file);
+    if (dryRun && stale && file.startsWith('public/')) continue;
     if (stat(target)) {
       if (!stat(target).isFile() || stat(target).nlink > 1) throw new Error('出力先が通常ファイルではありません');
       if (readFileSync(target, 'utf8') === body) continue;
     }
+    changed = true;
+    if (dryRun) continue;
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, body);
-    changed = true;
   }
   return { changed, files: list.length, hash };
 }

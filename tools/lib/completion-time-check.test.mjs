@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checkCompletionTime } from './completion-time-check.mjs';
 
 const now = '2026-12-26T13:09:52Z';
-const nudge = { at: '2026-12-26T13:04:04Z', text: 'お振込みが確認できておりませんが、この後お振込頂けそうでしょうか？大至急ご確認いただけますか？' };
+const nudge = { at: '2026-12-26T13:04:04Z', text: '入金がまだ確認できていません。本日中に振り込んでいただけますか？至急ご確認をお願いします。' };
 const history = [{ side: 'self', at: '2026-12-26T00:00:00Z', text: '承知しました。' }, nudge];
 const report = '本日、10,000円をお振込みいたしました。';
 const check = (text, messages = history) => checkCompletionTime({ text, messages, now });
@@ -66,7 +66,7 @@ test('予定や依頼は通す。完了報告に続く確認依頼では時刻�
 
 test('認識や準備の説明だけなら通し、実施・完了の報告には時刻を求める', () => {
   const messages = [{ ...nudge, text: 'お支払いはいつになりますか' }];
-  assert.deepEqual(check('退職に関する手続きと賃金のお支払いは別のものと認識しております。', messages), []);
+  assert.deepEqual(check('備品の返却とお支払いは別のものと認識しております。', messages), []);
   for (const phrase of ['しております', '理解しております', '承知いたしました', '存じております', '考えております', '思っています', '準備いたしております', '検討しています'])
     assert.deepEqual(check('支払いについて' + phrase + '。', messages), [], phrase);
   for (const phrase of ['完了しております', '完了しておりました', 'いたしております', '致しております']) {

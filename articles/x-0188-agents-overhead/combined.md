@@ -146,3 +146,8 @@ Skillsは `skills/` ディレクトリにMarkdownで書き、必要なときだ�
 ---
 
 **まとめ：** AGENTS.mdは「書かない勇気」も必要。全作業共通の最低限ルールだけに絞り、業務知識はSkillsに分離する。このコンテキストエンジニアリングだけで、推論コストを20%以上削減できる。
+
+---
+
+### 参考リンク
+- [Leo Associates Case Study (Vu) — AI exhibition booth production workflow](https://vu.co.uk/our-work/leo-associates): 見積抽出・AI設計・案件管理を統合した展示会ブース制作プラットフォームの事例。AGENTS.mdのスコープ設計とSkill分離の実践的な参考として調査。

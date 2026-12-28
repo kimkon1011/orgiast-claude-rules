@@ -1,0 +1,7 @@
+{
+  "providers": ["gemini", "groq", "deepseek", "mistral", "glm"],
+  "timeoutMs": 60000,
+  "secondOpinion": true,
+  "cacheMinutes": 30,
+  "laneFreshHours": 6
+}

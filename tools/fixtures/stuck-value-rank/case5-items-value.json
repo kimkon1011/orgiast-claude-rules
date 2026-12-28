@@ -1,0 +1,15 @@
+[
+  {
+    "id": "item-a-value",
+    "title": "A効果あり 効果大",
+    "value": { "oneTimeYen": 3000000 },
+    "firstSeenAt": "2026-12-10T08:00:00+09:00",
+    "deadlineAt": "2026-12-20T18:00:00+09:00"
+  },
+  {
+    "id": "item-c-no-value",
+    "title": "効果なし C",
+    "firstSeenAt": "2026-12-11T08:00:00+09:00",
+    "deadlineAt": "2026-12-19T18:00:00+09:00"
+  }
+]

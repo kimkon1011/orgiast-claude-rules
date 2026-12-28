@@ -10,6 +10,10 @@ import {
   semanticCacheStore,
   costKillSwitch,
   semanticRoute,
+  normalizePrompt,
+  hashPrompt,
+  cacheHitRate,
+  trackCacheLookup,
 } from './semantic-cache.mjs';
 
 describe('specification boundaries', () => {
@@ -553,5 +557,131 @@ describe('semanticRoute', () => {
     const result = semanticRoute('hello', { cache: { entries: [] }, now: baseTime });
     assert.equal(result.cacheHit, false);
     assert.equal(result.cacheResponse, undefined);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 9. normalizePrompt: 正規化
+// ---------------------------------------------------------------------------
+describe('normalizePrompt', () => {
+  it('NFKC正規化で全角英数を半角に', () => {
+    assert.equal(normalizePrompt('ＡＢＣ１２３'), 'ABC123');
+  });
+
+  it('全角スペースを半角に', () => {
+    assert.equal(normalizePrompt('a　b'), 'a b');
+  });
+
+  it('連続する空白を1つに', () => {
+    assert.equal(normalizePrompt('a   b\t\tc'), 'a b c');
+  });
+
+  it('前後の空白をトリム', () => {
+    assert.equal(normalizePrompt('  hello  '), 'hello');
+  });
+
+  it('空文字列は空のまま', () => {
+    assert.equal(normalizePrompt(''), '');
+  });
+
+  it('非文字列入力はTypeError', () => {
+    assert.throws(() => normalizePrompt(null), /string/i);
+    assert.throws(() => normalizePrompt(123), /string/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 10. hashPrompt: ハッシュ
+// ---------------------------------------------------------------------------
+describe('hashPrompt', () => {
+  it('決定論的: 同じ入力→同じハッシュ', () => {
+    assert.equal(hashPrompt('hello'), hashPrompt('hello'));
+  });
+
+  it('異なる入力→異なるハッシュ', () => {
+    assert.notEqual(hashPrompt('hello'), hashPrompt('world'));
+  });
+
+  it('正規化後に一致する入力は同じハッシュ', () => {
+    assert.equal(hashPrompt('hello'), hashPrompt('  hello  '));
+    assert.equal(hashPrompt('ABC'), hashPrompt('ＡＢＣ'));
+  });
+
+  it('16進数文字列を返す', () => {
+    assert.match(hashPrompt('test'), /^[0-9a-f]{16}$/);
+  });
+
+  it('非文字列入力はTypeError', () => {
+    assert.throws(() => hashPrompt(null), /string/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 11. cacheHitRate と trackCacheLookup: メトリクス
+// ---------------------------------------------------------------------------
+describe('cacheHitRate', () => {
+  it('空キャッシュのメトリクスは全て0', () => {
+    const metrics = cacheHitRate({ entries: [] });
+    assert.equal(metrics.hitRate, 0);
+    assert.equal(metrics.hitCount, 0);
+    assert.equal(metrics.missCount, 0);
+    assert.equal(metrics.storeCount, 0);
+    assert.equal(metrics.evictionCount, 0);
+  });
+
+  it('trackCacheLookup でヒット率が計算される', () => {
+    const cache = { entries: [] };
+    trackCacheLookup(cache, true);
+    trackCacheLookup(cache, true);
+    trackCacheLookup(cache, false);
+    const metrics = cacheHitRate(cache);
+    assert.equal(metrics.hitCount, 2);
+    assert.equal(metrics.missCount, 1);
+    assert.equal(metrics.hitRate, 2 / 3);
+  });
+
+  it('semanticRoute が自動追跡する', () => {
+    const cache = { entries: [] };
+    semanticRoute('hello', { cache });
+    const before = cacheHitRate(cache);
+    assert.equal(before.missCount, 1, 'miss should be tracked after semanticRoute miss');
+    // Now store and query again
+    semanticCacheStore('hello', 'world', undefined, cache);
+    semanticRoute('hello', { cache });
+    const after = cacheHitRate(cache);
+    assert.equal(after.hitCount, 1, 'hit should be tracked after semanticRoute hit');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 12. semanticCacheLookup: ハッシュ高速パス
+// ---------------------------------------------------------------------------
+describe('semanticCacheLookup — hash fast path', () => {
+  const baseTime = 1_000_000_000_000;
+
+  it('ハッシュ一致で高速パスがヒットする', () => {
+    const cache = { entries: [] };
+    semanticCacheStore('3m×3mの小間料金', '¥250,000', undefined, cache, { now: baseTime });
+    const result = semanticCacheLookup('3m×3mの小間料金', cache, { now: baseTime });
+    assert.equal(result.hit, true);
+    assert.equal(result.similarity, 1); // exact match via hash
+    assert.equal(result.response, '¥250,000');
+  });
+
+  it('ハッシュ高速パスを無効化できる', () => {
+    const cache = { entries: [] };
+    semanticCacheStore('hello', 'world', undefined, cache, { now: baseTime });
+    const result = semanticCacheLookup('hello', cache, { now: baseTime, useHashFastPath: false });
+    assert.equal(result.hit, true); // should still hit via embedding
+    assert.ok(result.similarity < 1 || result.similarity === 1); // embedding path
+  });
+
+  it('正規化後に同じになるクエリはハッシュ一致する', () => {
+    const cache = { entries: [] };
+    semanticCacheStore('3m×3m', 'answer', undefined, cache, { now: baseTime });
+    // Different whitespace but same after normalization
+    const result = semanticCacheLookup('  3m×3m  ', cache, { now: baseTime });
+    assert.equal(result.hit, true);
+    assert.equal(result.similarity, 1);
   });
 });

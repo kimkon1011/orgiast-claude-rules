@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ const onboardingOnly = [
 ];
 
 function read(rel) {
-  return fs.readFileSync(path.join(repoDir, rel), 'utf8');
+  return readCanonicalFile(path.join(repoDir, rel), 'utf8');
 }
 
 test('ONBOARDING.md has the 2026-11-19 recurrence rules', () => {
@@ -38,7 +39,8 @@ test('ONBOARDING.md has the 2026-11-19 recurrence rules', () => {
   for (const phrase of onboardingOnly) assert.ok(text.includes(phrase), phrase);
 });
 
-test('CLAUDE.md.template distributes the 2026-11-19 recurrence summary', () => {
-  const text = read('CLAUDE.md.template');
-  for (const phrase of required) assert.ok(text.includes(phrase), phrase);
+test('CLAUDE.md.template contains only the canonical notice', () => {
+  const text = fs.readFileSync(path.join(repoDir, 'CLAUDE.md.template'), 'utf8');
+  assert.equal(text.trim().split('\n').length, 2);
+  assert.match(text, /RULES-MASTER/);
 });

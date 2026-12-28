@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "minConsecutiveOk": 2,
+  "staleMinutes": 60,
+  "routes": [
+    {
+      "id": "keyserve@011NEXT",
+      "kind": "command",
+      "cmd": ["node", "tools/keyserve-status.mjs", "--json"],
+      "okJsonPath": "success",
+      "timeoutMs": 20000,
+      "seat": "011NEXT"
+    },
+    {
+      "id": "gmail-send:seisaku-team@011NEXT",
+      "kind": "command",
+      "cmd": ["node", "tools/gmail-draft.mjs", "--check", "--json", "--user", "seisaku-team@orgiast.jp"],
+      "okJsonPath": "ok",
+      "timeoutMs": 30000,
+      "seat": "011NEXT"
+    }
+  ]
+}

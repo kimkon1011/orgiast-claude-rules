@@ -283,7 +283,6 @@ export function boothTemplate() {
       name: 'exhibition-details',
       content: `【展示会情報】
 - 展示会名: {{ EXHIBITION_NAME }}
-- 会期: {{ DATES }}
 - 会場: {{ VENUE }}
 - ブース番号: {{ BOOTH_NUMBER }}
 - 小間数: {{ KOMA_COUNT }}`,
@@ -304,6 +303,13 @@ export function boothTemplate() {
 - 追加オプション: {{ OPTIONS }}
 - デザインテイスト: {{ DESIGN_STYLE }}
 - 特記事項: {{ NOTES }}`,
+      type: 'dynamic',
+    },
+    {
+      name: 'dates-deadline',
+      content: `【開催日・提出期限】
+- 会期: {{ DATES }}
+- 提出期限: {{ SUBMISSION_DEADLINE }}`,
       type: 'dynamic',
     },
   ];

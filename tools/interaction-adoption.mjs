@@ -6,8 +6,8 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gitBlobSha } from './version-drift.mjs';
 import { isEntry } from './is-entry.mjs';
+import { fetchRulesTree } from './lib/rules-repo-fetch.mjs';
 
-const TREE_URL = 'https://api.github.com/repos/kimkon1011/orgiast-claude-rules/git/trees/main?recursive=1';
 const TARGETS = ['tools/interaction-loop.mjs', 'tools/stop-gate.mjs'];
 const TESTS = [
   ['interaction-loop', 'tools/interaction-loop.test.mjs'],
@@ -16,15 +16,6 @@ const TESTS = [
 
 function defaultRepo() {
   return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-}
-
-async function defaultFetchTree() {
-  const response = await fetch(TREE_URL, {
-    headers: { 'User-Agent': 'orgiast-interaction-adoption' },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`GitHub API HTTP ${response.status}`);
-  return response.json();
 }
 
 function defaultRunTest(file) {
@@ -90,7 +81,7 @@ export async function collectInteractionAdoption(options = {}) {
   const repo = path.resolve(options.repo || defaultRepo());
   const home = path.resolve(options.home || process.env.ORGIAST_HOME || os.homedir());
   const [version, selftest] = await Promise.all([
-    collectVersion(repo, options.fetchTree || defaultFetchTree),
+    collectVersion(repo, options.fetchTree || fetchRulesTree),
     collectSelftest(repo, options.runTest || defaultRunTest),
   ]);
   return { version, selftest, lastRun: collectLastRun(home) };

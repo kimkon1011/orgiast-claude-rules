@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const folders = ['kimari', 'portable-knowhow', 'protocols', 'rules'];
 const headers = {
@@ -180,7 +180,7 @@ private/kimari-reader-mask.json（.claude 配下）を用意し、次の順で�
   return { changed, files: list.length, hash };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   const args = process.argv.slice(2).filter(arg => arg !== '--json');
   if (args[0] === '--out' && args[1]) args.shift();
   if (args.length > 1 || args[0]?.startsWith('-')) throw new Error('usage: [--out DIR] [--json]');

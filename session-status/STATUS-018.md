@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-29 06:05 JST
+# session-status  PC=018  host=018  updated 2026-12-29 07:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 329
+- 案件数: 333
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -37,7 +37,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/29 05:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/29 06:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-lane・停止・最終更新 12/26 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-ai-review-20261225・金さん待ち・最終更新 12/26 06:13、STATUS.mdあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・gakkai-shubo-tabs-call-check・停止・最終更新 12/17 20:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -257,11 +257,15 @@
 - 018・order-018-20261228-2210-018-overdue-chase・完了・指示 20261228-2210-018-overdue-chase の4項目を実測し、summary-018 のローカル正本へ追記・Drive 同期・読み戻し検証（12項目 ALL OK・バイト一致 1,002,256）まで完了・期限なし（本指示は完了。printer 指示の期限 2026-12-28 12:00 は超過中）・次:金さんの3つの可否待ち（printer 指示の新ID再投入／failed-order-ids-018.json からの除外／承認カード ki-20261215063002-3ff8 への priority:'high'）
 - 018・STATUS — 20261228-2240-018-overdue-chase・完了・対象2件の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記。同期後に Drive（fileId 1WXOTvu6PQWPJmue2WhMT0xt8Vth6_tRp / 999,293 bytes / 2026-12-28T17:10:35Z）で読み戻し、先頭にブロックが載っていることを確認済み。完了した対象項目は0件のため完了記録は・期限なし・次:なし（018側に残る作業なし）。打ち手6は金さんの承認待ち、printerはfailedリストからの除外・再投入が000側の操作で必要。
 - 018・order-018-20261228-2310-018-overdue-chase・完了・指示 20261228-2310-018-overdue-chase の対象2件の最新実測を取り、summary-018 ローカル正本へ追記、Drive 同期後の読み戻し検証（12項目 ALL OK）まで完了・期限なし（本指示分は完了。期限 2026-12-28 23:50 に対し 02:18 起動で 2時間28分超過）・次:金さん判断待ち。(1) 承認カード ki-20261215063002-3ff8 の承認 (2) printer 指示を新IDで再投入するか failed リストから除外するか
+- 018・order-018-20261228-2316-000-rule-grobo-first-fallback-user-to018-r1・完了・R-1665 の登録と summary-018 への報告（元ID・再発行ID両方）を実物の読み戻しで確認したため・期限2026-12-29 12:00（充足）・次:なし
+- 018・order-018-20261228-2328-000-kaizen-recurring-delivery-scope-gap-to018-・停止・最終更新 12/29 07:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・完了・指示 20261228-2340-018-overdue-chase の対象2件の最新実測を取り、summary-018 ローカル正本へ追記、Drive 同期後の読み戻し検証（18項目 ALL OK）まで完了。対象2件とも変化なし・新規完了0件。・期限なし（本指示分は完了。期限 2026-12-29 00:20 に対し 02:34 起動で 2時間14分超過）・次:金さん判断待ち。(1) 承認カード ki-20261215063002-3ff8 の承認（18社へ送る／送らない） (2) printer 指示を新IDで再投入するか failed-order-ids-018.json から除外するか
 - 018・STATUS・完了・指示 20261229-0010-018-overdue-chase の対象2項目の最新実測を取り、summary-018 のローカル正本へ追記・Drive 同期・読み戻し検証（13項目 ALL OK）まで完了。新たに完了した対象項目は0件（2項目とも前回から状態変化なし）。・期限なし（本指示分は完了。次回の催促指示が来たら同手順）・次:金さんの可否待ち。(1) printer 指示を新IDで再投入してよいか (2) failed-order-ids-018.json から当該IDを外してよいか (3) 承認カード ki-20261215063002-3ff8 に priority:'high' を立ててよいか。
 - 018・STATUS — 20261229-0040-018-overdue-chase・完了・対象2項目の最新実測を取り、summary-018 へ本指示IDつきで記録（ローカル正本→Drive 同期→読み戻し検証まで完了）。完了した項目は0件だったため完了記録は発生せず、その事実を記録した。・期限2026-12-29 01:20 JST（実測着手 03:19 JST、約1時間59分超過）・次:金さんの可否が要るもの2件 — (1) 承認カード ki-20261215063002-3ff8 に priority:'high' を立ててよいか (2) printer 指示を新IDで再投入 or failed リストから除外してよいか
 - 018・STATUS — 20261229-0200-018-overdue-chase・完了・対象2項目の最新実測を取り、summary-018 へ本指示IDつきで記録（ローカル正本→Drive 同期→読み戻し検証まで完了。Drive 1,069,173→1,076,006 bytes、本指示ID 2 hits）。完了した項目は0件だったため完了記録は発生せず、その事実を記録した。・期限2026-12-29 02:40 JST（実測着手 05:49 JST、約3時間09分超過）・次:金さんの可否が要るもの2件 — (1) 承認カード ki-20261215063002-3ff8 に priority:'high' を立ててよいか (2) printer 指示を新IDで再投入 or failed リストから除外してよいか
-- 018・order-018-20261229-0230-018-overdue-chase・停止・最終更新 12/29 06:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS — 20261229-0230-018-overdue-chase・完了・対象2項目の最新実測を取り、summary-018 へ本指示IDつきで記録（ローカル正本→Drive 同期→読み戻し検証まで完了。Drive 1,076,006→1,084,821 bytes、ローカルと完全一致、本指示ID 2 hits）。完了した項目は0件だったため完了記録は発生せず、その事実を記録した。・期限2026-12-29 03:10 JST（実測着手 06:04 JST、約2時間54分超過）・次:金さんの可否が要るもの2件 — (1) 承認カード ki-20261215063002-3ff8 に priority:'high' を立ててよいか (2) printer 指示を新IDで再投入 or failed-order-ids-018.json から除外してよいか
+- 018・STATUS・完了・指示 20261229-0300-018-overdue-chase の対象2項目の最新実測を取り、summary-018.md（ローカル正本→Drive同期→読み戻し ALL OK）へ本指示IDつきで記録した。両項目とも前回から変化なく、新たな完了記録は0件。・期限なし（本指示の期限 2026-12-29 03:40 JST は 06:19 着手で約2時間39分超過。記録は完了済み）・次:なし（018 側の作業は完了。残るのは金さんの可否2件: ①承認カード ki-20261215063002-3ff8 に priority:'high' を立ててよいか ②printer 指示を新IDで再投入 or failed-order-ids-018.json から当該IDを外してよいか）
+- 018・STATUS — 20261229-0330-018-overdue-chase・完了（記録まで）／対象2項目は kim 待ちで継続・対象2項目はいずれも 018 側の作業待ちではなく kim の判断1回で動く。実測と summary-018 への記録は完了。・期限なし（次回催促は 30分後にふわが発行する見込み）・次:kim が (1) 打ち手6の承認カード ki-20261215063002-3ff8 に YES/NO、(2) プリンター購買改善の再起動許可（LAUNCH.lock 除去と failed-order-ids からの除去を伴う削除操作）を返す。
 - 018・order-poll-split-fix-duplicate・停止・最終更新 12/12 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・outputs・停止・最終更新 12/26 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -320,7 +324,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 12/29 06:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 12/29 07:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS（倉庫アプリ 全体見直し・実装）・金さん待ち（実装は本番へ反映済み。消耗品の毎朝処理は 12/27 朝に5品目の記録を確認済み）・本番は @114（commit 19ab840、2026-12-27 05:24 公開）。48件のうち40件が本番、5件が案内・切り替え待ち、3件が一部のみ。対応表は設計書の8章。・期限2026-12-28 09:00（次の現場の勤務は 12/28 10:00 から）・次:1) （確認済み）消耗品の毎朝処理。リピートタイ黒・白は 11/6 の購買依頼が未完了のため発注待ち 2) 現場への案内文の承認をもらい、送信と同時に新パスコードへ切り替え、`operatorAuthSetMode ["observe"]` を実行 3) 給与のスイッチは締めと振込の後。
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

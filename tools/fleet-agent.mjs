@@ -17,6 +17,7 @@ import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './
 import { evaluateClaudeSeatGuard, syncGbOffloadFlags } from './lib/claude-seat-guard.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 import { readFromDrive as driveRead, readConfig as driveReadConfig } from './lib/fleet-directives-drive.mjs';
+import { fetchRulesFile } from './lib/rules-repo-fetch.mjs';
 
 const ALLOWED_KINDS = new Set(['status', 'prompt', 'enable-auto-session', 'run']);
 const RUN_TASKS = Object.freeze({
@@ -24,7 +25,7 @@ const RUN_TASKS = Object.freeze({
   'sync-now': [['node', ['tools/onboarding-sync.mjs', '--force']]],
   'cost-self-heal': [['node', ['tools/tool-adoption-check.mjs', '--fix']], ['node', ['tools/hook-selfcheck.mjs']], ['node', ['tools/onboarding-sync.mjs']]]
 });
-const DEFAULT_URL = 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
+const DIRECTIVES_PATH = 'fleet-directives.json';
 const SECRET_PATTERN = /(https?:\/\/[^\s]*?(?:webhook|token|key)[^\s]*|[A-Za-z0-9_]*(?:api[_-]?key|token|secret|webhook)\s*[=:]\s*[^\s]+|(?<![A-Za-z0-9_])(?:api[_-]?key|token|secret|webhook)\s+[^\s]+)/gi;
 const STATUS_TEXT_LIMIT = 1800;
 const NON_FAILURE_TASK_RESULTS = new Set([0, 267009, 267011]);
@@ -386,7 +387,7 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
   let driveFailReason = '';
   const driveConfig = driveReadConfig({ home, repoDir: repo });
   try {
-    // 移行期間: Drive と公開URLの両方を読み、id で重ね合わせる（同じ id は Drive 側を優先）
+    // 移行期間: Drive とリポジトリの両方を読み、id で重ね合わせる（同じ id は Drive 側を優先）
     // どちらか片方が読めなくても、読めた方で続ける。
 
     // 1. Drive を試す
@@ -394,32 +395,41 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     if (driveConfig?.driveFileId) {
       try {
         const driveResult = await (dependencies.readFromDrive || driveRead)({ home, repoDir: repo, fetchImpl: dependencies.fetch, getToken: dependencies.getDriveToken });
+        if (!Array.isArray(driveResult?.data?.directives)) throw new Error('fleet directives: missing directives array');
         drivePayload = driveResult.data;
         driveSource = true;
       } catch (driveError) {
         driveFailReason = driveError.message?.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]').replace(/\b[0-9a-fA-F]{20,}\b/g, '[KEY]').slice(0, 120) || 'unknown';
-        console.error(`fleet-agent: Drive read failed (${driveError.message}), continuing with HTTP`);
+        console.error(`fleet-agent: Drive read failed (${driveFailReason}), continuing with HTTP`);
       }
     }
 
-    // 2. 公開URLを試す
+    // 2. リポジトリからも取得する
     let httpPayload = null;
     try {
-      const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || DEFAULT_URL;
-      const separator = base.includes('?') ? '&' : '?';
-      const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
-      if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
-      httpPayload = await response.json();
+      if (process.env.ORGIAST_FLEET_DIRECTIVES_URL || dependencies.fetch) {
+        // 環境変数でURL指定時、またはテストで dependencies.fetch が渡されたときは従来のfetch
+        const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
+        const separator = base.includes('?') ? '&' : '?';
+        const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
+        httpPayload = await response.json();
+      } else {
+        // 既定: rules-repo-fetch で認証付き取得
+        const doFetchRules = dependencies.fetchRulesFile || fetchRulesFile;
+        const result = await doFetchRules(DIRECTIVES_PATH, { ref: 'main', repoPath: false });
+        if (!result.ok) throw new Error(`fleet directives fetch failed: ${result.reason}`);
+        httpPayload = JSON.parse(result.content);
+      }
+      if (!Array.isArray(httpPayload?.directives)) throw new Error('fleet directives: missing directives array');
       httpSource = true;
     } catch (httpError) {
-      console.error(`fleet-agent: HTTP read failed (${httpError.message})`);
+      if (!driveSource) throw httpError;
+      httpPayload = null;
+      console.error(`fleet-agent: HTTP read failed (${redactSecrets(httpError.message)})`);
     }
 
     // 3. 重ね合わせ
-    if (!drivePayload && !httpPayload) {
-      throw new Error('fleet directives: no readable source (Drive and HTTP both failed)');
-    }
-
     const mergedDirectives = [];
     const seenIds = new Set();
 

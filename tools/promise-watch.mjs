@@ -396,25 +396,27 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     }
   };
 
-  // Read state
-  const stateRead = await io.read('promise-watch-state.json');
-  const state = stateRead.text ? JSON.parse(stateRead.text) : { items: {} };
-  state.items ??= {};
-
-  // Read promise-ledger
-  const ledgerRead = await io.read('promise-ledger.md');
-  const ledgerRows = ledgerRead.text ? parseLedger(ledgerRead.text) : [];
-
-  // Read order files and summary files for each PC
+  // Read state, ledger, order/summary files (skipped for peer-check which only reads promise-watch-status.md)
+  let state = { items: {} };
+  let ledgerRows = [];
   const orderTexts = {};
   const summaryTexts = {};
-  for (const pc of pcs) {
-    const [order, summary] = await Promise.all([
-      io.read(`order-${pc}.md`),
-      io.read(`summary-${pc}.md`),
-    ]);
-    orderTexts[pc] = order.text;
-    summaryTexts[pc] = summary.text;
+  if (!peerCheck) {
+    const stateRead = await io.read('promise-watch-state.json');
+    state = stateRead.text ? JSON.parse(stateRead.text) : { items: {} };
+    state.items ??= {};
+
+    const ledgerRead = await io.read('promise-ledger.md');
+    ledgerRows = ledgerRead.text ? parseLedger(ledgerRead.text) : [];
+
+    for (const pc of pcs) {
+      const [order, summary] = await Promise.all([
+        io.read(`order-${pc}.md`),
+        io.read(`summary-${pc}.md`),
+      ]);
+      orderTexts[pc] = order.text;
+      summaryTexts[pc] = summary.text;
+    }
   }
 
   // Build items: A (explicit from ledger)

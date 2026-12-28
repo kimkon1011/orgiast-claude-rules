@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { run, body, desk, preflight } from './desk-stall-relay.mjs';
+import { run, body, desk, preflight, deliver } from './desk-stall-relay.mjs';
 import { judge as delegation } from './delegation-prompt-check.mjs';
 import { judge as claims } from './unverified-claim-check.mjs';
 import { loadRoutes } from './lib/human-ask.mjs';
@@ -18,7 +18,7 @@ function fixture(t) {
   const f={rows:[row()],messages:[],notes:[],recoveries:[],lines:[],time:start,reads:0};
   const options={home,chatID:'test',routesConfig:{aiChats:['test']},now:()=>f.time,
     io:{stalls:async()=>f.rows,recover:async pc=>{ f.recoveries.push(pc); return {exitCode:3}; }},
-    online:async()=>true,check:async()=>null,
+    online:async()=>true,check:async()=>null,readWait:async()=>{},
     send:async (id,text)=>{ assert.equal(id,'test'); f.messages.push(text); return {pendingMessageID:'123'}; },
     read:async()=>{ f.reads++; return {items:[{id:'123',text:f.messages.at(-1),isSender:true}]}; },
     kim:async(_,text)=>{ f.notes.push(text); },print:s=>f.lines.push(s)};
@@ -127,6 +127,62 @@ test('固定文は根拠と委任文の検査に通る。照合が不合格な�
   const args={home:f.home,chatID:routesConfig.aiChats[0],routesConfig,text,signal:new AbortController().signal};
   assert.match(await preflight(args,async()=>({ok:false})),/送信前照合/);
   assert.deepEqual(fs.readdirSync(f.home),[]);
+});
+
+test('HTMLの段落・改行・実体参照を復元して配信確認する',async t=>{
+  const f=fixture(t), pcs={'008':{relayCount:0}};
+  const text='依頼 & 確認\n\nPC 000\n次の行 < 2 > 1 "例" \'値\'';
+  const html='<p>依頼 &amp; <b>確認</b></p><p>PC&nbsp;000<br>次の行<br/>&lt; 2 &gt; 1 &quot;&#20363;&quot; &#39;&#x5024;&#39;</p>';
+  await deliver({...f.options,source:'desk-stall-relay',ids:['008'],attempts:[],pcs,text,state:{},
+    signal:new AbortController().signal,save:()=>{},checkpoint:async()=>{},cleanup:async()=>({ok:true}),
+    event:name=>f.lines.push(name),read:async()=>({items:[{id:'123',isSender:true,text:html}]})});
+  assert.deepEqual(f.lines,['配信確認']);
+  assert.equal(pcs['008'].uncertain,false);
+});
+
+test('反映が遅れたら再送せず2回目の読み戻しで配信確認する',async t=>{
+  const f=fixture(t), waits=[];
+  await f.tick(0,{readWait:async ms=>waits.push(ms),read:async()=>({items:++f.reads===1?[]:
+    [{isSender:true,id:'new',timestamp:f.time-2000,text:f.messages[0]}]})});
+  assert.deepEqual(waits,[1500]);
+  assert.match(f.lines[0],/配信確認/);
+  assert.equal(f.state().pcs['008'].uncertain,false);
+  assert.equal(f.messages.length,1);
+});
+
+test('読み戻しが応答しなくても10秒で未確認を記録し、全体の中断時は即終了する',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  for (const abort of [false,true]) {
+    const f=fixture(t), controller=new AbortController(), ready=Promise.withResolvers();
+    const pcs={'008':{relayCount:0}};
+    const result=deliver({...f.options,source:'desk-stall-relay',ids:['008'],attempts:[],pcs,text:'依頼',state:{},
+      signal:controller.signal,save:()=>{},checkpoint:async()=>{},event:name=>f.lines.push(name),
+      read:()=>{ready.resolve();return new Promise(()=>{});}});
+    await ready.promise;
+    if (abort) {
+      controller.abort();
+      await assert.rejects(result,{name:'AbortError'});
+      assert.deepEqual(f.lines,[]);
+    } else {
+      t.mock.timers.tick(10000);
+      assert.equal(await result,0);
+      assert.deepEqual(f.lines,['未確認']);
+    }
+    assert.equal(pcs['008'].uncertain,true);
+    assert.equal(f.messages.length,1);
+  }
+});
+
+test('同じIDでも文言が違うと再照合後も未確認',async t=>{
+  const f=fixture(t);
+  await f.tick(0,{read:async()=>{
+    f.reads++;
+    return {items:[{id:'123',isSender:true,text:f.messages[0]+' 別件'}]};
+  }});
+  assert.equal(f.reads,4);
+  assert.match(f.lines[0],/未確認/);
+  assert.equal(f.state().pcs['008'].uncertain,true);
+  assert.equal(f.messages.length,1);
 });
 
 test('読み戻せない、別人、過去の同文はいずれも未確認で再送しない',async t=>{

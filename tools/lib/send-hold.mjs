@@ -90,7 +90,7 @@ export function recordHold({ channel = '', to = '', text, check, reasons = [], h
   return locked(home, () => {
     // 中継の経過分数は毎回変わる。同じ復旧依頼は最初の本文で追跡する。
     let id = base, row;
-    if (caseId?.startsWith('desk-stall-relay-')) {
+    if (caseId?.startsWith('desk-stall-relay-') || caseId?.startsWith('rc-stall-relay-')) {
       row = listAll(home).find(r => r.channel === channel && r.to === to && r.caseId === caseId);
       if (row && row.state !== 'held') return row;
       if (row) id = row.id;

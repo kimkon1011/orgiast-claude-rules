@@ -38,7 +38,15 @@ export function windowResetsAfterLimit(limitRows, metric) {
   const untils = limitRows.map((row) => Number(row.until)).filter((until) => Number.isFinite(until));
   // until を持つ行が無い(旧形式・不明)ときは判定しない＝従来どおり起票する側に倒す。
   if (!untils.length) return false;
-  return metric.resetsAt * 1000 > Math.max(...untils) + HOUR;
+  const maxUntil = Math.max(...untils);
+  const resetsAtMs = metric.resetsAt * 1000;
+  // 再開時刻(resetsAt)が上限の until から1時間以上後なら、別の窓へ進んでいる。
+  if (resetsAtMs > maxUntil + HOUR) return true;
+  // 再開時刻が until とほぼ同じ（5分以内）なら、until は窓の境界であり、
+  // 上限は前の窓で実在した＝現在の低い使用率は新しい窓のもの。
+  // 2026-12-25 実測: resetsAt(1798323112) = until(1798323060) + 52秒、used_percent 9。
+  if (Math.abs(resetsAtMs - maxUntil) <= 5 * 60 * 1000) return true;
+  return false;
 }
 
 // 測定値が「上限を記録した時点より後に始まった短い窓」のものなら、その低い使用率は反証にならない。
@@ -412,6 +420,10 @@ export function emptyOutputReason(row) {
   // out=0 になったが HTTP 応答は正常で status:"ok"。これを no_output と判定すると
   // lane_outage_unrepaired になる)。
   if (String(row?.status ?? '') === 'ok') return 'ok';
+  // status:"queued" は fuwa レーンへの依頼が結果待ちの状態。投げたが応答が無いのであって
+  // 失敗ではない（実測 2026-12-25: fuwa 260件が全て queued で lane_outage_unrepaired になった）。
+  // 結果ファイルが無いまま deadline が過ぎたものも含む。
+  if (String(row?.status ?? '') === 'queued') return 'queued';
   // 128+N（POSIX シグナル終了コード。SIGTERM=15→143 / SIGKILL=9→137 / SIGINT=2→130）は
   // 外部からの kill であり、codex が「何も出さずに終わった」のではない。stdout へ最終メッセージを
   // 書く前に殺されるため out=0 になる（INFRA_TRANSIENT のコメント、2026-09-11 実測と同じ）。
@@ -595,7 +607,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response', 'ok', 'queued'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');
@@ -630,6 +642,11 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
+    // provider:'none' は llm-ask がカテゴリ無しで記録する番兵行（status:'no_category'）や
+    // プローブ予算の追跡行（status:'probe_budget'）であり、実在するAIレーンではない。
+    // lane_outage_unrepaired として起票すると毎晩同じ偽の修理タスクが積まれる
+    // （2026-12-25 実測: 24件中0件が実際のAI呼出）。
+    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;
@@ -686,7 +703,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && emptyOutputReason(row) !== 'queued' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが

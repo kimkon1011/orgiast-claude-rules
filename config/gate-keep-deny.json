@@ -18,6 +18,7 @@
     "kim-discord-report-gate",
     "rules-write-gate",
     "pretooluse-line-broadcast-guard",
-    "oneoff-send-gate"
+    "oneoff-send-gate",
+    "recurrence-procedure-gate"
   ]
 }

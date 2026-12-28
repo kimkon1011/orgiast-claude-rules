@@ -13,13 +13,13 @@
  *
  * 例:
  *   # ブロック一覧を表示
- *   node tools/x0134-agentsmd-trimmer.mjs archive/.../AGENTS.md all
+ *   node tools/x0134-agentsmd-trimmer.mjs <path-to>/AGENTS.md all
  *
  *   # 空港ルールブロックを削除した版を生成
- *   node tools/x0134-agentsmd-trimmer.mjs archive/.../AGENTS.md "空港" output.md
+ *   node tools/x0134-agentsmd-trimmer.mjs <path-to>/AGENTS.md "空港" output.md
  *
  *   # ブロック名の先頭一致で削除
- *   node tools/x0134-agentsmd-trimmer.mjs archive/.../AGENTS.md "airport" output.md
+ *   node tools/x0134-agentsmd-trimmer.mjs <path-to>/AGENTS.md "airport" output.md
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';

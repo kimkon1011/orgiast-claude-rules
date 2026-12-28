@@ -10,24 +10,24 @@ export const metadata: Metadata = siteMetadata;
 const enCases = [
   {
     number: "01",
-    category: "INDUSTRIAL TECHNOLOGY",
-    title: "Where precision meets spatial design.",
-    concept: "ORGIAST turned the client's precision engineering into an immersive experience—structural lines and LED lighting framing every product detail.",
+    category: "HUMAN RESOURCES",
+    title: "Astamuse at HR EXPO Kansai",
+    concept: "We designed and built the Osaka booth with a SCOPE sign above a black truss frame. Screens on the aisle counters let visitors and staff look at the same information as they talked.",
     tone: "cobalt" as const,
     featured: true,
   },
   {
     number: "02",
-    category: "FOOD & LIFESTYLE",
-    title: "Warmth you can feel through the materials.",
-    concept: "Natural textures and an open floor plan that invites conversation. A booth designed for engagement, not just display.",
+    category: "FINANCIAL SERVICES",
+    title: "START at Asset Management Expo",
+    concept: "Our design grouped four screens on the central wall, with high tables and stools in front. Slatted wood-effect panels framed both ends while keeping the interior visible from the aisle.",
     tone: "amber" as const,
   },
   {
     number: "03",
-    category: "HEALTHCARE",
-    title: "Trust, communicated through quiet space.",
-    concept: "Clean palettes and clear signage guide visitors naturally. ORGIAST designed every detail for clarity and calm.",
+    category: "CONSTRUCTION TECHNOLOGY",
+    title: "Outsourcing Technology at i-Construction Expo 2019",
+    concept: "We designed and built the booth at Tokyo Big Sight. A large overhead screen gave visitors gathered around the table a shared view of the presentation.",
     tone: "mist" as const,
   },
 ];
@@ -75,7 +75,7 @@ export default function EnHomePage() {
           <div className="section-header">
             <p className="eyebrow">SELECTED WORKS</p>
             <h2 id="en-cases-title">Our Booth Portfolio</h2>
-            <p>Every exhibition has a different goal, venue, and story to tell.<br />We engineer the right answer for each one.</p>
+            <p>Three exhibitors, three different ways to meet visitors.<br />Compare how each booth uses signs, screens and seating.</p>
           </div>
           <div className="case-grid">
             {enCases.map((item) => <CaseCard key={item.number} {...item} />)}
@@ -88,30 +88,30 @@ export default function EnHomePage() {
           <div className="section-header section-header-light">
             <p className="eyebrow">WHAT WE DO</p>
             <h2 id="en-service-planning-design-title">Exhibition Booth Planning &amp; Design</h2>
-            <p>We clarify your exhibition goals and visitor profile, then design an experience that drives results.</p>
+            <p>Where will the first conversation take place?</p>
           </div>
           <div className="service-grid">
-            <ServiceCard number="01" title="Planning & Design" titleEn="PLANNING / DESIGN" description="We clarify your exhibition goals and visitor profile, then design an experience that drives results." items={["Concept Design", "Spatial & Graphic Design", "Traffic Flow & Signage Planning"]} />
+            <ServiceCard number="01" title="Planning & Design" titleEn="PLANNING / DESIGN" description="For booths of one to three units, we start with the aisle frontage and the number of conversations you want to host at once. A corner position can require extra signs and panels on a second side. We aim to finalize the design six months before opening." items={["Site and aisle review", "Meeting areas", "Signs and graphics", "Drawings for show approval"]} />
           </div>
         </section>
         <section className="section services-section" id="service-production-build" aria-labelledby="en-service-production-build-title">
           <div className="section-header section-header-light">
             <p className="eyebrow">WHAT WE DO</p>
             <h2 id="en-service-production-build-title">Exhibition Booth Production &amp; Construction</h2>
-            <p>From blueprints to materials to on-site build. Quality, safety, and cost managed end-to-end.</p>
+            <p>Materials and equipment can change the cost of the same floor plan.</p>
           </div>
           <div className="service-grid">
-            <ServiceCard number="02" title="Production & Construction" titleEn="PRODUCTION / BUILD" description="From blueprints to materials to on-site build. Quality, safety, and cost managed end-to-end." items={["Design & Production Management", "On-Site Setup & Dismantling", "Electrical, AV & Equipment Coordination"]} />
+            <ServiceCard number="02" title="Production & Construction" titleEn="PRODUCTION / BUILD" description="Our 3 × 6 m ReBooth projects at CONTENT TOKYO and the Microwave Exhibition each fell in the ¥500,000–¥1,000,000 range. Custom structures, materials, lighting and screens affect the quote. We plan delivery, setup and equipment tests for the last three days before opening, subject to venue access." items={["Fabrication and materials", "Lighting and AV installation", "Setup and dismantling", "Storage for reuse"]} />
           </div>
         </section>
         <section className="section services-section" id="service-operation-support" aria-labelledby="en-service-operation-support-title">
           <div className="section-header section-header-light">
             <p className="eyebrow">WHAT WE DO</p>
             <h2 id="en-service-operation-support-title">Exhibition Booth Operation &amp; Support</h2>
-            <p>From show-floor operations to post-event review—we stay with you through the entire exhibition lifecycle.</p>
+            <p>We plan reception and product demonstrations around peak traffic.</p>
           </div>
           <div className="service-grid">
-            <ServiceCard number="03" title="Operation & Support" titleEn="OPERATION / SUPPORT" description="From show-floor operations to post-event review—we stay with you through the entire exhibition lifecycle." items={["On-Site Staff Coordination", "Daily Operations & Troubleshooting", "Post-Event Analysis & Improvement"]} />
+            <ServiceCard number="03" title="Operation & Support" titleEn="OPERATION / SUPPORT" description="We plan staffing one to three months before opening. We price each role by headcount and days worked. Two receptionists for three days add up to six staff-days. We also compare the cost of adding a second person only during peak hours." items={["Reception and visitor guidance", "Shift planning", "Show management", "Post-show review"]} />
           </div>
         </section>
 
@@ -119,14 +119,13 @@ export default function EnHomePage() {
         <section className="about-section" id="about" aria-labelledby="en-about-title">
           <p className="eyebrow">OUR APPROACH</p>
           <div>
-            <h2 id="en-about-title">We don&apos;t just build booths.<br />We build experiences.</h2>
-            <p>
-              ORGIAST INC. is a Japan-based exhibition booth design and construction company
-              serving clients at Tokyo Big Sight, Makuhari Messe, Intex Osaka, and beyond.
-              We integrate spatial design, graphic communication, and on-site operations
-              to create booths that stop visitors, start conversations, and build brand memory.
-              <br /><br />
-              Founded in Osaka. Active across Japan. Ready for your next exhibition.
+            <h2 id="en-about-title">What can visitors see<br />from the aisle?</h2>
+            <p>We trace the approach from both directions. Can visitors still read the product name when a group gathers at the counter?<br /><br />Can the next visitor step inside during a presentation? Those sightlines and paths guide the height of the signs and the placement of tables.</p>
+            <p className="about-stats" style={{marginTop:"1.2rem",display:"flex",gap:"1.5rem",flexWrap:"wrap"}}>
+              <span><strong style={{fontSize:"1.6rem"}}>2</strong> ReBooth projects</span>
+              <span><strong style={{fontSize:"1.6rem"}}>3 × 6</strong> m each</span>
+              <span><strong style={{fontSize:"1.6rem"}}>18</strong> m² each</span>
+              <span><strong style={{fontSize:"1.6rem"}}>¥500k–1m</strong> per project</span>
             </p>
           </div>
         </section>

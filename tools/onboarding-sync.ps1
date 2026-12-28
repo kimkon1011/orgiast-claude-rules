@@ -329,23 +329,37 @@ function Main {
 
     # 2. 最新 ONBOARDING.md を取得(失敗時はサイレントに終了、オフライン時にセッションを妨げない)
     $bodyBytes = $null
-    try {
-        $client = [System.Net.Http.HttpClient]::new()
-        $client.Timeout = [TimeSpan]::FromSeconds(15)
-        try { $bodyBytes = $client.GetByteArrayAsync($RawUrl).GetAwaiter().GetResult() } finally { $client.Dispose() }
-    } catch {
-        # Windows PowerShell 5.1 は System.Net.Http が既定でロードされておらず [HttpClient] を解決できない。
-        # hook は pwsh が無いPCでは powershell(5.1) で起動されるため、そのPCではルール同期だけが
-        # 静かに止まっていた(2026-08-25 実測: "fetch failed: Unable to find type [System.Net.Http.HttpClient]")。
-        try {
-            try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-            $bodyBytes = (Invoke-WebRequest -Uri $RawUrl -UseBasicParsing -TimeoutSec 15).RawContentStream.ToArray()
-        } catch {
-            Write-SyncLog "fetch failed: $($_.Exception.Message)"
-            return
+    $repoRoot = if ($env:ORGIAST_REPO) { $env:ORGIAST_REPO }
+        elseif (Test-Path -LiteralPath (Join-Path $SyncHome 'orgiast-claude-rules\tools')) { Join-Path $SyncHome 'orgiast-claude-rules' }
+        else { Split-Path -Parent $PSScriptRoot }
+    $rulesFetchPath = Join-Path $repoRoot 'tools\lib\RulesRepoFetch.ps1'
+    if (-not $env:ORGIAST_ONBOARDING_URL -and (Test-Path -LiteralPath $rulesFetchPath)) {
+        try { . $rulesFetchPath } catch {}
+        if (Get-Command Get-RulesRepoFile -ErrorAction SilentlyContinue) {
+            $fetchResult = Get-RulesRepoFile -Path 'ONBOARDING.md' -RemoteOnly
+            if ($fetchResult.ok) {
+                $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($fetchResult.content)
+            }
         }
     }
-
+    if (-not $bodyBytes) {
+        try {
+            $client = [System.Net.Http.HttpClient]::new()
+            $client.Timeout = [TimeSpan]::FromSeconds(15)
+            try { $bodyBytes = $client.GetByteArrayAsync($RawUrl).GetAwaiter().GetResult() } finally { $client.Dispose() }
+        } catch {
+            # Windows PowerShell 5.1 は System.Net.Http が既定でロードされておらず [HttpClient] を解決できない。
+            # hook は pwsh が無いPCでは powershell(5.1) で起動されるため、そのPCではルール同期だけが
+            # 静かに止まっていた(2026-08-25 実測: "fetch failed: Unable to find type [System.Net.Http.HttpClient]")。
+            try {
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+                $bodyBytes = (Invoke-WebRequest -Uri $RawUrl -UseBasicParsing -TimeoutSec 15).RawContentStream.ToArray()
+            } catch {
+                Write-SyncLog "fetch failed: $($_.Exception.Message)"
+                return
+            }
+        }
+    }
     if (-not $bodyBytes -or $bodyBytes.Length -eq 0) {
         Write-SyncLog 'fetch returned empty body, skip'
         return
@@ -405,16 +419,46 @@ try {
             $repoSyncTemp = $null
             try {
                 if ((Test-Path -LiteralPath (Join-Path $repoRoot '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
-                    & git -C $repoRoot pull --ff-only 2>$null | Out-Null
+                    $gitAuth = @()
+                    if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) {
+                        $gitAuth = @('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+                    }
+                    & git @gitAuth -C $repoRoot pull --ff-only 2>$null | Out-Null
                     if ($LASTEXITCODE -ne 0) { throw "git pull failed (exit $LASTEXITCODE)" }
                     $repoSyncMethod = 'git'
                 } else {
                     $repoSyncTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("orgiast-repo-sync-" + [guid]::NewGuid().ToString('N'))
                     New-Item -ItemType Directory -Path $repoSyncTemp -Force | Out-Null
                     $repoZip = Join-Path $repoSyncTemp 'main.zip'; $repoExpanded = Join-Path $repoSyncTemp 'expanded'
-                    Invoke-WebRequest -Uri 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip' -OutFile $repoZip -UseBasicParsing
+                    $zipToken = $env:GH_TOKEN
+                    if (-not $zipToken) { $zipToken = $env:GITHUB_TOKEN }
+                    if (-not $zipToken) {
+                        try {
+                            $value = & gh auth token --hostname github.com 2>$null
+                            if ($LASTEXITCODE -eq 0 -and $value) { $zipToken = $value.Trim() }
+                        } catch {}
+                    }
+                    $zipUrl = 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip'
+                    try {
+                        if ($zipToken) {
+                            # Do not forward Authorization to the signed download URL.
+                            $request = [Net.WebRequest]::Create('https://api.github.com/repos/kimkon1011/orgiast-claude-rules/zipball/main')
+                            $request.AllowAutoRedirect = $false
+                            $request.UserAgent = 'orgiast-rules-sync'
+                            $request.Accept = 'application/vnd.github+json'
+                            $request.Headers['Authorization'] = "Bearer $zipToken"
+                            $response = $request.GetResponse()
+                            try {
+                                $zipUrl = [uri]$response.Headers['Location']
+                                if ([int]$response.StatusCode -ne 302 -or $zipUrl.Scheme -ne 'https' -or $zipUrl.Authority -ne 'codeload.github.com' -or $zipUrl.UserInfo) { throw 'Invalid redirect' }
+                            } finally { $response.Dispose() }
+                        }
+                        Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $repoZip -ErrorAction Stop
+                    } catch { throw 'Repository ZIP download failed' } finally { $zipToken = $null; $value = $null; $request = $null }
                     Expand-Archive -LiteralPath $repoZip -DestinationPath $repoExpanded -Force
-                    $repoSource = Join-Path $repoExpanded 'orgiast-claude-rules-main'; $repoDistribution = Get-OrgiastDistribution $repoSource
+                    $roots = @(Get-ChildItem -LiteralPath $repoExpanded -Directory)
+                    if ($roots.Count -ne 1) { throw 'Invalid repo zip root' }
+                    $repoSource = $roots[0].FullName; $repoDistribution = Get-OrgiastDistribution $repoSource
                     foreach ($name in @($repoDistribution.dirs + $repoDistribution.files)) {
                         $source = Join-Path $repoSource $name
                         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $repoRoot -Recurse -Force }

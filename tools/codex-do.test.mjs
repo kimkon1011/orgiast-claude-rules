@@ -2617,6 +2617,15 @@ for (const [name, json, expected] of [
   ['tokens.access_token だけでも chatgpt(true)', JSON.stringify({ tokens: { access_token: 'x' } }), true],
   ['tokens はあるが中身が空なら null', JSON.stringify({ tokens: {} }), null],
   ['どちらの目印も無ければ null', JSON.stringify({ other: 1 }), null],
+  // auth_mode の明示がある場合、OPENAI_API_KEY より優先（2026-12-27 追記: 実測 auth.json の auth_mode
+  // が chatgpt でも OPENAI_API_KEY: null なら従来コードでも true だったが、将来のエッジケース対策）。
+  ['auth_mode=chatgpt なら tokens 無しでも true', JSON.stringify({ auth_mode: 'chatgpt' }), true],
+  ['auth_mode=chatgpt + OPENAI_API_KEY でも true', JSON.stringify({ auth_mode: 'chatgpt', OPENAI_API_KEY: 'sk-x' }), true],
+  ['auth_mode=chatgpt + api_key でも true', JSON.stringify({ auth_mode: 'chatgpt', api_key: 'sk-x' }), true],
+  ['auth_mode=apikey なら tokens があっても false', JSON.stringify({ auth_mode: 'apikey', tokens: { id_token: 'x' } }), false],
+  ['auth_mode=apikey + OPENAI_API_KEY で false', JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: 'sk-x' }), false],
+  ['auth_mode=unknown なら従来の判定に委ねる(null)', JSON.stringify({ auth_mode: 'unknown', other: 1 }), null],
+  ['auth_mode=unknown + tokens は従来どおり true', JSON.stringify({ auth_mode: 'unknown', tokens: { id_token: 'x' } }), true],
 ]) {
   test(`detectChatGptAuth: ${name}`, () => {
     assert.equal(detectChatGptAuth(json), expected);
@@ -2750,6 +2759,19 @@ test('decideCodexLane: detectChatGptAuth との判定照合 — true→slug unde
   const unknownJson = JSON.stringify({ other: 1 });
   assert.equal(detectChatGptAuth(unknownJson), null);
   assert.deepEqual(decideCodexLane({ chatgptAuth: null }), { slug: undefined, effort: undefined, reason: 'chatgpt_auth_default:default_sol' });
+});
+
+test('decideCodexLane: detectChatGptAuth auth_mode との判定照合 — auth_mode=chatgpt が OPENAI_API_KEY より優先', () => {
+  // auth_mode=chatgpt + OPENAI_API_KEY のエッジケース: detectChatGptAuth が true を返し、
+  // decideCodexLane が sol/astra を選ばないことを検証（2026-12-27 追記）。
+  const edgeJson = JSON.stringify({ auth_mode: 'chatgpt', OPENAI_API_KEY: 'sk-x' });
+  assert.equal(detectChatGptAuth(edgeJson), true, 'auth_mode=chatgpt が優先される');
+  assert.deepEqual(decideCodexLane({ chatgptAuth: true }), { slug: undefined, effort: undefined, reason: 'chatgpt_auth_default:default_sol' });
+
+  // auth_mode=apikey + tokens は false を返し sol を選ぶ（auth_mode が明示的ならそちらを信じる）
+  const apikeyEdge = JSON.stringify({ auth_mode: 'apikey', tokens: { id_token: 'x' } });
+  assert.equal(detectChatGptAuth(apikeyEdge), false, 'auth_mode=apikey が優先される');
+  assert.deepEqual(decideCodexLane({ chatgptAuth: false }), { slug: SOL, effort: undefined, reason: 'default_sol' });
 });
 
 test('decideCodexLane: probe失敗(null)でも明示--modelは尊重される', () => {
@@ -3273,6 +3295,31 @@ test('killProcessTree は pid が無ければ何もしない', () => {
   killProcessTree({ kill: () => calls.push('kill') },
     { spawnImpl: () => calls.push('spawn'), platform: 'win32' });
   assert.deepEqual(calls, []);
+});
+
+// 2026-12-15〜22 実測: 主経路 timer が unref だと WSL codex の timeout が budget+10〜55秒まで伸びた。
+// このテストは timer.unref() が削除されたことをソースコードの静的分析で確認する。
+test('main timeout timer は unref されていない（WSL での timeout 超過防止）', () => {
+  const source = fs.readFileSync(tool, 'utf8');
+  const lines = source.split('\n');
+  const timerUnrefLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    // timer.unref?.() または timer.unref() を探す。stallTimer / firstOutputTimer は対象外。
+    if (/^[ \t]*timer\.unref\b/.test(lines[i])) {
+      timerUnrefLines.push({ line: i + 1, text: lines[i].trim() });
+    }
+  }
+  assert.equal(timerUnrefLines.length, 0,
+    `main timeout timer が unref されている: ${JSON.stringify(timerUnrefLines)}`);
+  // forceTimer が unref されていないことも確認（既に修正済みだが二重の安全策）。
+  const forceTimerUnrefLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^[ \t]*forceTimer\.unref\b/.test(lines[i])) {
+      forceTimerUnrefLines.push({ line: i + 1, text: lines[i].trim() });
+    }
+  }
+  assert.equal(forceTimerUnrefLines.length, 0,
+    `forceTimer が unref されている: ${JSON.stringify(forceTimerUnrefLines)}`);
 });
 
 test('WSL 不在はネイティブ既定、require-wsl は中断、allow-native は no-op', async () => {

@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from './watch-core-heartbeat.mjs';
 
-function fixture() {
+function fixture(expected = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heartbeat-'));
   const orders = [];
   let output;
-  const opts = { dir, log: s => { output = JSON.parse(s); }, append: (...args) => orders.push(args) };
+  const opts = { dir, expected, log: s => { output = JSON.parse(s); }, append: (...args) => orders.push(args) };
   const date = min => new Date(Date.parse('2026-12-01T00:00Z') + min * 60000);
   const record = (min, core) => main(['record', '--job', 'hourly', '--pc', '018',
     '--interval-min', '60', '--core', core, '--reason', '上限|429'], { ...opts, now: date(min) });
@@ -62,4 +62,31 @@ test('未実行でも古い記録を検出、通知は24時間抑止し復旧後
   audit(1622);
   notify(1803);
   assert.equal(orders.length, 3);
+});
+
+test('対象なしと未記録を区別し、初回の記録で復旧する', () => {
+  const empty = fixture();
+  assert.equal(empty.audit(0), 0);
+  assert.match(empty.report(), /監視対象が0件（異常の有無は判定できない）/);
+  const f = fixture([{ pc: '018', job: 'hourly', intervalMin: 60 }]);
+  assert.equal(f.audit(0, '--notify-order'), 2);
+  assert.deepEqual(f.types(), ['never_recorded']);
+  assert.match(f.report(), /never_recorded/);
+  assert.match(f.orders[0][1], /never_recorded/);
+  assert.doesNotMatch(f.orders[0][1], /NaN/);
+  f.record(1, 'ran');
+  assert.equal(f.audit(2), 0);
+  assert.deepEqual(f.types(), []);
+});
+
+test('既定の監視対象に購入監視が含まれ、実行記録で未記録が消える', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heartbeat-default-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let output;
+  const opts = { dir, log: s => { output = JSON.parse(s); } };
+  assert.equal(main(['audit','--json'], opts), 2);
+  assert.ok(output.some(a => a.pc === '000' && a.job === 'purchase-watch' && a.type === 'never_recorded'));
+  main(['record','--job','purchase-watch','--pc','000','--interval-min','15','--core','ran'], opts);
+  main(['audit','--json'], opts);
+  assert.ok(!output.some(a => a.pc === '000' && a.job === 'purchase-watch'));
 });

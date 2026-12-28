@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, makeBatchClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH, isNotificationSender } from './catch-and-act.mjs';
+import { readChatHistory } from './catch-and-act.mjs';
 import { createCalendarClient } from './schedule-sync.mjs';
 import { AI_CALENDAR, GAKKAI_CALENDAR } from './lib/calendar-shared.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
@@ -492,4 +493,215 @@ test('gateway downloads only Matrix assets using trusted upstream URL; binary su
   }
   assert.equal(calls.length, 2);
   const log = fs.readFileSync(path.join(d.root, 'gateway.log'), 'utf8'); assert.ok(!log.includes('upstream-test')); assert.ok(!log.includes('photo.jpg'));
+});
+
+
+const christmasNow = Date.parse('2026-12-25T13:15:00+09:00');
+const visit = '12月28日14時に伺います';
+const visitPlan = classification({ title: '田中様ご訪問', date: '2026-12-28', start: '2026-12-28T14:00:00+09:00' });
+const decemberMsg = extra => msg({ ts: new Date(christmasNow - 1000).toISOString(), text: visit, ...extra });
+const single = { chatType: 'single', chatId: 'chat1' };
+const groupHeader = '<mailto:team+unsubscribe@googlegroups.com>';
+
+const forum = { listUnsubscribe: groupHeader, labels: ['CATEGORY_FORUMS'], from: 'customer@example.co.jp', body: '皆様 ' + visit };
+const footer = 'To unsubscribe from this group and stop receiving emails from it, send an email to team+unsubscribe@example.jp.';
+
+async function collectDecember(mail = {}) {
+  const state = { sources: {}, items: {} };
+  const { failures } = await collect({ state, until: christmasNow, since: christmasNow - 60000, checkpoint() {},
+    gmail: async () => ({ messages: [{ id: 'mail', internalDate: christmasNow, from: 'tanaka@example.jp', body: visit, ...mail }] }),
+    accounts: async () => [{ id: 'line' }],
+    chats: async () => ({ items: [{ accountID: 'line', id: 'chat1', type: 'single' }] }),
+    messages: async () => ({ items: [{ id: 'line', timestamp: new Date(christmasNow).toISOString(), text: visit }] }),
+  });
+  assert.deepEqual(failures, []);
+  return { mail: state.items['gmail:kim@orgiast.jp:mail'].message, line: state.items['line:chat1:line'].message };
+}
+
+test('collect saves Gmail broadcast reason and LINE chat identity and type', async () => {
+  const { mail, line } = await collectDecember({ labels: ['CATEGORY_PROMOTIONS'] });
+  assert.equal(mail.automated, true);
+  assert.equal(mail.broadcast, 'mail-promotions');
+  assert.equal(line.chatId, 'chat1');
+  assert.equal(line.chatType, 'single');
+});
+
+async function expectBroadcast(t, message, reason, plan = visitPlan, history) {
+  const d = setup(t);
+  const result = await act({ message, classification: plan }, messageKey(message), {
+    ...d, now: christmasNow, chatHistory: async () => history,
+  });
+  assert.deepEqual(result, { status: 'done', action: 'broadcast_schedule_skipped', reason });
+  assert.equal(d.calls.length, 0);
+}
+
+test('LINE ワンネスヨガの一斉配信は予定も質問も作らない', async t => {
+  const message = decemberMsg({ ...single, chat: '【ワンネスヨガ】コミュニティby美智子',
+    text: '皆さん　メリークリスマス🎄\n📆12月28日（月）21時から（30分）\n皆さんのご参加をお待ちしています' });
+  await expectBroadcast(t, message, 'line-one-way-broadcast',
+    classification({ title: '皆さん　メリークリスマス🎄', date: '2026-12-28', start: '2026-12-28T21:00:00+09:00' }),
+    { mine: 0, received: 13, complete: true });
+});
+
+for (const [name, mail, reason] of [
+  ['クリスマスセール', { labels: ['CATEGORY_PROMOTIONS'], listUnsubscribe: groupHeader, body: 'クリスマスセール 12月28日23:59まで' }, 'mail-promotions'],
+  ['ウェビナー', { listUnsubscribe: '<mailto:stop@example.jp>', subject: '無料ウェビナー' }, 'mail-automated'],
+  ['求人サイト通知', { from: 'noreply@jobs.example.jp', subject: '新着求人' }, 'mail-automated'],
+  ['Google グループのメルマガ', { listUnsubscribe: groupHeader, body: visit + ' 配信停止はこちら' }, 'mail-group-broadcast'],
+  ['Google グループの件名', { listUnsubscribe: 'https://groups.google.com/x', subject: 'メールマガジン' }, 'mail-group-broadcast'],
+  ['タイミー', { ...forum, from: 'supporter@timee.co.jp' }, 'mail-group-broadcast'],
+  ['シェアフル', { ...forum, from: 'system@sharefull.com' }, 'mail-group-broadcast'],
+  ['配信用サブドメイン', { ...forum, from: '担当者 <supporter@mail.sharefull.com>' }, 'mail-group-broadcast'],
+  ['配信用差出人の返信', { ...forum, from: '担当者 <team.news@example.jp>', subject: 'Re: ご相談' }, 'mail-group-broadcast'],
+  ['フッター付きメルマガ', { ...forum, body: visit + ' 配信停止はこちら ' + footer }, 'mail-group-broadcast'],
+  ['独自の配信解除アドレス', { ...forum, body: visit + ' news+unsubscribe@example.com' }, 'mail-group-broadcast'],
+  ['休業案内', { ...forum, subject: '臨時休業のお知らせ' }, 'mail-group-broadcast'],
+  ['日付なしの広告', { labels: ['CATEGORY_PROMOTIONS'], body: 'クーポン配布中' }, 'mail-promotions'],
+]) {
+  test(name + 'は予定も質問も作らない', async t => {
+    const collected = await collectDecember(mail);
+    const plan = name === '日付なしの広告' ? classification({ date: null })
+      : name === 'クリスマスセール' ? { ...visitPlan, start: '2026-12-28T23:59:00+09:00' } : visitPlan;
+    await expectBroadcast(t, collected.mail, reason, plan);
+  });
+}
+
+test('古い state の一括配信用差出人は除外する', async t => {
+  await expectBroadcast(t, decemberMsg({ channel: 'gmail:old', automated: true, sender: 'newsletter@example.jp' }), 'mail-group-broadcast');
+});
+
+test('古い state の人のメールは予定を登録する', async t => {
+  const d = setup(t), calendars = routingCalendars();
+  const message = decemberMsg({ channel: 'gmail:old', automated: true, sender: forum.from });
+  const result = await act({ message, classification: visitPlan }, messageKey(message), {
+    ...d, now: christmasNow, getCalendar: calendars.getCalendar,
+  });
+  assert.equal(result.action, 'calendar_created');
+  assert.equal(calendars.kimCal.calls.create.length, 1);
+  assert.equal(d.calls.length, 0);
+});
+
+for (const [received, text] of [[8, '12月28日14時に配達します'], [5, visit], [1, '皆様 ' + visit]]) {
+  test(`LINE 本人発言なし・受信${received}件の配信を除外する`, async t => {
+    await expectBroadcast(t, decemberMsg({ ...single, text }), 'line-one-way-broadcast', visitPlan,
+      { mine: 0, received, complete: false });
+  });
+}
+
+for (const [name, email, line, watched] of [
+  ['人のメール', { body: '皆様 ' + visit }],
+  ['Google グループ宛ての人のメール', { listUnsubscribe: groupHeader, body: '皆様 ' + visit }],
+  ['Google グループのフォーラム', { listUnsubscribe: groupHeader, labels: ['CATEGORY_FORUMS'] }],
+  ['Google グループのソーシャル', { listUnsubscribe: groupHeader, labels: ['CATEGORY_SOCIAL'] }],
+  ['グループ宛ての顧客の返信', { ...forum, subject: 'RE: 打合せ日程の件' }],
+  ['グループ宛ての顧客の相談', { ...forum, subject: '出展日程のご相談' }],
+  ['グループの英語フッター', { ...forum, body: visit + '\n' + footer }],
+  ['グループの日本語フッター', { ...forum, body: visit + '\nこのグループから退会し、メールの受信を停止するには team+unsubscribe@example.jp' }],
+  ['配信停止を引用した転送', { ...forum, subject: 'Fwd: ウェビナー', body: visit + ' 配信停止' }],
+  ['newson さん', { ...forum, from: 'News <newson@example.com>' }],
+  ['本人発言ありのLINE', null, { ...single, text: '皆様 ' + visit }],
+  ['案件グループ', null, { chatType: 'group', text: '皆様 ' + visit }],
+  ['種別不明の旧LINE', null, {}],
+  ['watch指定のLINE', null, single, true],
+  ['watch指定の広告分類メール', { labels: ['CATEGORY_PROMOTIONS'] }, null, true],
+]) {
+  test(name + 'は予定登録を維持する', async t => {
+    const d = setup(t), calendars = routingCalendars();
+    const message = email ? (await collectDecember(email)).mail : decemberMsg(line);
+    if (email && !watched) {
+      assert.equal(message.automated, !!email.listUnsubscribe);
+      assert.equal(message.broadcast, null);
+    }
+    if (watched) d.watch = { events: [{ sender: message.sender, expires: '2026-12-31T00:00:00+09:00', date: '2026-12-29' }] };
+    const reads = [];
+    const result = await act({ message, classification: visitPlan }, messageKey(message), {
+      ...d, now: christmasNow, getCalendar: calendars.getCalendar,
+      chatHistory: async id => { reads.push(id); return { mine: line?.chatType === 'group' ? 0 : 1, received: 10, complete: false }; },
+    });
+    assert.deepEqual(reads, !watched && line?.chatType === 'single' ? ['chat1'] : []);
+    assert.equal(result.action, 'calendar_created');
+    assert.equal(calendars.kimCal.calls.create.length, 1);
+    assert.equal(d.calls.length, 0);
+  });
+}
+
+for (const received of [1, 4, null]) {
+  test(`LINE ${received === null ? '履歴取得失敗' : '受信' + received + '件'}は予定を作らず確認する`, async t => {
+    const d = setup(t), message = decemberMsg({ chatType: 'single', channel: 'line:a:b' });
+    const reads = [];
+    const result = await act({ message, classification: visitPlan }, messageKey(message), {
+      ...d, now: christmasNow, chatHistory: async id => {
+        reads.push(id);
+        if (received === null) throw new Error('offline');
+        return { mine: 0, received, complete: true };
+      },
+    });
+    assert.deepEqual(reads, ['a:b']);
+    assert.deepEqual(result, { status: 'pending', inboxId: 'inbox-0', action: 'schedule_ask' });
+    assert.deepEqual(d.calls.map(c => c.kind), ['ask']);
+  });
+}
+
+test('broadcast判定済みのメールでも返信案を作成する', async t => {
+  const d = setup(t), { mail } = await collectDecember({ labels: ['CATEGORY_PROMOTIONS'] });
+  const result = await act({ message: mail, classification: classification({ kind: 'reply_needed', draft: '確認します' }) }, messageKey(mail), d);
+  assert.equal(result.action, 'reply_drafted');
+  assert.equal(d.calls[0].kind, 'ask');
+});
+
+test('件名と開始時刻が異なる予定はAIカレンダーに作成し、そのIDを返す', async t => {
+  const d = setup(t), calendars = routingCalendars(), message = decemberMsg();
+  const previous = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = d.home;
+  t.after(() => { if (previous === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = previous; });
+  const result = await act({ message, classification: { ...visitPlan, title: '田中様ご訪問 15:00' } }, messageKey(message),
+    { ...d, now: christmasNow, getCalendar: calendars.getCalendar });
+  assert.equal(result.action, 'calendar_created');
+  assert.equal(result.calendarId, AI_CALENDAR);
+  assert.equal(calendars.kimCal.calls.create.length, 0);
+  assert.equal(calendars.aiCal.calls.create.length, 1);
+  assert.equal(calendars.aiCal.events[0].start.dateTime, visitPlan.start);
+});
+
+test('LINE history ignores deleted rows, stops on own message and caps reads at three pages', async () => {
+  for (const mine of [0, 1]) {
+    let pages = 0;
+    const history = await readChatHistory('chat1', async (id, options) => {
+      assert.equal(id, 'chat1');
+      assert.deepEqual(options, { limit: 100, direction: 'before', cursor: pages ? String(pages) : undefined });
+      pages++;
+      const items = [{ isDeleted: true, isSender: true }, { isDeleted: true }, {}];
+      if (mine && pages === 2) items.push({ isSender: true });
+      return { items, hasMore: true, oldestCursor: String(pages) };
+    });
+    assert.equal(pages, mine ? 2 : 3);
+    assert.deepEqual(history, { mine, received: pages, complete: false });
+  }
+  assert.deepEqual(await readChatHistory('chat1', async () => ({ items: [{}] })), { mine: 0, received: 1, complete: true });
+});
+
+test('run caches injected history per chat only within that run', async t => {
+  const d = setup(t), reads = [];
+  for (const round of [1, 2]) {
+    const report = await run({ home: d.home, now: christmasNow }, {
+      inbox: d.inbox, calendar: d.calendar, classify: async () => visitPlan,
+      chatHistory: async id => { reads.push(id); return { mine: 0, received: 5, complete: false }; },
+      collect: async ({ state }) => {
+        for (const [i, chatId] of ['one', 'one', 'two'].entries()) {
+          const message = decemberMsg({ ...single, channel: 'line:' + chatId, chatId, id: round + '-' + i });
+          state.items[messageKey(message)] = { message, status: 'new' };
+        }
+        return { counts: {}, failures: [] };
+      },
+    });
+    assert.equal(report.actions.broadcast_schedule_skipped, 3);
+  }
+  assert.deepEqual(reads, ['one', 'two', 'one', 'two']);
+});
+
+test('free-mail people with bulk-looking local parts are not broadcast senders', async () => {
+  const { mailBroadcastReason } = await import('./lib/broadcast-guard.mjs');
+  const base = { automated: true, labels: ['CATEGORY_FORUMS'], listUnsubscribe: '<https://groups.google.com/a/example.com/group/x/subscribe>', subject: '面談日程のご相談', text: '12月28日14時はいかがでしょうか' };
+  assert.equal(mailBroadcastReason({ ...base, sender: 'example.systems@gmail.com' }), null);
+  assert.equal(mailBroadcastReason({ ...base, sender: 'Notice <system@example.net>' }), 'mail-group-broadcast');
 });

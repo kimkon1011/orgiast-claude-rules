@@ -62,6 +62,7 @@
       "lane": "fuwa",
       "provider": "fuwa",
       "model": "claude-max (fuwa)",
+      "dailyCapPerJob": 200,
       "fallback": {
         "lane": "llm-ask",
         "provider": "openrouter",

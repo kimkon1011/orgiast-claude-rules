@@ -2056,6 +2056,18 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/lib/rules-repo-fetch.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "共通ルール置き場の非公開化後も、指示受信・自己更新・版照合が認証付きで取得できるよう全PCへ配布"
+    },
+    {
+      "path": "tools/lib/RulesRepoFetch.ps1",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "fleet-poller.ps1 と onboarding-sync.ps1 が読み込む認証付き取得の部品を全PCへ配布"
+    },
+    {
       "path": "tools/lib/fleet-mail-discord.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

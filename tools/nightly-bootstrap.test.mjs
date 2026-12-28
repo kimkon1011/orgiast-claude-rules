@@ -519,7 +519,7 @@ test('mutex timeout logs a warning and continues with the existing target', { sk
 
 test('stale index.lock cleanup runs after fetch and before checkout with a strict ten-minute threshold', () => {
   const source = readFileSync(script, 'utf8');
-  const fetch = source.indexOf('& $git.Source -C $repo fetch origin main');
+  const fetch = source.indexOf('& $git.Source @gitAuth -C $repo fetch origin main');
   const cleanup = source.indexOf("$indexLock = Join-Path $gitDir 'index.lock'", fetch);
   const checkout = source.indexOf('& $git.Source -C $repo checkout --detach origin/main', fetch);
   assert.ok(fetch >= 0 && cleanup > fetch && checkout > cleanup);

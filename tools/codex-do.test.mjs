@@ -3297,6 +3297,31 @@ test('killProcessTree は pid が無ければ何もしない', () => {
   assert.deepEqual(calls, []);
 });
 
+// 2026-12-15〜22 実測: 主経路 timer が unref だと WSL codex の timeout が budget+10〜55秒まで伸びた。
+// このテストは timer.unref() が削除されたことをソースコードの静的分析で確認する。
+test('main timeout timer は unref されていない（WSL での timeout 超過防止）', () => {
+  const source = fs.readFileSync(tool, 'utf8');
+  const lines = source.split('\n');
+  const timerUnrefLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    // timer.unref?.() または timer.unref() を探す。stallTimer / firstOutputTimer は対象外。
+    if (/^[ \t]*timer\.unref\b/.test(lines[i])) {
+      timerUnrefLines.push({ line: i + 1, text: lines[i].trim() });
+    }
+  }
+  assert.equal(timerUnrefLines.length, 0,
+    `main timeout timer が unref されている: ${JSON.stringify(timerUnrefLines)}`);
+  // forceTimer が unref されていないことも確認（既に修正済みだが二重の安全策）。
+  const forceTimerUnrefLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^[ \t]*forceTimer\.unref\b/.test(lines[i])) {
+      forceTimerUnrefLines.push({ line: i + 1, text: lines[i].trim() });
+    }
+  }
+  assert.equal(forceTimerUnrefLines.length, 0,
+    `forceTimer が unref されている: ${JSON.stringify(forceTimerUnrefLines)}`);
+});
+
 test('WSL 不在はネイティブ既定、require-wsl は中断、allow-native は no-op', async () => {
   assert.equal(wslCodexLaunchPlan({distroFound:false,nativeAvailable:true}), 'native');
   assert.equal(wslCodexLaunchPlan({distroFound:false,nativeAvailable:true,requireWsl:true}), 'abort');

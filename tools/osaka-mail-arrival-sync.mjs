@@ -304,12 +304,14 @@ function loadKey(readEnvValue, file, key, env = process.env) {
   return readEnvValue(file, key) || '';
 }
 
+const GEMINI_MODEL = 'gemini-3.6-flash';
+
 export async function extractWithCheapVision({ images, caption, tools, home = os.homedir(), fetchImpl = fetch }) {
   const paths = envPaths(home);
   const attempts = [
-    { provider: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: loadKey(tools.readEnvValue, paths.geminiEnv, 'GEMINI_API_KEY') || loadKey(tools.readEnvValue, paths.geminiDotEnv, 'GEMINI_API_KEY'), model: 'gemini-3.6-flash' },
+    { provider: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: loadKey(tools.readEnvValue, paths.geminiEnv, 'GEMINI_API_KEY') || loadKey(tools.readEnvValue, paths.geminiDotEnv, 'GEMINI_API_KEY'), model: GEMINI_MODEL },
     { provider: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: loadKey(tools.readEnvValue, paths.groqEnv, 'GROQ_API_KEY'), model: 'meta-llama/llama-4-scout-17b-16e-instruct' },
-    { provider: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: loadKey(tools.readEnvValue, paths.openrouterEnv, 'OPENROUTER_API_KEY'), model: 'google/gemini-2.5-flash', headers: { 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' } },
+    { provider: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: loadKey(tools.readEnvValue, paths.openrouterEnv, 'OPENROUTER_API_KEY'), model: `google/${GEMINI_MODEL}`, headers: { 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' } },
   ].filter((item) => item.key);
   if (!attempts.length) throw new Error('安いAIの API キーがありません（gemini.env / groq.env / openrouter.env）');
   let lastError;

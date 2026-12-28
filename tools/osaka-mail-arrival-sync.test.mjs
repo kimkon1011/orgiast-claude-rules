@@ -10,6 +10,7 @@ import {
   clusterMessageIds,
   collectLoggedMessageIds,
   downloadWithRetry,
+  extractWithCheapVision,
   parseArgs,
   parseVisionJson,
   receivedAtOf,
@@ -98,6 +99,24 @@ test('dedup uses every message id in the logged cell', () => {
   const ids = collectLoggedMessageIds(rows);
   assert.equal(alreadyLogged(['36378'], ids), true);
   assert.equal(alreadyLogged(['36787'], ids), false);
+});
+
+test('OpenRouter fallback uses the direct Gemini model with the Google prefix', async () => {
+  const models = [];
+  const result = await extractWithCheapVision({
+    images: [{ base64: 'AA==' }],
+    tools: { readEnvValue: () => 'test-key' },
+    fetchImpl: async (url, { body }) => {
+      models.push(JSON.parse(body).model);
+      if (new URL(url).hostname !== 'openrouter.ai') return new Response('', { status: 503 });
+      return Response.json({ choices: [{ message: { content: '{"is_arrival":true}' } }] });
+    },
+  });
+  assert.equal(models.length, 3);
+  assert.match(models[0], /^gemini-/);
+  assert.equal(models[2], `google/${models[0]}`);
+  assert.equal(result.provider, 'openrouter');
+  assert.equal(result.extracted.isArrival, true);
 });
 
 test('parseVisionJson reads fenced JSON and arrival flag', () => {

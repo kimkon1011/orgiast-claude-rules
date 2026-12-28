@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isKimSeat, listItems } from './kim-inbox.mjs';
+import { readMobilePushQueue } from './lib/mobile-push-queue.mjs';
 import {
   DEFAULT_REMIND_MINUTES,
   addEvent,
@@ -83,6 +85,30 @@ describe('formatPush', () => {
 });
 
 describe('tick', () => {
+  it('既定の通知経路で開始30分前に受信箱とスマホキューへ1件ずつ記録する', async (t) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-push-'));
+    t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(home, '.claude'));
+    fs.writeFileSync(path.join(home, '.claude/cost-reporter.env'), 'REPORTER_LABEL=kim-PC');
+    fs.writeFileSync(path.join(home, '.claude/fleet-pc-map.json'), JSON.stringify({ 'kim-PC': { account: 'owner@example.test' } }));
+    assert.ok(isKimSeat(home)); // 一時ディレクトリ内だけで受け取り、他の席に転送しない。
+    const deps = { home, out: () => {} };
+    await main(['add', '--title', 'テスト面談', '--at', start], deps);
+    await main(['tick', '--now', '2026-11-20T12:59:00+09:00'], deps);
+    assert.equal(listItems(home).length, 0);
+    assert.equal(readMobilePushQueue(home).length, 0);
+    await main(['tick', '--now', '2026-11-20T13:00:00+09:00'], deps);
+    await main(['tick', '--now', '2026-11-20T13:05:00+09:00'], deps);
+    const items = listItems(home);
+    const pushes = readMobilePushQueue(home);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].source, 'schedule-push');
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].owner, 'owner@example.test');
+    assert.match(pushes[0].title, /テスト面談/);
+    assert.match(pushes[0].body, /13:30/);
+  });
+
   it('通知し、ledger に remindedAt を書いて二度出さない', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-push-'));
     const sent = [];

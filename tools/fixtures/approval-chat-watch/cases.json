@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {"chatID":"chat-a","chat":"案件","id":"a1","ts":"2026-12-14T16:29:00+09:00","fromKim":false,"text":"購入は販売元ごとに3件です。上限を確認し、12月16日午前着を必須にします。"},
+    {"chatID":"chat-a","chat":"案件","id":"k1","ts":"2026-12-15T07:00:00+09:00","fromKim":true,"text":"備品の購入は完了してるかな？"},
+    {"chatID":"chat-a","chat":"案件","id":"k2","ts":"2026-12-15T07:12:00+09:00","fromKim":true,"text":"届け先を変更して。すべて進めて。"},
+    {"chatID":"chat-a","chat":"案件","id":"n1","ts":"2026-12-14T17:00:00+09:00","fromKim":false,"text":"注文済みの確認結果です。"}
+  ],
+  "messages": [
+    {"chatID":"chat-a","chat":"案件","id":"a1","ts":"2026-12-14T16:29:00+09:00","fromKim":false,"text":"購入は販売元ごとに3件です。上限を確認し、12月16日午前着を必須にします。"},
+    {"chatID":"chat-a","chat":"案件","id":"k1","ts":"2026-12-15T07:00:00+09:00","fromKim":true,"text":"備品の購入は完了してるかな？"},
+    {"chatID":"chat-a","chat":"案件","id":"k2","ts":"2026-12-15T07:12:00+09:00","fromKim":true,"text":"届け先を変更して。すべて進めて。"},
+    {"chatID":"chat-a","chat":"案件","id":"n1","ts":"2026-12-14T17:00:00+09:00","fromKim":false,"text":"注文済みの確認結果です。"}
+  ]
+}

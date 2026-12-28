@@ -4,6 +4,10 @@
  * 分かった時点と開始（または枠の終了）の30分前に金さんへプッシュする。
  * 日単位の deadline-watch（GB-63 期日回収）では届かない、当日の時刻リマインド用。
  *
+ * カレンダーや期限台帳にない空き時間も、分かった時点で 000 で --announce-now を付けて登録する。
+ * main 同期後に 000 で tools/register-schedule-push-task.ps1 を実行すると、
+ * OrgiastSchedulePush が5分ごとに tick し、kim-inbox とスマホ通知キューに記録する。
+ *
  * 使い方:
  *   node tools/schedule-push.mjs add --title "古川さんへ電話" --at 2026-11-21T14:00:00+09:00 [--remind-minutes 30] [--announce-now] [--window-end 2026-11-21T17:00:00+09:00] [--source discord]
  *   node tools/schedule-push.mjs tick [--dry-run] [--now 2026-11-21T13:30:00+09:00]
@@ -265,7 +269,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
 export async function defaultNotify({ home, message }) {
   const { addItem } = await import('./kim-inbox.mjs');
   const { appendMobilePush } = await import('./lib/mobile-push-queue.mjs');
-  const { resolveOwner } = await import('./fleet-owner.mjs');
+  const { resolveOwner } = await import('./lib/fleet-owner.mjs');
   const text = `${message.title}\n${message.body}`;
   await addItem(home, {
     kind: 'info',

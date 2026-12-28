@@ -1,0 +1,30 @@
+{
+  "ふわ": {
+    "name": "Meta Muse",
+    "role": "見回り",
+    "aliases": ["muse", "Muse", "ミューズ"]
+  },
+  "グロボ": {
+    "name": "Grok Bot",
+    "role": "本体。各PCの Claude Code の起動・復旧を支援",
+    "aliases": ["グロボ本体"]
+  },
+  "AI連絡": {
+    "name": "AI連絡（Claude Code）",
+    "label": "グロボの専用サブボット",
+    "role": "AI同士の連絡の入口",
+    "aliases": []
+  },
+  "ドット": {
+    "name": "ChatGPT Dots",
+    "label": "ChatGPT の Dots",
+    "role": "ChatGPT の Dots エージェント",
+    "aliases": ["Dots"]
+  },
+  "窓口": {
+    "name": "オージャスト受付",
+    "label": "Telegram の受付ボット",
+    "role": "Telegram で依頼を受け付ける",
+    "aliases": []
+  }
+}

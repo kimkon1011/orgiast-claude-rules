@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-28 17:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-28 18:13 JST
 
-- claude auth: {"at":"2026-12-28T08:13:14.137Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 318
+- claude auth: {"at":"2026-12-28T09:13:14.389Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 317
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -150,7 +150,6 @@
 - 004・order-004-20261225-1405-004-overdue-chase・金さん待ち・カーブと Beds24 の追加人数料金 ¥2,500 は反映済み（12/25 16:19 実測）。Airbnb の追加人数料金・週割15%・Booking.com の人数別料金は、Beds24 管理画面の reCAPTCHA つきログインで止まっている（9222・9223 ともログイン前）。・期限2026-12-25 14:40（超過）・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb 1/12〜14 の15名 ¥81,000・1/12〜1
 - 004・order-004-20261225-1435-004-overdue-chase・金さん待ち・カーブと Beds24 の追加人数料金 ¥2,500 は反映済み（12/25 16:40 実測）。Airbnb の追加人数料金・週割15%・Booking.com の人数別料金は、Beds24 管理画面の reCAPTCHA つきログインで止まっている（9222・9223 ともログイン前）。・期限2026-12-25 15:10（超過）・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb 1/12〜14 の15名 ¥81,000・1/12〜1
 - 004・order-004-20261225-1635-004-overdue-chase・金さん待ち・カーブと Beds24 の追加人数料金 ¥2,500 は反映済み（12/25 17:16 実測）。Airbnb の追加人数料金・週割15%・Booking.com の人数別料金は、Beds24 管理画面の reCAPTCHA つきログインで止まっている（9222・9223 ともログイン前）。ラハイナの Beds24 解約の確認リンクは 004 では未実行で、・期限TRIANGLE は 2026-12-24 12:00（超過）。EC-004-13 は 2026-12-26・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb 1/12〜14 の15名 ¥81,000・1/12〜1
-- 004・order-004-20261225-1711-004-inbound-minpaku-20519b・完了・振り分け1件（弥生ID変更完了のお知らせ）は「不要」と判定。返信不可の自動通知で、変更はふわが 16:44 に実施、015 が反映済み。summary-004 に報告済み・期限なし（EC-004-14 は 2026-12-26 18:00 目安）・次:この指示の残りはなし。派生の確認（税理士からの弥生の申請メールがラハイナ Gmail に届いたか）は実行カード EC-004-14 でふわへ出した。結果が order に返ったら 015 が続ける
 - 004・order-004-20261225-1735-004-overdue-chase・金さん待ち・本指示の記録（最新実測と EC-004-13 の扱い）は summary-004 に書いた。TRIANGLE 本体は未完了で、Airbnb の追加人数料金・週割15%・Booking.com の人数別料金が、Beds24 管理画面の reCAPTCHA つきログインで止まっている（12/25 17:45 に 9222・9223 ともログイン前）。EC-004・期限TRIANGLE は 2026-12-24 12:00（超過）。EC-004-13 は 2026-12-26（無料期間の終了前）・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb の公開ページで確かめる。Booking.com は「価
 - 004・order-004-20261225-1805-004-overdue-chase・金さん待ち・本指示の記録（最新実測と EC-004-13 の状態）は summary-004 に書いた。TRIANGLE 本体は未完了で、Airbnb の追加人数料金・週割15%・Booking.com の人数別料金が、Beds24 管理画面の reCAPTCHA つきログインで止まっている（12/25 18:15 に 9222・9223 ともログイン前）。EC-004・期限TRIANGLE は 2026-12-24 12:00（超過）。ラハイナの Beds24 無料期間は 2026-12-26 まで・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb の公開ページで確かめる。Booking.com は「価
 - 004・order-004-20261225-1835-004-overdue-chase・金さん待ち・本指示の記録（最新実測と EC-004-13 の状態）は summary-004 に書いた。TRIANGLE 本体は未完了で、Airbnb の追加人数料金・週割15%・Booking.com の人数別料金が、Beds24 管理画面の reCAPTCHA つきログインで止まっている（12/25 18:45 に 9222・9223 ともログイン前）。EC-004・期限TRIANGLE は 2026-12-24 12:00（超過）。ラハイナの Beds24 無料期間は 2026-12-26 まで・次:人が Beds24 に1回ログインしたら nf-minpaku-wt-tri-hold の beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson 2500 --day7disc 15 --apply を実行し、Airbnb の公開ページで確かめる。Booking.com は「価
@@ -317,7 +316,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/28 17:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/28 18:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/22 02:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

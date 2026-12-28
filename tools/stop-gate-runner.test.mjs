@@ -977,6 +977,12 @@ test('grobo-route-stopは受信箱も1回差し戻し、warn設定と経路記�
   const bad = fixture('bad-cannot-verify-ask');
   const check = (session_id, text, manifest) => run({ session_id, last_assistant_message: text },
     { assistantText: '', humanText: '', raw: '' }, { mode: 'off', policyOptions: { ...policyOptions, manifest } });
+  policyOptions.hostname = 'non-pilot';
+  policyOptions.now = Date.parse('2026-12-29T00:00:00+09:00');
+  const initial = await check('grobo-initial', bad);
+  assert.notEqual(initial.decision, 'block');
+  assert.match(initial.systemMessage, /grobo-route-stop/);
+  policyOptions.now += 7 * 86400000;
   const first = await check('grobo', bad);
   assert.equal(first.decision, 'block');
   assert.ok(first.record.blockedBy.includes('grobo-route-stop'));

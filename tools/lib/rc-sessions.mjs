@@ -21,7 +21,8 @@ export async function liveSessionIds(signal, execute=promisify(execFile)) {
     if (!Array.isArray(rows)) return null;
     const ids=new Set();
     for (const {Name,CommandLine} of rows) {
-      if (!CommandLine) return null;
+      // 一覧の取得中に終了したプロセスはコマンドラインが空で返る。全体を不明にせず飛ばす。
+      if (!CommandLine) continue;
       const args=CommandLine.match(/(?:"[^"]*"|[^\s"]+)+/g)?.map(s=>s.replaceAll('"','')) ?? [];
       if (/^node\.exe$/i.test(Name)) {
         const entry=args.slice(1).find(arg=>!arg.startsWith('-'));

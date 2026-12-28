@@ -86,6 +86,8 @@ test('CIMはClaudeのUUID引数だけ抽出し失敗時は不明',async()=>{
     {Name:'node.exe',CommandLine:'node @anthropic-ai/claude-code/cli.js --session-id='+uuid(2)},
     {Name:'node.exe',CommandLine:'node other.js --resume '+uuid(3)},
     {Name:'claude.exe',CommandLine:'claude -p "確認 '+uuid(4)+'"'},
+    // 一覧の取得中に終了したプロセス（000 の実測 12/28）。全体を不明にしない。
+    {Name:'node.exe',CommandLine:null},
   ];
   const ids=await liveSessionIds(undefined,async(file,args,opts)=>{
     assert.equal(opts.shell,false);

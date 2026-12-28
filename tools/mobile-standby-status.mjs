@@ -72,7 +72,7 @@ async function localWaitingTabs(home = os.homedir(), clock, sleep) {
     && updatedAt <= now && now - updatedAt <= 15 * 60_000 ? waiting : null;
 }
 function titleOf(session) { return String(session?.title ?? '').split('\n')[0]; }
-function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
+export function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
 
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true; }
@@ -102,10 +102,15 @@ export function isStandby(session, { localIds, freshHours = FRESH_HOURS, now = D
   const createdAt = typeof session?.created_at === 'string' ? Date.parse(session.created_at) : NaN;
   if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > freshHours * HOUR) return false;
   if (session?.status !== 'active' || session?.connection_status !== 'connected') return false;
+  if (!unusedStandby(session)) return false;
+  if (localIds && !localIds.has(stripId(session?.id))) return false;
+  return true;
+}
+
+export function unusedStandby(session) {
   const title = titleOf(session);
   if (!STANDBY_TITLE.test(title) && !AUTO_TITLE.test(title) && !PLACEHOLDER_TITLE.test(title)) return false;
   if (Number(session?.external_metadata?.context_usage?.used_tokens ?? 0) > 0) return false;
-  if (localIds && !localIds.has(stripId(session?.id))) return false;
   return true;
 }
 
@@ -132,7 +137,7 @@ export function remoteHeaders(home = os.homedir()) {
   };
 }
 
-export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
+export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000, strict = false } = {}) {
   if (!headers) return { sessions: [], error: 'no-credentials' };
   const sessions = [];
   let cursor = '';
@@ -144,6 +149,7 @@ export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs
     } catch (error) { return { sessions, error: `list failed: ${error.message}` }; }
     if (!response.ok) return { sessions, error: `list ${response.status}` };
     const body = await response.json();
+    if (strict && (!Array.isArray(body?.data) || (body.next_cursor && (!body.data.length || page === 29)))) throw Error('invalid page');
     const data = body.data ?? [];
     sessions.push(...data);
     if (!body.next_cursor || !data.length) break;

@@ -39,7 +39,11 @@ export function body(rows) {
     const request = reason === 'ログイン切れ' ? 'ログイン切れです。まず①で状態を確認してください。' : pc + ' で①から進めてください。';
     return `止まっているPC: ${pc}（理由: ${reason}、${sinceMinutes ?? '不明'}分前から。最後の応答 ${last}）\nお願い: ${request}`;
   });
-  return ['【依頼】AI連絡（Claude Code）へ。主副の見張り（AI を使わない定期プログラム）からの自動の知らせです。',
+  return requestBody(blocks);
+}
+
+export function requestBody(blocks, watcher = '主副の見張り') {
+  return ['【依頼】AI連絡（Claude Code）へ。' + watcher + '（AI を使わない定期プログラム）からの自動の知らせです。',
     ...blocks,
     '① 専用ボット「AI連絡（Claude Code）」だけが、対象PCごとに nightly-repo 直下で次の1行をまず1回だけ直接実行してください。ほかのコマンドや引数は追加しないでください。\nnode tools/claude-code-recover.mjs --json',
     '② 結果がログイン切れ（needs-login）の場合だけ、再起動せず、グロボ自身のブラウザで表示名「金功勇」・組織「オージャスト」を確認し、Claude のログインの承認ボタンまで押して構いません。パスワード・認証コードなどは入力しません。入力欄やアカウント選択が出た場合、または表示名・組織が不明または異なる場合は何も押さず、金さんへ知らせてください。',
@@ -137,7 +141,7 @@ function recovered(r) {
   catch { return false; }
 }
 
-async function available() {
+export async function available() {
   const {via,baseUrl,token} = resolveBeeperTarget();
   if (!token || via === 'gateway' || !['localhost','127.0.0.1','[::1]'].includes(new URL(baseUrl).hostname)) return false;
   try { await listChats({limit:1},{timeoutMs:4000}); return true; }
@@ -152,6 +156,76 @@ function validate(rows) {
         !(r.sinceMinutes == null || Number.isSafeInteger(r.sinceMinutes) && r.sinceMinutes >= 0) ||
         r.lastSeenAt != null && !Number.isFinite(new Date(r.lastSeenAt).getTime())) throw Error();
   }
+}
+
+export async function deliver({source,chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,cleanup,event,state,failure}) {
+  const draftId=source+'-'+createHash('sha256').update(JSON.stringify([chatID,attempts])).digest('hex').slice(0,32);
+  let why;
+  try { why=await check({chatID,text,home,routesConfig,signal,draftId}); }
+  catch { why='送信前検査に失敗しました'; }
+  const hold = reason => {
+    track({ channel:'beeper', to:chatID, text, home, routesConfig, check:source, caseId:draftId,
+      manualOnly:true, reasons:[reason] }, false);
+  };
+  const stopped = reason => {
+    hold(reason);
+    return failure('checkError',reason,4);
+  };
+  if (why !== null) return stopped(why || '送信前検査に失敗しました');
+  const previous=ids.map(pc=>({...pcs[pc]}));
+  // POST中に終了しても再送しない。明示的な拒否だけ予約を取り消す。
+  const at=now();
+  for (const pc of ids) {
+    const p=pcs[pc];
+    p.firstRelayAt ??= at;
+    p.relayedAt=at;
+    p.relayCount++;
+    p.uncertain=true;
+    p.lastMessageId=null;
+  }
+  save();
+  await checkpoint();
+  signal.throwIfAborted();
+  try {
+    const receipt=await send(chatID,text);
+    for (const pc of ids) pcs[pc].lastMessageId=safeId(receipt?.pendingMessageID);
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500 || e.code === 'PRE_SEND_REQUIRED') {
+      ids.forEach((pc,i)=>{ pcs[pc]=previous[i]; });
+      return stopped('送信が拒否されました');
+    }
+    if (source !== 'desk-stall-relay') hold('送信結果が未確認');
+    event('未確認',ids); return 1;
+  }
+  delete state.checkError;
+  save();
+  signal.throwIfAborted();
+  let match;
+  try {
+    const result=await read(chatID,{limit:30});
+    match=result.items.find(m=>m.isSender===true && m.text===text && !m.isDeleted &&
+      (m.id===pcs[ids[0]].lastMessageId && m.id || new Date(m.timestamp).getTime() >= at-2000));
+  } catch { /* 再送しない */ }
+  if (match) for (const pc of ids) {
+    pcs[pc].uncertain=false;
+    pcs[pc].lastMessageId=safeId(match.id) ?? pcs[pc].lastMessageId;
+  }
+  if (!match && source !== 'desk-stall-relay') hold('配信が未確認');
+  event(match ? '配信確認' : '未確認',ids);
+  save();
+  if (match) {
+    const sentMessageId=pcs[ids[0]].lastMessageId;
+    try {
+      const result=await cleanup({...sendInput(chatID,text,draftId),sentMessageId,sentAt:new Date(at).toISOString()},
+        {home,stdout:()=>{}});
+      if (!result.ok) throw Error();
+    } catch {
+      if (source !== 'desk-stall-relay') hold('送信後の記録に失敗');
+      event('送信後の記録に失敗',ids);
+      return 1;
+    }
+  }
+  return 0;
 }
 
 export async function run(opts = {}) {
@@ -334,67 +408,7 @@ export async function run(opts = {}) {
     timer=setTimeout(()=>controller.abort(),Math.max(0,110000-(now()-started)));
     const text=body(batch);
     const attempts=ids.slice().sort().map(pc=>[pc,pcs[pc].firstSeenAt,pcs[pc].relayCount+1]);
-    const draftId='desk-stall-relay-'+createHash('sha256').update(JSON.stringify([chatID,attempts])).digest('hex').slice(0,32);
-    let why;
-    try { why=await check({chatID,text,home,routesConfig,signal,draftId}); }
-    catch { why='送信前検査に失敗しました'; }
-    const stopped = reason => {
-      track({ channel:'beeper', to:chatID, text, home, routesConfig, check:'desk-stall-relay', caseId:draftId,
-        manualOnly:true, reasons:[reason] }, false);
-      return failure('checkError',reason,4);
-    };
-    if (why !== null) return stopped(why || '送信前検査に失敗しました');
-    const previous=ids.map(pc=>({...pcs[pc]}));
-    // POST中に終了しても再送しない。明示的な拒否だけ予約を取り消す。
-    const at=now();
-    for (const pc of ids) {
-      const p=pcs[pc];
-      p.firstRelayAt ??= at;
-      p.relayedAt=at;
-      p.relayCount++;
-      p.uncertain=true;
-      p.lastMessageId=null;
-    }
-    save();
-    await checkpoint();
-    signal.throwIfAborted();
-    try {
-      const receipt=await send(chatID,text);
-      for (const pc of ids) pcs[pc].lastMessageId=safeId(receipt?.pendingMessageID);
-    } catch (e) {
-      if (e.status >= 400 && e.status < 500 || e.code === 'PRE_SEND_REQUIRED') {
-        ids.forEach((pc,i)=>{ pcs[pc]=previous[i]; });
-        return stopped('送信が拒否されました');
-      }
-      event('未確認',ids); return 1;
-    }
-    delete state.checkError;
-    save();
-    signal.throwIfAborted();
-    let match;
-    try {
-      const result=await read(chatID,{limit:30});
-      match=result.items.find(m=>m.isSender===true && m.text===text && !m.isDeleted &&
-        (m.id===pcs[ids[0]].lastMessageId && m.id || new Date(m.timestamp).getTime() >= at-2000));
-    } catch { /* 再送しない */ }
-    if (match) for (const pc of ids) {
-      pcs[pc].uncertain=false;
-      pcs[pc].lastMessageId=safeId(match.id) ?? pcs[pc].lastMessageId;
-    }
-    event(match ? '配信確認' : '未確認',ids);
-    save();
-    if (match) {
-      const sentMessageId=pcs[ids[0]].lastMessageId;
-      try {
-        const result=await cleanup({...sendInput(chatID,text,draftId),sentMessageId,sentAt:new Date(at).toISOString()},
-          {home,stdout:()=>{}});
-        if (!result.ok) throw Error();
-      } catch {
-        event('送信後の記録に失敗',ids);
-        return 1;
-      }
-    }
-    return 0;
+    return deliver({source:'desk-stall-relay',chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,cleanup,event,state,failure});
   }
   const expired = new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
   try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick().finally(()=>checkpoint()),expired]); }

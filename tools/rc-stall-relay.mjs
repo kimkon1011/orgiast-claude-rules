@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import { homedir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { parseArgs } from 'node:util';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isEntry } from './is-entry.mjs';
+import { pcNumber } from './claude-code-recover.mjs';
+import { available, config, deliver, preflight, requestBody } from './desk-stall-relay.mjs';
+import { loadRoutes } from './lib/human-ask.mjs';
+import { redactAll } from './lib/redact.mjs';
+import { listMessages, sendMessage } from './beeper-api.mjs';
+import { afterSendCleanup } from './send-consistency-check.mjs';
+import { addItem } from './kim-inbox.mjs';
+import { localIndex } from './reopen-lost-sessions.mjs';
+import { unusedStandby, stripId } from './mobile-standby-status.mjs';
+import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid } from './lib/rc-sessions.mjs';
+
+const minute = 60000;
+const source = 'rc-stall-relay';
+const iso = t=>new Date(t).toISOString();
+const jst = t=>iso(t+9*3600000).slice(0,19).replace('T',' ');
+const clean = s=>redactAll(s).replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi,'[REDACTED]')
+  .replace(/(?<![\w-])(?:\+81[- ]?|0)\d{1,4}[- (]?\d{1,4}[- )]?\d{4}(?![\w-])/g,'[REDACTED]');
+
+export function body(batch,now) {
+  const blocks = batch.map(p=>{
+    const reason = p.id==='api' ? 'Remote Control の状態確認不能' : 'Remote Control 切断';
+    const target = p.id==='api' ? '' : '対象: '+p.title+'（'+p.id.slice(-8)+'）。';
+    const last = p.last==null ? '不明' : jst(p.last)+' 日本時間';
+    return '止まっているPC: 000（理由: '+reason+'、'+Math.floor((now-p.since)/minute)+
+      '分前から。'+target+'最後の応答 '+last+'）';
+  });
+  blocks.push('お願い: 000 で①から進めてください。①の復旧プログラムは Remote Control の再接続も行います。');
+  return requestBody(blocks,'Remote Control の見張り');
+}
+
+function selected(row,now) {
+  const title = String(row.title??'').trim();
+  if (row.status==='archived' || title.includes('【閉じて可】')) return false;
+  const standby = unusedStandby(row);
+  if (!/^(?:000(?:kim-?pc)?|kim-?pc)[｜|]/i.test(title) &&
+      !(standby && /^(?:remote-control-|000-)/.test(title))) return false;
+  const last = Date.parse(row.last_event_at??row.updated_at??row.created_at);
+  return standby || (last<=now && now-last<=86400000);
+}
+
+// JSONL の同期読み込みを別スレッドに隔離し、大量の記録があっても監視の締切を守る。
+function projectIndex(base,signal) {
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL(import.meta.url),{workerData:{base}});
+    const stop=()=>worker.terminate();
+    signal.addEventListener('abort',stop,{once:true});
+    worker.once('message',resolve);
+    worker.once('error',reject);
+    worker.once('exit',()=>{
+      signal.removeEventListener('abort',stop);
+      reject(Error('index worker exited'));
+    });
+  });
+}
+
+async function candidates(rows,base,now,index,signal) {
+  const eligible = [...rows.values()].filter(r=>selected(r,now));
+  const found = new Map();
+  if (!eligible.some(r=>r.connection_status==='disconnected')) return found;
+  const locals = await index(base,signal);
+  signal.throwIfAborted();
+  for (const row of eligible) {
+    const local = locals.get(row.id) ?? locals.get('cse_'+stripId(row.id)) ?? locals.get('session_'+stripId(row.id));
+    if (!local || !uuid.test(local.id) || (!local.hasConversation && !unusedStandby(row))) continue;
+    const last = Date.parse(row.last_event_at??row.updated_at??row.created_at);
+    const item = {id:local.id,rcId:clean(row.id),cwd:clean(local.cwd??''),last:Number.isFinite(last)?last:null,
+      title:[...clean(row.title).replace(/[\p{Cc}\p{Cf}]/gu,' ')].slice(0,30).join('')};
+    // 同じ会話を再開して別の bridge が生きていれば古い切断を拾わない。
+    const prev = found.get(item.id);
+    if (!prev || row.connection_status==='connected' || (!prev.connected && item.last>prev.last))
+      found.set(item.id,{...item,connected:row.connection_status!=='disconnected'});
+  }
+  return found;
+}
+
+export async function run(opts={}) {
+  const {home=homedir(),pc=pcNumber(),now=Date.now,thresholdMinutes=10,dryRun=false,
+    api=sessions,index=projectIndex,online=available,kim=addItem,print=console.log,
+    chatID=config.relayChat,check=preflight,send=sendMessage,read=listMessages,cleanup=afterSendCleanup}=opts;
+  if (pc!=='000') return 0;
+  const base=join(home,'.claude'), pending=pendingPath(home);
+  const file=join(dirname(pending),'state.json'), lock=file+'.lock';
+  const time=now(), log={at:iso(time),events:[]};
+  const event=status=>log.events.push(status);
+  const controller=new AbortController(), signal=controller.signal;
+  let locked=false,state;
+  function save() {
+    signal.throwIfAborted();
+    if (!dryRun) writeJson(file,state);
+  }
+  async function alert(items,why) {
+    const fresh=items.filter(p=>!p.notified);
+    if (!fresh.length || dryRun) return;
+    signal.throwIfAborted();
+    const labels=fresh.map(p=>p.id==='api'?'状態確認不能':p.title+'（'+p.id.slice(-8)+'）');
+    const item={kind:'info',priority:'high',forceKind:true,source,
+      text:'000 Remote Control '+labels.join('、')+'。'+why,
+      dedupeKey:source+':'+fresh.map(p=>p.id+':'+p.since).sort().join(',')};
+    if (!(await kim(home,item,{lockWaitMs:3000}))?.id) throw Error('inbox');
+    for (const p of fresh) p.notified=true;
+    save();
+  }
+  async function tick() {
+    if (!Number.isFinite(thresholdMinutes) || thresholdMinutes<0) return 1;
+    if (!dryRun) {
+      fs.mkdirSync(dirname(file),{recursive:true});
+      if (fs.existsSync(lock) && time-fs.statSync(lock).mtimeMs>120000) fs.unlinkSync(lock);
+      try { fs.writeFileSync(lock,'',{flag:'wx'}); locked=true; }
+      catch (e) { if (e.code==='EEXIST') return 0; throw e; }
+    }
+    state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{pcs:{},errors:0};
+    const {pcs}=state;
+    let rows;
+    try { rows=byRemoteId(await api(home,AbortSignal.any([signal,AbortSignal.timeout(45000)]))); }
+    catch {
+      event('Remote Control の状態確認不能');
+      state.errors++;
+      pcs.api??={id:'api',since:time,relayCount:0,last:state.lastOk};
+    }
+    signal.throwIfAborted();
+    const active=[];
+    if (rows) {
+      state.errors=0;
+      state.lastOk=time;
+      const found=await candidates(rows,base,time,index,signal);
+      for (const [id,p] of Object.entries(pcs)) {
+        if (id==='api' || !found.has(id) || found.get(id).connected || found.get(id).rcId!==p.rcId) {
+          if (id==='api' || found.get(id)?.connected || rows.get(stripId(p.rcId))?.connection_status==='connected')
+            event('復旧 '+id.slice(-8));
+          delete pcs[id];
+        }
+      }
+      for (const item of found.values()) {
+        if (item.connected) continue;
+        const p=pcs[item.id]??={since:time,relayCount:0};
+        Object.assign(p,item);
+        if (time-p.since>=thresholdMinutes*minute) active.push(p);
+      }
+      if (!dryRun) {
+        const list=readRows(pending);
+        let changed=false;
+        for (const row of list) {
+          if (!row.resolvedAt && (!pcs[row.id] || pcs[row.id].rcId!==row.rcId)) {
+            row.resolvedAt=iso(time);
+            changed=true;
+          }
+        }
+        for (const {id,rcId,cwd,title,since} of active) {
+          const old=list.find(r=>r.id===id && !r.resolvedAt);
+          if (old && old.disconnectedSince===iso(since)) continue;
+          if (old) old.resolvedAt=iso(time);
+          list.push({id,rcId,cwd,title,disconnectedSince:iso(since),createdAt:iso(time)});
+          changed=true;
+        }
+        if (changed) writeJson(pending,list);
+      }
+    } else if (state.errors>=3) active.push(pcs.api);
+    save();
+    await alert(Object.values(pcs).filter(p=>p.firstRelayAt!=null && time-p.firstRelayAt>=30*minute),
+      '初回の復旧依頼から30分以上経過し、復旧を確認できていません。');
+    const batch=active.filter(p=>!p.uncertain && (!p.relayCount || p.relayCount<3 && time-p.relayedAt>=60*minute));
+    if (!batch.length) return !rows && state.errors<3 ? 1 : 0;
+    const text=body(batch,time);
+    if (dryRun) { log.body=text; return 0; }
+    let ready=false;
+    try { ready=await online(); } catch { /* 通知へ切り替える */ }
+    if (!ready) {
+      event('Beeper 利用不可');
+      await alert(batch,'Beeper が使えず自動復旧を依頼できません。');
+      return 2;
+    }
+    const routesConfig=opts.routesConfig??loadRoutes();
+    if (!chatID || !routesConfig.aiChats?.includes(chatID)) return 2;
+    signal.throwIfAborted();
+    const ids=batch.map(p=>p.id).sort();
+    const attempts=ids.map(id=>[id,pcs[id].since,pcs[id].relayCount+1]);
+    return deliver({source,chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,
+      checkpoint:async()=>{},send,read,cleanup,event,state,
+      failure:async(key,why,code)=>{
+        event(why);
+        state[key]=(state[key]??0)+1;
+        save();
+        if (state[key]>=3) await alert(batch,'復旧依頼を送信前の点検で保留しました。');
+        return code;
+      }});
+  }
+  let timer;
+  try {
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{controller.abort();reject(Error());},109000);
+    });
+    log.exitCode=await Promise.race([tick(),timeout]);
+  } catch { event(signal.aborted?'制限時間超過':'処理失敗'); log.exitCode=1; }
+  finally {
+    clearTimeout(timer);
+    if (locked) fs.unlinkSync(lock);
+  }
+  const line=JSON.stringify(log,(_,v)=>typeof v==='string'?clean(v):v);
+  if (!dryRun && locked) {
+    fs.mkdirSync(join(base,'logs'),{recursive:true});
+    fs.appendFileSync(join(base,'logs',source+'-'+jst(time).slice(0,10)+'.log'),line+'\n',{mode:0o600});
+  }
+  print(line);
+  return log.exitCode;
+}
+
+if (!isMainThread && isEntry(import.meta.url)) {
+  parentPort.postMessage(localIndex(workerData.base));
+} else if (isEntry(import.meta.url)) {
+  const {values}=parseArgs({options:{'dry-run':{type:'boolean'},json:{type:'boolean'},
+    'threshold-minutes':{type:'string',default:'10'}}});
+  const code=await run({dryRun:values['dry-run'],thresholdMinutes:Number(values['threshold-minutes'])});
+  process.stdout.write('',()=>process.exit(code));
+}

@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import { join,dirname } from 'node:path';
+import { run } from './rc-stall-relay.mjs';
+import { localIndex } from './reopen-lost-sessions.mjs';
+import { listOpen } from './lib/send-hold.mjs';
+import { pendingPath,readRows } from './lib/rc-sessions.mjs';
+import { judge as claims } from './unverified-claim-check.mjs';
+import { judge as delegation } from './delegation-prompt-check.mjs';
+import { main } from './register-rc-stall-relay.mjs';
+
+const epoch=Date.parse('2026-12-28T01:02:00Z');
+const date=m=>new Date(epoch+m*60000).toISOString();
+const uuid=n=>'12345678-abcd-4321-9999-'+String(n).padStart(12,'0');
+function fixture() {
+  const home=fs.mkdtempSync(join(os.tmpdir(),'rc-test-'));
+  const pending=pendingPath(home),dir=dirname(pending);
+  const projects=join(home,'.claude/projects/example');
+  fs.mkdirSync(projects,{recursive:true});
+  const rows=[],sent=[],items=[],logs=[],cleaned=[];
+  function add(extra={}) {
+    const n=rows.length+1;
+    const row={id:'session_'+n,title:'000｜案件'+n,status:'active',connection_status:'disconnected',
+      last_event_at:date(0),...extra};
+    rows.push(row);
+    fs.writeFileSync(join(projects,uuid(n)+'.jsonl'),[
+      {type:'bridge-session',bridgeSessionId:'cse_'+n,sessionId:uuid(n)},
+      {type:'user',message:{content:'確認'},cwd:home},
+    ].map(v=>JSON.stringify(v)).join('\n'));
+    return row;
+  }
+  const first=add();
+  const tick=(m,extra={})=>run({home,pc:'000',now:()=>epoch+m*60000,index:base=>localIndex(base),api:async()=>rows,
+    chatID:'test',routesConfig:{aiChats:['test']},online:async()=>true,check:async()=>null,
+    send:async(_,text)=>{sent.push(text);return {pendingMessageID:'abc'};},
+    read:async()=>({items:[{isSender:true,id:'abc',text:sent.at(-1)}]}),
+    cleanup:async data=>{cleaned.push(data);return {ok:true};},
+    kim:async(_,item)=>{items.push(item);return {id:'test'};},
+    print:s=>logs.push(JSON.parse(s)),...extra});
+  return {home,first,add,rows,tick,sent,logs,items,cleaned,dir,pending};
+}
+
+test('点検で保留した同じ依頼を重複記録せず、合格時は送れる',async()=>{
+  const f=fixture();
+  await f.tick(0);
+  for (const m of [10,15]) assert.equal(await f.tick(m,{check:async()=>'点検保留'}),4);
+  assert.equal(f.sent.length,0);
+  assert.equal(listOpen(f.home).length,1);
+  assert.equal(listOpen(f.home)[0].blocks,2);
+  assert.equal(await f.tick(20),0);
+  assert.equal(f.sent.length,1);
+});
+
+test('10分の境界、複数まとめ、両judgeと送信後の記録',async()=>{
+  const f=fixture();
+  f.add({title:'KimPC｜会話'});
+  await f.tick(0); await f.tick(9);
+  assert.equal(f.sent.length,0);
+  assert.equal(await f.tick(10),0);
+  assert.equal(f.sent.length,1);
+  assert.equal(f.cleaned.length,1);
+  const [text]=f.sent;
+  assert.equal(text.match(/止まっているPC/g).length,2);
+  assert.match(text,/10分前から.*00000001.*10:02:00/);
+  assert.deepEqual(text.match(/^node .*$/gm),['node tools/claude-code-recover.mjs --json']);
+  for (const judge of [claims,delegation]) assert.equal(judge(text).verdict,'pass');
+  assert.equal(readRows(f.pending).length,2);
+});
+
+test('復旧を記録し監視を解除、再切断は新しい10分',async()=>{
+  const f=fixture();
+  await f.tick(0); await f.tick(10);
+  f.first.connection_status='connected';
+  await f.tick(15);
+  assert.deepEqual(readRows(join(f.dir,'state.json')).pcs,{});
+  assert.match(f.logs.at(-1).events.join(),/復旧/);
+  assert.equal(readRows(f.pending)[0].resolvedAt,date(15));
+  f.first.connection_status='disconnected';
+  await f.tick(20); await f.tick(29);
+  assert.equal(f.sent.length,1);
+  await f.tick(30);
+  assert.equal(f.sent.length,2);
+});
+
+test('除外条件と古い空き枠、手元に記録のない会話',async()=>{
+  const f=fixture();
+  f.first.title='000｜【閉じて可】';
+  f.add({status:'archived'});
+  f.add({last_event_at:date(-1441)});
+  f.add({title:'008｜他PC'});
+  f.add({title:'000｜待機中',last_event_at:date(-2000)});
+  f.rows.push({...f.first,id:'session_404',title:'000｜記録なし'});
+  await f.tick(0,{thresholdMinutes:0});
+  assert.deepEqual(readRows(f.pending).map(r=>r.id),[uuid(5)]);
+});
+
+test('30分で1回通知、60分ごとに最大3回',async()=>{
+  const f=fixture();
+  for (const m of [0,10,39]) await f.tick(m);
+  assert.equal(f.items.length,0);
+  await f.tick(40); await f.tick(69);
+  assert.equal(f.items.length,1);
+  assert.equal(f.sent.length,1);
+  for (const m of [70,129,130,190,250]) await f.tick(m);
+  assert.equal(f.sent.length,3);
+  assert.equal(f.items.length,1);
+  assert.equal(f.items[0].source,'rc-stall-relay');
+  assert.equal(f.items[0].priority,'high');
+});
+
+test('APIの取得失敗・不正応答は連続3回で依頼、成功で解除',async()=>{
+  const f=fixture();
+  const bad={api:async()=>{throw Error();}};
+  await f.tick(0,bad); await f.tick(5,{api:async()=>[{}]});
+  assert.equal(f.sent.length,0);
+  await f.tick(10,{api:async()=>null});
+  assert.match(f.sent[0],/Remote Control の状態確認不能/);
+  await f.tick(15,{api:async()=>[]});
+  await f.tick(20,bad);
+  assert.equal(f.sent.length,1);
+});
+
+test('Beeper不在で終了2と通知1回、戻れば送る',async()=>{
+  const f=fixture();
+  await f.tick(0);
+  for (const m of [10,15]) assert.equal(await f.tick(m,{online:async()=>false}),2);
+  assert.equal(f.items.length,1);
+  assert.equal(f.sent.length,0);
+  await f.tick(20);
+  assert.equal(f.sent.length,1);
+});
+
+test('別PC、dry-run、登録コマンドは実行せずに検証',async()=>{
+  const f=fixture();
+  assert.equal(await f.tick(0,{pc:'008',api:assert.fail}),0);
+  await f.tick(0,{index:undefined,dryRun:true,thresholdMinutes:0});
+  assert.match(f.logs.at(-1).body,/切断/);
+  assert.equal(fs.existsSync(f.dir),false);
+  assert.equal(f.sent.length,0);
+  const calls=[];
+  for (const host of ['008PC','000KimPC']) main({env:{COMPUTERNAME:host},platform:'win32',
+    spawnImpl:(exe,args)=>{calls.push(args.at(-1));return {status:0,stdout:'mock'};}});
+  assert.equal(calls.length,1);
+  assert.match(calls[0],/register-rc-stall-relay\.ps1$/);
+  assert.match(fs.readFileSync(calls[0],'utf8'),/RepetitionInterval \(New-TimeSpan -Minutes 5\)/);
+});
+
+test('題名は秘密値・メール・電話を伏せてから30文字にする',async()=>{
+  const f=fixture();
+  f.first.title='000｜sk-ant-123456789012345678901234';
+  f.add({title:'000｜a@example.org 090-1234-5678'});
+  f.add({title:'000｜'+'長'.repeat(40)});
+  await f.tick(0,{thresholdMinutes:0});
+  const list=readRows(f.pending);
+  assert.equal(list[2].title.length,30);
+  assert.doesNotMatch(JSON.stringify([list,f.sent,f.logs]),/sk-ant-|example\.org|090-1234/);
+});
+
+test('同時巡回を抑止し2分を過ぎたロックは再取得する',async()=>{
+  const f=fixture();
+  fs.mkdirSync(f.dir,{recursive:true});
+  const lock=join(f.dir,'state.json.lock');
+  fs.writeFileSync(lock,'');
+  fs.utimesSync(lock,new Date(epoch),new Date(epoch));
+  assert.equal(await f.tick(1,{thresholdMinutes:0}),0);
+  assert.equal(f.sent.length,0);
+  assert.equal(await f.tick(3,{thresholdMinutes:0}),0);
+  assert.equal(f.sent.length,1);
+  assert.equal(fs.existsSync(lock),false);
+});

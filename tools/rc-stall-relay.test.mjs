@@ -14,7 +14,7 @@ import { main } from './register-rc-stall-relay.mjs';
 const epoch=Date.parse('2026-12-28T01:02:00Z');
 const date=m=>new Date(epoch+m*60000).toISOString();
 const uuid=n=>'12345678-abcd-4321-9999-'+String(n).padStart(12,'0');
-function fixture() {
+function fixture(firstId=uuid(1)) {
   const home=fs.mkdtempSync(join(os.tmpdir(),'rc-test-'));
   const pending=pendingPath(home),dir=dirname(pending);
   const projects=join(home,'.claude/projects/example');
@@ -22,14 +22,15 @@ function fixture() {
   const rows=[],sent=[],items=[],logs=[],cleaned=[];
   function add(extra={}) {
     const n=rows.length+1;
+    const id=n===1?firstId:uuid(n);
     const row={id:'session_'+n,title:'000｜案件'+n,status:'active',connection_status:'disconnected',
       last_event_at:date(0),...extra};
     rows.push(row);
-    fs.writeFileSync(join(projects,uuid(n)+'.jsonl'),[
-      {type:'bridge-session',bridgeSessionId:'cse_'+n,sessionId:uuid(n)},
+    fs.writeFileSync(join(projects,id+'.jsonl'),[
+      {type:'bridge-session',bridgeSessionId:'cse_'+n,sessionId:id},
       {type:'user',message:{content:'確認'},cwd:home},
     ].map(v=>JSON.stringify(v)).join('\n'));
-    fs.utimesSync(join(projects,uuid(n)+'.jsonl'),new Date(epoch),new Date(epoch));
+    fs.utimesSync(join(projects,id+'.jsonl'),new Date(epoch),new Date(epoch));
     return row;
   }
   const first=add();
@@ -112,6 +113,42 @@ test('10分の境界、複数まとめ、両judgeと送信後の記録',async()=
   assert.deepEqual(text.match(/^node .*$/gm),['node tools/claude-code-recover.mjs --json']);
   for (const judge of [claims,delegation]) assert.equal(judge(text).verdict,'pass');
   assert.equal(readRows(f.pending).length,2);
+});
+
+test('複製で復旧した元RCは再依頼・通知せず、複製先と再接続後の切断は拾う',async()=>{
+  const original=uuid(1).slice(0,-8)+'abcd1234';
+  const f=fixture(original);
+  await f.tick(0); await f.tick(10);
+  const [row]=readRows(f.pending);
+  fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'fixed',resumedAs:uuid(2),resumedRcId:'cse_2'}]));
+  const copy=f.add({connection_status:'connected'});
+  assert.equal(await f.tick(70),0);
+  assert.deepEqual(f.logs.at(-1).events,['復旧 abcd1234']);
+  assert.deepEqual(readRows(join(f.dir,'state.json')).pcs,{});
+  assert.equal(readRows(f.pending)[0].resolvedAt,date(70));
+  await f.tick(75); await f.tick(90);
+  assert.equal(f.sent.length,1);
+  assert.equal(f.items.length,0);
+  copy.connection_status='disconnected';
+  await f.tick(95); await f.tick(105);
+  assert.deepEqual(readRows(f.pending).map(r=>r.id),[original,uuid(2)]);
+  f.first.connection_status='connected';
+  await f.tick(110);
+  f.first.connection_status='disconnected';
+  await f.tick(115); await f.tick(125);
+  assert.equal(readRows(f.pending).at(-1).disconnectedSince,date(115));
+  assert.equal(f.sent.length,3);
+});
+
+test('以前の切断や別RCのfixedでは現在の依頼を止めない',async()=>{
+  const f=fixture();
+  await f.tick(0); await f.tick(10);
+  const [row]=readRows(f.pending);
+  fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'fixed',disconnectedSince:date(-1)},
+    {...row,result:'fixed',rcId:'session_other'},row]));
+  await f.tick(70);
+  assert.equal(f.sent.length,2);
+  assert.equal(f.items.length,1);
 });
 
 test('復旧を記録し監視を解除、再切断は新しい10分',async()=>{

@@ -70,9 +70,64 @@ export function byRemoteId(rows) {
 function launch(file,args,options) {
   return new Promise((resolve,reject)=>{
     const child = spawn(file,args,{...options,windowsHide:true});
+    let stdout='';
+    child.stdout.setEncoding('utf8').on('data',chunk=>{ stdout+=chunk; });
     child.once('error',reject);
-    child.once('exit',code=>code===0 ? resolve() : reject(Error('claude exit '+code)));
+    child.once('close',code=>code===0 ? resolve(stdout) : reject(Error('claude exit '+code)));
   });
+}
+
+// 短いIDしかない場合も、会話本文を開くのは一致したファイルだけ。
+async function resumedSession(home,cwd,prefix,deadline,connected) {
+  const base=path.join(home,'.claude');
+  const matches=id=>typeof id==='string' && uuid.test(id) && id.toLowerCase().startsWith(prefix);
+  const names=dir=>fs.promises.readdir(dir).catch(()=>[]);
+  const sessionsDir=path.join(base,'sessions');
+  let id=prefix;
+  const bridges=[];
+  for (const name of await names(sessionsDir)) {
+    if (!name.endsWith('.json') || Date.now()>=deadline) continue;
+    try {
+      const row=JSON.parse(await fs.promises.readFile(path.join(sessionsDir,name),'utf8'));
+      if (!matches(row.sessionId)) continue;
+      if (uuid.test(id) && id.toLowerCase()!==row.sessionId.toLowerCase()) return {id:prefix,bridges:[]};
+      id=row.sessionId;
+      if (typeof row.bridgeSessionId==='string' && row.bridgeSessionId) bridges.push(row.bridgeSessionId);
+    } catch { /* 終了直後や書き込み途中 */ }
+  }
+  if (bridges.some(connected)) return {id,bridges};
+  const projects=path.join(base,'projects');
+  const preferred=cwd.replace(/[^a-zA-Z0-9]/g,'-');
+  async function transcript(dir) {
+    if (Date.now()>=deadline) return false;
+    if (!uuid.test(id)) {
+      const files=(await names(dir)).filter(n=>n.endsWith('.jsonl') && matches(n.slice(0,-6)));
+      if (!files.length) return false;
+      if (files.length>1) return true;
+      id=files[0].slice(0,-6);
+    }
+    try {
+      const raw=await fs.promises.readFile(path.join(dir,id+'.jsonl'),'utf8');
+      for (const line of raw.split('\n').reverse()) {
+        if (!line.includes('"bridge-session"')) continue;
+        try {
+          const row=JSON.parse(line);
+          if (row.type!=='bridge-session' || (row.sessionId && row.sessionId!==id)) continue;
+          if (typeof row.bridgeSessionId==='string' && row.bridgeSessionId) bridges.push(row.bridgeSessionId);
+          break;
+        } catch { /* 末尾の書き込み途中 */ }
+      }
+      return true;
+    } catch { return false; }
+  }
+  if (!await transcript(path.join(projects,preferred))) {
+    const dirs=await fs.promises.readdir(projects,{withFileTypes:true}).catch(()=>[]);
+    for (const dir of dirs) {
+      if (Date.now()>=deadline) break;
+      if (dir.isDirectory() && dir.name!==preferred && await transcript(path.join(projects,dir.name))) break;
+    }
+  }
+  return {id,bridges};
 }
 
 // 別経路から同時に復旧を要求されても同じ会話を二重に起動しない。
@@ -133,21 +188,30 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
   const running=count-targets.size;
   if (!targets.size || diagnoseOnly) return {count,running};
-  const launched = new Set(), fixed = new Set();
+  const launched = new Map(), fixed = new Map();
   await Promise.all([...targets.values()].map(async row=>{
-    const ok = await bounded(Math.min(end,Date.now()+15000),async ()=>{
-      await start('claude',['--bg','--resume',row.id,'--remote-control'],
-        {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
-      return true;
+    const prefix = await bounded(Math.min(end,Date.now()+15000),async ()=>{
+      const output=await start('claude',['--bg','--resume',row.id,'--remote-control'],
+        {cwd:row.cwd,env,windowsHide:true,stdio:['ignore','pipe','ignore']});
+      return /backgrounded\s*·\s*([\da-f]{8})\s*·/i.exec(output?.stdout??output)?.[1] ?? row.id;
     });
-    if (ok) launched.add(row.id);
+    if (prefix) {
+      const key=prefix.toLowerCase();
+      launched.set(row.id,row.id.toLowerCase().startsWith(key) ? row.id.toLowerCase() : key);
+    }
   }));
   const deadline = Math.min(end,Date.now()+Math.min(20000,pollMs));
   while (fixed.size<launched.size && Date.now()<deadline) {
     const current = await inspect(deadline);
-    for (const id of launched) {
-      if (current?.get(stripId(targets.get(id).rcId))?.connection_status==='connected') fixed.add(id);
-    }
+    await Promise.all([...launched].map(async ([id,prefix])=>{
+      if (!current || fixed.has(id)) return;
+      const {rcId,cwd}=targets.get(id);
+      const connected=rc=>current.get(stripId(rc))?.connection_status==='connected';
+      const actual=connected(rcId) && uuid.test(prefix)
+        ? {id,bridges:[]} : await bounded(deadline,()=>resumedSession(home,cwd,prefix,deadline,connected));
+      const resumedRcId=actual?.bridges.find(connected) ?? (connected(rcId) ? rcId : undefined);
+      if (resumedRcId) fixed.set(id,{resumedAs:actual?.id??prefix,resumedRcId});
+    }));
     if (fixed.size<launched.size) await wait(Math.max(0,Math.min(1500,deadline-Date.now())));
   }
   // 起動中に監視側が別の切断を記録した場合は上書きしない。
@@ -157,6 +221,7 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
     if (original && original.disconnectedSince===row.disconnectedSince && original.rcId===row.rcId && !row.resolvedAt) {
       row.attemptedAt = new Date(now).toISOString();
       row.result = fixed.has(row.id) ? 'fixed' : 'failed';
+      if (fixed.has(row.id)) Object.assign(row,fixed.get(row.id));
     }
   }
   writeJson(file,latest);

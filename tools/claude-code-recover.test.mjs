@@ -429,13 +429,44 @@ test('remote UUID、実在ディレクトリ、作成6時間の境界、切り�
   assert.equal(opts.cwd,f.row.cwd);
   assert.equal(opts.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,undefined);
   // claude --bg が自分で裏へ渡すので detached にしない（全体の決まり: 無条件の detached 禁止）。
-  assert.ok(!opts.detached && opts.windowsHide && opts.stdio==='ignore');
+  assert.ok(!opts.detached && opts.windowsHide);
+  assert.deepEqual(opts.stdio,['ignore','pipe','ignore']);
   assert.equal(f.read().length,4);
   assert.equal(f.read()[3].attemptedAt,at(0));
   assert.equal(f.read()[3].result,'fixed');
+  assert.equal(f.read()[3].resumedAs,f.row.id);
+  assert.equal(f.read()[3].resumedRcId,f.row.rcId);
   await f.check();
   assert.equal(f.launches.length,1);
 });
+
+for (const source of ['sessions','jsonl','同じUUID','記録なし','未接続']) {
+  test('remote 元RCが切断のまま再開先を照合 '+source,async t=>{
+    const f=remoteFixture(t);
+    const id=source==='同じUUID'?f.row.id:'1b9eaaa8-d8c5-4567-abcd-123456789012';
+    const bridge={sessionId:id,bridgeSessionId:'session_X'};
+    const success=!['記録なし','未接続'].includes(source);
+    const r=await f.check({
+      remotePollMs:success?2000:100,
+      remoteStart:()=>{
+        if (source==='jsonl') {
+          const file='projects/example/'+id+'.jsonl';
+          f.f.save(file,{type:'bridge-session',sessionId:id,bridgeSessionId:'cse_old'});
+          fs.appendFileSync(path.join(f.f.home,'.claude',file),'\n'+JSON.stringify({type:'bridge-session',...bridge})+'\n{');
+        } else if (source!=='記録なし') f.f.save('sessions/10692.json',bridge);
+        return source==='同じUUID'?'': 'backgrounded · 1b9eaaa8 · 題名';
+      },
+      remoteApi:async()=>[{id:f.row.rcId,connection_status:'disconnected'},
+        {id:'cse_X',connection_status:source==='未接続'?'disconnected':'connected'}],
+    });
+    const [row]=f.read();
+    assert.equal(r.state,success?'fixed':'failed');
+    assert.equal(row.result,r.state);
+    assert.equal(row.attemptedAt,at(0));
+    assert.equal(row.resumedAs,success?id:undefined);
+    assert.equal(row.resumedRcId,success?'session_X':undefined);
+  });
+}
 
 test('remote 接続済みは起動しない、API障害なら記録を利用し確認不能をfailedにする',async t=>{
   const f=remoteFixture(t);

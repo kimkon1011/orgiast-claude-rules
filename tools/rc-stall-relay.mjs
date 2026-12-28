@@ -128,13 +128,33 @@ export async function run(opts={}) {
     }
     signal.throwIfAborted();
     const active=[];
+    const found=rows && await candidates(rows,base,time,index,signal);
+    const live=found && [...found.values()].some(item=>!item.connected) ? await processes(signal) : null;
+    signal.throwIfAborted();
+    const list=readRows(pending);
+    const recovered=state.recovered??={};
+    let changed=false;
+    for (const row of list) {
+      const p=pcs[row.id];
+      if (row.result!=='fixed' || !p || p.rcId!==row.rcId || row.disconnectedSince!==iso(p.since)) continue;
+      event('復旧 '+row.id.slice(-8));
+      recovered[row.id]=row.rcId;
+      delete pcs[row.id];
+      if (!row.resolvedAt) {
+        row.resolvedAt=iso(time);
+        changed=true;
+      }
+    }
     if (rows) {
       state.errors=0;
       state.lastOk=time;
-      const found=await candidates(rows,base,time,index,signal);
+      // 複製後も元の切断はAPIに残る。元RCの再接続を観測したら次の切断を拾う。
+      for (const [id,rcId] of Object.entries(recovered)) {
+        const remote=rows.get(stripId(rcId));
+        if (remote?.connection_status==='connected' || remote?.status==='archived') delete recovered[id];
+        else if (found.get(id)?.rcId===rcId) found.delete(id);
+      }
       if ([...found.values()].some(item=>!item.connected)) {
-        const live=await processes(signal);
-        signal.throwIfAborted();
         for (const [id,item] of found) {
           if (item.connected) continue;
           const running=live?.has(id.toLowerCase());
@@ -159,8 +179,6 @@ export async function run(opts={}) {
         if (time-p.since>=thresholdMinutes*minute) active.push(p);
       }
       if (!dryRun) {
-        const list=readRows(pending);
-        let changed=false;
         for (const row of list) {
           if (!row.resolvedAt && (!pcs[row.id] || pcs[row.id].rcId!==row.rcId)) {
             row.resolvedAt=iso(time);
@@ -174,9 +192,9 @@ export async function run(opts={}) {
           list.push({id,rcId,cwd,title,disconnectedSince:iso(since),createdAt:iso(time)});
           changed=true;
         }
-        if (changed) writeJson(pending,list);
       }
     } else if (state.errors>=3) active.push(pcs.api);
+    if (changed && !dryRun) writeJson(pending,list);
     save();
     await alert(Object.values(pcs).filter(p=>p.firstRelayAt!=null && time-p.firstRelayAt>=30*minute),
       '初回の復旧依頼から30分以上経過し、復旧を確認できていません。');

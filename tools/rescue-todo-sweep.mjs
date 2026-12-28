@@ -77,8 +77,8 @@ export function sweepFile(file, {
   for (const [repo, repoTodos] of byRepo) {
     try {
       if (!isDirectory(repo)) throw new Error('repo ディレクトリが存在しません');
-      const results = (injectedScan || scan)({ repo, main });
       const wanted = new Set(repoTodos.map(todo => todo.branch));
+      const results = (injectedScan || scan)({ repo, main, branches: [...wanted] });
       for (const result of results) {
         const localName = result.branch.startsWith('origin/') ? result.branch.slice(7) : result.branch;
         if (wanted.has(result.branch)) resultsByBranch.set(result.branch, result);

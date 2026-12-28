@@ -1,5 +1,6 @@
 // Source: https://ai.google.dev/gemini-api/docs/pricing ; verified 2026-09-14.
 // Rates live in JSON; missing usage, unknown models and unpriced searches stay null.
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +53,7 @@ export function recordGeminiUsage({ model, inTokens, outTokens, source, searchCa
   const usd = measured && priced
     ? ((input - cached) * rate.inputUsdPerMillion + cached * (rate.cachedInputUsdPerMillion ?? 0) + output * rate.outputUsdPerMillion) / 1e6 * multiplier + searches * (rate.searchUsdPerCall ?? 0)
     : null;
-  const row = { ...extra, status: normalizeExecutorStatus(extra), t: new Date(now).toISOString(), provider: 'gemini', model: model || 'unknown', in: input, out: output, usd, source, searches };
+  const row = { ...usageCategory({ category: extra.category, caller: extra.caller || source || 'gemini-usage-ledger' }), ...extra, status: normalizeExecutorStatus(extra), t: new Date(now).toISOString(), provider: 'gemini', model: model || 'unknown', in: input, out: output, usd, source, searches };
   if (!measured) row.estimated = true;
   if (!priced) row.pricing = 'unknown';
   if (mode !== 'standard') row.mode = mode;

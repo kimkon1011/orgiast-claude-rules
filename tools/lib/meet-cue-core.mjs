@@ -6,11 +6,13 @@
 import { sameFleetPc } from '../fleet-pc-identity.mjs';
 
 export function normalizeCaptionRows(rows) {
-  return rows.flatMap(({ text: rawText, fromFallback, ...row }) => {
+  return rows.flatMap(({ text: rawText, fromFallback, speaker, ...row }) => {
+    // B: Bot 自身（「あなた」「You」）の話者行は記録しない
+    if (speaker && (speaker === 'あなた' || speaker === 'You')) return [];
     const text = rawText.trim();
     if (!text || /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(text)) return [];
     if (fromFallback && /^[a-z0-9_]+$/.test(text)) return [];
-    return [{ ...row, text }];
+    return [{ ...row, text, speaker }];
   });
 }
 
@@ -311,7 +313,7 @@ export class CaptionAssembler {
  */
 export function buildJevState({ captionsText, cards = [], lastCue = null, lastCueAgeSec = null, brief = '' }) {
   const cardSummaries = cards.map(c => `- ${c.id}: [${c.title}] トリガー: ${c.trigger}`);
-  const briefText = brief ? brief.slice(0, 300) : '（指定なし）';
+  const briefText = brief ? brief.slice(0, 1500) : '（指定なし）';
   const lastCueText = lastCue
     ? `直前に出したカンペ: ${lastCue.title} (${lastCueAgeSec != null ? `${lastCueAgeSec}秒前` : '直近'})`
     : '直前に出したカンペ: なし';
@@ -334,8 +336,8 @@ ${cardSummaries.join('\n')}`;
  */
 export function buildJevQuestions(cards = []) {
   const actionCriteria = {
-    none: '今カードを出す必要がない、または静観すべき',
-    generate: 'カード一覧に適切なものがないが、社員に助け舟・セリフを出すべき',
+    none: '挨拶・相づち・雑談・接続や画面の確認だけで、返す中身がない',
+    generate: 'お客様が不満・困りごと・要望・質問・感想・懸念・保留を述べた、または事前メモの項目に関わる話が出た（合うカードがない場合もこれを選ぶ）',
   };
   for (const c of cards) {
     actionCriteria[c.id] = `[${c.title}] ${c.trigger}`;
@@ -357,7 +359,7 @@ export function buildJevQuestions(cards = []) {
     },
     action: {
       type: 'choice',
-      instructions: '社員に今カンペカードを提示すべきか判定してください。',
+      instructions: '直近のお客様の発言に対して、社員が次に言うとよい言葉を画面に出すべきか判定してください。迷ったら出す方を選びます。',
       criteria: actionCriteria,
     },
   };
@@ -453,14 +455,39 @@ export class CueTracker {
 }
 
 /**
+ * C: Jev 呼び出し条件を判定する
+ * minChars 以上の新規文字があり、かつ cooldownMs 以上経過していれば true
+ */
+export function shouldCallJev({ newCharsSinceLastCheck, lastJevCallTime, now, minChars = 15, cooldownMs = 20000 }) {
+  if (newCharsSinceLastCheck < minChars) return false;
+  if (lastJevCallTime && (now - lastJevCallTime < cooldownMs)) return false;
+  return true;
+}
+
+/**
  * Google Docs batchUpdate request builders
  */
 
-export function buildDocHeaderRequests({ title = '', staff = '', dateStr = '' }) {
-  const text = `【Meetカンペ】${title ? `${title}` : '打合せ'}\n` +
+export const GREETING_LINE = 'オージャストAIの入室を確認できたら、冒頭で『本日は記録のため、オージャストAIが同席しております』とお客様に一言お伝えください';
+
+export function meetingDateLabel(start, end) {
+  if (!start) return '未設定';
+  const from = formatJstDateTime(new Date(start.dateTime ?? start));
+  return end ? `${from}〜${formatJstTime(new Date(end.dateTime ?? end)).slice(0, 5)}` : from;
+}
+
+export function buildDocHeaderRequests({ title = '', staff = '', start, end }) {
+  const dateStr = meetingDateLabel(start, end);
+  const titleLine = `【Meetカンペ】${title ? `${title}` : '打合せ'}`;
+  // F: カンペの冒頭の一言（見出し直下、太字）
+  const text = `${titleLine}\n${GREETING_LINE}\n\n` +
     `日時: ${dateStr} / 参加社員: ${staff}\n` +
     `※ 使い方: 最新の指示は一番上に出ます。kim はこの Doc に直接書き込めば社員に届きます。Bot は字幕を読んでいるだけで発言しません。\n` +
     `----------------------------------------\n\n`;
+
+  const titleEndIndex = 1 + titleLine.length; // 1 は insertIndex
+  const greetingStartIndex = titleEndIndex + 1; // 改行の次
+  const greetingEndIndex = greetingStartIndex + GREETING_LINE.length;
 
   const requests = [
     {
@@ -471,8 +498,15 @@ export function buildDocHeaderRequests({ title = '', staff = '', dateStr = '' })
     },
     {
       updateTextStyle: {
-        range: { startIndex: 1, endIndex: 1 + `【Meetカンペ】${title ? `${title}` : '打合せ'}`.length },
+        range: { startIndex: 1, endIndex: titleEndIndex },
         textStyle: { bold: true, fontSize: { magnitude: 18, unit: 'PT' } },
+        fields: 'bold,fontSize',
+      },
+    },
+    {
+      updateTextStyle: {
+        range: { startIndex: greetingStartIndex, endIndex: greetingEndIndex },
+        textStyle: { bold: true, fontSize: { magnitude: 14, unit: 'PT' } },
         fields: 'bold,fontSize',
       },
     },
@@ -640,31 +674,31 @@ export async function runDecisionRound({
       cueToPresent = await generateHelpCue({ brief, captionsText });
     }
 
-    if (cueToPresent) {
-      if (tracker) {
-        tracker.recordCuePresented(decision.action, cueToPresent, now);
+    if (!cueToPresent) return { presented: false, decision, reason: 'generate_failed' };
+    try {
+      if (await insertCue(cueToPresent) === 'duplicate') {
+        if (tracker && decision.action !== 'generate') tracker.cardPresentedTimes.set(decision.action, now);
+        return { presented: false, decision, duplicate: true };
       }
-
-      if (typeof onCue === 'function') {
-        try {
-          await onCue({ timestamp: now, action: decision.action, cue: cueToPresent, decision });
-        } catch { /* ignore */ }
-      }
-
-      if (typeof log === 'function') {
-        log(decision, cueToPresent);
-      }
-
-      if (typeof insertCue === 'function') {
-        try {
-          await insertCue(cueToPresent);
-        } catch (e) {
-          if (typeof log === 'function') log('meet-cue: Doc 差し込みエラー:', e.message);
-        }
-      }
-
-      return { presented: true, decision, cue: cueToPresent };
+    } catch (error) {
+      return { presented: false, decision, insertError: error.message };
     }
+
+    if (tracker) {
+      tracker.recordCuePresented(decision.action, cueToPresent, now);
+    }
+
+    if (typeof onCue === 'function') {
+      try {
+        await onCue({ timestamp: now, action: decision.action, cue: cueToPresent, decision });
+      } catch { /* ignore */ }
+    }
+
+    if (typeof log === 'function') {
+      log(decision, cueToPresent);
+    }
+
+    return { presented: true, decision, cue: cueToPresent };
   }
 
   return { presented: false, decision, cue: null };

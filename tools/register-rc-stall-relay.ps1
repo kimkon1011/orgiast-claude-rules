@@ -1,9 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $node = (Get-Command node.exe).Source
-$recover = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'claude-code-recover.mjs')).FullName
-$pc = & $node --input-type=module -e "import {pathToFileURL} from 'node:url';console.log((await import(pathToFileURL(process.argv[1]))).pcNumber())" $recover
-if ($LASTEXITCODE -ne 0) { throw 'PC lookup failed' }
-if ($pc -ne '000') { exit 0 }
+# PC number (000 only) is checked by register-rc-stall-relay.mjs before this script runs.
+# Do not import claude-code-recover.mjs here: under node -e its entry guard runs the whole recovery.
 
 . (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
 . (Join-Path $PSScriptRoot 'ensure-run-hidden.ps1')

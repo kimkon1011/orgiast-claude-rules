@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { expiryMs } from './claude-login-renew.mjs';
 import { ensureApps, history, reboot } from './lib/recovery-windows.mjs';
-import { reconnect } from './lib/rc-sessions.mjs';
+import { pendingPath, reconnect } from './lib/rc-sessions.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -164,7 +164,7 @@ export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
   disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
-  apps = ensureApps, remoteApi, remoteStart, remoteAgents, remotePollMs, remoteProcesses,
+  apps = ensureApps, remoteApi, remoteStart, remoteSessionFiles, remotePollMs, remoteWaitMs, remoteSleep, remoteProcesses,
 } = {}) {
   const began=Date.now();
   let end = began + Math.min(budgetMs, 57_000);
@@ -281,7 +281,7 @@ export async function recover({
   const active = !diagnoseOnly && platform === 'win32';
   const snapshot = { at: iso(now), pc, ladder, checks, until };
   if (active && renewNeeded) {
-    end += 90000;
+    end = Math.min(began+145000,end+90000);
     extend();
     let renewed;
     try {
@@ -308,11 +308,17 @@ export async function recover({
   let remoteFixed=false;
   if (pc==='000' && platform==='win32') {
     try {
+      const remoteEnd=Math.min(began+145000,Date.now()+50000);
+      if (active && remoteEnd>end && fs.existsSync(pendingPath(home))) {
+        end=remoteEnd;
+        if (!renewNeeded) extend();
+      }
       // 再接続する会話は Remote Control の通信が要るため、診断用の通信抑止を外して起動する。
       const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
       const {count,fixed,launched,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
         clock:()=>now+(Date.now()-began),
-        api:remoteApi,start:remoteStart,agents:remoteAgents,pollMs:remotePollMs,processes:remoteProcesses});
+        api:remoteApi,start:remoteStart,files:remoteSessionFiles,
+        pollMs:remotePollMs,waitMs:remoteWaitMs,sleep:remoteSleep,processes:remoteProcesses});
       const failed = fixed!=null && fixed+launched+running<count;
       const result = !count ? 'no-action' : failed ? 'failed' : diagnoseOnly || running || unknown ? 'needs-human'
         : fixed===count ? 'fixed' : 'started';

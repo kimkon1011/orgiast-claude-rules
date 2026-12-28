@@ -66,40 +66,47 @@ export function byRemoteId(rows) {
   return map;
 }
 
-// `claude --bg` は裏のサービスへ会話を渡してすぐ終了する。終了コード0を起動成功とみなす。
-function launch(file,args,options) {
+// サービスの応答を待たず、起動コマンドだけを追跡する。
+export function launch(file,args,options,spawnImpl=spawn) {
   return new Promise((resolve,reject)=>{
-    const child = spawn(file,args,{...options,stdio:'ignore',windowsHide:true});
+    const child=spawnImpl(file,args,{...options,stdio:'ignore',windowsHide:true});
     child.once('error',reject);
-    child.once('exit',code=>code===0 ? resolve() : reject(Error('claude exit '+code)));
+    child.once('spawn',()=>resolve(child));
   });
 }
 
-async function listAgents(signal,timeout,env) {
-  const {stdout}=await promisify(execFile)('claude',['agents','--json','--all'],
-    {env,signal,shell:false,windowsHide:true,timeout,maxBuffer:8*1024*1024});
-  return JSON.parse(stdout.replace(/^\uFEFF/,''));
+export async function sessionFiles(home,signal,io=fs.promises) {
+  const dir=path.join(home,'.claude','sessions');
+  const rows=[];
+  for (const name of await io.readdir(dir)) {
+    if (signal?.aborted) break;
+    if (!name.endsWith('.json')) continue;
+    try { rows.push(JSON.parse(await io.readFile(path.join(dir,name),{encoding:'utf8',signal}))); }
+    catch { /* 書き込み途中や終了直後は次の巡回へ */ }
+  }
+  return rows;
 }
 
-function matchAgents(rows,launched,targets,started) {
-  if (!Array.isArray(rows)) return;
+function matchSessions(rows,commands,targets) {
+  const matches=new Map();
   const cwdKey=dir=>dir.replaceAll('\\','/').replace(/\/+$/,'').toLowerCase();
   const candidates=rows.filter(row=>typeof row?.sessionId==='string' && uuid.test(row.sessionId) &&
     Number.isFinite(row.startedAt)).sort((a,b)=>b.startedAt-a.startedAt);
-  // 同じcwdの別の起動が、元IDで再開した会話を先に取らないようにする。
-  const used=new Set([...launched.values()]);
-  for (const [id,original] of launched) {
-    const recent=row=>row.startedAt>=started.get(id)-5000;
-    if (candidates.some(row=>recent(row) && row.sessionId.toLowerCase()===original)) continue;
+  // 元IDを予約してから、同じ作業場所の複製を新しい順に割り当てる。
+  const used=new Set([...targets.keys()].map(id=>id.toLowerCase()));
+  for (const [id,cmd] of commands) {
+    if (cmd.failed) continue;
+    const recent=row=>row.startedAt>=cmd.started-5000;
     const cwd=cwdKey(targets.get(id).cwd);
-    const copy=candidates.find(row=>recent(row) && !used.has(row.sessionId.toLowerCase()) &&
-      typeof row.cwd==='string' && cwdKey(row.cwd)===cwd);
-    if (copy) {
-      const sessionId=copy.sessionId.toLowerCase();
-      used.add(sessionId);
-      launched.set(id,sessionId);
+    const match=candidates.find(row=>recent(row) && row.sessionId.toLowerCase()===id.toLowerCase()) ??
+      candidates.find(row=>recent(row) && !used.has(row.sessionId.toLowerCase()) &&
+        typeof row.cwd==='string' && cwdKey(row.cwd)===cwd);
+    if (match) {
+      used.add(match.sessionId.toLowerCase());
+      matches.set(id,match);
     }
   }
+  return matches;
 }
 
 // 短いIDしかない場合も、会話本文を開くのは一致したファイルだけ。
@@ -177,7 +184,9 @@ export async function reconnect(options) {
 }
 
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
-async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,agents=listAgents,pollMs=20000,processes=liveSessionIds}) {
+async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,
+  files=sessionFiles,pollMs=1500,waitMs=45000,sleep=wait,processes=liveSessionIds}) {
+  const deadline=Math.min(end,Date.now()+Math.min(45000,waitMs));
   const file = pendingPath(home);
   const rows = readRows(file);
   const targets = new Map();
@@ -203,9 +212,9 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
     } catch { return undefined; }
     finally { clearTimeout(timer); }
   }
-  const inspect = deadline=>bounded(Math.min(deadline,Date.now()+5000),
+  const inspect = ()=>bounded(Math.min(deadline,Date.now()+12000),
     async signal=>byRemoteId(await api(home,signal)));
-  const before = await inspect(end);
+  const before = await inspect();
   for (const [id,row] of targets) {
     const session = before?.get(stripId(row.rcId));
     if (session && (session.connection_status!=='disconnected' || session.status==='archived' ||
@@ -213,43 +222,60 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
   }
   const count = targets.size;
   if (!count) return {count,launched:0};
-  const live=await bounded(Math.min(end,Date.now()+10000),processes);
+  const live=await bounded(Math.min(deadline,Date.now()+10000),processes);
   if (!live) return {count,launched:0,unknown:count};
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
   const running=count-targets.size;
   if (!targets.size || diagnoseOnly) return {count,running,launched:0};
-  const launched = new Map(), fixed = new Map(), launchedAt = new Map(), started = new Map();
-  await Promise.all([...targets.values()].map(async row=>{
-    const ok = await bounded(Math.min(end,Date.now()+15000),async ()=>{
-      started.set(row.id,clock());
-      await start('claude',['--bg','--resume',row.id,'--remote-control'],
-        {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
-      return true;
-    });
-    if (ok) {
-      launchedAt.set(row.id,new Date(clock()).toISOString());
-      launched.set(row.id,row.id.toLowerCase());
-    }
-  }));
-  if (launched.size) {
-    const until=Math.min(end,Date.now()+10000);
-    const rows=await bounded(until,signal=>agents(signal,Math.max(1,until-Date.now()),env));
-    matchAgents(rows,launched,targets,started);
-  }
-  const deadline = Math.min(end,Date.now()+Math.min(20000,pollMs));
-  while (fixed.size<launched.size && Date.now()<deadline) {
-    const current = await inspect(deadline);
-    await Promise.all([...launched].map(async ([id,prefix])=>{
-      if (!current || fixed.has(id)) return;
-      const {rcId,cwd}=targets.get(id);
-      const connected=rc=>current.get(stripId(rc))?.connection_status==='connected';
-      const actual=connected(rcId) && uuid.test(prefix)
-        ? {id:prefix,bridges:[]} : await bounded(deadline,()=>resumedSession(home,cwd,prefix,deadline,connected));
-      if (actual) launched.set(id,actual.id);
-      const resumedRcId=actual?.bridges.find(connected) ?? (connected(rcId) ? rcId : undefined);
-      if (resumedRcId) fixed.set(id,{resumedAs:actual?.id??prefix,resumedRcId});
+  const commands=new Map(), launched=new Map(), fixed=new Map();
+  const stop=child=>{
+    if (child && child.exitCode==null && child.signalCode==null && !child.killed) child.kill();
+  };
+  let matches=new Map();
+  try {
+    await Promise.all([...targets.values()].map(async row=>{
+      const started=clock();
+      const child=await bounded(Math.min(deadline,Date.now()+15000),async signal=>{
+        const handle=await start('claude',['--bg','--resume',row.id,'--remote-control'],
+          {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
+        if (signal.aborted) stop(handle);
+        return handle;
+      });
+      if (!child) return;
+      const cmd={child,started,failed:child.signalCode!=null || (child.exitCode!=null && child.exitCode!==0)};
+      child.once('exit',code=>{ if (code!==0) cmd.failed=true; });
+      child.once('error',()=>{ cmd.failed=true; });
+      commands.set(row.id,cmd);
     }));
-    if (fixed.size<launched.size) await wait(Math.max(0,Math.min(1500,deadline-Date.now())));
+    // 一部だけ起動した場合も、残りを待つ間に接続を確認する。
+    let checking;
+    const checkedBridges=new Set();
+    while (Date.now()<deadline && [...commands.values()].some(cmd=>!cmd.failed)) {
+      const records=await bounded(deadline,signal=>files(home,signal));
+      if (Array.isArray(records)) matches=matchSessions([...records,...matches.values()],commands,targets);
+      if (matches.size && !checking) {
+        for (const row of matches.values()) checkedBridges.add(row.bridgeSessionId);
+        checking=inspect();
+      }
+      if ([...commands].every(([id,cmd])=>cmd.failed || matches.has(id))) break;
+      await sleep(Math.max(0,Math.min(pollMs,deadline-Date.now())));
+    }
+    let current=await checking;
+    if ([...matches.values()].some(row=>!checkedBridges.has(row.bridgeSessionId))) {
+      current=await inspect() ?? current;
+    }
+    for (const [id,record] of matches) {
+      if (commands.get(id).failed) continue;
+      const resumedAs=record.sessionId.toLowerCase();
+      const resumedRcId=record.bridgeSessionId;
+      launched.set(id,resumedAs);
+      if (typeof resumedRcId==='string' && resumedRcId &&
+          current?.get(stripId(resumedRcId))?.connection_status==='connected') {
+        fixed.set(id,{resumedAs,resumedRcId});
+      }
+    }
+  } finally {
+    for (const {child} of commands.values()) stop(child);
   }
   // 起動中に監視側が別の切断を記録した場合は上書きしない。
   const latest = readRows(file);
@@ -259,7 +285,7 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
       row.attemptedAt = new Date(now).toISOString();
       row.result = fixed.has(row.id) ? 'fixed' : launched.has(row.id) ? 'launched' : 'failed';
       if (row.result==='launched') {
-        row.launchedAt=launchedAt.get(row.id);
+        row.launchedAt=new Date(commands.get(row.id).started).toISOString();
         row.resumedAs=launched.get(row.id);
       }
       if (fixed.has(row.id)) Object.assign(row,fixed.get(row.id));

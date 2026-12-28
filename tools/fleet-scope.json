@@ -22,6 +22,30 @@
       "reason": "000 の Remote Control 切断監視と再接続"
     },
     {
+      "path": "tools/kimari-reader-sync.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/kimari-reader-build.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/register-kimari-reader-sync.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/register-kimari-reader-sync.ps1",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
       "path": "tools/search-target-check.mjs",
       "scope": "fleet",
       "step": "classifier-settings",

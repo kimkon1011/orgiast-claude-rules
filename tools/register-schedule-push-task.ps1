@@ -47,7 +47,7 @@ if ($Ensure -and $matches) { Write-Host 'ok: OrgiastSchedulePush already registe
 if ($DryRun) { Write-Host "[DRY] ${taskName}: $script every 5 minutes"; return }
 $action = New-HiddenScheduledTaskAction -Execute $node -ChildArgument @($script, 'tick') -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Description 'Push kim reminders 30 minutes before timed calls, meetings, and deadlines' -Force | Out-Null
 $actual = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
 if ($actual.Actions[0].Arguments -ne $expectedArgs -or $actual.Triggers[0].Repetition.Interval -ne 'PT5M') { throw 'schedule-push task read-back failed' }

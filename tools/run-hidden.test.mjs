@@ -99,3 +99,45 @@ test('child failure is returned without replay and releases the reservation', { 
   assert.equal(lines().filter(l => l === 'started:failure').length, 1);
   assert.equal(fs.existsSync(path.join(logs, 'watch.log.runner-lock')), false);
 });
+
+test('a dead PID in owner.txt causes immediate lock recovery via PID check', { skip: !windows }, async t => {
+  const { logs, run } = fixture(t);
+  const lock = path.join(logs, 'watch.log.runner-lock');
+  fs.mkdirSync(lock);
+  // max int32; no real process on this system has this PID.
+  fs.writeFileSync(path.join(lock, 'owner.txt'), '2147483647');
+  assert.equal(await run('zombie'), 0);
+  const primary = fs.readFileSync(path.join(logs, 'watch.log'), 'utf8');
+  assert.match(primary, /run-hidden: stale primary lock recovered:/);
+  assert.match(primary, /started:zombie/);
+  assert.equal(fs.readdirSync(logs).filter(n => n.startsWith('watch.locked-')).length, 0);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('a live PID in owner.txt prevents recovery and writes to a fallback log', { skip: !windows }, async t => {
+  const { logs, run } = fixture(t);
+  const lock = path.join(logs, 'watch.log.runner-lock');
+  fs.mkdirSync(lock);
+  fs.writeFileSync(path.join(logs, 'watch.log'), 'previous output\n');
+  // Use the test runner's own PID — we are alive, so the lock stays.
+  fs.writeFileSync(path.join(lock, 'owner.txt'), String(process.pid));
+  assert.equal(await run('stillalive'), 0);
+  assert.equal(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), 'previous output\n');
+  const fallback = fs.readdirSync(logs).find(n => n.startsWith('watch.locked-'));
+  assert.ok(fallback, 'should have a fallback locked log');
+  assert.match(fs.readFileSync(path.join(logs, fallback), 'utf8'), /started:stillalive/);
+  assert.equal(fs.existsSync(lock), true, 'original lock folder should remain');
+});
+
+test('an unreadable owner.txt falls back to time-based recovery', { skip: !windows }, async t => {
+  const { logs, run } = fixture(t);
+  const lock = path.join(logs, 'watch.log.runner-lock');
+  fs.mkdirSync(lock);
+  // We don't create owner.txt here — rely on time-based 7200s fallback.
+  await setDirectoryCreationTime(lock, new Date(Date.now() - 3 * 60 * 60 * 1000));
+  assert.equal(await run('fallback'), 0);
+  const primary = fs.readFileSync(path.join(logs, 'watch.log'), 'utf8');
+  assert.match(primary, /run-hidden: stale primary lock recovered:/);
+  assert.equal(fs.readdirSync(logs).filter(n => n.startsWith('watch.locked-')).length, 0);
+  assert.equal(fs.existsSync(lock), false);
+});

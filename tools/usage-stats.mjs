@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { registryDistros } from './lib/wsl-list.mjs';
 import { isReadonlyCommand } from './readonly-command.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -276,7 +277,7 @@ export function codexSessionDirs(home = process.env.ORGIAST_HOME || os.homedir()
   // `//wsl.localhost/` itself cannot be enumerated, so ask wsl.exe for distro names.
   if (process.platform === 'win32') {
     let distros = [];
-    try { if (wslInstalled()) distros = execSync('wsl.exe -l -q', { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).toString('utf16le').split(/\r?\n/).map((s) => s.trim()).filter(Boolean); } catch {}
+    try { if (wslInstalled()) distros = registryDistros() || []; } catch {}
     for (const distro of distros) {
       // Use one UNC alias per distro so the same session is never counted twice.
       const root = `//wsl.localhost/${distro}`;
@@ -404,12 +405,29 @@ export function countAuthoredLines(value) {
   const text = typeof value === 'string' ? value : '';
   return text.length ? text.split(/\r?\n/).length : 0;
 }
+const NON_CODE_EXTS = new Set(['.md', '.txt']);
+function isNonCodePath(p) {
+  if (!p || typeof p !== 'string') return false;
+  const dot = p.lastIndexOf('.');
+  if (dot < 0) return false;
+  return NON_CODE_EXTS.has(p.slice(dot).toLowerCase());
+}
 function authoredLinesFromToolUse(block) {
   if (block?.type !== 'tool_use') return 0;
   const input = block.input || {};
-  if (block.name === 'Edit') return countAuthoredLines(input.new_string);
-  if (block.name === 'MultiEdit') return (Array.isArray(input.edits) ? input.edits : []).reduce((sum, edit) => sum + countAuthoredLines(edit?.new_string), 0);
-  if (block.name === 'Write') return countAuthoredLines(input.content);
+  const filePath = input.path || input.file_path || '';
+  if (block.name === 'Edit') {
+    if (isNonCodePath(filePath)) return 0;
+    return countAuthoredLines(input.new_string);
+  }
+  if (block.name === 'MultiEdit') {
+    if (isNonCodePath(filePath)) return 0;
+    return (Array.isArray(input.edits) ? input.edits : []).reduce((sum, edit) => sum + countAuthoredLines(edit?.new_string), 0);
+  }
+  if (block.name === 'Write') {
+    if (isNonCodePath(filePath)) return 0;
+    return countAuthoredLines(input.content);
+  }
   if (block.name === 'NotebookEdit') return countAuthoredLines(input.new_source);
   if (block.name === 'Bash' || block.name === 'PowerShell') return extractInlineProgram(input.command)?.lines || 0;
   return 0;

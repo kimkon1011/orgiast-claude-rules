@@ -402,10 +402,11 @@ async function addLlmJudgments(records) {
     .split(',').map((value) => value.trim()).filter(Boolean);
   if (!providerChain.length) providerChain.push('deepseek');
   const errorDetail = (error) => String(error?.stderr || error?.message || error).trim().split('\n').slice(-1)[0].slice(0, 200);
-  let cursor = 0;
-  async function worker() {
-    while (cursor < records.length) {
-      const record = records[cursor++];
+  const capReason = 'rate_capped: 安いAIの上限で今回は判定を省略';
+  let rateCapped = false;
+  // 上限判定前に次のレコードを先行送信しないよう、判定は直列に行う。
+  async function judgeRecords() {
+    for (const record of records) {
       const facts = [];
       if (record.signals.lastUserUnanswered) facts.push('末尾のuserにassistantが未応答');
       if (record.signals.interrupted) facts.push('中断マーカーあり');
@@ -441,14 +442,24 @@ async function addLlmJudgments(records) {
       let result;
       let failure = '';
       for (const selectedProvider of providerChain) {
+        if (rateCapped) {
+          failure = capReason;
+          break;
+        }
         try {
-          const { stdout } = await execFileAsync(process.execPath, [helper, '--provider', selectedProvider, '--prefer-provider', '--no-fallback', '--max', '200', prompt], { timeout: 60_000, maxBuffer: 256 * 1024 });
+          const { stdout } = await execFileAsync(process.execPath, [helper, '--category', 'classification', '--provider', selectedProvider, '--prefer-provider', '--no-fallback', '--max', '200', prompt], { env: { ...process.env, ORGIAST_CALLER: 'session-triage.mjs' }, timeout: 60_000, maxBuffer: 256 * 1024 });
           result = parseLlmResult(stdout);
           if (process.env.SESSION_TRIAGE_DEBUG) console.error(`DBG ${record.sessionId.slice(0, 8)} provider=${selectedProvider} promptLen=${prompt.length} raw=${JSON.stringify(String(stdout).slice(0, 300))}`);
           if (result) break;
           failure = `${selectedProvider}: LLM応答を解析できません`;
           if (!llmStats.providerNotes.includes(failure)) llmStats.providerNotes.push(failure);
         } catch (error) {
+          if (error.code === 75) {
+            rateCapped = true;
+            llmStats.providerNotes.push(capReason);
+            failure = capReason;
+            break;
+          }
           failure = errorDetail(error);
           if (failure && !llmStats.providerNotes.includes(failure)) llmStats.providerNotes.push(failure);
           if (process.env.SESSION_TRIAGE_DEBUG) console.error(`DBG ${record.sessionId.slice(0, 8)} provider=${selectedProvider} error=${JSON.stringify(failure)}`);
@@ -462,7 +473,7 @@ async function addLlmJudgments(records) {
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(2, records.length) }, () => worker()));
+  await judgeRecords();
   return llmStats;
 }
 

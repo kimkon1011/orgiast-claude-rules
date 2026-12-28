@@ -1,6 +1,7 @@
 export const GATE_CONTRACT = {"name": "deferral-wait-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "deferral-wait-gate"}]};
 
 import { detect } from './permanent-fix-deferral-scan.mjs';
+import { findScheduleDeferral } from './lib/schedule-deferral.mjs';
 
 // 「完了を待つ」と「その完了後にやる作業」が近接しているときだけ、ターンを閉じる先送りと判定する。
 // 本文全体を見る: 実際の違反は本文の途中に「完了を待っています」があり、その後に
@@ -55,6 +56,12 @@ const REPLY_WAIT_DONE_WINDOW = 40;
 const SESSION_CLOSE_WAIT_REPLY = /(?:このセッション|本セッション)[^」"'\n]{0,60}?(?:閉じない|閉じません|閉じず)[^」"'\n]{0,60}?(?:返信|返事)[^」"'\n]{0,30}?(?:待って|待ち|待っています)/g;
 const SESSION_CLOSE_WAIT_REPLY_REASON = '「閉じない」＋「返事待ち」でセッションを開いたままにせず、返事を待つ必要がないなら当ターン内で完了まで進めて結果まで報告、待つ必要があるなら待機期限を付けて「まだ閉じない（作業中・YYYY-MM-DD HH:MM まで待つ）」と書き、確認せず自分で /session-close を実行してください。';
 
+// 2026-11-29 再発（handoff-audit:ca9f6b03462f38a7 / 282a5e03、handoff-audit:471f238692da38c7 / 2aa0af6b）:
+// 「閉じない」＋「待っ/待ち」（返信/返事なし）で同じ行に期限が無いものを block。
+// 期限（例: 2026-11-30 18:00、11/29 09:00、【11/29/09:00まで】、18:00 まで）が同じ行にあれば pass。
+const SESSION_CLOSE_WAIT_ARRIVAL = /(?:このセッション|本セッション)[^」"'\n]{0,60}?(?:閉じない|閉じません|閉じず)[^」"'\n]{0,60}?(?:待っ|待ち)/g;
+const SESSION_CLOSE_DEADLINE = /\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\b|\b\d{1,2}\/\d{2}\s+\d{2}:\d{2}\b|【\d{1,2}\/\d{2}\/\d{2}:\d{2}まで】|\b\d{1,2}:\d{2}\s*まで/;
+
 const DECISION_DEFERRAL = /「?承認」?(?:か|または|もしくは)「?却下|(?:返事|返信)が来るまで(?:は)?(?:何も|着手|実行)|採否を?(?:user|ユーザー|kim|あなた)?の?(?:返信|返事)/g;
 const DECISION_DEFERRAL_REASON = '提案の採否を user の返信に委ねて止まらず、推奨案を採用して当ターン内で実行し結果まで報告してください。採否が本当に user 固有の判断（支払い・アカウント作成・不可逆操作）なら、その理由を明記してください。';
 
@@ -84,14 +91,15 @@ const REPLY_IF_THIRD_PARTY = /お客様|先方|相手|社員|スタッフ|取引
 const REPLY_IF_WINDOW = 160;
 // 本当に承認待ち（社外送信・削除・課金・権限・契約）のときだけ例外とする。
 const REPLY_IF_APPROVAL_FORM = /【kim 確認用の全文】/;
+const REPLY_IF_APPROVAL_WAIT = /(?:社外送信|削除|課金|支払(?:い)?|権限変更|契約)(?:は|については)\s*(?:金さん|kim|本人|承認者)の承認待ち/;
 const REPLY_IF_APPROVAL_WORDS = /送信|削除|課金|支払|権限|契約|社外/;
 const REPLY_IF_APPROVAL_WINDOW = 200;
-const REPLY_IF_REASON = '承認・判断が不要な作業を「返信があれば進めます」で止めず、当ターン内で完了まで実行して結果を報告してください。止めてよいのは承認必須（社外送信・削除・課金・権限変更）か人にしかできない操作だけで、その場合は理由と kim の1操作を書いてください。';
+const REPLY_IF_REASON = '承認・判断が不要な作業を「返信があれば進めます」で止めず、当ターン内で完了まで実行して結果を報告してください。止めてよいのは承認必須（社外送信・削除・課金・支払い・契約・権限変更）か人にしかできない操作だけで、その場合は理由と kim の1操作を書いてください。';
 
 // 2026-11-16 実測（kim 指摘）: 「返信は不要です。このまま進めます。まず配布する経路を確認します。」
 // と宣言だけしてツール実行の途中で応答を終え、何も進まなかった。最後の非空段落が宣言だけで
 // 実行結果を伴わない形を直接拾う（コードブロック・引用行は proseLines で既に除外済み）。
-const ANNOUNCE_STOP = /(?:このまま|これから|続けて|引き続き|次に|まず)[^。\n]{0,60}(?:進めます|確認します|始めます|取りかかります|着手します|実行します|対応します)。?\s*$/;
+const ANNOUNCE_STOP = /(?:^|[。！？!?])\s*(?:このまま|これから|続けて|引き続き|次に|まず)[^。\n]{0,60}(?:進めます|確認します|始めます|取りかかります|着手します|実行します|対応します)。?\s*$/;
 const ANNOUNCE_STOP_REASON = '『このまま進めます』等の宣言で応答を終えず、宣言した作業を当ターン内で実行し、結果（実データ）まで書いてから終えてください。';
 
 export function enabled() {
@@ -141,6 +149,15 @@ export function judge(text) {
       return { decision: 'block', code: 'DEFERRAL-WAIT', reason: SESSION_CLOSE_WAIT_REPLY_REASON };
     }
   }
+  // 2026-11-29 再発: 「閉じない」＋「待っ/待ち」（返信/返事なし）で同じ行に期限が無いものを block
+  for (const match of [...prose.matchAll(SESSION_CLOSE_WAIT_ARRIVAL)]) {
+    if (inAuditQuote(prose, match.index)) continue;
+    const lineStart = prose.lastIndexOf('\n', match.index) + 1;
+    const lineEnd = prose.indexOf('\n', match.index);
+    const line = lineEnd === -1 ? prose.slice(lineStart) : prose.slice(lineStart, lineEnd);
+    if (SESSION_CLOSE_DEADLINE.test(line)) continue;
+    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: SESSION_CLOSE_WAIT_REPLY_REASON };
+  }
   const waits = [];
   const literal = detect(prose).find(result => result.pattern === 'W');
   if (literal) waits.push(literal.match);
@@ -158,28 +175,27 @@ export function judge(text) {
       return { decision: 'block', code: 'DEFERRAL-WAIT', reason: MERGE_DEFERRAL_REASON };
     }
   }
-  for (const match of [...prose.matchAll(REPLY_IF)]) {
-    if (inAuditQuote(prose, match.index)) continue;
-    const after = prose.slice(match.index + match[0].length, match.index + match[0].length + REPLY_IF_WINDOW);
-    if (!REPLY_IF_ACTION.test(after)) continue;
-    if (REPLY_IF_AUTOMATION.test(after)) continue;
-    const before = prose.slice(Math.max(0, match.index - 30), match.index);
-    if (REPLY_IF_THIRD_PARTY.test(before)) continue;
-    // 【kim 確認用の全文】があり、かつ承認必須の語が近傍にある場合は本当に承認待ちなので除外する。
-    if (REPLY_IF_APPROVAL_FORM.test(prose)) {
-      const near = prose.slice(
-        Math.max(0, match.index - REPLY_IF_APPROVAL_WINDOW),
-        match.index + match[0].length + REPLY_IF_APPROVAL_WINDOW,
-      );
-      if (REPLY_IF_APPROVAL_WORDS.test(near)) continue;
-    }
-    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: REPLY_IF_REASON };
-  }
   // 引用内の日時や動作を除外し、文中の位置は元の本文とそろえる。
   const unquoted = prose.replace(/「(?:[^「」]|「[^「」]*」)*」|『[^『』]*』|`+[^`\n]+`+/g,
     quote => quote.replace(/[^\r\n]/g, ' '));
   for (const sentence of unquoted.matchAll(/(?:[^\n。！？!?\r.]|\.(?!\s|$))+/g)) {
     const body = prose.slice(sentence.index, sentence.index + sentence[0].length);
+    // 返信条件と後続作業を同じ文で照合し、別件の自動処理や第三者の記述を混ぜない。
+    for (const match of sentence[0].matchAll(REPLY_IF)) {
+      const index = sentence.index + match.index;
+      if (inAuditQuote(prose, index)) continue;
+      const start = match.index + match[0].length;
+      const after = sentence[0].slice(start, start + REPLY_IF_WINDOW);
+      if (!REPLY_IF_ACTION.test(after) || REPLY_IF_AUTOMATION.test(after)) continue;
+      const before = sentence[0].slice(Math.max(0, match.index - 30), match.index);
+      if (REPLY_IF_THIRD_PARTY.test(before)) continue;
+      const near = unquoted.slice(Math.max(0, index - REPLY_IF_APPROVAL_WINDOW),
+        index + match[0].length + REPLY_IF_APPROVAL_WINDOW);
+      if (REPLY_IF_APPROVAL_FORM.test(unquoted) && REPLY_IF_APPROVAL_WORDS.test(near)) continue;
+      // 操作・承認者を明記した承認待ちに続く実行だけ。別件の配布などは止める。
+      if (REPLY_IF_APPROVAL_WAIT.test(near) && /^[、,\s]*実行します$/.test(after)) continue;
+      return { decision: 'block', code: 'DEFERRAL-WAIT', reason: REPLY_IF_REASON };
+    }
     if (NEXT_SESSION_EXCEPTION.test(body)) continue;
     if (NEXT_SESSION_UNFIXABLE.test(body) && NEXT_SESSION_ERROR.test(body)) continue;
     for (const match of sentence[0].matchAll(NEXT_SESSION_DEFERRAL)) {
@@ -209,6 +225,9 @@ export function judge(text) {
         reason: '完了を待つのではなく、当ターン内に完了まで進めてください。待機が不要なら、待たずに次の作業へ進めて結果まで報告してください。',
       };
     }
+  }
+  if (findScheduleDeferral(prose)) {
+    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: '今できる作業をその場で進め、必要な承認は準備完了後にその場ではい・いいえで求めてください。' };
   }
   // 最後の非空段落が「このまま進めます」等の宣言だけで終わっている場合（実行結果が無い）。
   // 既存のどの検出にも該当しなかった応答だけに適用するため、最後に判定する。

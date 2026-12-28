@@ -313,7 +313,7 @@ export class CaptionAssembler {
  */
 export function buildJevState({ captionsText, cards = [], lastCue = null, lastCueAgeSec = null, brief = '' }) {
   const cardSummaries = cards.map(c => `- ${c.id}: [${c.title}] トリガー: ${c.trigger}`);
-  const briefText = brief ? brief.slice(0, 300) : '（指定なし）';
+  const briefText = brief ? brief.slice(0, 1500) : '（指定なし）';
   const lastCueText = lastCue
     ? `直前に出したカンペ: ${lastCue.title} (${lastCueAgeSec != null ? `${lastCueAgeSec}秒前` : '直近'})`
     : '直前に出したカンペ: なし';
@@ -336,8 +336,8 @@ ${cardSummaries.join('\n')}`;
  */
 export function buildJevQuestions(cards = []) {
   const actionCriteria = {
-    none: '今カードを出す必要がない、または静観すべき',
-    generate: 'カード一覧に適切なものがないが、社員に助け舟・セリフを出すべき',
+    none: '挨拶・相づち・雑談・接続や画面の確認だけで、返す中身がない',
+    generate: 'お客様が不満・困りごと・要望・質問・感想・懸念・保留を述べた、または事前メモの項目に関わる話が出た（合うカードがない場合もこれを選ぶ）',
   };
   for (const c of cards) {
     actionCriteria[c.id] = `[${c.title}] ${c.trigger}`;
@@ -359,7 +359,7 @@ export function buildJevQuestions(cards = []) {
     },
     action: {
       type: 'choice',
-      instructions: '社員に今カンペカードを提示すべきか判定してください。',
+      instructions: '直近のお客様の発言に対して、社員が次に言うとよい言葉を画面に出すべきか判定してください。迷ったら出す方を選びます。',
       criteria: actionCriteria,
     },
   };
@@ -468,9 +468,16 @@ export function shouldCallJev({ newCharsSinceLastCheck, lastJevCallTime, now, mi
  * Google Docs batchUpdate request builders
  */
 
-export const GREETING_LINE = '冒頭で『本日は記録のため、オージャストAIが同席しております』とお客様に一言お伝えください';
+export const GREETING_LINE = 'オージャストAIの入室を確認できたら、冒頭で『本日は記録のため、オージャストAIが同席しております』とお客様に一言お伝えください';
 
-export function buildDocHeaderRequests({ title = '', staff = '', dateStr = '' }) {
+export function meetingDateLabel(start, end) {
+  if (!start) return '未設定';
+  const from = formatJstDateTime(new Date(start.dateTime ?? start));
+  return end ? `${from}〜${formatJstTime(new Date(end.dateTime ?? end)).slice(0, 5)}` : from;
+}
+
+export function buildDocHeaderRequests({ title = '', staff = '', start, end }) {
+  const dateStr = meetingDateLabel(start, end);
   const titleLine = `【Meetカンペ】${title ? `${title}` : '打合せ'}`;
   // F: カンペの冒頭の一言（見出し直下、太字）
   const text = `${titleLine}\n${GREETING_LINE}\n\n` +
@@ -667,31 +674,31 @@ export async function runDecisionRound({
       cueToPresent = await generateHelpCue({ brief, captionsText });
     }
 
-    if (cueToPresent) {
-      if (tracker) {
-        tracker.recordCuePresented(decision.action, cueToPresent, now);
+    if (!cueToPresent) return { presented: false, decision, reason: 'generate_failed' };
+    try {
+      if (await insertCue(cueToPresent) === 'duplicate') {
+        if (tracker && decision.action !== 'generate') tracker.cardPresentedTimes.set(decision.action, now);
+        return { presented: false, decision, duplicate: true };
       }
-
-      if (typeof onCue === 'function') {
-        try {
-          await onCue({ timestamp: now, action: decision.action, cue: cueToPresent, decision });
-        } catch { /* ignore */ }
-      }
-
-      if (typeof log === 'function') {
-        log(decision, cueToPresent);
-      }
-
-      if (typeof insertCue === 'function') {
-        try {
-          await insertCue(cueToPresent);
-        } catch (e) {
-          if (typeof log === 'function') log('meet-cue: Doc 差し込みエラー:', e.message);
-        }
-      }
-
-      return { presented: true, decision, cue: cueToPresent };
+    } catch (error) {
+      return { presented: false, decision, insertError: error.message };
     }
+
+    if (tracker) {
+      tracker.recordCuePresented(decision.action, cueToPresent, now);
+    }
+
+    if (typeof onCue === 'function') {
+      try {
+        await onCue({ timestamp: now, action: decision.action, cue: cueToPresent, decision });
+      } catch { /* ignore */ }
+    }
+
+    if (typeof log === 'function') {
+      log(decision, cueToPresent);
+    }
+
+    return { presented: true, decision, cue: cueToPresent };
   }
 
   return { presented: false, decision, cue: null };

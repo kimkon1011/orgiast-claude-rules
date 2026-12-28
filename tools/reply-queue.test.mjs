@@ -11,6 +11,7 @@ import {
   present,
   decide,
   issueReceipt,
+  fetchReceiptMessages,
   markSent,
   markUncertain,
   reconcile,
@@ -20,6 +21,45 @@ import {
 function createTempHome() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'rq-test-'));
 }
+
+test('receipt routes Beeper localChatID to Beeper without calling Discord REST', async () => {
+  let discordCalls = 0;
+  let beeperCalls = 0;
+  const latest = await fetchReceiptMessages(
+    { channel: 'discord', thread: '660', message: '58367' },
+    {
+      fetchDiscordMessages: async () => { discordCalls++; return []; },
+      listBeeperMessages: async (chatID, options) => {
+        beeperCalls++;
+        assert.equal(chatID, '660');
+        assert.deepEqual(options, { limit: 50, direction: 'before' });
+        return { items: [{ id: '58368', senderID: 'u2', senderName: '相手', timestamp: '2026-12-05T00:00:00Z', text: '追記' }] };
+      },
+    },
+  );
+  assert.equal(discordCalls, 0);
+  assert.equal(beeperCalls, 1);
+  assert.deepEqual(latest[0], { id: '58368', authorId: 'u2', authorName: '相手', ts: '2026-12-05T00:00:00Z', content: '追記', bot: false });
+});
+
+test('receipt routes a 19-digit Discord snowflake to Discord REST', async () => {
+  let discordCalls = 0;
+  let beeperCalls = 0;
+  const latest = await fetchReceiptMessages(
+    { channel: 'discord', thread: '1234567890123456789', message: '1234567890123456790' },
+    {
+      fetchDiscordMessages: async item => {
+        discordCalls++;
+        assert.equal(item.thread, '1234567890123456789');
+        return [{ id: '1234567890123456791', author: { id: 'u2', username: '相手', bot: false }, content: '追記' }];
+      },
+      listBeeperMessages: async () => { beeperCalls++; return { items: [] }; },
+    },
+  );
+  assert.equal(discordCalls, 1);
+  assert.equal(beeperCalls, 0);
+  assert.equal(latest[0].id, '1234567890123456791');
+});
 
 test('manual reconciliation records evidence and delivery time without issuing or changing approval/receipt', async t => {
   const home = createTempHome();
@@ -272,3 +312,24 @@ test('11. ロック競合: queue.lock がある状態で lockWaitMs 200 で thro
   assert.ok(elapsed >= 150, `elapsed expected >= 150ms, got ${elapsed}ms`);
 });
 
+
+test('reconcile は送信時刻のずれを2分先まで許容し、範囲外と不正な日時を拒む', async t => {
+  const home = createTempHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const now = new Date('2026-01-01T00:00:00Z');
+  const ahead = ms => new Date(now.getTime() + ms).toISOString();
+  for (const offset of [5000, 120000]) {
+    const id = enqueueItems(home, [{ channel: 'line', thread: 'fixture', message: 'fixture-' + offset, body: 'body', from: { name: 'fixture' } }]).added[0];
+    saveDraft(home, id, { text: 'body' });
+    await decide(home, id, { verdict: 'approved', reason: 'fixture' });
+    markUncertain(home, id, { reason: 'fixture' });
+    const record = sentAt => reconcile(home, id, { messageId: 'fixture', sentAt, now });
+    for (const invalid of [ahead(120001), ahead(600000), 'invalid']) {
+      assert.throws(() => record(invalid), /送信時刻が不正です/);
+      assert.equal(getItem(home, id).state, 'uncertain');
+    }
+    const result = record(ahead(offset));
+    assert.equal(result.state, 'sent');
+    assert.equal(result.sent.at, ahead(offset));
+  }
+});

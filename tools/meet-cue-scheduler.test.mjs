@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { STANDARD_CARDS } from './lib/meet-cue-core.mjs';
 
 import {
   isTargetEvent,
@@ -14,8 +15,7 @@ import {
   deduplicateEvents,
   isExternalEmail,
   extractMeetInfo,
-  deliverCueUrl,
-  findSeisakuProfileName,
+  deliverCueUrl, grantCueAccess, checkScheduledLogin,
   runScheduler,
   botLoginPath,
   loadSchedulerState,
@@ -26,7 +26,8 @@ import {
   JOIN_ERROR_COOLDOWN_MS,
 } from './meet-cue-scheduler.mjs';
 
-import { copyProfileFromChrome } from './meet-cue.mjs';
+import { extractCueDocIds, fetchEventCopies, resolveCueDoc } from './lib/meet-cue-resolve.mjs';
+import { main } from './meet-cue.mjs';
 import { GREETING_LINE } from './lib/meet-cue-core.mjs';
 import { findHeaderInsertIndex, insertGreetingIfNeeded } from './lib/meet-cue-doc.mjs';
 
@@ -128,39 +129,9 @@ test('deduplicateEvents: 会議コードによる重複排除', () => {
   assert.equal(deduplicated[0].calendarId, 'kim@orgiast.jp');
 });
 
-test('findSeisakuProfileName: Chrome Local State から seisaku-team の Profile 名を特定', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chrome-user-data-'));
-  const localState = {
-    profile: {
-      info_cache: {
-        'Profile 1': { user_name: 'other@gmail.com' },
-        'Profile 2': { user_name: 'seisaku-team@orgiast.jp' },
-      },
-    },
-  };
-
-  fs.writeFileSync(path.join(tmpDir, 'Local State'), JSON.stringify(localState), 'utf8');
-
-  const profileName = findSeisakuProfileName(tmpDir);
-  assert.equal(profileName, 'Profile 2');
-
-  fs.rmSync(tmpDir, { recursive: true, force: true });
-});
-
-test('copyProfileFromChrome: Cookies ロック時に exit code 75 で失敗を返すこと', () => {
-  const tmpAppData = fs.mkdtempSync(path.join(os.tmpdir(), 'appdata-test-'));
-  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'home-test-'));
-  const profileDir = path.join(tmpAppData, 'Google', 'Chrome', 'User Data', 'Profile 2');
-  fs.mkdirSync(path.join(profileDir, 'Network'), { recursive: true });
-
-  const result = copyProfileFromChrome('Profile 2', { home: tmpHome, localAppData: tmpAppData, isCookiesLocked: true });
-
-  assert.equal(result.ok, false);
-  assert.equal(result.reason, 'chrome_running');
-  assert.equal(result.code, 75);
-
-  fs.rmSync(tmpAppData, { recursive: true, force: true });
-  fs.rmSync(tmpHome, { recursive: true, force: true });
+test('Chrome 複製ログインは無効', async () => {
+  assert.deepEqual(await main(['login', '--from-chrome-profile', 'Profile 2']),
+    { ok: false, reason: 'profile_copy_unsupported', code: 2 });
 });
 
 test('findHeaderInsertIndex: 区切り線から挿入位置を算出', async () => {
@@ -272,6 +243,11 @@ function createMockSchedulerOptions(events, askJevImpl, tmpHome) {
       return { ok: true, json: async () => ({}) };
     },
     readSheet: async () => [],
+    readCueDocument: async () => ({ memoText: '' }),
+    generateCardsFromBrief: async () => [],
+    insertGreetingIfNeeded: async () => {},
+    verifyBotLogin: async () => ({ ok: true }),
+    addInfo: async () => {},
     askJevImpl,
   };
 }
@@ -614,7 +590,7 @@ test('社内主催・社内参加者のみなら元の予定の説明欄へ追�
       assert.equal(opts.method, 'PATCH');
       assert.equal(opts.headers['If-Match'], 'v1');
       const body = JSON.parse(opts.body);
-      assert.deepEqual(body, { description: `元の説明\n📝カンペ: ${itemState.staffUrl}` });
+      assert.deepEqual(body, { description: `元の説明\n📝カンペ（社内用）: ${itemState.staffUrl}` });
       event.description = body.description;
       return { ok: true };
     },
@@ -624,37 +600,24 @@ test('社内主催・社内参加者のみなら元の予定の説明欄へ追�
   assert.equal(writes, 1);
 });
 
-test('社外主催または社外参加者ありなら元の予定へ書かず、開始10分前に社内だけへ通知する', async () => {
-  const start = Date.parse('2026-11-22T01:00:00Z');
-  for (const organizer of ['client@example.com', 'kim@orgiast.jp', undefined]) {
-    const sent = [];
-    const errors = [];
-    const itemState = { staffUrl: 'https://docs.google.com/document/d/doc123/edit' };
-    let fail = true;
-    const args = {
-      event: {
-        organizer: { email: organizer }, start: { dateTime: new Date(start).toISOString() },
-        attendees: ['kim@orgiast.jp', 'STAFF@orgiast.jp', 'staff@orgiast.jp', 'another@gmail.com'].map(email => ({ email })),
-      },
-      itemState,
-      getToken: () => assert.fail('Calendar write must not be attempted'),
-      sendCue: async ({ staffEmail }) => {
-        if (staffEmail === 'staff@orgiast.jp' && fail) throw new Error('temporary failure');
-        sent.push(staffEmail);
-      },
-      onError: email => errors.push(email),
-    };
-    await deliverCueUrl({ ...args, now: new Date(start - 600001) });
-    assert.equal(itemState.cueDmDueAt, new Date(start - 600000).toISOString());
-    assert.deepEqual(sent, []);
-    await deliverCueUrl({ ...args, now: new Date(start - 600000) });
-    assert.deepEqual(sent, ['kim@orgiast.jp']);
-    assert.deepEqual(errors, ['staff@orgiast.jp']);
-    fail = false;
-    await deliverCueUrl({ ...args, now: new Date(start - 599000) });
-    await deliverCueUrl({ ...args, now: new Date(start - 598000) });
-    assert.deepEqual(sent, ['kim@orgiast.jp', 'staff@orgiast.jp']);
-    assert.equal(itemState.cueDmSent, true);
+test('社内主催なら外部・不明・省略時も説明だけ更新し、権限は付与しない', async () => {
+  for (const extra of [{ attendees: [{ email: 'client@example.com' }] }, { attendees: [{}] }, { attendeesOmitted: true }]) {
+    const calendarId = 'kim@orgiast.jp';
+    const event = { id: 'external', organizer: { email: calendarId }, ...extra };
+    const itemState = { docCreated: true, staffUrl: 'https://docs.google.com/document/d/doc123/edit' };
+    let grants = 0, writes = 0;
+    const args = { event, itemState, calendarId, getToken: async () => 'mock',
+      grantAccess: () => grants++, addInfo: async () => {},
+      fetchImpl: async (url, opts) => {
+        assert.match(url, /sendUpdates=none/);
+        assert.deepEqual(JSON.parse(opts.body), { description: '📝カンペ（社内用）: ' + itemState.staffUrl });
+        writes++;
+        return { ok: true };
+      } };
+    await deliverCueUrl(args);
+    await grantCueAccess(args);
+    assert.equal(writes, 1);
+    assert.equal(grants, 0);
   }
 });
 
@@ -783,4 +746,255 @@ test('F: スケジューラは台帳にある開始前の Doc を準備時に一
   assert.equal(loadSchedulerState(home)[future].greetingChecked, true);
   assert.equal((await runScheduler(opts)).ok, true);
   assert.deepEqual(checkedDocs, ['future']);
+});
+
+test('個人 Gmail 主催は書き込まず失敗通知を一度だけ記録し DM は送らない', async () => {
+  const itemState = { staffUrl: 'https://docs.google.com/document/d/doc123/edit' };
+  const sent = [], notices = [];
+  const now = new Date('2026-11-25T01:50:00Z');
+  const args = { itemState, now, event: { organizer: { email: 'waki.toho@gmail.com' }, start: { dateTime: '2026-11-25T02:00:00Z' }, attendees: [{ email: 'kim@orgiast.jp' }] },
+    getToken: () => assert.fail('DWD 不可'), addInfo: async (_, info) => notices.push(info), sendCue: async ({ staffEmail }) => sent.push(staffEmail) };
+  await deliverCueUrl(args);
+  await deliverCueUrl(args);
+  assert.equal(itemState.cueUrlWriteFailed, true);
+  assert.equal(itemState.needsClientRemoval, false);
+  assert.equal(notices.length, 1);
+  assert.deepEqual(sent, []);
+  assert.ok(notices[0].text.includes(itemState.staffUrl));
+});
+
+test('主催者カレンダーを選択して古いカンペ行を更新する', async () => {
+  const event = { id: 'event', organizer: { email: 'seisaku-team@orgiast.jp' }, description: '説明\n📝カンペ（社内用）: old\n📝カンペ（社内用）: old2', attendees: [{ email: 'waki.toho@gmail.com' }] };
+  const itemState = { staffUrl: 'https://docs.google.com/document/d/doc123/edit' };
+  let patches = 0;
+  await deliverCueUrl({ event, itemState, calendarId: 'kim@orgiast.jp', getToken: async ({ impersonate }) => { assert.equal(impersonate, 'seisaku-team@orgiast.jp'); return 'token'; }, fetchImpl: async (url, opts) => {
+    assert.match(url, /seisaku-team%40orgiast.jp/);
+    if (opts.method === 'PATCH') { patches++; assert.equal(JSON.parse(opts.body).description, `説明\n📝カンペ（社内用）: ${itemState.staffUrl}`); }
+    return { ok: true, json: async () => event };
+  } });
+  assert.equal(patches, 1);
+  assert.equal(itemState.cueUrlAppended, true);
+});
+
+test('report-client-invites: 今後の社内主催 Meet の顧客招待だけを重複なく抽出する', async () => {
+  const { reportClientInvites } = await import('./meet-cue-scheduler.mjs');
+  const now = new Date('2026-11-25T00:00:00Z');
+  const base = { id: 'one', iCalUID: 'one', summary: '商談', description: '社内カンペ https://docs.google.com/document/d/secret/edit', organizer: { email: 'kim@orgiast.jp' }, start: { dateTime: '2026-11-26T00:00:00Z' }, hangoutLink: 'https://meet.google.com/abc-defg-hij', attendees: [{ email: 'waki.toho@gmail.com' }, { email: 'client@example.com' }] };
+  const result = await reportClientInvites({ now, getToken: async () => 'mock', fetchImpl: async (url, init) => {
+    assert.equal(init.method, undefined);
+    return { ok: true, json: async () => url.includes('admin.googleapis.com') ? { users: [] } : { items: [
+      base, { ...base, id: 'external', organizer: { email: 'client@example.com' } },
+      { ...base, id: 'internal', attendees: [{ email: 'waki.toho@gmail.com' }] },
+      { ...base, id: 'past', start: { dateTime: '2026-11-24T23:59:00Z' } },
+      { ...base, id: 'no-meet', hangoutLink: undefined },
+    ] } };
+  } });
+  assert.equal(result.total, 1);
+  assert.equal(result.rows[0].clients, 'client@example.com');
+  assert.equal(result.rows[0].organizer, 'kim@orgiast.jp');
+  assert.ok(result.rows[0].mailBody.includes(base.hangoutLink));
+  assert.match(result.rows[0].mailBody, /seisaku-team@orgiast\.jp/);
+  assert.doesNotMatch(result.rows[0].mailBody, /docs\.google\.com/);
+  assert.match(result.rows[0].mailBody, /2026年11月26日/);
+});
+
+test('主催者の予定にのみ顧客がいる場合もリンクだけ記入する', async () => {
+  const notices = [];
+  const itemState = { staffUrl: 'https://docs.google.com/document/d/doc123/edit' };
+  const event = { id: 'hidden', summary: '商談', organizer: { email: 'seisaku-team@orgiast.jp' },
+    start: { dateTime: '2026-11-26T00:00:00Z' }, attendees: [{ email: 'kim@orgiast.jp' }] };
+  const args = {
+    event, itemState, calendarId: 'kim@orgiast.jp', getToken: async () => 'mock',
+    fetchImpl: async (_, opts) => {
+      if (opts.method === 'PATCH') return { ok: true };
+      return { ok: true, json: async () => ({ ...event, attendees: [{ email: 'client@example.com' }] }) };
+    },
+    grantAccess: () => assert.fail('Must not share'),
+    sendCue: () => assert.fail('DM must not be sent'),
+    addInfo: async (_, info) => notices.push(info),
+  };
+  await deliverCueUrl(args);
+  await deliverCueUrl(args);
+  assert.equal(itemState.needsClientRemoval, true);
+  assert.equal(itemState.cueUrlAppended, true);
+  assert.equal(notices.length, 0);
+});
+
+const cueLine = id => `📝カンペ（社内用）: https://docs.google.com/document/d/${id}/edit`;
+
+test('カンペ候補は同じ会議コードかつ同時刻のみ。主催者、元予定、写し、state の順', async () => {
+  const organizer = 'owner@orgiast.jp';
+  const event = createMockEvent({ id: 'id', organizer: { email: organizer }, description: cueLine('event') });
+  const valid = { ...event, calendarId: organizer, start: { dateTime: '2026-11-12T19:30:00+09:00' },
+    description: '📝カンペ（社内用）：<a href="https://docs.google.com/document/d/owner/edit">開く</a><br>' + cueLine('second') };
+  assert.deepEqual(extractCueDocIds(valid.description), ['owner', 'second']);
+  const invalid = [{ ...valid, start: { dateTime: '2026-11-13T10:30:00Z' } },
+    { ...valid, hangoutLink: 'https://meet.google.com/xxx-yyyy-zzz' }];
+  const args = { event, copies: invalid, stateDocId: 'old' };
+  assert.deepEqual(resolveCueDoc(args), { docId: 'event', source: 'event', conflicts: ['old'] });
+  assert.equal(resolveCueDoc({ ...args, event: { ...event, description: '' } }).docId, 'old');
+  const other = { ...event, calendarId: 'kim@orgiast.jp', description: cueLine('other') };
+  assert.equal(resolveCueDoc({ ...args, event: { ...event, description: '' }, copies: [other] }).docId, 'other');
+  assert.deepEqual(resolveCueDoc({ ...args, copies: [other, valid] }),
+    { docId: 'owner', source: 'organizer', conflicts: ['second', 'event', 'other', 'old'] });
+  const gets = [];
+  const fetched = await fetchEventCopies({ event, getToken: async () => 't', fetchImpl: async url => {
+    gets.push(url);
+    return url.includes('kim%40') ? { status: 404 } : { ok: true, json: async () => valid };
+  } });
+  assert.deepEqual(fetched, [valid]);
+  assert.equal(gets.length, 2);
+  assert.ok(gets.every(url => url.endsWith('/events/id')));
+});
+
+test('権限は自作文書・社内予定の組織アドレスに限定し、付与失敗は記録する', async () => {
+  const event = { organizer: { email: 'owner@orgiast.jp' }, attendees: [{ email: 'staff@orgiast.jp' }, { email: 'staff@gmail.com' }] };
+  const itemState = { cueUrlAppended: true };
+  const grants = [];
+  const args = { event, itemState, staffAddresses: ['staff@gmail.com'], grantAccess: list => grants.push(list) };
+  await grantCueAccess(args);
+  itemState.docCreated = true;
+  await grantCueAccess({ ...args, original: { attendees: [{ email: 'client@example.org' }] } });
+  assert.equal(grants.length, 0);
+  await grantCueAccess(args);
+  assert.deepEqual(grants, [['owner@orgiast.jp', 'staff@orgiast.jp']]);
+  await grantCueAccess({ ...args, grantAccess() { throw Error('forbidden'); } });
+  assert.equal(itemState.cueAccessError, 'forbidden');
+  assert.equal(itemState.cueUrlAppended, true);
+});
+
+test('確認間隔は成功12時間、失敗3時間で、再ログイン通知をJST日付でまとめる', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'login-check-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const keys = new Set();
+  let count = 0;
+  const check = hours => checkScheduledLogin({
+    home, now: new Date(Date.parse('2026-12-24T15:00:00Z') + hours * 3600000),
+    verifyBotLogin: async () => ({ ok: ++count === 1, reason: count === 1 ? null : 'signin_required' }),
+    addInfo: async (_, item) => {
+      assert.match(item.text, /000 のデスクトップの『Meet Bot を seisaku-team でログイン（1回だけ）（ダブルクリック）』を開いてログインしてください/);
+      keys.add(item.dedupeKey);
+    },
+  });
+  await check(0);
+  await check(11);
+  assert.equal(count, 1);
+  await check(13);
+  await check(15);
+  assert.equal(count, 2);
+  await check(16);
+  assert.equal(count, 3);
+  assert.equal(keys.size, 1);
+  await check(24);
+  assert.equal(keys.size, 2);
+  await checkScheduledLogin({ home, now: new Date('2026-12-27T00:00:00Z'),
+    verifyBotLogin: async () => ({ ok: false, reason: 'verification_failed' }),
+    addInfo: () => assert.fail('通信失敗で再ログインを依頼しない') });
+});
+
+test('標準カードだけでも入室準備を完了し、専用カードができるまで次の巡回で再生成する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'memo-retry-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const event = createMockEvent({ summary: 'カンペ 打合せ', description: cueLine('doc') });
+  const item = { docId: 'doc', memoHash: 'old' };
+  let calls = 0;
+  const opts = {
+    ...createMockSchedulerOptions(event, async () => assert.fail(), home), dryRun: false,
+    state: { ['abc-defg-hij_' + event.start.dateTime]: item },
+    generateCardsFromBrief: async () => ++calls === 1 ? [...STANDARD_CARDS] : [{ id: 'custom' }, ...STANDARD_CARDS],
+  };
+  await runScheduler(opts);
+  assert.equal(item.prepared, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(item.cardsFile, 'utf8')), STANDARD_CARDS);
+  assert.equal(item.memoHash, undefined);
+  await runScheduler(opts);
+  assert.ok(item.memoHash);
+  assert.equal(JSON.parse(fs.readFileSync(item.cardsFile, 'utf8'))[0].id, 'custom');
+  await runScheduler(opts);
+  assert.equal(calls, 2);
+});
+
+test('巡回はkimの写しから古いIDを置換し、事前メモが変わったときだけ再生成する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'memo-refresh-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const organizer = 'seisaku-team@orgiast.jp';
+  const event = createMockEvent({ id: 'test', organizer: { email: organizer, self: true }, description: '<b>説明</b>' });
+  const key = 'abc-defg-hij_' + event.start.dateTime;
+  const item = { docId: 'old', docCreated: true, cardsFile: 'old', greetingChecked: true, cueDocReaders: ['old'] };
+  const briefs = [], greetings = [], patches = [];
+  let memoText = '初回';
+  const opts = {
+    ...createMockSchedulerOptions([], async () => ({ ok: true, answers: { kind: { choice: 'customer_meeting', confidence: 1 } } }), home),
+    state: { [key]: item }, dryRun: false,
+    readSheet: async () => [[], ...['一社', '二社'].map(name => ['', '', 'client@example.com', '', '', name, '別案件'])],
+    insertGreetingIfNeeded: async ({ docId }) => greetings.push(docId),
+    readCueDocument: async () => ({ memoText }),
+    generateCardsFromBrief: async brief => { briefs.push(brief); return [{ id: 'custom' }]; },
+    fetchImpl: async (url, init) => {
+      if (init.method === 'PATCH') {
+        patches.push([url, JSON.parse(init.body)]);
+        event.description = patches.at(-1)[1].description;
+        return { ok: true };
+      }
+      const copy = url.includes('kim%40') ? { ...event, organizer: { email: organizer }, description: cueLine('current') } : event;
+      return { ok: true, json: async () => ({ items: [copy] }) };
+    },
+  };
+  await runScheduler(opts);
+  await runScheduler(opts);
+  memoText = '追記';
+  await runScheduler(opts);
+  assert.equal(item.docId, 'current');
+  assert.deepEqual(item.previousDocIds, ['old']);
+  assert.equal(item.docCreated, undefined);
+  assert.equal(item.cueDocReaders, undefined);
+  assert.deepEqual(greetings, ['current']);
+  assert.equal(briefs.length, 2);
+  assert.match(briefs[1], /追記/);
+  assert.doesNotMatch(briefs[0], /<b>|別案件|一社|二社/);
+  assert.equal(patches.length, 1);
+  assert.match(patches[0][0], /seisaku-team%40orgiast.jp/);
+  assert.deepEqual(Object.keys(patches[0][1]), ['description']);
+});
+
+test('24時間外は検証・生成せず、直前のメモ取得失敗時もリンクとカードを準備して次回再取得する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'meet-prep-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const event = createMockEvent({ summary: 'カンペ 打合せ', id: 'event', attendees: [{ email: 'staff@orgiast.jp' }],
+    organizer: { email: 'seisaku-team@orgiast.jp', self: true } });
+  let checks = 0, reads = 0, grants = 0;
+  const briefs = [], patches = [], created = [];
+  const opts = {
+    ...createMockSchedulerOptions([], async () => assert.fail(), home), dryRun: false, hours: 48,
+    state: {}, now: new Date('2026-11-11T09:00:00Z'),
+    verifyBotLogin: async () => { checks++; return { ok: true }; },
+    readCueDocument: async () => { if (!reads++) throw Error('busy'); return { memoText: '追記' }; },
+    generateCardsFromBrief: async brief => { briefs.push(brief); return []; },
+    setupCueDocument: async args => { created.push(args); return { docId: 'doc', staffUrl: 'https://docs.google.com/document/d/doc/edit' }; },
+    grantAccess: () => grants++,
+    fetchImpl: async (url, init) => {
+      if (init.method === 'PATCH') {
+        patches.push(JSON.parse(init.body));
+        event.description = patches.at(-1).description;
+        return { ok: true };
+      }
+      const copy = url.includes('kim%40') ? { ...event, organizer: { email: event.organizer.email },
+        attendees: [{ email: 'guest@example.com' }] } : event;
+      return { ok: true, json: async () => ({ items: [copy] }) };
+    },
+  };
+  await runScheduler(opts);
+  assert.deepEqual([checks, reads, created.length], [0, 0, 0]);
+  opts.now = new Date('2026-11-12T09:00:00Z');
+  await runScheduler(opts);
+  await runScheduler(opts);
+  assert.equal(created.length, 1);
+  assert.equal(created[0].start, event.start.dateTime);
+  assert.ok(created[0].staff);
+  assert.equal('grantStaff' in created[0], false);
+  assert.equal(checks, 1);
+  assert.equal(briefs.length, 2);
+  assert.match(briefs[1], /追記/);
+  assert.equal(patches.length, 1);
+  assert.equal(grants, 0);
 });

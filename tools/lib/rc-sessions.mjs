@@ -1,10 +1,40 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { remoteHeaders, listRemoteSessions, stripId } from '../mobile-standby-status.mjs';
 
 export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+// 空集合は該当なし、null は取得不能。コマンドライン自体は記録しない。
+export async function liveSessionIds(signal, execute=promisify(execFile)) {
+  const script = `$ErrorActionPreference='Stop'
+    [Console]::OutputEncoding=[Text.Encoding]::UTF8
+    $rows = @(Get-CimInstance Win32_Process -Filter "Name='claude.exe' OR Name='node.exe'" -Property Name,CommandLine |
+      Select-Object Name,CommandLine)
+    ConvertTo-Json -InputObject $rows -Compress`;
+  try {
+    const {stdout}=await execute('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
+      {shell:false,windowsHide:true,timeout:10000,signal,maxBuffer:8*1024*1024});
+    const rows=JSON.parse(stdout.replace(/^\uFEFF/,''));
+    if (!Array.isArray(rows)) return null;
+    const ids=new Set();
+    for (const {Name,CommandLine} of rows) {
+      if (!CommandLine) return null;
+      const args=CommandLine.match(/(?:"[^"]*"|[^\s"]+)+/g)?.map(s=>s.replaceAll('"','')) ?? [];
+      if (/^node\.exe$/i.test(Name)) {
+        const entry=args.slice(1).find(arg=>!arg.startsWith('-'));
+        if (!/(?:^|[\\/])(?:claude(?:\.c?js|\.mjs)?|claude-code[\\/]cli\.js)$/i.test(entry)) continue;
+      } else if (!/^claude\.exe$/i.test(Name)) return null;
+      for (const arg of args.slice(1)) {
+        const id=arg.replace(/^--(?:resume|session-id)=/,'');
+        if (uuid.test(id)) ids.add(id.toLowerCase());
+      }
+    }
+    return ids;
+  } catch { return null; }
+}
 export const pendingPath = home => path.join(home,'.claude/state/rc-stall-relay/pending.json');
 export function readRows(file) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : [];
@@ -60,7 +90,7 @@ export async function reconnect(options) {
 }
 
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
-async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,pollMs=20000}) {
+async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,pollMs=20000,processes=liveSessionIds}) {
   const file = pendingPath(home);
   const rows = readRows(file);
   const targets = new Map();
@@ -95,7 +125,12 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
         session.title?.includes('【閉じて可】'))) targets.delete(id);
   }
   const count = targets.size;
-  if (!count || diagnoseOnly) return {count};
+  if (!count) return {count};
+  const live=await bounded(Math.min(end,Date.now()+10000),processes);
+  if (!live) return {count,unknown:count};
+  for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
+  const running=count-targets.size;
+  if (!targets.size || diagnoseOnly) return {count,running};
   const launched = new Set(), fixed = new Set();
   await Promise.all([...targets.values()].map(async row=>{
     const ok = await bounded(Math.min(end,Date.now()+3000),async ()=>{
@@ -123,5 +158,5 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
     }
   }
   writeJson(file,latest);
-  return {count,fixed:fixed.size};
+  return {count,running,fixed:fixed.size};
 }

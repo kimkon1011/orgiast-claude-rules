@@ -6,7 +6,7 @@ import { join,dirname } from 'node:path';
 import { run } from './rc-stall-relay.mjs';
 import { localIndex } from './reopen-lost-sessions.mjs';
 import { listOpen } from './lib/send-hold.mjs';
-import { pendingPath,readRows } from './lib/rc-sessions.mjs';
+import { pendingPath,readRows,liveSessionIds } from './lib/rc-sessions.mjs';
 import { judge as claims } from './unverified-claim-check.mjs';
 import { judge as delegation } from './delegation-prompt-check.mjs';
 import { main } from './register-rc-stall-relay.mjs';
@@ -29,11 +29,12 @@ function fixture() {
       {type:'bridge-session',bridgeSessionId:'cse_'+n,sessionId:uuid(n)},
       {type:'user',message:{content:'確認'},cwd:home},
     ].map(v=>JSON.stringify(v)).join('\n'));
+    fs.utimesSync(join(projects,uuid(n)+'.jsonl'),new Date(epoch),new Date(epoch));
     return row;
   }
   const first=add();
   const tick=(m,extra={})=>run({home,pc:'000',now:()=>epoch+m*60000,index:base=>localIndex(base),api:async()=>rows,
-    chatID:'test',routesConfig:{aiChats:['test']},online:async()=>true,check:async()=>null,
+    processes:async()=>new Set(),chatID:'test',routesConfig:{aiChats:['test']},online:async()=>true,check:async()=>null,
     send:async(_,text)=>{sent.push(text);return {pendingMessageID:'abc'};},
     read:async()=>({items:[{isSender:true,id:'abc',text:sent.at(-1)}]}),
     cleanup:async data=>{cleaned.push(data);return {ok:true};},
@@ -51,6 +52,48 @@ test('点検で保留した同じ依頼を重複記録せず、合格時は送�
   assert.equal(listOpen(f.home)[0].blocks,2);
   assert.equal(await f.tick(20),0);
   assert.equal(f.sent.length,1);
+});
+
+test('作業中と取得不能は新しい記録だけ見送り、30分で依頼する',async()=>{
+  for (const live of [new Set([uuid(1)]),null]) {
+    const f=fixture();
+    const opts={thresholdMinutes:0,processes:async()=>live};
+    assert.equal(await f.tick(29,opts),0);
+    assert.deepEqual(f.logs[0].events,['作業中のため見送り '+uuid(1)]);
+    assert.equal(f.sent.length,0);
+    assert.deepEqual(readRows(f.pending),[]);
+    assert.equal(await f.tick(30,opts),0);
+    assert.equal(f.sent.length,1);
+    assert.equal(f.sent[0].includes('プロセスは残っているが30分以上動きがない'),!!live);
+  }
+});
+
+test('24時間を超えた記録は待機枠の対応IDだけ追加で読む',async()=>{
+  const f=fixture();
+  f.add({title:'000｜待機中',last_event_at:date(-2000)});
+  const dir=join(f.home,'.claude/sessions');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(join(dir,'1.json'),JSON.stringify({sessionId:uuid(2),bridgeSessionId:'cse_2'}));
+  for (const n of [1,2]) fs.utimesSync(join(f.home,'.claude/projects/example',uuid(n)+'.jsonl'),new Date(0),new Date(0));
+  assert.equal(await f.tick(0,{index:undefined,dryRun:true,thresholdMinutes:0}),0);
+  assert.match(f.logs[0].body,/対象: 000｜待機中/);
+  assert.doesNotMatch(f.logs[0].body,/案件1/);
+});
+
+test('CIMはClaudeのUUID引数だけ抽出し失敗時は不明',async()=>{
+  const rows=[
+    {Name:'claude.exe',CommandLine:'"C:/Program Files/claude.exe" -p --resume "'+uuid(1)+'" --remote-control'},
+    {Name:'node.exe',CommandLine:'node @anthropic-ai/claude-code/cli.js --session-id='+uuid(2)},
+    {Name:'node.exe',CommandLine:'node other.js --resume '+uuid(3)},
+    {Name:'claude.exe',CommandLine:'claude -p "確認 '+uuid(4)+'"'},
+  ];
+  const ids=await liveSessionIds(undefined,async(file,args,opts)=>{
+    assert.equal(opts.shell,false);
+    assert.equal(opts.timeout,10000);
+    return {stdout:JSON.stringify(rows)};
+  });
+  assert.deepEqual(ids,new Set([uuid(1),uuid(2)]));
+  assert.equal(await liveSessionIds(undefined,async()=>{throw Error();}),null);
 });
 
 test('10分の境界、複数まとめ、両judgeと送信後の記録',async()=>{

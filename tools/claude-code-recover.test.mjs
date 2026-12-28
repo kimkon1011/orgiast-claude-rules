@@ -351,12 +351,35 @@ function remoteFixture(t) {
   save([row]);
   const read=()=>JSON.parse(fs.readFileSync(path.join(f.home,'.claude',file),'utf8'));
   const check=options=>f.check({
+    remoteProcesses:async()=>new Set(),
     remoteStart:(...args)=>launches.push(args),
     remoteApi:async()=>[{id:row.rcId,connection_status:launches.length?'connected':'disconnected'}],
     ...options,
   });
   return {check,read,launches,row,save};
 }
+
+test('remote 作業中・取得不能は起動も試行結果の更新もしない',async t=>{
+  const f=remoteFixture(t);
+  for (const live of [new Set([f.row.id]),null]) {
+    const r=await f.check({remoteProcesses:async()=>live});
+    assert.equal(r.state,'needs-human');
+    assert.match(r.checks.find(c=>c.name==='Remote Control').detail,live?/作業中のプロセスあり 1件のため起動せず/:/不明 1件のため起動せず/);
+    assert.deepEqual(f.launches,[]);
+    assert.deepEqual(f.read(),[f.row]);
+  }
+});
+
+test('remote 作業中の会話が混在しても他の会話は再接続する',async t=>{
+  const f=remoteFixture(t);
+  const active={...f.row,id:f.row.id.slice(0,-1)+'3',rcId:'session_2'};
+  f.save([active,f.row]);
+  const r=await f.check({remoteProcesses:async()=>new Set([active.id])});
+  assert.equal(r.state,'needs-human');
+  assert.deepEqual(f.launches.map(([,args])=>args[2]),[f.row.id]);
+  assert.deepEqual(f.read()[0],active);
+  assert.equal(f.read()[1].result,'fixed');
+});
 
 test('remote 診断のみで起動も結果更新もしない',async t=>{
   const f=remoteFixture(t);
@@ -387,6 +410,7 @@ test('remote UUID、実在ディレクトリ、作成6時間の境界、切り�
   assert.equal(file,'claude');
   assert.deepEqual(args,['--bg','--resume',f.row.id,'--remote-control']);
   assert.equal(opts.cwd,f.row.cwd);
+  assert.equal(opts.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,undefined);
   assert.ok(opts.detached && opts.windowsHide && opts.stdio==='ignore');
   assert.equal(f.read().length,4);
   assert.equal(f.read()[3].attemptedAt,at(0));

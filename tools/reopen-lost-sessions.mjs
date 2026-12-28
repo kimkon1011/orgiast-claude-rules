@@ -560,7 +560,7 @@ export function resolveCodeCli(env = process.env, exists = fs.existsSync) {
   if (!cli) throw Error('code.cmd not found');
   return cli;
 }
-export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 1024 * 1024, largeFileHead = 512 * 1024, largeFileTail = 4 * 1024 * 1024 } = {}) {
+export function localIndex(base, onlyId, { sinceMs, includeIds, largeFileThreshold = 8 * 1024 * 1024, largeFileHead = 512 * 1024, largeFileTail = 4 * 1024 * 1024 } = {}) {
   const index = new Map();
   const projects = path.join(base, 'projects');
   let indexed = 0, skippedOld = 0;
@@ -574,7 +574,7 @@ export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 102
       if (!onlyId && sinceMs !== undefined) {
         try {
           const stat = fs.statSync(filePath);
-          if (stat.mtimeMs < sinceMs) { skippedOld++; continue; }
+          if (stat.mtimeMs < sinceMs && !includeIds?.has(file.slice(0,-6))) { skippedOld++; continue; }
         } catch { /* stat 不可なら読む */ }
       }
       let raw;
@@ -614,7 +614,7 @@ export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 102
       const conversation = bytes > 200 * 1024 || hasConversation(lines.map(parse), bytes);
       indexed++;
       for (const bridge of bridges) {
-        index.set(bridge.bridgeSessionId, { id: file.slice(0, -6), bridgeSessionId: bridge.bridgeSessionId, cwd: cwds[0], cwds, hasConversation: conversation });
+        index.set(bridge.bridgeSessionId, { id: file.slice(0, -6), bridgeSessionId: bridge.bridgeSessionId, cwd: cwds[0], cwds, hasConversation: conversation, mtimeMs: stat.mtimeMs });
       }
     }
   }

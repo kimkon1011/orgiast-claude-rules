@@ -164,7 +164,7 @@ export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
   disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
-  apps = ensureApps, remoteApi, remoteStart, remotePollMs,
+  apps = ensureApps, remoteApi, remoteStart, remotePollMs, remoteProcesses,
 } = {}) {
   let end = Date.now() + Math.min(budgetMs, 57_000);
   const remoteEnd = end;
@@ -307,11 +307,15 @@ export async function recover({
   }
   if (pc==='000' && platform==='win32') {
     try {
-      const {count,fixed,busy} = await reconnect({home,now,end:remoteEnd,env:safeEnv,diagnoseOnly,
-        api:remoteApi,start:remoteStart,pollMs:remotePollMs});
-      const result = !count ? 'no-action' : diagnoseOnly ? 'needs-human' : fixed===count ? 'fixed' : 'failed';
+      // 再接続する会話は Remote Control の通信が要るため、診断用の通信抑止を外して起動する。
+      const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
+      const {count,fixed,busy,running,unknown} = await reconnect({home,now,end:remoteEnd,env:remoteEnv,diagnoseOnly,
+        api:remoteApi,start:remoteStart,pollMs:remotePollMs,processes:remoteProcesses});
+      const result = !count ? 'no-action' : diagnoseOnly || running || unknown ? 'needs-human' : fixed===count ? 'fixed' : 'failed';
+      const note = running ? '（うち作業中のプロセスあり '+running+'件のため起動せず）' :
+        unknown ? '（うちプロセスの有無が不明 '+unknown+'件のため起動せず）' : '';
       if (fixed) issues.add('fixed');
-      add('Remote Control', busy ? '再接続を実行中' : 'Remote Control 切断 '+count+'件',
+      add('Remote Control', busy ? '再接続を実行中' : 'Remote Control 切断 '+count+'件'+note,
         count && result!=='fixed' ? result : null, fixed==null ? null : '再接続確認 '+fixed+'件');
       finish(3,result,!diagnoseOnly);
     } catch { add('Remote Control','確認失敗','failed'); finish(3,'failed'); }

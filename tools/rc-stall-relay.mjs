@@ -14,7 +14,7 @@ import { afterSendCleanup } from './send-consistency-check.mjs';
 import { addItem } from './kim-inbox.mjs';
 import { localIndex } from './reopen-lost-sessions.mjs';
 import { unusedStandby, stripId } from './mobile-standby-status.mjs';
-import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid } from './lib/rc-sessions.mjs';
+import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid, liveSessionIds } from './lib/rc-sessions.mjs';
 
 const minute = 60000;
 const source = 'rc-stall-relay';
@@ -29,7 +29,7 @@ export function body(batch,now) {
     const target = p.id==='api' ? '' : '対象: '+p.title+'（'+p.id.slice(-8)+'）。';
     const last = p.last==null ? '不明' : jst(p.last)+' 日本時間';
     return '止まっているPC: 000（理由: '+reason+'、'+Math.floor((now-p.since)/minute)+
-      '分前から。'+target+'最後の応答 '+last+'）';
+      '分前から。'+target+'最後の応答 '+last+'）'+(p.staleProcess?'プロセスは残っているが30分以上動きがない。':'');
   });
   blocks.push('お願い: 000 で①から進めてください。①の復旧プログラムは Remote Control の再接続も行います。');
   return requestBody(blocks,'Remote Control の見張り');
@@ -46,9 +46,9 @@ function selected(row,now) {
 }
 
 // JSONL の同期読み込みを別スレッドに隔離し、大量の記録があっても監視の締切を守る。
-function projectIndex(base,signal) {
+function projectIndex(base,signal,sinceMs,standby) {
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL(import.meta.url),{workerData:{base}});
+    const worker=new Worker(new URL(import.meta.url),{workerData:{base,sinceMs,standby}});
     const stop=()=>worker.terminate();
     signal.addEventListener('abort',stop,{once:true});
     worker.once('message',resolve);
@@ -64,13 +64,14 @@ async function candidates(rows,base,now,index,signal) {
   const eligible = [...rows.values()].filter(r=>selected(r,now));
   const found = new Map();
   if (!eligible.some(r=>r.connection_status==='disconnected')) return found;
-  const locals = await index(base,signal);
+  const standby=new Set(eligible.filter(unusedStandby).map(row=>stripId(row.id)));
+  const locals = await index(base,signal,now-86400000,standby);
   signal.throwIfAborted();
   for (const row of eligible) {
     const local = locals.get(row.id) ?? locals.get('cse_'+stripId(row.id)) ?? locals.get('session_'+stripId(row.id));
     if (!local || !uuid.test(local.id) || (!local.hasConversation && !unusedStandby(row))) continue;
     const last = Date.parse(row.last_event_at??row.updated_at??row.created_at);
-    const item = {id:local.id,rcId:clean(row.id),cwd:clean(local.cwd??''),last:Number.isFinite(last)?last:null,
+    const item = {id:local.id,mtimeMs:local.mtimeMs,rcId:clean(row.id),cwd:clean(local.cwd??''),last:Number.isFinite(last)?last:null,
       title:[...clean(row.title).replace(/[\p{Cc}\p{Cf}]/gu,' ')].slice(0,30).join('')};
     // 同じ会話を再開して別の bridge が生きていれば古い切断を拾わない。
     const prev = found.get(item.id);
@@ -82,7 +83,7 @@ async function candidates(rows,base,now,index,signal) {
 
 export async function run(opts={}) {
   const {home=homedir(),pc=pcNumber(),now=Date.now,thresholdMinutes=10,dryRun=false,
-    api=sessions,index=projectIndex,online=available,kim=addItem,print=console.log,
+    api=sessions,index=projectIndex,processes=liveSessionIds,online=available,kim=addItem,print=console.log,
     chatID=config.relayChat,check=preflight,send=sendMessage,read=listMessages,cleanup=afterSendCleanup}=opts;
   if (pc!=='000') return 0;
   const base=join(home,'.claude'), pending=pendingPath(home);
@@ -130,6 +131,19 @@ export async function run(opts={}) {
       state.errors=0;
       state.lastOk=time;
       const found=await candidates(rows,base,time,index,signal);
+      if ([...found.values()].some(item=>!item.connected)) {
+        const live=await processes(signal);
+        signal.throwIfAborted();
+        for (const [id,item] of found) {
+          if (item.connected) continue;
+          const running=live?.has(id.toLowerCase());
+          const recent=time-item.mtimeMs<30*minute;
+          if (running!==false && recent) {
+            event('作業中のため見送り '+id);
+            found.delete(id);
+          } else item.staleProcess=running===true && !recent;
+        }
+      }
       for (const [id,p] of Object.entries(pcs)) {
         if (id==='api' || !found.has(id) || found.get(id).connected || found.get(id).rcId!==p.rcId) {
           if (id==='api' || found.get(id)?.connected || rows.get(stripId(p.rcId))?.connection_status==='connected')
@@ -212,7 +226,19 @@ export async function run(opts={}) {
 }
 
 if (!isMainThread && isEntry(import.meta.url)) {
-  parentPort.postMessage(localIndex(workerData.base));
+  const {base,sinceMs,standby}=workerData;
+  const includeIds=new Set();
+  const dir=join(base,'sessions');
+  if (standby.size && fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
+      if (!/^\d+\.json$/.test(name)) continue;
+      try {
+        const {sessionId,bridgeSessionId}=JSON.parse(fs.readFileSync(join(dir,name),'utf8'));
+        if (uuid.test(sessionId) && bridgeSessionId && standby.has(stripId(bridgeSessionId))) includeIds.add(sessionId);
+      } catch { /* 更新途中のセッション情報は次回に拾う */ }
+    }
+  }
+  parentPort.postMessage(localIndex(base,undefined,{sinceMs,includeIds}));
 } else if (isEntry(import.meta.url)) {
   const {values}=parseArgs({options:{'dry-run':{type:'boolean'},json:{type:'boolean'},
     'threshold-minutes':{type:'string',default:'10'}}});

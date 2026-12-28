@@ -6,7 +6,7 @@ import { join,dirname } from 'node:path';
 import { run } from './rc-stall-relay.mjs';
 import { localIndex } from './reopen-lost-sessions.mjs';
 import { listOpen } from './lib/send-hold.mjs';
-import { pendingPath,readRows,liveSessionIds } from './lib/rc-sessions.mjs';
+import { pendingPath,readRows,liveSessionIds,sessionFiles } from './lib/rc-sessions.mjs';
 import { judge as claims } from './unverified-claim-check.mjs';
 import { judge as delegation } from './delegation-prompt-check.mjs';
 import { main } from './register-rc-stall-relay.mjs';
@@ -43,6 +43,91 @@ function fixture(firstId=uuid(1)) {
     print:s=>logs.push(JSON.parse(s)),...extra});
   return {home,first,add,rows,tick,sent,logs,items,cleaned,dir,pending};
 }
+
+function copyFixture(type='user') {
+  const f=fixture();
+  const path=join(f.home,'.claude/projects/example',uuid(1)+'.jsonl');
+  fs.writeFileSync(path,JSON.stringify({type,message:{content:'確認'}}));
+  fs.utimesSync(path,new Date(epoch),new Date(epoch));
+  return {...f,state:()=>readRows(join(f.dir,'state.json')),
+    record:{sessionId:uuid(1),bridgeSessionId:'cse_1',cwd:f.home,startedAt:epoch}};
+}
+
+test('接続中に見た複製はプロセス記録が消えても切断10分後に依頼する',async()=>{
+  const f=copyFixture();
+  f.first.connection_status='connected';
+  const dir=join(f.home,'.claude/sessions');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(join(dir,'123.json'),JSON.stringify(f.record));
+  assert.equal(await f.tick(0),0);
+  assert.equal(f.state().bridges['1'].sessionId,uuid(1));
+  fs.renameSync(join(dir,'123.json'),join(dir,'123.finished'));
+  f.first.connection_status='disconnected';
+  assert.equal(await f.tick(1,{index:undefined}),0);
+  await f.tick(10);
+  assert.equal(f.sent.length,0);
+  assert.equal(await f.tick(11),0);
+  assert.equal(f.sent.length,1);
+  assert.equal(readRows(f.pending)[0].disconnectedSince,date(1));
+});
+
+for (const result of ['fixed','launched']) test(result+' の復旧履歴だけで複製の切断を拾う',async()=>{
+  const f=copyFixture();
+  fs.mkdirSync(f.dir,{recursive:true});
+  const row={id:uuid(9),result,attemptedAt:date(-2),resolvedAt:date(-1),cwd:f.home,
+    resumedAs:uuid(1),resumedRcId:'cse_1'};
+  fs.writeFileSync(f.pending,JSON.stringify([row]));
+  await f.tick(0); await f.tick(9);
+  assert.equal(f.sent.length,0);
+  await f.tick(10);
+  assert.equal(f.sent.length,1);
+  const [original,copy]=readRows(f.pending);
+  assert.deepEqual(original,row);
+  assert.equal(copy.id,uuid(1));
+  assert.equal(copy.cwd,f.home);
+  assert.equal(copy.rcId,f.first.id);
+});
+
+test('7日を超えた対応は復旧履歴に残っていても使わない',async()=>{
+  const f=copyFixture();
+  fs.mkdirSync(f.dir,{recursive:true});
+  fs.writeFileSync(f.pending,JSON.stringify([{result:'launched',resumedRcId:'cse_1',resumedAs:uuid(1),
+    cwd:f.home,launchedAt:date(-7*1440),resolvedAt:date(-1)}]));
+  await f.tick(0);
+  assert.equal(f.state().pcs[uuid(1)].since,epoch);
+  await f.tick(10);
+  assert.deepEqual(f.state().bridges,{});
+  assert.deepEqual(f.state().pcs,{});
+  assert.equal(f.sent.length,0);
+});
+
+test('sessions の .key は開かず、新しい500件だけ残す',async()=>{
+  const f=copyFixture(),opened=[];
+  const records=(home,signal)=>sessionFiles(home,signal,{
+    readdir:async()=>['1.json','1.key','1.json.key'],
+    readFile:async path=>{opened.push(path);return JSON.stringify(f.record);},
+  });
+  await f.tick(0,{records});
+  assert.deepEqual(opened,[join(f.home,'.claude/sessions/1.json')]);
+  await f.tick(1,{records:()=>Array.from({length:500},(_,i)=>({...f.record,
+    bridgeSessionId:'cse_new'+i,startedAt:epoch+i+1}))});
+  assert.equal(Object.keys(f.state().bridges).length,500);
+  assert.equal(f.state().bridges['1'],undefined);
+});
+
+test('複製の user 行がない場合と記録がない場合は依頼せず、作業中も見送る',async()=>{
+  const f=copyFixture('assistant');
+  f.rows.push({...f.first,id:'session_missing'});
+  const records=()=>[f.record,{...f.record,sessionId:uuid(2),bridgeSessionId:'cse_missing'}];
+  assert.equal(await f.tick(0,{records,thresholdMinutes:0}),0);
+  assert.deepEqual(f.state().pcs,{});
+  const g=copyFixture();
+  await g.tick(0,{records:()=>[g.record],processes:async()=>new Set([uuid(1)]),thresholdMinutes:0});
+  assert.deepEqual(g.state().pcs,{});
+  assert.equal(g.sent.length,0);
+  await g.tick(30,{processes:async()=>new Set([uuid(1)]),thresholdMinutes:0});
+  assert.equal(g.sent.length,1);
+});
 
 test('点検で保留した同じ依頼を重複記録せず、合格時は送れる',async()=>{
   const f=fixture();

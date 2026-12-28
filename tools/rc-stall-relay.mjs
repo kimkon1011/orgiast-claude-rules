@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { createInterface } from 'node:readline';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -48,9 +49,9 @@ function selected(row,now) {
 }
 
 // JSONL の同期読み込みを別スレッドに隔離し、大量の記録があっても監視の締切を守る。
-function projectIndex(base,signal,sinceMs,standby) {
+function projectIndex(base,signal,sinceMs,includeIds) {
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL(import.meta.url),{workerData:{base,sinceMs,standby}});
+    const worker=new Worker(new URL(import.meta.url),{workerData:{base,sinceMs,includeIds}});
     const stop=()=>worker.terminate();
     signal.addEventListener('abort',stop,{once:true});
     worker.once('message',resolve);
@@ -62,15 +63,70 @@ function projectIndex(base,signal,sinceMs,standby) {
   });
 }
 
-async function candidates(rows,base,now,index,signal) {
+function rememberBridges(state,files,list,now) {
+  const entries=new Map();
+  function add(rc,sessionId,cwd,startedAt) {
+    const key=stripId(rc);
+    if (typeof rc!=='string' || !key || typeof sessionId!=='string' || !uuid.test(sessionId) ||
+        !Number.isFinite(startedAt) || startedAt>now || now-startedAt>7*86400000) return;
+    if (entries.has(key) && entries.get(key).startedAt>startedAt) return;
+    entries.set(key,{sessionId:sessionId.toLowerCase(),cwd:typeof cwd==='string'?cwd:'',startedAt});
+  }
+  for (const [key,r] of Object.entries(state.bridges??{})) add(key,r?.sessionId,r?.cwd,r?.startedAt);
+  // 巡回のたびに古い復旧記録の期限を延ばさない。
+  for (const r of list) if (['fixed','launched'].includes(r.result))
+    add(r.resumedRcId,r.resumedAs,r.cwd,Date.parse(r.launchedAt??r.attemptedAt??r.createdAt??r.resolvedAt??r.disconnectedSince));
+  for (const r of files) add(r?.bridgeSessionId,r?.sessionId,r?.cwd,r?.startedAt);
+  state.bridges=Object.fromEntries([...entries].sort((a,b)=>b[1].startedAt-a[1].startedAt).slice(0,500));
+}
+
+// 複製には bridge 行がない。該当する記録だけ最初の user 行まで読む。
+async function copyIndex(base,ids,signal) {
+  const found=new Map(), projects=join(base,'projects');
+  if (!ids.size) return found;
+  for (const dir of await fs.promises.readdir(projects,{withFileTypes:true})) {
+    if (!dir.isDirectory() || dir.name==='_deleted-backup' || dir.name.toLowerCase()==='private') continue;
+    const path=join(projects,dir.name);
+    for (const file of await fs.promises.readdir(path,{withFileTypes:true})) {
+      const id=file.name.slice(0,-6).toLowerCase();
+      if (!file.isFile() || !file.name.endsWith('.jsonl') || !ids.has(id)) continue;
+      const name=join(path,file.name);
+      try {
+        const {mtimeMs}=await fs.promises.stat(name);
+        const input=fs.createReadStream(name,{encoding:'utf8',signal});
+        let hasConversation=false;
+        try {
+          for await (const line of createInterface({input,crlfDelay:Infinity})) {
+            if (!/"type"\s*:\s*"user"/.test(line)) continue;
+            try { if (JSON.parse(line)?.type==='user') { hasConversation=true; break; } }
+            catch { /* 書き込み途中 */ }
+          }
+        } finally { input.destroy(); }
+        found.set(id,{id,mtimeMs,hasConversation});
+        ids.delete(id);
+        if (!ids.size) return found;
+      } catch { signal.throwIfAborted(); }
+    }
+  }
+  return found;
+}
+
+async function candidates(rows,base,now,index,signal,bridges,files) {
   const eligible = [...rows.values()].filter(r=>selected(r,now));
   const found = new Map();
   if (!eligible.some(r=>r.connection_status==='disconnected')) return found;
   const standby=new Set(eligible.filter(unusedStandby).map(row=>stripId(row.id)));
-  const locals = await index(base,signal,now-86400000,standby);
+  const includeIds=new Set(files.filter(r=>uuid.test(r?.sessionId) && r.bridgeSessionId &&
+    standby.has(stripId(r.bridgeSessionId))).map(r=>r.sessionId));
+  const locals = await index(base,signal,now-86400000,includeIds);
   signal.throwIfAborted();
+  const direct=row=>locals.get(row.id) ?? locals.get('cse_'+stripId(row.id)) ?? locals.get('session_'+stripId(row.id));
+  const copies=await copyIndex(base,new Set(eligible.filter(row=>!direct(row))
+    .map(row=>bridges[stripId(row.id)]?.sessionId).filter(Boolean)),signal);
   for (const row of eligible) {
-    const local = locals.get(row.id) ?? locals.get('cse_'+stripId(row.id)) ?? locals.get('session_'+stripId(row.id));
+    const cached=bridges[stripId(row.id)];
+    const copy=copies.get(cached?.sessionId);
+    const local=direct(row) ?? (copy && {...copy,cwd:cached.cwd});
     if (!local || !uuid.test(local.id) || (!local.hasConversation && !unusedStandby(row))) continue;
     const last = Date.parse(row.last_event_at??row.updated_at??row.created_at);
     const item = {id:local.id,mtimeMs:local.mtimeMs,rcId:clean(row.id),cwd:clean(local.cwd??''),last:Number.isFinite(last)?last:null,
@@ -120,6 +176,9 @@ export async function run(opts={}) {
     }
     state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{pcs:{},errors:0};
     const {pcs}=state;
+    const recordsNow=await Promise.resolve().then(()=>records(home,signal)).catch(()=>[]);
+    const files=Array.isArray(recordsNow)?recordsNow:[];
+    rememberBridges(state,files,readRows(pending),time);
     let rows;
     try { rows=byRemoteId(await api(home,AbortSignal.any([signal,AbortSignal.timeout(45000)]))); }
     catch {
@@ -129,7 +188,7 @@ export async function run(opts={}) {
     }
     signal.throwIfAborted();
     const active=[];
-    const found=rows && await candidates(rows,base,time,index,signal);
+    const found=rows && await candidates(rows,base,time,index,signal,state.bridges,files);
     const live=found && [...found.values()].some(item=>!item.connected) ? await processes(signal) : null;
     signal.throwIfAborted();
     const list=readRows(pending);
@@ -137,7 +196,7 @@ export async function run(opts={}) {
     const waiting=new Set();
     const lookupDeadline=Date.now()+10000;
     const connected=rc=>rows?.get(stripId(rc))?.connection_status==='connected';
-    let changed=false, files;
+    let changed=false;
     for (const row of list) {
       const p=pcs[row.id];
       if (!rows || row.resolvedAt || !['fixed','launched'].includes(row.result) ||
@@ -153,8 +212,6 @@ export async function run(opts={}) {
         }
         // 起動時に記録が間に合わなかった確認待ちは、作業場所と起動時刻で複製先を探す（他の行が使った会話は除く）。
         if (!bridge && row.result==='launched') {
-          files??=await Promise.resolve().then(()=>records(home,signal)).catch(()=>[]);
-          if (!Array.isArray(files)) files=[];
           const claimed=new Set(list.filter(r=>r!==row && r.resumedAs).map(r=>String(r.resumedAs).toLowerCase()));
           const found=launchedRecord(files.filter(r=>!claimed.has(String(r?.sessionId).toLowerCase())),row);
           if (found && connected(found.bridgeSessionId)) {
@@ -278,18 +335,7 @@ export async function run(opts={}) {
 }
 
 if (!isMainThread && isEntry(import.meta.url)) {
-  const {base,sinceMs,standby}=workerData;
-  const includeIds=new Set();
-  const dir=join(base,'sessions');
-  if (standby.size && fs.existsSync(dir)) {
-    for (const name of fs.readdirSync(dir)) {
-      if (!/^\d+\.json$/.test(name)) continue;
-      try {
-        const {sessionId,bridgeSessionId}=JSON.parse(fs.readFileSync(join(dir,name),'utf8'));
-        if (uuid.test(sessionId) && bridgeSessionId && standby.has(stripId(bridgeSessionId))) includeIds.add(sessionId);
-      } catch { /* 更新途中のセッション情報は次回に拾う */ }
-    }
-  }
+  const {base,sinceMs,includeIds}=workerData;
   parentPort.postMessage(localIndex(base,undefined,{sinceMs,includeIds}));
 } else if (isEntry(import.meta.url)) {
   const {values}=parseArgs({options:{'dry-run':{type:'boolean'},json:{type:'boolean'},

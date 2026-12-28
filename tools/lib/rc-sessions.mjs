@@ -66,11 +66,12 @@ export function byRemoteId(rows) {
   return map;
 }
 
+// `claude --bg` は裏のサービスへ会話を渡してすぐ終了する。終了コード0を起動成功とみなす。
 function launch(file,args,options) {
   return new Promise((resolve,reject)=>{
-    const child = spawn(file,args,options);
+    const child = spawn(file,args,{...options,windowsHide:true});
     child.once('error',reject);
-    child.once('spawn',()=>{ child.unref(); resolve(); });
+    child.once('exit',code=>code===0 ? resolve() : reject(Error('claude exit '+code)));
   });
 }
 
@@ -134,9 +135,9 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
   if (!targets.size || diagnoseOnly) return {count,running};
   const launched = new Set(), fixed = new Set();
   await Promise.all([...targets.values()].map(async row=>{
-    const ok = await bounded(Math.min(end,Date.now()+3000),async ()=>{
+    const ok = await bounded(Math.min(end,Date.now()+15000),async ()=>{
       await start('claude',['--bg','--resume',row.id,'--remote-control'],
-        {cwd:row.cwd,env,detached:true,windowsHide:true,stdio:'ignore'});
+        {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
       return true;
     });
     if (ok) launched.add(row.id);

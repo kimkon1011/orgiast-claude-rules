@@ -411,7 +411,8 @@ test('remote UUID、実在ディレクトリ、作成6時間の境界、切り�
   assert.deepEqual(args,['--bg','--resume',f.row.id,'--remote-control']);
   assert.equal(opts.cwd,f.row.cwd);
   assert.equal(opts.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,undefined);
-  assert.ok(opts.detached && opts.windowsHide && opts.stdio==='ignore');
+  // claude --bg が自分で裏へ渡すので detached にしない（全体の決まり: 無条件の detached 禁止）。
+  assert.ok(!opts.detached && opts.windowsHide && opts.stdio==='ignore');
   assert.equal(f.read().length,4);
   assert.equal(f.read()[3].attemptedAt,at(0));
   assert.equal(f.read()[3].result,'fixed');

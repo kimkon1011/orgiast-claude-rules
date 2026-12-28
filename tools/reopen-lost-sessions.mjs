@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { hostExitArchive } from './lib/host-exit-archive.mjs';
+import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
@@ -437,11 +438,9 @@ export function agentsFromRegistry(sessionsDir) {
     }
     if (data.kind !== 'interactive' || !data.sessionId) continue;
     if (data.pid) {
-      try {
-        process.kill(data.pid, 0);
-      } catch (e) {
-        if (e.code === 'ESRCH') continue;
-      }
+      // Verify the PID is actually a Claude Code process (not a recycled PID),
+      // using WMI start-time check when startedAt is available.
+      if (!pidIsSessionProcess(data.pid, data.startedAt)) continue;
     }
     result.add(data.sessionId);
   }
@@ -561,7 +560,7 @@ export function resolveCodeCli(env = process.env, exists = fs.existsSync) {
   if (!cli) throw Error('code.cmd not found');
   return cli;
 }
-export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 1024 * 1024, largeFileHead = 512 * 1024, largeFileTail = 4 * 1024 * 1024 } = {}) {
+export function localIndex(base, onlyId, { sinceMs, includeIds, largeFileThreshold = 8 * 1024 * 1024, largeFileHead = 512 * 1024, largeFileTail = 4 * 1024 * 1024 } = {}) {
   const index = new Map();
   const projects = path.join(base, 'projects');
   let indexed = 0, skippedOld = 0;
@@ -575,7 +574,7 @@ export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 102
       if (!onlyId && sinceMs !== undefined) {
         try {
           const stat = fs.statSync(filePath);
-          if (stat.mtimeMs < sinceMs) { skippedOld++; continue; }
+          if (stat.mtimeMs < sinceMs && !includeIds?.has(file.slice(0,-6))) { skippedOld++; continue; }
         } catch { /* stat 不可なら読む */ }
       }
       let raw;
@@ -615,7 +614,7 @@ export function localIndex(base, onlyId, { sinceMs, largeFileThreshold = 8 * 102
       const conversation = bytes > 200 * 1024 || hasConversation(lines.map(parse), bytes);
       indexed++;
       for (const bridge of bridges) {
-        index.set(bridge.bridgeSessionId, { id: file.slice(0, -6), bridgeSessionId: bridge.bridgeSessionId, cwd: cwds[0], cwds, hasConversation: conversation });
+        index.set(bridge.bridgeSessionId, { id: file.slice(0, -6), bridgeSessionId: bridge.bridgeSessionId, cwd: cwds[0], cwds, hasConversation: conversation, mtimeMs: stat.mtimeMs });
       }
     }
   }

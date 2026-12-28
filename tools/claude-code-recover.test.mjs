@@ -30,6 +30,7 @@ function fixture(t, pc = '000') {
       disk: () => ({ bavail: 2, bsize: 2 ** 30 }),
       async run(file, args, settings) {
         calls.push({ file, args, settings });
+        if (file === process.execPath && args[0]?.endsWith('claude-login-renew.mjs') && f.renew) return f.renew();
         if (file === 'claude') return JSON.stringify(f.auth);
         if (file === 'git') return f.counts;
         if (file !== 'powershell.exe') throw Error();
@@ -339,4 +340,109 @@ test('再試行で上限継続を確認したときだけ startedAt も使う', 
   assert.equal((await f.check()).state, 'healthy');
   savePending(f, { ...retry, lastReason: '上限継続' });
   assert.equal((await f.check()).state, 'usage-wait');
+});
+
+function remoteFixture(t) {
+  const f=fixture(t);
+  const id='12345678-1234-4567-abcd-123456789012';
+  const file='state/rc-stall-relay/pending.json';
+  const row={id,rcId:'session_1',cwd:f.home,createdAt:at(-1),disconnectedSince:at(-11)};
+  const launches=[];
+  const save=rows=>f.save(file,rows);
+  save([row]);
+  const read=()=>JSON.parse(fs.readFileSync(path.join(f.home,'.claude',file),'utf8'));
+  const check=options=>f.check({
+    remoteProcesses:async()=>new Set(),
+    remoteStart:(...args)=>launches.push(args),
+    remoteApi:async()=>[{id:row.rcId,connection_status:launches.length?'connected':'disconnected'}],
+    ...options,
+  });
+  return {check,read,launches,row,save,f};
+}
+
+test('ログイン更新に85.5秒かかっても延長後の締切でプロセス確認と再接続を行う',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const {f,check,launches,read}=remoteFixture(t);
+  f.auth.loginExpiresAt=at(60);
+  f.renew=()=>{
+    t.mock.timers.tick(85500);
+    return JSON.stringify({state:'needs-login',screen:'timeout'});
+  };
+  const processes=t.mock.fn(async()=>new Set());
+  await check({remoteProcesses:processes,remotePollMs:100});
+  assert.equal(Date.now(),now+85500);
+  assert.equal(processes.mock.callCount(),1);
+  assert.equal(launches.length,1);
+  assert.equal(read()[0].result,'fixed');
+});
+
+test('remote 作業中・取得不能は起動も試行結果の更新もしない',async t=>{
+  const f=remoteFixture(t);
+  for (const live of [new Set([f.row.id]),null]) {
+    const r=await f.check({remoteProcesses:async()=>live});
+    assert.equal(r.state,'needs-human');
+    assert.match(r.checks.find(c=>c.name==='Remote Control').detail,live?/作業中のプロセスあり 1件のため起動せず/:/不明 1件のため起動せず/);
+    assert.deepEqual(f.launches,[]);
+    assert.deepEqual(f.read(),[f.row]);
+  }
+});
+
+test('remote 作業中の会話が混在しても他の会話は再接続する',async t=>{
+  const f=remoteFixture(t);
+  const active={...f.row,id:f.row.id.slice(0,-1)+'3',rcId:'session_2'};
+  f.save([active,f.row]);
+  const r=await f.check({remoteProcesses:async()=>new Set([active.id])});
+  assert.equal(r.state,'needs-human');
+  assert.deepEqual(f.launches.map(([,args])=>args[2]),[f.row.id]);
+  assert.deepEqual(f.read()[0],active);
+  assert.equal(f.read()[1].result,'fixed');
+});
+
+test('remote 診断のみで起動も結果更新もしない',async t=>{
+  const f=remoteFixture(t);
+  const r=await f.check({diagnoseOnly:true});
+  assert.equal(r.state,'needs-human');
+  assert.equal(r.checks.find(c=>c.name==='Remote Control').detail,'Remote Control 切断 1件');
+  assert.deepEqual(f.launches,[]);
+  assert.deepEqual(f.read(),[f.row]);
+});
+
+test('remote 同時復旧でも起動は1回',async t=>{
+  const f=remoteFixture(t);
+  await Promise.all([f.check(),f.check()]);
+  assert.equal(f.launches.length,1);
+  assert.equal(f.read()[0].result,'fixed');
+});
+
+test('remote UUID、実在ディレクトリ、作成6時間の境界、切り離し起動と結果保存',async t=>{
+  const f=remoteFixture(t);
+  const other=n=>({...f.row,id:f.row.id.slice(0,-1)+n});
+  f.save([{...f.row,id:'--help'},{...other(3),cwd:path.join(f.row.cwd,'missing')},
+    {...other(4),createdAt:at(-361)},{...f.row,createdAt:at(-360)}]);
+  const r=await f.check();
+  assert.equal(r.state,'fixed');
+  assert.deepEqual(r.ladder.map(s=>s.name),['diagnosis','login','tasks','remote','apps','reboot']);
+  assert.equal(f.launches.length,1);
+  const [file,args,opts]=f.launches[0];
+  assert.equal(file,'claude');
+  assert.deepEqual(args,['--bg','--resume',f.row.id,'--remote-control']);
+  assert.equal(opts.cwd,f.row.cwd);
+  assert.equal(opts.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,undefined);
+  // claude --bg が自分で裏へ渡すので detached にしない（全体の決まり: 無条件の detached 禁止）。
+  assert.ok(!opts.detached && opts.windowsHide && opts.stdio==='ignore');
+  assert.equal(f.read().length,4);
+  assert.equal(f.read()[3].attemptedAt,at(0));
+  assert.equal(f.read()[3].result,'fixed');
+  await f.check();
+  assert.equal(f.launches.length,1);
+});
+
+test('remote 接続済みは起動しない、API障害なら記録を利用し確認不能をfailedにする',async t=>{
+  const f=remoteFixture(t);
+  assert.equal((await f.check({remoteApi:async()=>[{id:f.row.rcId,connection_status:'connected'}]})).state,'healthy');
+  assert.equal(f.launches.length,0);
+  const r=await f.check({remoteApi:async()=>{throw Error();},remotePollMs:5});
+  assert.equal(f.launches.length,1);
+  assert.equal(r.state,'failed');
+  assert.equal(f.read()[0].result,'failed');
 });

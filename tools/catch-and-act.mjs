@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { lineBroadcastVerdict, mailBroadcastReason } from './lib/broadcast-guard.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { getAccounts, listChats, listMessages, downloadAttachment } from './beeper-api.mjs';
 import { calendarToken, createCalendarClient, isAutomatedGmail } from './schedule-sync.mjs';
@@ -197,7 +198,9 @@ export async function collect({ state, checkpoint, until, since, stop = () => {}
         for (const m of page.messages) {
           const ts = Number(m.internalDate) || Date.parse(m.date);
           if (ts > until || ts < from - 60000 || m.labels?.includes('SENT')) continue;
-          enqueue({ channel, id: m.id, ts: new Date(ts).toISOString(), subject: m.subject, text: m.body || m.snippet, sender: m.from, automated: isAutomatedGmail(m), attachments: [] }); counts[channel]++;
+          const automated = isAutomatedGmail(m), text = m.body || m.snippet;
+          const broadcast = mailBroadcastReason({ automated, labels: m.labels, listUnsubscribe: m.listUnsubscribe, sender: m.from, subject: m.subject, text });
+          enqueue({ channel, id: m.id, ts: new Date(ts).toISOString(), subject: m.subject, text, sender: m.from, automated, broadcast, attachments: [] }); counts[channel]++;
         }
         checkpoint(); pageToken = page.nextPageToken;
         if (pageToken && seen.has(pageToken)) throw new Error('repeated gmail cursor');
@@ -236,7 +239,7 @@ export async function collect({ state, checkpoint, until, since, stop = () => {}
             const ts = Date.parse(m.timestamp);
             if (!Number.isFinite(ts)) throw new Error('invalid Beeper timestamp');
             if (ts < from - 60000 || ts > until) continue;
-            enqueue({ channel, id: m.id, ts: m.timestamp, chat: chat.title, sender: m.senderName || m.senderID || '', text: m.text || '', attachments: m.attachments || [] }); counts.line++;
+            enqueue({ channel, id: m.id, ts: m.timestamp, chat: chat.title, chatId: chat.id, chatType: chat.type, sender: m.senderName || m.senderID || '', text: m.text || '', attachments: m.attachments || [] }); counts.line++;
           }
           checkpoint();
           if (!page.hasMore || rows.some(m => Date.parse(m.timestamp) < from - 60000)) break;
@@ -277,8 +280,8 @@ export async function changeSchedule(m, c, { watch, now, calendar, getCalendar =
   if (!plan) return { pending: true, reason: '日付・時刻・対象予定の確認が必要' };
   const summary = plan.start ? plan.title.replace(/^【仮】/, '').replace(/[（(][^）)]*(?:未定|調整中)[^）)]*[）)]/g, '') : `【仮】${plan.title.replace(/^【仮】/, '')}（時間未定）`;
   const pickup = !plan.eventId && (isLogisticsPickupText(m.text) || isLogisticsPickupText(plan.title));
-  const routedCalendarId = plan.eventId ? 'primary' : pickup ? GAKKAI_CALENDAR : routeCalendar({ summary, description: m.text });
-  const targetCalendar = routedCalendarId === 'primary' ? calendar : await getCalendar(routedCalendarId);
+  let routedCalendarId = plan.eventId ? 'primary' : pickup ? GAKKAI_CALENDAR : routeCalendar({ summary, description: m.text });
+  let targetCalendar = routedCalendarId === 'primary' ? calendar : await getCalendar(routedCalendarId);
   const calendarResult = routedCalendarId === 'primary' ? {} : { calendarId: routedCalendarId };
   let existing;
   if (plan.eventId) {
@@ -325,7 +328,25 @@ export async function changeSchedule(m, c, { watch, now, calendar, getCalendar =
   return { done: true, action: existing ? 'calendar_updated' : 'calendar_created', eventId: event.id, ...calendarResult };
 }
 
-export async function act(item, key, { home, root, watch, now, calendar, getCalendar = calendar, inbox, download = downloadAttachment }) {
+export async function readChatHistory(chatId, messages = listMessages) {
+  let received = 0, cursor;
+  const seen = new Set();
+  for (let page = 0; page < 3; page++) {
+    const result = await messages(chatId, { limit: 100, cursor, direction: 'before' });
+    for (const row of result.items) {
+      if (row.isDeleted) continue;
+      if (row.isSender) return { mine: 1, received, complete: false };
+      received++;
+    }
+    if (!result.hasMore) return { mine: 0, received, complete: true };
+    cursor = result.oldestCursor;
+    if (!cursor || seen.has(cursor)) throw new Error('invalid history cursor');
+    seen.add(cursor);
+  }
+  return { mine: 0, received, complete: false };
+}
+
+export async function act(item, key, { home, root, watch, now, calendar, getCalendar = calendar, inbox, chatHistory = readChatHistory, download = downloadAttachment }) {
   const m = item.message, c = item.classification;
   const notify = async (kind, text, suffix = '', urgent = false) => {
     const record = await inbox({ kind, text, source: 'catch-and-act', dedupeKey: `catch-and-act:${hash(key)}${suffix}`, urgent, ...(urgent ? { priority: 'high' } : {}) });
@@ -335,6 +356,31 @@ export async function act(item, key, { home, root, watch, now, calendar, getCale
   if (c.kind === 'none') return { status: 'done', action: 'none' };
   const watched = (watch.events || []).some(w => w.sender === m.sender && Date.parse(w.expires) > now);
   const lahainaPhoto = c.kind === 'submission' && m.chat === '株式会社ラハイナ' && (m.attachments || []).some(isPhoto);
+  if (c.kind === 'schedule_change' && !watched) {
+    let reason;
+    if (m.channel?.startsWith('gmail:')) {
+      reason = m.broadcast === undefined
+        ? mailBroadcastReason({ legacy: true, automated: m.automated, sender: m.sender, subject: m.subject, text: m.text })
+        : m.broadcast;
+    } else if (m.channel?.startsWith('line:') && m.chatType === 'single') {
+      let verdict;
+      try {
+        const { mine, received, complete } = await chatHistory(m.chatId || m.channel.slice(5));
+        verdict = lineBroadcastVerdict({ type: m.chatType, mine, received, complete, text: m.text });
+      } catch {
+        verdict = 'ask';
+      }
+      if (verdict === 'ask') {
+        const inboxId = await notify('ask', `日程確認: ${c.title}\nLINEで過去の返信を確認できません。予定に反映しますか？\n送信者: ${m.sender}\n受信: ${m.ts}\n${short(m.text)}`);
+        return { status: 'pending', inboxId, action: 'schedule_ask' };
+      }
+      if (verdict === 'skip') reason = 'line-one-way-broadcast';
+    }
+    if (reason) {
+      console.log(`[catch-and-act] broadcast_schedule_skipped key=${hash(key).slice(0, 12)} reason=${reason}`);
+      return { status: 'done', action: 'broadcast_schedule_skipped', reason };
+    }
+  }
   if (isNotificationSender(m) && !watched && !lahainaPhoto) {
     const reason = 'notification-sender-or-subject';
     console.log(`[catch-and-act] auto_notification_skipped key=${hash(key).slice(0, 12)} reason=${reason}`);
@@ -455,6 +501,11 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), cla
       for (const message of messages) results.push(await deps.classify(message));
       return results;
     } : makeBatchClassifier({ home, classifier, batchSize }));
+    const histories = new Map();
+    const chatHistory = async id => {
+      if (!histories.has(id)) histories.set(id, (deps.chatHistory || readChatHistory)(id));
+      return histories.get(id);
+    };
     const calendarClients = new Map();
     const defaultGetCalendar = async (calendarId = MAILBOXES[0]) => {
       const targetId = calendarId === 'primary' ? MAILBOXES[0] : calendarId;
@@ -514,7 +565,7 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), cla
         checkpoint();
         const c = item.classification; report.classified[c.kind]++;
         if (c.method === 'keywords') report.keywordFallback++;
-        const outcome = await act(item, key, { home, root, watch, now, getCalendar, inbox, download: deps.download });
+        const outcome = await act(item, key, { home, root, watch, now, getCalendar, inbox, chatHistory, download: deps.download });
         Object.assign(item, outcome); delete item.error;
         report.actions[outcome.action] = (report.actions[outcome.action] || 0) + 1;
         if (outcome.status === 'retry') report.failures.push({ stage: 'attachment', code: 'download_failed' });

@@ -26,6 +26,8 @@ export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), 
   const keepDeny = readKeepDeny(keepDenyFile);
   if (keepDeny && !keepDeny.has(name)) return 'warn';
   const entry = manifest?.gates?.[name];
+  if (name === 'recurrence-procedure-gate' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === 'R-180 再発防止の手順省略を差し戻す') return 'deny';
   if (name === 'claim-gate-stop' && entry?.rollout === 'deny'
     && entry.immediatePolicy === 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める') return 'deny';
   if (['grobo-exec-gate', 'rules-write-gate'].includes(name) && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否') return 'deny';

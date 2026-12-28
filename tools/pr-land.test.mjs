@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publishSeatPr, landingRoute, waitForCi } from './pr-land.mjs';
+import { KIM_OPERATED_ACCOUNTS } from './lib/kim-operated.mjs';
+import { detectRealData, publishSeatPr, landingRoute, waitForCi } from './pr-land.mjs';
 
 const isAutomergeRestCall = call => call[0] === 'gh'
   && call[1] === 'api'
@@ -14,7 +15,7 @@ const isAutomergeRestDeleteCall = call => call[0] === 'gh'
   && call[3] === 'DELETE'
   && call[4] === 'repos/kimkon1011/repo/issues/123/labels/automerge';
 
-function fixture(t, { files = ['tools/a.mjs'], push = true, account = 'nishi@orgiast.jp', existing = false } = {}) {
+function fixture(t, { files = ['tools/a.mjs'], diff = '', push = true, account = KIM_OPERATED_ACCOUNTS[0], existing = false } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-pr-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: account } }));
@@ -25,7 +26,7 @@ function fixture(t, { files = ['tools/a.mjs'], push = true, account = 'nishi@org
     if (file === 'git') {
       if (args[0] === 'remote') return 'https://github.com/cr568/repo.git';
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
-      if (args[0] === 'diff') return files.join('\0');
+      if (args[0] === 'diff') return args.includes('--name-only') ? files.join('\0') : diff;
       return '';
     }
     if (args[0] === 'api') {
@@ -44,6 +45,99 @@ function fixture(t, { files = ['tools/a.mjs'], push = true, account = 'nishi@org
   };
   return { home, calls, run, branch: 'feat/seat', title: 'seat', body: 'test', out() {} };
 }
+test('案件コードは大文字1〜2字、Pの4桁だけ提案IDとして許可', () => {
+  const codes = ['PR-' + '12345', 'X-' + '00001', 'P-' + '12345', 'O-' + '0001'];
+  assert.deepEqual(detectRealData(codes.join(' ')), codes.map(match => ({ type: 'projectCode', match })));
+  assert.deepEqual(detectRealData('P-1234 ABC-12345 X-123 x-1234'), []);
+});
+
+test('円記号と円表記、桁区切りの有無を検査', () => {
+  const amounts = ['￥' + '1,234,567', '¥' + '500,000', '500,000' + '円', '100' + '円'];
+  assert.deepEqual(detectRealData(amounts.join(' ')), amounts.map(match => ({ type: 'amount', match })));
+});
+
+test('テスト用の4ドメインだけを大文字小文字を問わず許可', () => {
+  assert.deepEqual(detectRealData('example@example.com a@EXAMPLE.ORG test@test.com b@test.example.com'), []);
+  for (const match of ['user@' + 'gmail.com', 'a+b@' + 'example.com.invalid']) {
+    assert.deepEqual(detectRealData(match), [{ type: 'email', match }]);
+  }
+  assert.deepEqual(detectRealData('テスト結果: PASS'), []);
+});
+
+function dataMode(t, mode) {
+  const previous = process.env.PR_LAND_DATA_CHECK;
+  const set = value => {
+    if (value === undefined) delete process.env.PR_LAND_DATA_CHECK;
+    else process.env.PR_LAND_DATA_CHECK = value;
+  };
+  t.after(() => set(previous));
+  set(mode);
+}
+
+test('block は本文・本文ファイル・差分それぞれ単独でも push 前に停止', t => {
+  dataMode(t, 'block');
+  const value = 'X-' + '00001';
+  for (const source of ['body', 'bodyFile', 'diff']) {
+    const f = fixture(t, { diff: source === 'diff' ? '>++ ' + value : '' });
+    if (source === 'body') f.body = value;
+    if (source === 'bodyFile') {
+      f.cwd = f.home;
+      f.bodyFile = 'body.md';
+      fs.writeFileSync(path.join(f.home, f.bodyFile), value);
+    }
+    assert.throws(() => publishSeatPr(f), error => error.message.includes(value));
+    assert(!f.calls.some(c => c[1] === 'push' || c[2] === 'create'));
+  }
+});
+
+test('block でも削除・文脈行を無視し、検査した本文ファイルをそのまま渡す', t => {
+  dataMode(t, 'block');
+  const f = fixture(t, { diff: '-100' + '円\n 200' + '円\n>P-1234' });
+  f.bodyFile = path.join(f.home, 'body.md');
+  f.body = '100' + '円';
+  const safe = 'テスト結果: PASS\n';
+  fs.writeFileSync(f.bodyFile, safe);
+  const run = (file, args, options) => {
+    if (args[1] === 'create') {
+      assert.equal(args[args.indexOf('--body-file') + 1], '-');
+      assert.equal(options.input, safe);
+    }
+    return f.run(file, args);
+  };
+  assert.equal(publishSeatPr({ ...f, run }).route, 'automerge');
+});
+
+for (const mode of ['warn', 'block']) {
+  test('差分取得失敗時に warn は続行、block は push 前に停止 ' + mode, t => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    dataMode(t, mode);
+    const f = fixture(t);
+    const run = (file, args) => {
+      if (args[0] === 'diff' && !args.includes('--name-only')) throw new Error('diff failed');
+      return f.run(file, args);
+    };
+    if (mode === 'block') {
+      assert.throws(() => publishSeatPr({ ...f, run }), /検査に失敗/);
+      assert(!f.calls.some(c => c[1] === 'push'));
+    } else {
+      assert.equal(publishSeatPr({ ...f, run }).route, 'automerge');
+      assert.match(warn.mock.calls[0].arguments[0], /検査に失敗/);
+    }
+  });
+}
+
+for (const mode of [undefined, 'warn']) {
+  test('未設定・warn は両方の検出元を警告し公開を続行 ' + mode, t => {
+    dataMode(t, mode);
+    const warn = t.mock.method(console, 'warn', () => {});
+    const f = fixture(t, { diff: '>100' + '円' });
+    f.body = 'PR-' + '12345';
+    assert.equal(publishSeatPr(f).route, 'automerge');
+    assert.match(warn.mock.calls[0].arguments[0], /PR本文.*git diff/);
+    assert(f.calls.some(c => c[2] === 'create'));
+  });
+}
+
 test('fork起点でもbaseへpush→PR→automergeラベル→read-back', t => {
   const f = fixture(t), result = publishSeatPr(f);
   assert.equal(result.route, 'automerge');

@@ -42,17 +42,7 @@
     "44": { "label": "チャットの承認待ちが台帳から漏れて進捗確認で発覚", "covers": [{ "type": "fixture", "path": "tools/fixtures/approval-chat-watch/cases.json", "ids": ["a1", "k1", "k2", "n1"] }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-33" }] },
     "45": { "label": "購入承認で同条件の価格横比較をせず高額な当日印刷を推奨し、提示番号も崩れた", "covers": [{ "type": "test", "path": "tools/numbering-check.test.mjs" }, { "type": "test", "path": "tools/purchase-compare-check.test.mjs" }, { "type": "rt", "id": "RT-34" }, { "type": "rt", "id": "RT-35" }] },
     "50": { "label": "承認提示を台帳の要約だけで作り、原文の12月21日以降の約束が抜けた", "covers": [{ "type": "test", "path": "tools/original-text-check.test.mjs" }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-36" }] },
-    "51": null, "52": null, "53": null, "54": null, "55": null,
-    "56": null, "57": null, "58": null, "59": null, "60": null,
-    "61": null, "62": null, "63": null, "64": null, "65": null,
-    "66": null, "67": null, "68": null, "69": null, "70": null,
-    "71": null, "72": null, "73": null, "74": null, "75": null,
-    "76": null, "77": null, "78": null, "79": null, "80": null,
-    "81": null, "82": null, "83": null, "84": null, "85": null,
-    "86": null, "87": null, "88": null, "89": null, "90": null,
-    "91": null, "92": null, "93": null, "94": null, "95": null,
-    "96": null, "97": null, "98": null, "99": null, "100": null,
-    "101": null, "102": null, "103": null, "104": null, "105": null,
+    "105": { "label": "購入が注文番号の出ないまま入力待ちで2週間止まった", "covers": [{ "type": "test", "path": "tools/purchase-watch.test.mjs" }, { "type": "test", "path": "tools/watch-core-heartbeat.test.mjs" }, { "type": "rt", "id": "RT-38" }] },
     "106": {"label": "既存のZoom案内を探さずMeetを新規作成して送信／チャット検索の見落とし／グループ案内に会の内容なし", "covers": [{"type": "test", "path": "tools/lib/meeting-link-check.test.mjs"}, {"type": "test", "path": "tools/lib/announce-content-check.test.mjs"}, {"type": "test", "path": "tools/beeper-api.test.mjs"}, {"type": "test", "path": "tools/beeper-gateway.test.mjs"}, {"type": "test", "path": "tools/beeper-send.test.mjs"}]}
   }
 }

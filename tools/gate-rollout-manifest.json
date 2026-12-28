@@ -236,6 +236,12 @@
       "rollout": "deny",
       "legacy": true
     },
+    "recurrence-procedure-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-27T00:00:00+09:00",
+      "denyAfter": "2027-01-03T00:00:00+09:00",
+      "immediatePolicy": "R-180 再発防止の手順省略を差し戻す"
+    },
     "handoff-regret-gate": {
       "rollout": "deny",
       "legacy": true

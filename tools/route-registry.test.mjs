@@ -197,7 +197,7 @@ test('対照文・本人・別人は差し戻さず、通常の分類は維持',
 test('1チャット1時間5件の上限と1時間後の解除、追記は6件とも行う', async t => {
   let messages = Array.from({ length: 6 }, (_, i) => msg(String(i)));
   const s = setup(t, { listMessages: async () => ({ items: messages }) });
-  await run(s.opts, s.deps); assert.equal(s.sent.length, 5); assert.equal(s.orders.length, 6); assert.equal(s.rows().at(-1).sendResult, 'rate-limited');
+  await run(s.opts, s.deps); assert.equal(s.sent.length, 5); assert.equal(s.orders.length, 6); assert.equal(s.rows().filter(row => !row.kinds.includes('CLAIM_GATE')).at(-1).sendResult, 'rate-limited');
   const later = '2026-12-14T23:40:00.000Z'; messages = [msg('later', incident, { timestamp: later })];
   await run({ ...s.opts, now: later }, s.deps); assert.equal(s.sent.length, 6);
 });

@@ -18,6 +18,7 @@ import { installKnowledge } from './knowledge-pack.mjs';
 import { resolveConvergenceRepo } from './fleet-convergence.mjs';
 import { gitBlobSha } from './version-drift.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
+import { fetchRulesFile, fetchRulesZip } from './lib/rules-repo-fetch.mjs';
 import { dedupePreferences } from './claude-md-dedupe.mjs';
 
 const args = process.argv.slice(2);
@@ -269,39 +270,33 @@ function extractZip(buffer, destination) {
 // Contents API は同時刻に新しい版を返した。未認証でも 60req/h/IP あり、15分間引きなら1台4回/hで収まる。
 // レート制限や障害では raw へ落とす（古い版でも「取れない」より良い。取得元はログに出す）。
 async function fetchOnboarding() {
-  const attempts = [];
   if (!process.env.ORGIAST_ONBOARDING_URL) {
-    attempts.push({
-      label: 'api',
-      url: `https://api.github.com/repos/kimkon1011/orgiast-claude-rules/contents/ONBOARDING.md?ref=main`,
-      headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'orgiast-onboarding-sync' },
-    });
+    const result = await fetchRulesFile('ONBOARDING.md', { repoPath: false, publicApi: true });
+    if (result.ok) return { bytes: Buffer.from(result.content, 'utf8'), source: result.source };
+    log('fetch failed (api / raw)');
+    return null;
   }
-  attempts.push({ label: 'raw', url: rawUrl, headers: { 'Cache-Control': 'no-cache' } });
-  const errors = [];
-  for (const attempt of attempts) {
-    try {
-      const response = await fetch(attempt.url, { cache: 'no-store', headers: attempt.headers, signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (!bytes.length) throw new Error('empty body');
-      return { bytes, source: attempt.label };
-    } catch (error) {
-      errors.push(`${attempt.label}: ${oneLine(error)}`);
-    }
+  try {
+    const response = await fetch(rawUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length) throw new Error('empty body');
+    return { bytes, source: 'raw' };
+  } catch (error) {
+    log(`fetch failed (raw: ${oneLine(error)})`);
+    return null;
   }
-  log(`fetch failed (${errors.join(' / ')})`);
-  return null;
 }
 async function downloadZipRoot() {
-  const response = await fetch('https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip', { signal: AbortSignal.timeout(60000) });
-  if (!response.ok) throw new Error(`repo zip HTTP ${response.status}`);
+  const zipBytes = await fetchRulesZip();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'orgiast-repo-sync-'));
   try {
-    const zipBytes = Buffer.from(await response.arrayBuffer());
     const expanded = path.join(temp, 'expanded'); fs.mkdirSync(expanded);
     extractZip(zipBytes, expanded);
-    return { root: path.join(expanded, 'orgiast-claude-rules-main'), cleanup: () => fs.rmSync(temp, { recursive: true, force: true }) };
+    // zipball のディレクトリ名にはコミット SHA が付く。
+    const roots = fs.readdirSync(expanded, { withFileTypes: true }).filter(entry => entry.isDirectory());
+    if (roots.length !== 1) throw new Error('invalid repo zip root');
+    return { root: path.join(expanded, roots[0].name), cleanup: () => fs.rmSync(temp, { recursive: true, force: true }) };
   } catch (error) { fs.rmSync(temp, { recursive: true, force: true }); throw error; }
 }
 export async function updateRepositoryFiles(targetRepo, options = {}) {
@@ -310,14 +305,21 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
   const emit = options.emit || console.log;
   const stateFile = options.fallbackStatePath || fallbackStatePath;
   const hasGit = fs.existsSync(path.join(targetRepo, '.git'));
+  const authArgs = [];
+  if (hasGit && (options.hasGh ?? !options.git)) {
+    try {
+      if (!options.hasGh) execFileSync('gh', ['--version'], { windowsHide: true, stdio: 'ignore', timeout: 5000 });
+      authArgs.push('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential');
+    } catch { /* gh 未導入時は Git の既定設定を使う */ }
+  }
   let pullReason = '';
   let behind = null;
   if (hasGit) {
     try {
-      git(['-C', targetRepo, 'pull', '--ff-only'], { stdio: 'pipe', timeout: 60000 });
+      git([...authArgs, '-C', targetRepo, 'pull', '--ff-only'], { stdio: 'pipe', timeout: 60000 });
       try {
         // pull は現在ブランチの upstream を進めるだけなので、配布正本 origin/main との差を直接検証する。
-        git(['-C', targetRepo, 'fetch', 'origin', 'main'], { stdio: 'pipe', timeout: 60000 });
+        git([...authArgs, '-C', targetRepo, 'fetch', 'origin', 'main'], { stdio: 'pipe', timeout: 60000 });
         const count = git(['-C', targetRepo, 'rev-list', '--count', 'HEAD..origin/main'], { encoding: 'utf8', timeout: 60000 });
         behind = Number.parseInt(String(count).trim(), 10);
         if (!Number.isFinite(behind)) throw new Error(`behind 件数が不正です: ${String(count).trim()}`);
@@ -365,8 +367,9 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
   if (hasGit) {
     // .git はあるが remote が未設定の写しでも、正本から origin/main を取得して
     // matchesMainHistory が過去版を照合できるようにする。失敗は無視（保護側に倒す）。
+    const repoUrl = 'https://github.com/kimkon1011/orgiast-claude-rules.git';
     try {
-      git(['-C', targetRepo, 'fetch', 'https://github.com/kimkon1011/orgiast-claude-rules.git', '+main:refs/remotes/origin/main'],
+      git([...authArgs, '-C', targetRepo, 'fetch', repoUrl, '+main:refs/remotes/origin/main'],
           { stdio: 'pipe', timeout: 60000 });
     } catch { /* non-fatal: matchesMainHistory が origin/main 不在で保護側に倒す */ }
     try {
@@ -882,8 +885,8 @@ export async function syncMission({ repoDir = repoPath, targetHome = home, isDry
   }
   if (!content) {
     try {
-      const response = await fetch('https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/docs/mission.md', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      if (response.ok) content = await response.text();
+      const result = await fetchRulesFile('docs/mission.md', { repoPath: false });
+      if (result.ok) content = result.content;
     } catch {}
   }
   if (!content) return false;

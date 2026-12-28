@@ -112,6 +112,10 @@ try {
         Join-Path $HOME '.claude\nightly-repo'
     }
     $repoUrl = 'https://github.com/kimkon1011/orgiast-claude-rules.git'
+    $gitAuth = @()
+    if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) {
+        $gitAuth = @('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+    }
     $git = Get-Command git -ErrorAction SilentlyContinue
     # スケジュールタスクの PATH に git が無いことがある（winget 導入直後など）。既定の設置先から探して補う
     # （2026-10-12 作業用011: 起動のたびに「gitが見つからない」で同期を飛ばし、名簿が古いままだった）。
@@ -177,11 +181,11 @@ try {
                 if ($canClone) {
                     $repoParent = Split-Path -Parent $repo
                     if ($repoParent) { New-Item -ItemType Directory -Path $repoParent -Force | Out-Null }
-                    & $git.Source clone --branch main -- $repoUrl $repo
+                    & $git.Source @gitAuth clone --branch main -- $repoUrl $repo
                     if ($LASTEXITCODE -ne 0) { throw "git clone終了コード=$LASTEXITCODE" }
                 }
             } else {
-                & $git.Source -C $repo fetch origin main
+                & $git.Source @gitAuth -C $repo fetch origin main
                 if ($LASTEXITCODE -ne 0) { throw "git fetch終了コード=$LASTEXITCODE" }
                 # 異常終了した git の残骸だけを除去し、10分以内のロックは実行中として残す。
                 try {

@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { agentsFromRegistry, hasConversation, resolveCodeCli } from './reopen-lost-sessions.mjs';
 import { liveSessions } from './lib/process-hygiene.mjs';
+import { recordClosed } from './closed-sessions-ledger.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const BASE = path.join(os.homedir(), '.claude');
@@ -144,9 +145,21 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
         connected.push({ id });
       } else {
         failed.push({ id, error: 'bridge session not found after 2 attempts' });
+        // 復元できないセッションは closed-sessions.json に追加し、
+        // 次回のスナップショットから除外して毎晩の再試行を防ぐ
+        try {
+          recordClosed(id, path.join(base || BASE, 'closed-sessions.json'));
+        } catch (e) {
+          // recordClosed failure is non-fatal
+        }
       }
     } catch (e) {
       failed.push({ id, error: e.message });
+      try {
+        recordClosed(id, path.join(base || BASE, 'closed-sessions.json'));
+      } catch (e2) {
+        // recordClosed failure is non-fatal
+      }
     }
   }
 

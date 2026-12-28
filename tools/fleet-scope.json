@@ -2,6 +2,50 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/rc-stall-relay.mjs",
+      "scope": "kim-only",
+      "reason": "000 の Remote Control 切断監視と再接続"
+    },
+    {
+      "path": "tools/lib/rc-sessions.mjs",
+      "scope": "kim-only",
+      "reason": "000 の Remote Control 切断監視と再接続"
+    },
+    {
+      "path": "tools/register-rc-stall-relay.mjs",
+      "scope": "kim-only",
+      "reason": "000 の Remote Control 切断監視と再接続"
+    },
+    {
+      "path": "tools/register-rc-stall-relay.ps1",
+      "scope": "kim-only",
+      "reason": "000 の Remote Control 切断監視と再接続"
+    },
+    {
+      "path": "tools/kimari-reader-sync.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/kimari-reader-build.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/register-kimari-reader-sync.mjs",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
+      "path": "tools/register-kimari-reader-sync.ps1",
+      "scope": "kim-only",
+      "step": "task:kimari-reader-sync",
+      "reason": "閲覧サイトの名簿と公開設定を持つ 000 だけで実行する"
+    },
+    {
       "path": "tools/search-target-check.mjs",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -72,6 +116,12 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "llm-category.mjs が読み込むカテゴリ別の課金制御と呼び出し元設定"
+    },
+    {
+      "path": "tools/recurrence-procedure-gate.mjs",
+      "scope": "fleet",
+      "step": "settings:stop-gate-runner",
+      "reason": "最終応答の再発防止節を全PCの共通Stopで検査する"
     },
     {
       "path": "tools/tool-stall-park-gate.mjs",
@@ -822,6 +872,18 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "Stop で kim への受信箱配達を検証する"
+    },
+    {
+      "path": "tools/lib/user-burden-preflight.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox / claim-gate がユーザーへの操作依頼の前の洗い出しを検査する実行時依存"
+    },
+    {
+      "path": "tools/lib/ai-success-routes.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox / claim-gate が成功経路台帳を引く実行時依存"
     },
     {
       "path": "tools/kim-inbox.mjs",
@@ -2014,6 +2076,18 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/lib/rules-repo-fetch.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "共通ルール置き場の非公開化後も、指示受信・自己更新・版照合が認証付きで取得できるよう全PCへ配布"
+    },
+    {
+      "path": "tools/lib/RulesRepoFetch.ps1",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "fleet-poller.ps1 と onboarding-sync.ps1 が読み込む認証付き取得の部品を全PCへ配布"
+    },
+    {
       "path": "tools/lib/fleet-mail-discord.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -2656,6 +2730,18 @@
       "reason": "送信前の新着判定の実行時依存"
     },
     {
+      "path": "tools/lib/completion-time-check.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前整合性チェックが使う完了時刻の点検の実行時依存"
+    },
+    {
+      "path": "tools/lib/first-sentence-answer.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "送信前整合性チェックが使う完了時刻の点検の実行時依存"
+    },
+    {
       "path": "tools/lib/send-consistency.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -2929,6 +3015,12 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-purchase-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "購入が注文番号まで進んだかの見張り（事故105）。チャットを読める 000 の1台だけに明示登録する。二重通知を避けるため他PCには入れない"
     },
     {
       "path": "tools/register-approval-chat-watch.ps1",

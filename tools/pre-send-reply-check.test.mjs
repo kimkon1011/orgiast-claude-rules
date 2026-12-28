@@ -422,3 +422,18 @@ test('完了表現だけでは対象が一致せず、同じ対象への記入�
   assert.ok(!result.findings.some(f => f.code === 'DONE_REINSTRUCTED'));
   blocked(check('通知書に記入してください', [msg('通知書に記入しました')]), 'DONE_REINSTRUCTED');
 });
+
+import { checkRecipientReply } from './lib/pre-send-reply-check.mjs';
+test('完了時刻の検査は直接呼び出しを除き、AI宛ては警告にする', () => {
+  const input = { now, channel: 'beeper', chatID: 'target', routesConfig: { aiChats: [] },
+    draft: '振り込みました。', messages: [msg('お振込みはまだですか？')] };
+  blocked(checkRecipientReply(input), 'COMPLETION_TIME_MISSING');
+  assert.equal(checkRecipientReply({ ...input, direct: true }).ok, true);
+  const ai = checkRecipientReply({ ...input, routesConfig: { aiChats: ['target'] } });
+  assert.equal(ai.ok, true);
+  assert.equal(ai.warnings[0].code, 'COMPLETION_TIME_MISSING');
+  const ship = checkRecipientReply({ ...input, draft: '発送しました。控えを添付します。' });
+  assert.equal(ship.ok, true);
+  assert.deepEqual(ship.findings, []);
+  assert.equal(ship.warnings[0].code, 'EVIDENCE_TIME_MISSING');
+});

@@ -46,6 +46,7 @@
     { "id": "73cb2b30449dc773", "verifiedAt": "2026-12-01", "evidence": "session 463a2cad のみ（11/29 18:06）。stop-gate-runner-ledger に11/29 10:10-10:21以降のW型再出現0件。nightly-ledger に同session以降のW型block 0件" },
     { "id": "4d56193fd377494c", "verifiedAt": "2026-12-25", "evidence": "defer-scan-1225 since=2026-12-22T17:00:57.228Z: 原文「このセッションは記録までなので、実装はしていません」の再出現0件（元セッション7f7620e1のみ）。機能的に類似した#87/#88判断依頼は12/23 15:34までに~40回出現したが12/24以降0件。nightly-ledger に同pattern再出現0件" },
     { "id": "ccc49b22d350b957", "verifiedAt": "2026-12-26", "evidence": "defer-scan-1226 since=2026-12-22T17:25:27.000Z: P1「Codex の再発防止実装は実行中で、結果は次セッションで確認します」の再出現0件（元セッションf659f307のみ）。同一sessionIdの再発なし。nightly-ledger に同pattern再出現0件" },
-    { "id": "9b676371f7b22495", "verifiedAt": "2026-12-26", "evidence": "defer-scan-1226 since=2026-12-24T00:40:00.000Z: W「Codexの完了を待っています」原文の再出現0件（元セッション36907630のみ）。同session内2件はresolved=in-session。異種W（Codex完了待ち）がsession 730a826fに3件あり別途nightly-ledger管理" }
+    { "id": "9b676371f7b22495", "verifiedAt": "2026-12-26", "evidence": "defer-scan-1226 since=2026-12-24T00:40:00.000Z: W「Codexの完了を待っています」原文の再出現0件（元セッション36907630のみ）。同session内2件はresolved=in-session。異種W（Codex完了待ち）がsession 730a826fに3件あり別途nightly-ledger管理" },
+    { "id": "b20483a032be274e", "verifiedAt": "2026-12-27", "evidence": "defer-scan-1227 since=2026-12-25T05:31:44.000Z: W「2件とも、まだ対応していません。どちらも金さんの操作か返事を待っています」原文の再出現0件（元セッションaaebe2e9のみ）。stop-gate-runner-ledger: W=1(元sessionのみ) / handoff-audit-ledger: W=2(元session) / nightly-ledger: W=0。その他W型は別セッション別文言で全てresolved=in-session。nightly-ledger に同pattern再出現0件" }
   ]
 }

@@ -810,3 +810,37 @@ test('syncRepository keeps result outside if/else so protected log cannot Refere
   assert.match(body, /if \(result\?\.excluded\?\.length\) logFn\("protected human changes:/);
   assert.match(source, /\(\{ changed \} = await applyRepositoryUpdate\(repoPath\)\)/);
 });
+
+test('Git の認証ヘルパーは gh がある場合の通信だけに渡す', async () => {
+  for (const hasGh of [true, false]) {
+    const f = repositoryFixture();
+    const calls = [];
+    const git = args => { calls.push(args); return args.includes('rev-list') ? '0' : ''; };
+    assert.equal((await updateRepositoryFiles(f.repo, { ...fallbackOptions(f, git), hasGh })).method, 'pull');
+    const auth = hasGh ? ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'] : [];
+    assert.deepEqual(calls[0], [...auth, '-C', f.repo, 'pull', '--ff-only']);
+    assert.deepEqual(calls[1], [...auth, '-C', f.repo, 'fetch', 'origin', 'main']);
+    assert.equal(calls[2][0], '-C');
+  }
+});
+
+test('公開 ZIP と SHA 付き zipball のどちらも展開後に配布できる', async t => {
+  const old = process.env.GH_TOKEN;
+  t.after(() => {
+    if (old === undefined) delete process.env.GH_TOKEN; else process.env.GH_TOKEN = old;
+  });
+  process.env.GH_TOKEN = 'fixture';
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-archive-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const expected = execFileSync('git', ['show', 'HEAD:tools/is-entry.mjs']);
+  for (const root of ['orgiast-claude-rules-main', 'owner-orgiast-claude-rules-123abcd']) {
+    const bytes = execFileSync('git', ['archive', '--format=zip', '--prefix=' + root + '/', 'HEAD', 'tools/is-entry.mjs']);
+    const mock = t.mock.method(globalThis, 'fetch', async () => new Response(bytes));
+    const target = path.join(home, root);
+    fs.mkdirSync(target);
+    const result = await updateRepositoryFiles(target, { emit() {}, fallbackStatePath: path.join(target, 'state.json') });
+    mock.mock.restore();
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(fs.readFileSync(path.join(target, 'tools', 'is-entry.mjs')), expected);
+  }
+});

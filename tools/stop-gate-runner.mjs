@@ -24,6 +24,7 @@ import { judge as judgeScreenEvidence } from './manual-request-evidence-gate.mjs
 import { judge as judgeLaunchTarget } from './session-close-target-gate.mjs';
 import { check as checkBranchCoverage, formatReason as branchCoverageReason } from './handoff-branch-coverage-gate.mjs';
 import { evaluateInvestigation, failureReason } from './handoff-investigation-gate.mjs';
+import { evaluateRecurrenceProcedure } from './recurrence-procedure-gate.mjs';
 import { evaluateHandoffRegret } from './handoff-regret-gate.mjs';
 import { findHandoffWithoutInfo, formatViolationMessage as formatHandoffInfo } from './handoff-info-guard.mjs';
 import { judge as judgeGhHandoff, formatReason as ghHandoffReason } from './gh-handoff-gate.mjs';
@@ -122,6 +123,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['handoff-branch-coverage-gate', () => { const result = checkBranchCoverage(ctx.assistantText); return result.triggered && result.missing.length ? { decision: 'block', reason: branchCoverageReason(result.missing), code: 'BRANCH-COVERAGE' } : { decision: 'pass' }; }],
     ['handoff-investigation-gate', () => { const result = evaluateInvestigation(ctx.assistantText, { transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' ? { ...result, reason: failureReason(result.missing, result.reason), code: result.code || 'INVESTIGATION' } : result; }],
     ['shallow-answer-gate', () => evaluateShallowAnswer({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw })],
+    ['recurrence-procedure-gate', () => evaluateRecurrenceProcedure(ctx.assistantText)],
     ['handoff-regret-gate', () => evaluateHandoffRegret(ctx.transcriptRaw, ctx.assistantText)],
     ['handoff-info-guard', () => { const found = findHandoffWithoutInfo(ctx.assistantText); return found ? { decision: 'block', reason: formatHandoffInfo(found), code: 'HANDOFF-INFO' } : { decision: 'pass' }; }],
     ['gh-handoff-gate', () => { const result = judgeGhHandoff(ctx.assistantText); return result.triggered && result.missing.length ? { decision: 'block', reason: ghHandoffReason(), code: 'GH-HANDOFF' } : { decision: 'pass' }; }],
@@ -341,7 +343,8 @@ async function runOtherGates(input, context, auditOptions = {}) {
   // 適用すると「ルール通りに閉じる」だけで FULL-STEPS／INVESTIGATION／USER-BURDEN が発火して余分な1ターンを強制し、
   // タブが開いている限りプロセスが会話ログを書き戻して退避済みセッションが一覧に復活する
   // （[[feedback-close-session-then-keep-talking-recreates-jsonl]]）。
-  if (reportsCloseSteps(assistantText) && evaluateProgressHandoff({ assistantText, transcriptRaw: context.raw,
+  if (reportsCloseSteps(assistantText) && evaluateRecurrenceProcedure(gateText).decision === 'pass'
+    && evaluateProgressHandoff({ assistantText, transcriptRaw: context.raw,
     humanText: context.humanText, lastUserPrompt: context.lastUserPrompt }, { home: home() }).decision === 'pass') {
     const record = { ...base, verdict: 'pass', reasonCodes: ['close-steps'], auditEvidence: 'close-steps' };
     const failure = protectAutopilot(input, assistantText, context.raw, record);

@@ -162,3 +162,6 @@ gb-reports/
 
 # 公開リポジトリの archive/ は非公開の Drive へ退避済み。二度と入らないようにする
 /archive/
+
+/.reader-out/
+/.reader-out-backup-*/

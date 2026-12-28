@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { expiryMs } from './claude-login-renew.mjs';
 import { ensureApps, history, reboot } from './lib/recovery-windows.mjs';
+import { reconnect } from './lib/rc-sessions.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -153,7 +154,7 @@ function command(file, args, { env, signal }) {
   });
 }
 
-function pcNumber(env) {
+export function pcNumber(env = process.env) {
   const host = env.COMPUTERNAME || os.hostname();
   const value = host.match(/^\d{3}/)?.[0] || resolvePcNumber({ env, hostname: host }) || host;
   return /^kim-?pc$/i.test(value) ? '000' : /^\d{3}$/.test(value) ? value : '';
@@ -163,7 +164,7 @@ export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
   disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
-  apps = ensureApps,
+  apps = ensureApps, remoteApi, remoteStart, remotePollMs, remoteProcesses,
 } = {}) {
   let end = Date.now() + Math.min(budgetMs, 57_000);
   const safeEnv = Object.fromEntries(Object.entries(env).filter(([k]) =>
@@ -184,7 +185,7 @@ export async function recover({
       ]);
     } finally { clearTimeout(timer); }
   }
-  const ladder = ['diagnosis','login','tasks','apps','reboot'].map(name =>
+  const ladder = ['diagnosis','login','tasks','remote','apps','reboot'].map(name =>
     ({ name, tried:false, result:'skipped', seconds:0 }));
   let started = Date.now();
   function finish(index, result, tried = true) {
@@ -303,6 +304,21 @@ export async function recover({
     try { await repairTasks(); } catch { add('タスク', '起動失敗', 'failed'); }
     finish(2, checks.slice(count).every(c => c.action) ? 'fixed' : 'failed');
   }
+  if (pc==='000' && platform==='win32') {
+    try {
+      // 再接続する会話は Remote Control の通信が要るため、診断用の通信抑止を外して起動する。
+      const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
+      const {count,fixed,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
+        api:remoteApi,start:remoteStart,pollMs:remotePollMs,processes:remoteProcesses});
+      const result = !count ? 'no-action' : diagnoseOnly || running || unknown ? 'needs-human' : fixed===count ? 'fixed' : 'failed';
+      const note = running ? '（うち作業中のプロセスあり '+running+'件のため起動せず）' :
+        unknown ? '（うちプロセスの有無が不明 '+unknown+'件のため起動せず）' : '';
+      if (fixed) issues.add('fixed');
+      add('Remote Control', busy ? '再接続を実行中' : 'Remote Control 切断 '+count+'件'+note,
+        count && result!=='fixed' ? result : null, fixed==null ? null : '再接続確認 '+fixed+'件');
+      finish(3,result,!diagnoseOnly);
+    } catch { add('Remote Control','確認失敗','failed'); finish(3,'failed'); }
+  } else add('Remote Control','skipped');
   const taskFixed = ladder[2].result === 'fixed';
   if (active && (boot || (workerState && !taskFixed)) && Date.now() < end) {
     try { appResults = await apps(call, boot, running); }
@@ -314,7 +330,7 @@ export async function recover({
     const launched = appResults.some(a => a.status === '起動');
     if (failed) add('アプリ', '起動失敗', 'failed');
     if (launched) issues.add('fixed');
-    finish(3, unknown ? 'unavailable' : failed ? 'failed' : launched ? 'fixed' : 'no-action', failed || launched);
+    finish(4, unknown ? 'unavailable' : failed ? 'failed' : launched ? 'fixed' : 'no-action', failed || launched);
   }
   const stalled = workerState === 'absent' && ladder[2].result === 'failed';
   let validHistory = true, previous;
@@ -324,22 +340,26 @@ export async function recover({
   } catch { validHistory = false; }
   const first = Date.parse(previous?.stalledSince);
   if (stalled) snapshot.stalledSince = iso(previous?.pc === pc && first <= now ? first : now);
-  const prior = previous?.failedAttempt ?? previous;
+  // 再起動の判断は従来どおりログイン・タスク・アプリの3段に限定する（旧履歴も互換）。
+  const rebootSteps = steps => steps.filter(step=>step?.name!=='remote');
+  const rebootLadder = rebootSteps(ladder);
+  const historyRow = previous?.failedAttempt ?? previous;
+  const prior = Array.isArray(historyRow?.ladder) ? {...historyRow,ladder:rebootSteps(historyRow.ladder)} : historyRow;
   const age = now - Date.parse(prior?.at);
   const recent = previous?.pc === pc && age >= 0 && age <= 3600000 && first <= Date.parse(prior?.at) &&
     Array.isArray(prior.ladder) && ['login','tasks','apps'].every((name,i) => {
       const step = prior.ladder[i+1];
       return step?.name === name && step.tried === true && step.result === 'failed';
     });
-  if (stalled && recent && !issues.has('fixed') && !ladder.slice(1,4).every(s => s.result === 'failed')) {
+  if (stalled && recent && !issues.has('fixed') && !rebootLadder.slice(1,4).every(s => s.result === 'failed')) {
     snapshot.failedAttempt = { at:prior.at, ladder:prior.ladder.slice(0,4) };
   }
   if (active && !boot && allowReboot && !issues.has('fixed')) {
     const minutes = stalledMinutes ?? (now - Date.parse(snapshot.stalledSince)) / 60000;
-    rebootResult = await reboot({ call, home, pc, now, minutes, ladder, stalled, worker:workerState,
+    rebootResult = await reboot({ call, home, pc, now, minutes, ladder:rebootLadder, stalled, worker:workerState,
       validHistory, recent: recent ? prior : null });
     snapshot.reboot = rebootResult;
-    finish(4, rebootResult.result);
+    finish(5, rebootResult.result);
   }
   if (rebootResult?.result === 'failed') issues.add('failed');
   const state = platform !== 'win32' ? 'skipped' :

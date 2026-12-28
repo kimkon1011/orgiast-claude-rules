@@ -1,3 +1,4 @@
+import { checkCompletionTime } from './completion-time-check.mjs';
 import { loadRoutes } from './human-ask.mjs';
 import { checkFirstSentenceAnswer } from './first-sentence-answer.mjs';
 import fs from 'node:fs';
@@ -305,6 +306,7 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
 
 // 未知の検査と UNVERIFIED_CLAIM は、AI 宛てでも停止する。
 const AI_WARNING_CODES = new Set([
+  'COMPLETION_TIME_MISSING', 'EVIDENCE_TIME_MISSING', 'COMPLETION_TIME_CONTRADICTS_NUDGE',
   'DONE_REINSTRUCTED', 'METHOD_CHANGE_AFTER_COMMIT', 'PLACEMENT_CONFLICT',
   'DATETIME_CONFLICT', 'QUANTITY_CONFLICT', 'ADDRESS_CONFLICT', 'UNREAD_IMAGE',
   'EMPTY_ACK_REPLY', 'INTERIM_NO_PROMISE',
@@ -332,6 +334,10 @@ export function checkRecipientReply({ channel, chatID, roomID, routesConfig, dir
     result.findings.push(...extraFindings);
     const first = checkFirstSentenceAnswer({ ...input, targetChatID: roomID || chatID });
     result.findings.push(...first.findings);
+    for (const f of checkCompletionTime({ text: input.draft, messages: input.messages, now: input.now })) {
+      if (f.severity === 'warning' && !ai) (result.warnings ??= []).push(f);
+      else result.findings.push(f);
+    }
   }
   if (ai) {
     result.warnings = result.findings.filter(f => AI_WARNING_CODES.has(f.code));

@@ -491,3 +491,96 @@ test('failed carry backup leaves local edits and refs unchanged', t => {
   assert.equal(read('work'), 'local');
   assert.equal(read('landed'), 'before');
 });
+
+const patchFolder = home => path.join(home, '.claude', 'rescue-patches');
+
+test('busy rescue lock and index lock leave no carry files', async t => {
+  const { home, write, apply, read } = fixture(t);
+  write('work', 'mine');
+  const state = path.join(home, '.claude', 'nightly-rescue-state.json');
+  fs.writeFileSync(state + '.lock', JSON.stringify({ pid: process.pid, time: Date.now() }));
+  assert.equal((await withRescueLock(state, () => {}, apply)).clean, false);
+  write('.git/index.lock', 'busy');
+  assert.throws(apply, /index.lock/);
+  assert.equal(read('.git/index.lock'), 'busy');
+  assert.equal(read('landed'), 'before');
+  assert.equal(fs.existsSync(patchFolder(home)), false);
+});
+
+test('tree changed before publish leaves no carry files', t => {
+  const { home, write, apply, read } = fixture(t);
+  write('work', 'mine');
+  const original = fs.readFileSync;
+  let reads = 0;
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    const bytes = original(file, ...args);
+    if (path.basename(file) === 'index' && ++reads === 2) return Buffer.concat([bytes, Buffer.of(0)]);
+    return bytes;
+  });
+  assert.throws(apply, /tree changed during recovery/);
+  assert.equal(read('landed'), 'before');
+  assert.equal(fs.existsSync(patchFolder(home)), false);
+});
+
+test('empty carry creates nothing on successful publish or repeat', t => {
+  const { home, git, apply } = fixture(t);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(apply().patch, undefined);
+    assert.equal(git('rev-parse', 'HEAD'), git('rev-parse', 'origin/main'));
+    assert.equal(fs.existsSync(patchFolder(home)), false);
+  }
+});
+
+for (const fail of [false, true]) test('one carry pair on ' + (fail ? 'rollback' : 'success'), t => {
+  const { home, write, apply, hook, read } = fixture(t);
+  write('work', 'mine');
+  if (fail) {
+    hook('reference-transaction', 'test "$1" != prepared');
+    assert.throws(apply, /update-ref/);
+  } else assert.equal(apply().clean, true);
+  const folder = patchFolder(home);
+  const files = fs.readdirSync(folder).sort();
+  assert.equal(files.length, 2);
+  assert.equal(files[1], files[0].replace(/\.json$/, '.patch'));
+  assert.match(fs.readFileSync(path.join(folder, files[1]), 'utf8'), /\+mine/);
+  const meta = JSON.parse(fs.readFileSync(path.join(folder, files[0]), 'utf8'));
+  assert.equal(meta.failed, fail || undefined);
+  assert.equal(meta.rolledBack, fail || undefined);
+  assert.equal(read('landed'), fail ? 'before' : 'after');
+  assert.equal(read('work'), 'mine');
+});
+
+test('staged-only work survives without an empty working patch', t => {
+  const { home, git, write, apply } = fixture(t);
+  write('work', 'staged');
+  git('add', 'work');
+  write('work', 'before');
+  const { patch } = apply();
+  assert.match(patch, /-staged\.patch$/);
+  assert.match(fs.readFileSync(patch, 'utf8'), /\+staged/);
+  assert.equal(fs.readdirSync(patchFolder(home)).length, 2);
+});
+
+test('only exact CRLF expansion is counted separately and left untouched across publish', t => {
+  const { home, git, write, read, apply, sync } = fixture(t);
+  git('config', 'core.autocrlf', 'false');
+  const crlf = 'first\r\nmiddle\r\nlast\r\n';
+  write('lines', crlf);
+  assert.match(git('status', '--porcelain'), / M lines/);
+  const result = apply();
+  assert.equal(result.clean, true);
+  assert.equal(result.eol_only, 1);
+  assert.deepEqual(result.groups.local_keep, []);
+  assert.equal(read('lines'), crlf);
+  assert.match(git('ls-files', '--debug', 'work'), /size: 6\b/);
+  assert.deepEqual(sync().events, [
+    { step: 'RESCUE_EOL_ONLY', message: '1' }, { step: 'RESCUE_CARRIED', message: '0' },
+  ]);
+  assert.equal(read('lines'), crlf);
+  assert.equal(fs.existsSync(patchFolder(home)), false);
+  write('lines', crlf.replace('first', 'First'));
+  const edited = apply();
+  assert.equal(edited.eol_only, 0);
+  assert.deepEqual(edited.groups.local_keep, ['lines']);
+  assert.equal(read('lines'), crlf.replace('first', 'First'));
+});

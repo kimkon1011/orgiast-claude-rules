@@ -124,10 +124,13 @@ function verifiedWrite(file, data) {
 }
 
 const diffOptions = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--binary', '--full-index', '--no-color'];
-function saveCarry(home, { run, git, target, plan, groups, take, staged }) {
-  const folder = path.join(home, '.claude', 'rescue-patches');
-  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const prefix = path.join(folder, new Date().toISOString().replace(/\D/g, '') + '-' + randomUUID().slice(0, 8) + '-carry');
+function prepareCarry({ run, git, target, plan, take, staged }) {
+  const changes = [];
+  for (const [name, item] of plan) {
+    const bytes = take.has(name) ? item.local : item.after;
+    if (!same(bytes, item.up)) changes.push({ name, bytes, mode: item.mode });
+  }
+  if (!changes.length && !staged) return {};
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'carry-index-'));
   try {
     const index = path.join(temp, 'index');
@@ -139,21 +142,37 @@ function saveCarry(home, { run, git, target, plan, groups, take, staged }) {
     fs.mkdirSync(objects.GIT_OBJECT_DIRECTORY);
     run(['read-tree', target], { index, objects });
     const entries = [];
-    for (const [name, item] of plan) {
-      const bytes = take.has(name) ? item.local : item.after;
-      if (same(bytes, item.up)) continue;
+    for (const { name, bytes, mode } of changes) {
       const oid = bytes === null ? '0'.repeat(target.length) :
         run(['hash-object', '-w', '--stdin'], { input: bytes, objects }).trim();
-      entries.push((bytes === null ? '0' : item.mode) + ' ' + oid + '\t' + name);
+      entries.push((bytes === null ? '0' : mode) + ' ' + oid + '\t' + name);
     }
     if (entries.length) run(['update-index', '--add', '-z', '--index-info'], { index, objects, input: nul(entries) });
-    const patch = prefix + '.patch';
-    verifiedWrite(patch, run([...diffOptions, '--cached', target], { index, objects, encoding: null }));
     // A staged version can differ from both HEAD and the working copy.
-    if (staged) verifiedWrite(prefix + '-staged.patch', run([...diffOptions, '--cached', 'HEAD'], { encoding: null }));
-    verifiedWrite(prefix + '.json', JSON.stringify({ groups, takeUpstream: [...take] }, null, 2));
-    return patch;
+    return {
+      working: entries.length && run([...diffOptions, '--cached', target], { index, objects, encoding: null }),
+      staged: staged && run([...diffOptions, '--cached', 'HEAD'], { encoding: null }),
+    };
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+}
+
+function saveCarry(home, { working, staged }, groups, take) {
+  if (!working?.length && !staged?.length) return;
+  const folder = path.join(home, '.claude', 'rescue-patches');
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const prefix = path.join(folder, new Date().toISOString().replace(/\D/g, '') + '-' + randomUUID().slice(0, 8) + '-carry');
+  const patch = prefix + '.patch';
+  const stagedPatch = prefix + '-staged.patch';
+  if (working?.length) verifiedWrite(patch, working);
+  if (staged?.length) verifiedWrite(stagedPatch, staged);
+  const metadata = { groups, takeUpstream: [...take] };
+  verifiedWrite(prefix + '.json', JSON.stringify(metadata, null, 2));
+  return {
+    patch: working?.length ? patch : stagedPatch,
+    failed(stage, rolledBack) {
+      fs.writeFileSync(prefix + '.json', JSON.stringify({ ...metadata, failed: true, stage, rolledBack }, null, 2));
+    },
+  };
 }
 
 // A symlink or a nested repository in a parent directory must never redirect a checkout.
@@ -202,7 +221,7 @@ function writeWorking(file, bytes, mode, created, root) {
 
 // Git owns the real index lock. read-tree publishes the target index atomically
 // as the last fallible operation. Earlier failures leave both index layers intact.
-function publish(tree, { git, run, head, target, ref, original, index, plan, verify }) {
+function publish(tree, { git, run, head, target, ref, original, index, plan, verify, backup }) {
   const detached = ref !== 'main' &&
     git('worktree', 'list', '--porcelain').split('\n').includes('branch refs/heads/main');
   const main = detached ? null : git('for-each-ref', '--format=%(objectname)', 'refs/heads/main');
@@ -211,6 +230,7 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
     ? 'refs/heads/rescue/local-main-' + randomUUID() : null;
   const written = [], created = [];
   let advanced = false, headChanged = false;
+  let carry;
   let stage = 'verify';
   const check = () => {
     if (!original.equals(fs.readFileSync(index)) || git('rev-parse', 'HEAD') !== head ||
@@ -220,17 +240,20 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
   try {
     check();
     verify();
+    if (fs.existsSync(index + '.lock')) throw new Error('index.lock in use');
     stage = 'checkout';
     for (const [name, item] of plan) {
       if (same(item.local, item.after)) continue;
       const file = path.join(tree, name);
       if (protectedParent(tree, name) || !same(fileBytes(file), item.local)) throw new Error('concurrent edit: ' + name);
+      if (!written.length) carry = backup?.();
       writeWorking(file, item.after, item.mode === '100755' ? 0o755 : 0o644, created, tree);
       written.push([file, item]);
     }
     check();
     for (const [file, item] of written)
       if (!same(fileBytes(file), item.after)) throw new Error('concurrent edit during checkout');
+    if (!written.length) carry = backup?.();
     stage = 'update-ref';
     if (detached) {
       git('update-ref', '--no-deref', 'HEAD', target, head);
@@ -249,9 +272,12 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
     stage = 'read-tree';
     if (!original.equals(fs.readFileSync(index))) throw new Error('index changed during recovery');
     git('read-tree', target);
-    return detached;
+    // The index is committed. An optional stat refresh must never trigger rollback.
+    try { git('update-index', '-q', '--refresh'); } catch { /* status can refresh later */ }
+    return { detached, patch: carry?.patch };
   } catch (error) {
     error.stage = stage;
+    let rolledBack = true;
     try {
       if (headChanged) {
         if (ref) git('symbolic-ref', 'HEAD', 'refs/heads/' + ref);
@@ -267,6 +293,7 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
     } finally {
       for (const [file, item] of written.reverse()) {
         if (same(fileBytes(file), item.after)) writeWorking(file, item.local, item.originalMode);
+        else rolledBack = false;
       }
       for (const dir of created.sort((a, b) => b.length - a.length)) {
         try { fs.rmdirSync(dir); }
@@ -274,6 +301,7 @@ function publish(tree, { git, run, head, target, ref, original, index, plan, ver
         catch (e) { if (!['ENOTEMPTY', 'ENOENT', 'EEXIST', 'EBUSY', 'EPERM'].includes(e.code)) throw e; }
       }
     }
+    carry?.failed(stage, rolledBack);
     throw error;
   }
 }
@@ -295,6 +323,7 @@ export function recover(tree, home, { apply = false, reset = false, push = false
   const records = status();
   const dirty = new Map(records.map(r => [r.slice(3), r.slice(0, 2)]));
   const groups = Object.fromEntries(carryLabels.map(k => [k, []]));
+  let eol_only = 0;
   const held = groups.conflict;
   const plan = new Map();
   let mb;
@@ -359,6 +388,13 @@ export function recover(tree, home, { apply = false, reset = false, push = false
       legacy[secret ? 5 : code === '??' ? 4 : !same(old, local) && same(ours, normalized(old)) ? 0 :
         same(ours, theirs) ? 2 : 3].push(name);
     }
+    // Ignore only unstaged CRLF expansion of the exact HEAD blob. Upstream
+    // content changes and explicit overrides still follow the normal plan.
+    if (code === ' M' && prev && prev.id === next?.id && prev.mode === next.mode &&
+        !take.has(name) && !same(local, up) && same(ours, up)) {
+      eol_only++;
+      continue;
+    }
     let after = local, kind;
     if (take.has(name)) { kind = 'upstream_take'; after = up; }
     else if (outside) kind = same(ancestor, theirs) ? 'local_keep' : 'conflict';
@@ -372,7 +408,7 @@ export function recover(tree, home, { apply = false, reset = false, push = false
     const originalMode = local && fs.statSync(file).mode;
     plan.set(name, { local, up, after, originalMode, mode: next?.mode || prev?.mode || '100644' });
   }
-  const result = { groups, clean: !!mb && !held.length, held, head, ...(!apply && { oldGroups }) };
+  const result = { groups, eol_only, clean: !!mb && !held.length, held, head, ...(!apply && { oldGroups }) };
   if (!apply || !result.clean) return result;
   for (const name of take) if (!plan.has(name)) throw new Error('unknown override: ' + name);
   const staged = records.some(r => ![' ', '?'].includes(r[0]));
@@ -381,8 +417,9 @@ export function recover(tree, home, { apply = false, reset = false, push = false
         const item = plan.get(name);
         return same(item.local, item.after);
       })))) return result;
-  const patch = saveCarry(home, { ...state, plan, groups, take, staged });
-  const detached = publish(tree, { ...state, plan, verify() {
+  const data = prepareCarry({ ...state, plan, take, staged });
+  const backup = () => saveCarry(home, data, groups, take);
+  const { detached, patch } = publish(tree, { ...state, plan, backup, verify() {
     for (const [name, item] of plan)
       if (!same(fileBytes(path.join(tree, name)), item.local)) throw new Error('concurrent edit: ' + name);
   } });
@@ -489,7 +526,7 @@ function resetRecover(tree, home, state) {
         after: mode ? blob(target + ':' + name) : null });
     }
     const ordinary = rows => rows.filter(r => !runtime(r.slice(3)));
-    const detached = publish(tree, { ...state, plan, verify() {
+    const { detached } = publish(tree, { ...state, plan, verify() {
       if (JSON.stringify(ordinary(status())) !== JSON.stringify(ordinary(records)) ||
           safe.some(name => !same(files.get(name), fileBytes(path.join(tree, name)))))
         throw new Error('tree changed during rescue');
@@ -499,6 +536,7 @@ function resetRecover(tree, home, state) {
 }
 
 export function reportCarry(result, log) {
+  if (result.eol_only) log('RESCUE_EOL_ONLY', String(result.eol_only));
   if (result.detached) log('RESCUE_CARRIED_DETACHED', result.head);
   if (result.held && !result.clean) log('RESCUE_HELD_CONFLICT',
     [result.held.length, ...result.held.slice(0, 5).map(p => p.replace(/[\r\n]/g, ' '))].join(' '));
@@ -511,8 +549,9 @@ if (isEntry(import.meta.url)) {
   const tree = process.env.ORGIAST_NIGHTLY_REPO || path.join(home, '.claude', 'nightly-repo');
   try {
     if (!args.length || (args.length === 1 && args[0] === '--dry-run')) {
-      const { groups, oldGroups } = recover(tree, home);
+      const { groups, oldGroups, eol_only } = recover(tree, home);
       const carry = Object.fromEntries(Object.entries(groups).map(([k, paths]) => [k, { count: paths.length, paths }]));
+      carry.eol_only = { count: eol_only };
       console.log(JSON.stringify({ ...oldGroups, carry }, null, 2));
     } else {
       const reset = args[0] === '--reset';

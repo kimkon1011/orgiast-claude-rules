@@ -188,6 +188,11 @@ export function detectChatGptAuth(authJsonText) {
   let parsed;
   try { parsed = JSON.parse(authJsonText); } catch { return null; }
   if (!parsed || typeof parsed !== 'object') return null;
+  // auth_mode が明示されている場合、それが最優先。Codex は ChatGPT アカウントの auth.json に
+  // "auth_mode": "chatgpt" を書き、API キー環境では "auth_mode": "apikey" を書くことがある。
+  // OPENAI_API_KEY が null 以外で設定されていても auth_mode が chatgpt なら ChatGPT 認証。
+  if (parsed.auth_mode === 'chatgpt') return true;
+  if (parsed.auth_mode === 'apikey') return false;
   if (parsed.OPENAI_API_KEY || parsed.api_key) return false;
   if (parsed.tokens && (parsed.tokens.id_token || parsed.tokens.access_token)) return true;
   return null;
@@ -2149,7 +2154,9 @@ function execute(command, commandArgs, options = {}) {
       // ref されたタイマーは常に発火し、予算+猶予内で打ち切る。
       killProcessTree(child);
     }, callTimeoutSeconds * 1000);
-    timer.unref?.(); // timer は unref（子プロセスのイベントリスナーがループを生かす）
+    // timer は unref しない。子プロセスのイベントリスナーだけではループを生かせないことがある
+    // （2026-12-15〜22 実測: WSL codex の主経路が timeoutSecs+10〜55秒）。timer が ref されていれば
+    // 常に発火し、settle() で clearTimeout されるため正常終了時の滞留は発生しない。
     // 拒否が閾値秒より前に出尽くして以後 stderr が静かになる停滞（2026-10-23 実測: gemini が拒否3回後に
     // 無音で600秒）は chunk 到着時の判定では再評価されないため、周期タイマーでも同じ判定を回す。
     const checkPolicyStall = () => {

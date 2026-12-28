@@ -3,12 +3,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, appendFileSync, writeFileSync, unlinkSync, openSync, closeSync, existsSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { sendStandingDaily, notifyStandingInfo } from './lahaina-standing-send.mjs';
-import { tokyoToday, findEntry, formatMessage, wasSent } from './lahaina-daily-message.mjs';
+import { tokyoToday, findEntry, formatMessage, wasSent, registerDailyPhotoTema } from './lahaina-daily-message.mjs';
 export { tokyoToday, weekdayJa, findEntry, formatMessage, wasSent } from './lahaina-daily-message.mjs';
 import { attemptPath } from './lahaina-standing-policy.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { dailyPhotoTema } from './lib/tema-templates.mjs';
 
 export const PROJECT_DIR = join(process.env.ORGIAST_HOME || homedir(), '.claude', 'lahaina-daily-post');
 export const CALENDAR_PATH = join(PROJECT_DIR, 'calendar.json');
@@ -42,14 +43,17 @@ export function retryUuid(date) {
 
 
 
-export function invokeSender({ text, date, dryRun }) {
+export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HOME || homedir(), exec = execFileSync }) {
   const tempPath = join(tmpdir(), `lahaina-daily-${process.pid}-${Date.now()}.txt`);
-  writeFileSync(tempPath, text, 'utf8');
+  // The child validates and strips this record. Carry it explicitly so a fresh
+  // runtime (including a read-only dry-run) does not depend on a cached record.
+  writeFileSync(tempPath, `${text}\n${dailyPhotoTema(date)}`, 'utf8');
   try {
-    const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--skip-context-check'];
+    const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--standing-date', date, '--skip-context-check'];
     if (dryRun) args.push('--dry-run');
-    return execFileSync(process.execPath, args, {
+    return exec(process.execPath, args, {
       cwd: NIGHTLY_REPO, encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, ORGIAST_HOME: home },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
   } finally {
@@ -83,24 +87,30 @@ async function runUnlocked({
   try { sentText = readFileSync(sentPath, 'utf8'); } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  if (wasSent(sentText, date) || existsSync(attemptPath(home, date))) {
-    const reason = wasSent(sentText, date) ? '当日は送信済みです（1日1通）' : '当日のBeeper送信試行記録があります。自動再送禁止';
+  if (wasSent(sentText, date)) {
+    log('当日は送信済みです（1日1通）');
+    return 0;
+  }
+  if (existsSync(attemptPath(home, date))) {
+    const reason = '当日のBeeper送信試行記録があります。自動再送禁止';
     log(reason);
     if (!dryRun) await notifyStandingInfo(home, date, reason, inbox);
     return 0;
   }
 
   const text = formatMessage(entry);
+  await registerDailyPhotoTema(text, date, { home, dryRun, addItemImpl: inbox });
   log(text);
   const requestBeeper = async () => {
     const result = await fallback({ text, date, dryRun, now, calendarPath, sentPath, home, inbox });
     log(JSON.stringify(result));
-    if (result.state === 'sent' && !dryRun) appendFileSync(sentPath, JSON.stringify({ date, route: 'beeper', queueID: result.queueID, sentAt: new Date().toISOString() }) + '\n', 'utf8');
+    if (result.state === 'sent' && !dryRun) appendFileSync(sentPath, JSON.stringify({ date, route: 'beeper', queueID: result.queueID,
+      messageID: result.messageID, chatID: result.chatID, sentAt: result.sentAt || new Date().toISOString() }) + '\n', 'utf8');
     return 0;
   };
   if (quota && quota.until > date) return requestBeeper();
   try {
-    const stdout = await sender({ text, date, dryRun });
+    const stdout = await sender({ text, date, dryRun, home });
     if (stdout) log(stdout.trimEnd());
     if (dryRun) return 0;
     if (!/^push 1\/1: HTTP 200 sentMessages=1 ids=\S+ retryKey=/m.test(stdout ?? '')) {

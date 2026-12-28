@@ -187,6 +187,7 @@ try {
   added += removeDailySessionHooks(settings);
   added += removeKimDiscordReportHooks(settings);
   // Repository manifest is the canonical set, including matcher, args and budgets.
+  // Shell guards such as shared-worktree-git-guard are registered through this manifest.
   // PostToolUse Discord request registration is defined there for new and existing PCs.
   // The old individual definitions are retained only in per-home migration input.
   for (const [event, groups] of Object.entries(repositoryHooks(repo, home))) {
@@ -231,7 +232,10 @@ try {
       encoding: 'utf8', env: { ...process.env, ORGIAST_REPO: repo }, windowsHide: true,
     }));
     const known = new Set(fs.readdirSync(path.join(repo, 'tools')).map(name => name.replace(/\.(mjs|ps1)$/, '')));
+    known.add('rule-write-guard');
+    known.add('rules-master-context');
     known.add('discord-drafts-context'); // nested tools/hooks entry is also managed
+    known.add('open-work-shared-context'); // nested tools/hooks entry is also managed
     const managed = command => {
       const text = String(command || '').replace(/\\/g, '/');
       return [...text.matchAll(/(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"']+))/g)].some(match => {
@@ -273,7 +277,15 @@ try {
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
     fs.closeSync(fs.openSync(path.join(home, '.claude', 'share-ledger.jsonl'), 'a'));
   }
-  const collapsed = collapseHooks(settings.hooks, repo);
+  const collapsed = collapseHooks(settings.hooks, repo, home);
+  // Keep the cumulative migration count available to dispatch metrics after
+  // later converge runs, when the removed hooks are no longer in the input.
+  for (const [event, count] of Object.entries(previousManifest?.legacyDuplicatesRemoved || {})) {
+    if (Object.hasOwn(collapsed.manifest.events, event) && Number.isSafeInteger(count) && count > 0) {
+      const removed = collapsed.manifest.legacyDuplicatesRemoved;
+      removed[event] = (removed[event] || 0) + count;
+    }
+  }
   const manifestFile = runtimeManifestPath(home);
   const manifestChanged = JSON.stringify(load(manifestFile)) !== JSON.stringify(collapsed.manifest);
   if (manifestChanged) write(manifestFile, collapsed.manifest);

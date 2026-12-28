@@ -1,6 +1,7 @@
 export const GATE_CONTRACT = {"name": "deferral-wait-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "deferral-wait-gate"}]};
 
 import { detect } from './permanent-fix-deferral-scan.mjs';
+import { findScheduleDeferral } from './lib/schedule-deferral.mjs';
 
 // 「完了を待つ」と「その完了後にやる作業」が近接しているときだけ、ターンを閉じる先送りと判定する。
 // 本文全体を見る: 実際の違反は本文の途中に「完了を待っています」があり、その後に
@@ -54,6 +55,12 @@ const REPLY_WAIT_DONE_WINDOW = 40;
 // 本番反映語も後続作業語も無い「閉じない」＋「返事待ち」の組み合わせを直接拾う。
 const SESSION_CLOSE_WAIT_REPLY = /(?:このセッション|本セッション)[^」"'\n]{0,60}?(?:閉じない|閉じません|閉じず)[^」"'\n]{0,60}?(?:返信|返事)[^」"'\n]{0,30}?(?:待って|待ち|待っています)/g;
 const SESSION_CLOSE_WAIT_REPLY_REASON = '「閉じない」＋「返事待ち」でセッションを開いたままにせず、返事を待つ必要がないなら当ターン内で完了まで進めて結果まで報告、待つ必要があるなら待機期限を付けて「まだ閉じない（作業中・YYYY-MM-DD HH:MM まで待つ）」と書き、確認せず自分で /session-close を実行してください。';
+
+// 2026-11-29 再発（handoff-audit:ca9f6b03462f38a7 / 282a5e03、handoff-audit:471f238692da38c7 / 2aa0af6b）:
+// 「閉じない」＋「待っ/待ち」（返信/返事なし）で同じ行に期限が無いものを block。
+// 期限（例: 2026-11-30 18:00、11/29 09:00、【11/29/09:00まで】、18:00 まで）が同じ行にあれば pass。
+const SESSION_CLOSE_WAIT_ARRIVAL = /(?:このセッション|本セッション)[^」"'\n]{0,60}?(?:閉じない|閉じません|閉じず)[^」"'\n]{0,60}?(?:待っ|待ち)/g;
+const SESSION_CLOSE_DEADLINE = /\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\b|\b\d{1,2}\/\d{2}\s+\d{2}:\d{2}\b|【\d{1,2}\/\d{2}\/\d{2}:\d{2}まで】|\b\d{1,2}:\d{2}\s*まで/;
 
 const DECISION_DEFERRAL = /「?承認」?(?:か|または|もしくは)「?却下|(?:返事|返信)が来るまで(?:は)?(?:何も|着手|実行)|採否を?(?:user|ユーザー|kim|あなた)?の?(?:返信|返事)/g;
 const DECISION_DEFERRAL_REASON = '提案の採否を user の返信に委ねて止まらず、推奨案を採用して当ターン内で実行し結果まで報告してください。採否が本当に user 固有の判断（支払い・アカウント作成・不可逆操作）なら、その理由を明記してください。';
@@ -120,6 +127,15 @@ export function judge(text) {
       return { decision: 'block', code: 'DEFERRAL-WAIT', reason: SESSION_CLOSE_WAIT_REPLY_REASON };
     }
   }
+  // 2026-11-29 再発: 「閉じない」＋「待っ/待ち」（返信/返事なし）で同じ行に期限が無いものを block
+  for (const match of [...prose.matchAll(SESSION_CLOSE_WAIT_ARRIVAL)]) {
+    if (inAuditQuote(prose, match.index)) continue;
+    const lineStart = prose.lastIndexOf('\n', match.index) + 1;
+    const lineEnd = prose.indexOf('\n', match.index);
+    const line = lineEnd === -1 ? prose.slice(lineStart) : prose.slice(lineStart, lineEnd);
+    if (SESSION_CLOSE_DEADLINE.test(line)) continue;
+    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: SESSION_CLOSE_WAIT_REPLY_REASON };
+  }
   const waits = [];
   const literal = detect(prose).find(result => result.pattern === 'W');
   if (literal) waits.push(literal.match);
@@ -171,6 +187,9 @@ export function judge(text) {
         reason: '完了を待つのではなく、当ターン内に完了まで進めてください。待機が不要なら、待たずに次の作業へ進めて結果まで報告してください。',
       };
     }
+  }
+  if (findScheduleDeferral(prose)) {
+    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: '今できる作業をその場で進め、必要な承認は準備完了後にその場ではい・いいえで求めてください。' };
   }
   return { decision: 'pass' };
 }

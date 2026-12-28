@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimDelivered } from './lib/kim-delivery.mjs';
 import { notifyOwner, resolveOwner } from './notify-owner.mjs';
 // State machine; Discord and candidate classification are injectable.
 import fs from 'node:fs';
@@ -329,8 +330,8 @@ async function askCandidate(candidate, ctx) {
   // 二度と補充されない（2026-11-03 実測: 10:09Z の done 以降 13 時間すべて verdict=done）。
   // 分類器が使えないことは開始の許可ではないが、別モデルでも同じ Yes/No 判定はできるので
   // llm-ask の failover に任せ、全滅したときだけ従来どおり「開始しない」に倒す。
-  const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--model', 'openai/gpt-oss-120b', '--max', '256', prompt],
-    { timeout: 60_000, maxBuffer: 64 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_HOME: ctx.home } });
+  const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--provider', 'groq', '--model', 'openai/gpt-oss-120b', '--max', '256', prompt],
+    { timeout: 60_000, maxBuffer: 64 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'autopilot-tick.mjs', ORGIAST_HOME: ctx.home } });
   return stdout;
 }
 async function nextObjective(state, objective, ctx) {
@@ -753,7 +754,7 @@ async function execute(command, args, ctx) {
     // evidence that the DM arrived (2026-10-17 実測)。呼び出し側が run.log に
     // delivered を残せるよう、結果を戻り値と state の両方に載せる。
     const delivery = await sendNotice(text, { ...ctx, periodicDigest: true });
-    if (['dm', 'session-inbox'].includes(delivery.delivered) || delivery.channels.toast.status === 'submitted' || delivery.channels.file.status === 'written') {
+    if (isKimDelivered(delivery) || delivery.channels.toast.status === 'submitted' || delivery.channels.file.status === 'written') {
       // 送信済みの報告を、後片付けの失敗で「失敗した周」にしない。
       try { await acknowledgeWaiting(waiting.completedIds, { home: ctx.home, now }); }
       catch (error) {

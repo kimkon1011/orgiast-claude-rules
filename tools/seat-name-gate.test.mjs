@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { judge } from './seat-name-gate.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const map = { desk: { hostname: 'DELL', remoteName: '作業用014' }, old: { hostname: 'DESKTOP-BDOAK99', remoteName: '作業用999' } };
 for (const text of ['DELL 席', 'DELL PC', 'DELLのPC', 'DELL側', 'DELL の Codex ログインをお願いします', 'DELL（seisaku-team@）で確認', '作業用014 は DELL です', 'desk の状態', 'DESKTOP-BDOAK99', 'DESKTOP-ZZZZ999', '作業用0140（DELL 席）', '作業用999\nDESKTOP-BDOAK99']) test(`SEAT-NAME denies ${text}`, () => {
   assert.deepEqual(judge(text, map).reasonCodes, ['SEAT-NAME']);
@@ -39,5 +39,5 @@ test('Stop protocol reads latest assistant and returns block JSON', t => {
   assert.match(JSON.parse(blocked.stdout).reason, /SEAT-NAME/);
   assert.equal(run({ transcript_path: transcript, last_assistant_message: '正常です' }).stdout, '');
   assert.equal(run({}).stdout, '');
-  assert.equal(rolloutMode('seat-name-gate', { home, hostname: 'fresh-pc' }), 'deny');
+  assertWarnAndFallback('seat-name-gate', { home, hostname: 'fresh-pc' }, 'deny');
 });

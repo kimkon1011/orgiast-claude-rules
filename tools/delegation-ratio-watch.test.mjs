@@ -117,25 +117,60 @@ describe('delegation-ratio-watch', () => {
   test('quota_wait 中の呼出し数を lane-health.json から判定', async () => {
     const { compute } = await import('./delegation-ratio-watch.mjs');
     const home = tmpHome('test4');
+    const now = Date.parse('2026-11-25T20:40:00.000Z');
+    const since = now - 60 * 60 * 1000;
+    const until = now + 7 * 86400000;
     try {
       const lh = path.join(home, '.claude', 'lane-health.json');
       fs.mkdirSync(path.dirname(lh), { recursive: true });
       fs.writeFileSync(lh, JSON.stringify({
         lanes: {
-          glm: { alive: false, reason: 'quota_wait', until: Date.now() + 7 * 86400000 },
+          glm: { alive: false, reason: 'quota_wait', since, until },
           groq: { alive: true, reason: 'probe_ok' },
         },
       }));
       const usage = path.join(home, '.claude', 'executor-usage.jsonl');
       fs.mkdirSync(path.dirname(usage), { recursive: true });
       writeLines(usage, [
-        { t: new Date().toISOString(), provider: 'glm', status: 'http_429' },
-        { t: new Date().toISOString(), provider: 'glm', status: 'http_429' },
-        { t: new Date().toISOString(), provider: 'groq', status: 'ok', out: 500 },
+        { t: new Date(since - 1).toISOString(), provider: 'glm', status: 'ok' },
+        { t: new Date(since).toISOString(), provider: 'glm', status: 'http_429' },
+        { ts: new Date(until).toISOString(), provider: 'glm', status: 'http_429' },
+        { t: new Date(since + 1).toISOString(), provider: 'groq', status: 'ok', out: 500 },
       ]);
-      const result = compute({ home, executorUsageFile: usage });
+      const result = compute({ home, now, executorUsageFile: usage });
       assert.equal(result.quotaWaitCalls, 2);
       assert.deepEqual(result.providers, ['glm']);
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('quota_wait に since も probedAt も無い → quotaWaitCalls=0 かつ reasons に開始時刻不明が出る', async () => {
+    const { compute } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-quota-wait-unknown-since');
+    const now = Date.parse('2026-11-26T00:00:00.000Z');
+    try {
+      const lh = path.join(home, '.claude', 'lane-health.json');
+      fs.mkdirSync(path.dirname(lh), { recursive: true });
+      fs.writeFileSync(lh, JSON.stringify({
+        lanes: {
+          codex: { alive: false, reason: 'quota_wait', until: now + 86400000 },
+          glm: { alive: false, reason: 'quota_wait', probedAt: new Date(now - 7200000).toISOString(), until: now + 86400000 },
+        },
+      }));
+      const usage = path.join(home, '.claude', 'executor-usage.jsonl');
+      fs.mkdirSync(path.dirname(usage), { recursive: true });
+      writeLines(usage, [
+        { t: new Date(now - 3600000).toISOString(), provider: 'codex', status: 'http_429' },
+        { t: new Date(now - 1800000).toISOString(), provider: 'glm', status: 'http_429' },
+        { t: new Date(now - 3600000).toISOString(), provider: 'deepseek', status: 'ok', out: 500 },
+      ]);
+      const result = compute({ home, now, executorUsageFile: usage });
+      // codex は since も probedAt も無い → quotaWaitWindows に入らず UnknownSince へ
+      // glm は probedAt あり → quotaWaitWindows に入る
+      assert.equal(result.quotaWaitCalls, 1, 'glm の1件だけが窓内');
+      assert.ok(result.providers.includes('codex'), 'codex should be in providers (as unknown-since)');
+      assert.ok(result.providers.includes('glm'), 'glm should be in providers (with window)');
+      assert.ok(result.reasons.some(r => r.includes('開始時刻が不明') && r.includes('codex')),
+        'reasons should mention codex as unknown start time');
     } finally { fs.rmSync(home, { recursive: true, force: true }); }
   });
 
@@ -395,5 +430,104 @@ describe('delegation-ratio-watch', () => {
     const r = notifyInbox(result, os.homedir(), execMock);
     assert.equal(r, null);
     assert.equal(called, false);
+  });
+
+  test('notifyInbox: execFileSync が ETIMEDOUT を投げ、読み戻しでエントリが存在する → 本文を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-timeout-entry-exists');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => {
+        const err = new Error('spawnSync C:\\Program Files\\nodejs\\node.exe ETIMEDOUT');
+        err.code = 'ETIMEDOUT';
+        throw err;
+      };
+      const readBackMock = (h, key) => {
+        return { id: 'ki-20261204000000-1234', source: 'delegation-ratio-watch', key };
+      };
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.ok(ret, 'should return text (not null)');
+      assert.ok(ret.includes('【委譲率異常】'), 'returned text should be the inbox body text');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('notifyInbox: execFileSync が ETIMEDOUT を投げ、読み戻しでエントリが存在しない → null を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-timeout-entry-absent');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => {
+        const err = new Error('spawnSync C:\\Program Files\\nodejs\\node.exe ETIMEDOUT');
+        err.code = 'ETIMEDOUT';
+        throw err;
+      };
+      const readBackMock = () => null;
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.equal(ret, null, 'should return null when entry does not exist');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('notifyInbox: execFileSync が正常終了 → 従来どおり本文を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-exec-success');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => ({ status: 0 });
+      const readBackMock = () => {
+        assert.fail('readBack should not be called when execFileSync succeeds');
+      };
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.ok(ret, 'should return text (not null)');
+      assert.ok(ret.includes('【委譲率異常】'), 'returned text should be the inbox body text');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('readBackInbox: 実際のファイル読み戻し動作の検証', async () => {
+    const { readBackInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-readback-file');
+    const today = new Date().toISOString().slice(0, 10);
+    const dateKey = `delegation-ratio-${today}`;
+    try {
+      assert.equal(readBackInbox(home, dateKey), null, 'returns null when no inbox directory');
+
+      const itemDir = path.join(home, '.claude', 'kim-inbox');
+      fs.mkdirSync(itemDir, { recursive: true });
+      assert.equal(readBackInbox(home, dateKey), null, 'returns null when directory is empty');
+
+      const file = path.join(itemDir, 'ki-20261204000000-abcd.json');
+      const itemData = {
+        id: 'ki-20261204000000-abcd',
+        createdAt: `${today}T00:00:00.000Z`,
+        source: 'delegation-ratio-watch',
+        key: dateKey,
+        text: 'test',
+      };
+      fs.writeFileSync(file, JSON.stringify(itemData, null, 2), 'utf8');
+
+      const found = readBackInbox(home, dateKey);
+      assert.ok(found, 'should find entry');
+      assert.equal(found.id, itemData.id);
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
   });
 });

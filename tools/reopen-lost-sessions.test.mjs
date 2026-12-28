@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { getLoadGuardStatus, hasConversation, hasHostExit, exclusion, parseAgents, parseOptions, localIndex, acquireLock, resolveClaudeCli, reopenLost, watchReopen, findWorkspaceForCwd, parseJsonTolerant, uriToPath, resolveReopenFolder, agentsFromRegistry, writeProgress, measureCpuAsync, hasCodeWindow, resolveLaunchTarget, watchdogRecord, measureUserIdleSec, DEFAULT_REOPEN_MAX_CLAUDE } from './reopen-lost-sessions.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { CLAUDE_PROCESS_SCRIPT } from './lib/windows-process.mjs';
@@ -254,6 +256,94 @@ test('unknown agents prevents API/open; concurrent lock and stale lock', async t
   assert.equal(acquireLock(file), null); release();
   fs.writeFileSync(file, 'stale'); fs.utimesSync(file, new Date(0), new Date(0));
   acquireLock(file)();
+});
+
+function runReopenCli(base, ...args) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), ...args], {
+    env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+}
+
+test('watch CLI logs a live lock as a successful skip and preserves watch state', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  const stateFile = path.join(base, 'reopen-lost-sessions-state.json');
+  const state = JSON.stringify({ watermark: since });
+  fs.writeFileSync(stateFile, state);
+  writeFailState(base, { consecutiveFails: 7, lastFailAt: since });
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const log = fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8').trim();
+  const { at, skipped, holderPid, lockAgeSec, stale } = JSON.parse(log);
+  assert.equal(new Date(at).toISOString(), at);
+  assert.equal(skipped, 'locked');
+  assert.equal(holderPid, process.pid);
+  assert.ok(lockAgeSec >= 0 && lockAgeSec <= 600);
+  assert.equal(stale, false);
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), state);
+  assert.equal(readFailState(base).consecutiveFails, 7);
+});
+
+test('acquireLock reclaims an 11-minute-old lock with a live PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const now = Date.now();
+  const staleTime = new Date(now - 11 * 60_000);
+  fs.writeFileSync(lock, String(process.pid));
+  fs.utimesSync(lock, staleTime, staleTime);
+
+  const release = acquireLock(lock, now);
+  assert.equal(typeof release, 'function');
+  try {
+    assert.ok(fs.statSync(lock).mtimeMs > staleTime.getTime());
+  } finally {
+    release();
+  }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock reclaims a fresh lock left by a dead PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const child = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(child.status, 0);
+  fs.writeFileSync(lock, String(child.pid));
+
+  const release = acquireLock(lock);
+  assert.equal(typeof release, 'function');
+  try { assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid)); }
+  finally { release(); }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('watch CLI logs locked and exits 1 when the lock cannot be reclaimed', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions.lock'));
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+  assert.equal(entry.error, 'locked');
+});
+
+test('CLI logs an uncaught error and exits 1, with no log writes in dry run', t => {
+  const base = fixture(t);
+  const log = path.join(base, 'reopen-lost-sessions.log');
+  const dry = runReopenCli(base, '--dry-run', '--unknown-option');
+  assert.equal(dry.status, 1, dry.stderr || dry.stdout);
+  assert.equal(fs.existsSync(log), false);
+
+  const run = runReopenCli(base, '--unknown-option');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(log, 'utf8'));
+  assert.equal(new Date(entry.at).toISOString(), entry.at);
+  assert.equal(entry.stage, 'uncaught');
+  assert.equal(entry.error, 'Invalid option: --unknown-option');
 });
 
 test('API failure is explicit and partial candidates survive API-only deadline', async t => {
@@ -2256,8 +2346,21 @@ test('title containing 【閉じて可】 skips candidate and sets skipped.closa
   assert.equal(resultWatch.skipped.closable, 1);
 });
 
+test('measureUserIdleSec: 通常は15秒で打ち切り、タイムアウト時は測定不能を返す', () => {
+  let timeout;
+  const sec = measureUserIdleSec({ spawn: (_, __, options) => {
+    timeout = options.timeout;
+    return { error: new Error('ETIMEDOUT'), status: null };
+  } });
+  assert.equal(timeout, 15000);
+  assert.equal(sec, null);
+});
+
 test('measureUserIdleSec: Win32 実機で数値を返す（Add-Type 完全性の回帰防止）', { skip: process.platform !== 'win32' }, () => {
-  const sec = measureUserIdleSec();
+  // CI の並列実行時は PowerShell 起動と Add-Type に余裕を持たせる。実際のスクリプトと判定は共通。
+  const sec = measureUserIdleSec(process.env.CI ? {
+    spawn: (cmd, args, options) => spawnSync(cmd, args, { ...options, timeout: 60000 }),
+  } : {});
   assert.ok(Number.isInteger(sec), `measureUserIdleSec() returned non-integer: ${sec}`);
   assert.ok(sec >= 0, `measureUserIdleSec() returned negative: ${sec}`);
 });
@@ -2504,3 +2607,86 @@ for (const count of [25, 19, 0]) {
     }
   });
 }
+
+test('progress records the scan in order and keeps its start time through completion', async t => {
+  const base = fixture(t);
+  const file = path.join(base, 'reopen-lost-sessions-progress.json');
+  const stages = [];
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (target, data, ...args) => {
+    if (target === file) stages.push(JSON.parse(data).stage);
+    return write(target, data, ...args);
+  });
+  const result = await reopenLost(guardOptions(base, {
+    fetchImpl: async url => ({ ok: true, json: async () => ({
+      data: url.includes('/events?') ? [] : [{ id: 'cse_one' }],
+    }) }),
+  }));
+  assert.equal(result.error, undefined);
+  assert.equal(result.apiError, undefined);
+  assert.deepEqual(stages, ['lock', 'auth', 'alive', 'index', 'api-list', 'events-batch', 'log-write', 'done']);
+  const progress = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(progress.stage, 'done');
+  assert.equal(progress.startedAt, result.at);
+  assert.equal(progress.pid, process.pid);
+  assert.ok(Number.isFinite(Date.parse(progress.at)));
+});
+
+for (const stalled of [true, false]) {
+  test(`watch CLI ${stalled ? 'exits 2 on a stalled listing' : 'clears the watchdog after a normal scan'}`, t => {
+    const base = fixture(t);
+    fs.mkdirSync(path.join(base, 'sessions'));
+    const preload = path.join(base, 'watch-test.cjs');
+    // Shorten only the 20-minute timer in the child and isolate all external calls.
+    fs.writeFileSync(preload, `
+      require('node:child_process').spawnSync = () => ({ status: 0, stdout: '[]' });
+      require('node:module').syncBuiltinESMExports();
+      const timer = global.setTimeout;
+      global.setTimeout = (fn, ms, ...args) => timer(fn, ms === 1200000 ? 50 : ms, ...args);
+      global.fetch = async () => ${stalled ? 'new Promise(() => {})' : '({ ok: true, json: async () => ({ data: [] }) })'};
+    `);
+    const run = spawnSync(process.execPath, ['--require', preload,
+      fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), '--watch'], {
+      env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+      encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(run.status, stalled ? 2 : 0, run.stderr || run.stdout);
+    assert.equal(fs.existsSync(path.join(base, 'reopen-lost-sessions.lock')), false);
+    const progress = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-progress.json'), 'utf8'));
+    assert.equal(progress.stage, stalled ? 'watchdog' : 'done');
+    const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+    assert.ok(Number.isFinite(Date.parse(entry.at)));
+    if (stalled) {
+      assert.equal(entry.error, 'watchdog timeout');
+      assert.equal(entry.stage, 'api-list');
+      assert.equal(entry.detail, 'page=1');
+    } else {
+      assert.equal(entry.error, undefined);
+      assert.deepEqual(entry.candidates, []);
+    }
+  });
+}
+
+test('watchdog still releases the lock and exits if progress cannot be written', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions-progress.json'));
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  let code;
+  watchdogRecord(base, { exitImpl: value => { code = value; } });
+  assert.equal(code, 2);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
+  const lock = path.join(fixture(t), 'test.lock');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(fs, 'futimesSync', () => { throw Error('unavailable'); });
+  const release = acquireLock(lock);
+  assert.ok(release);
+  fs.utimesSync(lock, new Date(0), new Date(0));
+  t.mock.timers.tick(30000);
+  assert.ok(fs.statSync(lock).mtimeMs > 0);
+  release();
+  assert.equal(fs.existsSync(lock), false);
+});

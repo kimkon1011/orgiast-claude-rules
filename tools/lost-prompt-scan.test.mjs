@@ -9,7 +9,7 @@ import test from 'node:test';
 import { dispatch } from './hook-dispatch.mjs';
 import { collapseHooks, repositoryHooks } from './hook-dispatch-registry.mjs';
 import { listItems } from './kim-inbox.mjs';
-import { findLostPrompts } from './lost-prompt-scan.mjs';
+import { findLostPrompts, scanLostPrompts } from './lost-prompt-scan.mjs';
 import { journalDir, journalPrompt } from './prompt-journal.mjs';
 import { registerLostPromptScan } from './register-lost-prompt-scan-task.mjs';
 
@@ -57,7 +57,7 @@ test('scanner CLI delivers deduplicated info and matches each transcript occurre
   const lostId = journalPrompt(input, { home, now: at });
   journalPrompt(input, { home, now: new Date(+at + 1000) });
   fs.writeFileSync(transcript, [
-    { type: 'user', sessionId: session, timestamp: new Date(+at - 1), message: { content: prompt } },
+    { type: 'user', sessionId: session, timestamp: new Date(+at - 31_000), message: { content: prompt } },
     { type: 'queue-operation', operation: 'enqueue', content: prompt },
     { type: 'user', sessionId: session, isMeta: true, timestamp: new Date(+at + 1500), message: { content: prompt } },
     { type: 'user', sessionId: session, timestamp: new Date(+at + 2000), message: { content: [{ type: 'text', text: prompt }] } },
@@ -73,9 +73,50 @@ test('scanner CLI delivers deduplicated info and matches each transcript occurre
   const [item, ...others] = listItems(home);
   assert.equal(others.length, 0);
   assert.equal(item.kind, 'info');
-  assert.equal(item.sessionId, session);
-  assert.equal(item.text.split('\n').at(-1), [...prompt].slice(0, 80).join(''));
+  assert.equal(item.dedupeKey, `lost-prompt-day:${at.toISOString().slice(0, 10)}`);
+  assert.match(item.text, new RegExp(`1セッション・\\d+件[\\s\\S]*${[...prompt].slice(0, 80).join('')}`));
   assert.deepEqual(fs.readFileSync(transcript), before);
+});
+
+test('queued task notification attachment is delivered and a genuinely absent prompt remains lost', async t => {
+  const { home, transcript } = fixture(t);
+  const delivered = '<task-notification>\n<task-id>background-1</task-id>\n</task-notification>';
+  const missing = 'この通常プロンプトは transcript に無い';
+  journalPrompt({ session_id: session, prompt: delivered, transcript_path: transcript }, { home, now: at });
+  const missingId = journalPrompt({ session_id: session, prompt: missing, transcript_path: transcript }, {
+    home, now: new Date(+at + 1000),
+  });
+  fs.writeFileSync(transcript, [
+    { type: 'attachment', sessionId: session, timestamp: new Date(+at - 3000).toISOString(), attachment: { type: 'queued_command', prompt: delivered } },
+    { type: 'assistant', sessionId: session, timestamp: new Date(+at + 20).toISOString(), message: { content: [{ type: 'text', text: '通知を受けて継続した' }] } },
+  ].map(row => JSON.stringify(row)).join('\n') + '\n');
+
+  const found = await findLostPrompts({ home, now: +at + 120_000, graceMs: 0 });
+  assert.deepEqual(found.map(row => row.id), [missingId]);
+});
+
+test('different sessions are aggregated into one refreshable daily inbox entry', async t => {
+  const home = fixture(t).home;
+  const otherSession = '3076fd36-ae6b-4462-ac35-e6cfc0365caf';
+  journalPrompt({ session_id: session, prompt: '未達1' }, { home, now: at });
+  journalPrompt({ session_id: otherSession, prompt: '未達2' }, { home, now: new Date(+at + 1000) });
+
+  assert.equal(await scanLostPrompts({ home, now: +at + 120_000, graceMs: 0 }), 2);
+  const matching = listItems(home).filter(item => item.source === 'lost-prompt-scan');
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0].dedupeKey, `lost-prompt-day:${at.toISOString().slice(0, 10)}`);
+  assert.match(matching[0].text, /2セッション・2件/);
+});
+
+test('quoted merge approval prompt remains an info notification', async t => {
+  const { home } = fixture(t);
+  journalPrompt({ session_id: session, prompt: 'PR #123 をマージして承認して' }, { home, now: at });
+
+  assert.equal(await scanLostPrompts({ home, now: +at + 120_000, graceMs: 0 }), 1);
+  const [item, ...others] = listItems(home);
+  assert.equal(others.length, 0);
+  assert.equal(item.kind, 'info');
+  assert.match(item.text, /PR #123 をマージして承認して/);
 });
 
 test('session recovery repeats until an accepted Stop acknowledges the answer', async t => {

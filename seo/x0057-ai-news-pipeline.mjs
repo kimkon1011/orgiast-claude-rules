@@ -364,7 +364,7 @@ function callLLM(prompt) {
   try {
     // llm-ask の戻り値は文字列（stdout）そのもの
     const result = execFileSync(process.execPath, [
-      llmAsk,
+      llmAsk, '--category', 'general',
       '--provider', 'openrouter',
       '--prompt-file', promptFile,
       '--max', '8192',

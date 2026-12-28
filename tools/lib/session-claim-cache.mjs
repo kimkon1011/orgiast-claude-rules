@@ -3,6 +3,34 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const PURPOSE_MARKER = '**[本セッションの目的]**';
+const TEMP_PATTERN = /^session-claim-cache\.json\.(\d+)\.[0-9a-f-]{36}\.tmp$/;
+const TEMP_MAX_AGE_MS = 10 * 60_000;
+const TEMP_SWEEP_LIMIT = 200;
+
+function sweepStaleTemps(base) {
+  try {
+    const cutoff = Date.now() - TEMP_MAX_AGE_MS;
+    let attempts = 0;
+    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      if (attempts >= TEMP_SWEEP_LIMIT) break;
+      const match = TEMP_PATTERN.exec(entry.name);
+      if (!entry.isFile() || !match) continue;
+      const pid = Number(match[1]);
+      if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) continue;
+      const file = path.join(base, entry.name);
+      try {
+        const stat = fs.lstatSync(file);
+        if (!stat.isFile() || stat.mtimeMs > cutoff) continue;
+        try { process.kill(pid, 0); } catch (error) {
+          // Only ESRCH confirms that the writer is gone (EPERM does not).
+          if (error.code !== 'ESRCH') continue;
+          attempts++;
+          fs.unlinkSync(file);
+        }
+      } catch { /* Best effort; a concurrent writer or sweep may race us. */ }
+    }
+  } catch { /* Cache housekeeping must not affect the hook. */ }
+}
 
 function extractPurpose(raw, purpose, onParseError) {
   for (const line of raw.split(/\r?\n/)) {
@@ -107,6 +135,8 @@ export function openSessionClaimCache(base, now, activeAgeMs) {
         // Windows readers can temporarily prevent replacement. The old cache
         // remains usable and a later invocation can publish its snapshot.
         try { fs.unlinkSync(temp); } catch { /* Best effort for our temporary file. */ }
+      } finally {
+        sweepStaleTemps(base);
       }
     },
   };

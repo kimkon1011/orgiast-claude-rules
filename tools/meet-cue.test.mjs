@@ -1,3 +1,4 @@
+import { insertCueToDocument, readCueDocument, setDocStatusLine, setupCueDocument, insertGreetingIfNeeded } from './lib/meet-cue-doc.mjs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,11 +32,11 @@ import {
   saveLatestSessionId,
   getLatestSessionId,
   getLlmAskPath,
-  main,
+  main, describeJoinFailure, generateHelpCue, generateCardsFromBrief,
 } from './meet-cue.mjs';
 
 import {
-  isProfileSignedIn,
+  isProfileSignedIn, hasGoogleSession, verifyBotLogin,
   copyMeetBotProfile,
   startMeetBot,
   buildMeetBotArgs,
@@ -197,8 +198,9 @@ test('buildJevState & buildJevQuestions: 120秒窓、簡略化されたカード
   assert.equal(questions.action.type, 'choice');
   assert.ok(questions.action.criteria.c1);
   assert.ok(questions.action.criteria.c2);
-  assert.ok(questions.action.criteria.none);
-  assert.ok(questions.action.criteria.generate);
+  assert.equal(questions.action.instructions, '直近のお客様の発言に対して、社員が次に言うとよい言葉を画面に出すべきか判定してください。迷ったら出す方を選びます。');
+  assert.equal(questions.action.criteria.none, '挨拶・相づち・雑談・接続や画面の確認だけで、返す中身がない');
+  assert.equal(questions.action.criteria.generate, 'お客様が不満・困りごと・要望・質問・感想・懸念・保留を述べた、または事前メモの項目に関わる話が出た（合うカードがない場合もこれを選ぶ）');
 });
 
 test('parseJevResponse: confidence < 0.7 や未知 ID、エラー応答の処理', () => {
@@ -382,7 +384,7 @@ test('F: 新規カンペの見出し直下に承認済みの案内を太字で�
   const { text } = requests[0].insertText;
   const [heading, greeting] = text.split('\n');
   assert.equal(heading, '【Meetカンペ】打合せ');
-  assert.equal(greeting, '冒頭で『本日は記録のため、オージャストAIが同席しております』とお客様に一言お伝えください');
+  assert.equal(greeting, 'オージャストAIの入室を確認できたら、冒頭で『本日は記録のため、オージャストAIが同席しております』とお客様に一言お伝えください');
   const style = requests[2].updateTextStyle;
   assert.equal(style.textStyle.bold, true);
   assert.equal(text.slice(style.range.startIndex - 1, style.range.endIndex - 1), greeting);
@@ -489,7 +491,7 @@ test('copyMeetBotProfile: ログイン用ファイルを複製し、各階層の
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const source = path.join(tmp, 'source');
   const files = ['Local State', 'Default/Cookies', 'Default/Network/Cookies'];
-  const locks = ['SingletonLock', 'SingletonCookie', 'SingletonSocket', 'lockfile', 'Default/Network/lockfile'];
+  const locks = ['Profile 13/Cookies', 'Default/GPUCache/x', 'Default/Service Worker/x', 'Default/Network/Code Cache/y', 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'lockfile', 'Default/Network/lockfile'];
   for (const file of [...files, ...locks]) {
     const target = path.join(source, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -935,4 +937,245 @@ test('対象ダイアログの閉じるボタンだけを押す', async () => {
   };
   await dismissMeetPopups(page);
   assert.deepEqual([...dialogs], ['字幕と翻訳']);
+});
+
+const sessionCookies = ['SID', '__Secure-1PSID'].map(name => ({ name, domain: '.google.com', expires: Date.now() / 1000 + 3600 }));
+
+test('Bot の実セッション・Default 複製・入室時のみ cookie を保存', async t => {
+  assert.equal(hasGoogleSession(sessionCookies), true);
+  for (const override of [{ expires: 1 }, { domain: 'fakegoogle.com' }, { name: 'SSID' }]) {
+    assert.equal(hasGoogleSession([sessionCookies[0], { ...sessionCookies[1], ...override }]), false);
+  }
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-login-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const master = path.join(home, '.claude/browser-profiles/meet-bot-seisaku');
+  const db = 'Default/Network/Cookies';
+  assert.throws(() => copyMeetBotProfile(home, master), { reason: 'profile_copy_failed' });
+  fs.mkdirSync(path.dirname(path.join(master, db)), { recursive: true });
+  fs.writeFileSync(path.join(master, db), 'old');
+  let cookies = [], visits = 0, joined = false, expire = false;
+  let destination = 'https://meet.google.com/';
+  const chromium = { async launchPersistentContext(dir, { args }) {
+    assert.notEqual(dir, master);
+    assert.ok(args.includes('--profile-directory=Default'));
+    return {
+      newPage: async () => ({
+        goto: async url => {
+          assert.equal(url, 'https://meet.google.com/');
+          if (!destination) throw Error('offline');
+        },
+        waitForTimeout: async ms => assert.equal(ms, 3000),
+        url: () => destination,
+      }),
+      cookies: async url => { assert.equal(url, 'https://meet.google.com'); return cookies; },
+      close: async () => fs.writeFileSync(path.join(dir, db), 'new'),
+    };
+  } };
+  const deps = {
+    checkPlaywrightAvailable: async () => ({ available: true, executablePath: 'mock', chromium }),
+    runMeetBot: async (_, close, callbacks) => {
+      visits++;
+      if (joined) callbacks.onJoinState('in_call');
+      if (expire) cookies = [];
+      await close();
+    },
+  };
+  const run = () => startMeetBot({ home, deps, testAudio: 'test.wav', log() {} });
+  await assert.rejects(run(), { reason: 'signin_required' });
+  assert.equal(visits, 0);
+  assert.equal((await main(['verify-login'], { home, ...deps })).code, 3);
+  cookies = sessionCookies;
+  for (destination of ['https://workspace.google.com/apps/meet', 'https://accounts.google.com/login']) {
+    assert.deepEqual(await verifyBotLogin({ home, deps }), { ok: false, reason: 'signin_required' });
+  }
+  destination = null;
+  assert.deepEqual(await verifyBotLogin({ home, deps }), { ok: false, reason: 'verification_failed' });
+  destination = 'https://meet.google.com/';
+  const timeout = await verifyBotLogin({ home, deps: { timeoutMs: 50,
+    checkPlaywrightAvailable: () => new Promise(() => {}) } });
+  assert.deepEqual(timeout, { ok: false, reason: 'verification_failed' });
+  assert.equal((await verifyBotLogin({ home, deps })).ok, true);
+  assert.equal((await main(['login'], { home, ...deps, runHumanLogin: async () => ({ code: 0 }) })).code, 0);
+  const login = JSON.parse(fs.readFileSync(path.join(home, '.claude/meet-cue/bot-login.json')));
+  assert.equal(login.ok, true);
+  assert.equal(login.account, 'seisaku-team@orgiast.jp');
+  await run();
+  assert.equal(fs.readFileSync(path.join(master, db), 'utf8'), 'old');
+  joined = expire = true;
+  await run();
+  assert.equal(fs.readFileSync(path.join(master, db), 'utf8'), 'old');
+  expire = false;
+  cookies = sessionCookies;
+  await run();
+  assert.equal(fs.readFileSync(path.join(master, db), 'utf8'), 'new');
+  assert.ok(!buildMeetBotArgs({ mode: 'guest', silentAudio: 'wav' }).includes('--profile-directory=Default'));
+});
+
+test('入室拒否・ログイン切れ・入室済みを区別し、一時的な拒否表示は再確認', async () => {
+  for (const text of ['あなたはこのビデオハングアウトに参加できません', "You can't join this video call"]) {
+    const dom = { texts: [{ text }] };
+    const page = { ...stubMeetDom(dom), goto: async () => {} };
+    const options = { url: meetingUrl, onJoinState() {}, log() {}, blockedMs: 0 };
+    assert.equal(await detectMeetJoinState(page, meetCode), 'blocked');
+    assert.equal(await joinMeetPage(page, options), 'join_denied');
+    assert.equal(await joinMeetPage(page, { ...options, isSignedIn: () => false }), 'signin_required');
+    page.waitForTimeout = async () => Object.assign(page, stubMeetDom({ ...dom, inCall: true }));
+    assert.equal(await joinMeetPage(page, { ...options, blockedMs: 5000 }), null);
+    page.url = () => 'https://workspace.google.com/products/meet/';
+    assert.equal(await joinMeetPage(page, { ...options, isSignedIn: () => false }), 'signin_required');
+    assert.equal(await joinMeetPage(page, options), 'left_meeting_page');
+  }
+  assert.equal(describeJoinFailure('join_denied'), '会議側が参加を拒否（ログイン失効の可能性あり）');
+  assert.equal(describeJoinFailure('verification_failed'), 'ログイン状態を確認できません');
+  assert.equal(describeJoinFailure('lobby_timeout'), '入室の許可待ちで時間切れ');
+});
+
+test('書き込み失敗・重複・生成失敗なら提示履歴も通知も増えない', async () => {
+  const tracker = new CueTracker();
+  let calls = 0;
+  const opts = { tracker, cards: STANDARD_CARDS, now: Date.now(), log: () => calls++, onCue: () => calls++,
+    askJev: async () => ({ ok: true, answers: { action: 'card-budget' } }) };
+  const result = await runDecisionRound({ ...opts, insertCue: async () => { throw Error('conflict'); } });
+  assert.equal(result.presented, false);
+  assert.equal(result.insertError, 'conflict');
+  assert.equal((await runDecisionRound({ ...opts, insertCue: async () => 'duplicate' })).duplicate, true);
+  const failed = await runDecisionRound({ ...opts, askJev: async () => ({ ok: true, answers: { action: 'generate' } }),
+    generateHelpCue: async () => null });
+  assert.equal(failed.reason, 'generate_failed');
+  assert.equal(calls, 0);
+  assert.equal(tracker.history.length, 0);
+  assert.equal(tracker.lastCueTime, 0);
+  assert.equal(tracker.cardPresentedTimes.get('card-budget'), opts.now);
+  assert.equal((await runDecisionRound({ ...opts, insertCue: async () => {} })).presented, false);
+  assert.equal(tracker.canPresentCue('another', opts.now), true);
+  assert.equal((await runDecisionRound({ ...opts, now: opts.now + 300000, insertCue: async () => {} })).presented, true);
+  assert.equal(calls, 2);
+  assert.equal(buildJevState({ brief: '金'.repeat(1600) }).match(/金+/)[0].length, 1500);
+});
+
+test('実行失敗・解析不能なら次のAIを試し、残り時間を上限にする', async t => {
+  t.mock.method(console, 'error', () => {});
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  const calls = [];
+  const prompts = [];
+  const expectedRule = '推測で数字を作らない。\n事前メモを最優先する。説明は最初の依頼時の古い文章のことがあるので、事前メモと食い違う・触れていない内容は使わない。振り返りの打合せなら、終わった催しをこれからの予定や提案として話さない。社内向けの注意書きはセリフにしない。';
+  const responses = [null, '{"say":}', '{"say":"確認します"}', null, '[{"id":"custom","say":"確認します"}]'];
+  const execImpl = async (_, args, { timeout }) => {
+    if (!calls.length) prompts.push(fs.readFileSync(args.at(-1), 'utf8'));
+    calls.push([args[args.indexOf('--provider') + 1], timeout, args.at(-1)]);
+    now += timeout;
+    const stdout = responses.shift();
+    if (stdout === null) throw Object.assign(Error('failed'), { code: 1 });
+    return { stdout: stdout ?? '解析不能' };
+  };
+  assert.equal((await generateHelpCue({ execImpl })).say, '確認します');
+  assert.ok(prompts[0].includes(expectedRule));
+  const file = calls[0][2];
+  assert.deepEqual(calls, [['mistral', 9000, file], ['groq', 9000, file], ['deepseek', 2000, file]]);
+  assert.equal(fs.existsSync(file), false);
+
+  calls.length = 0;
+  const cards = await generateCardsFromBrief('メモ', undefined, execImpl);
+  assert.ok(prompts[1].includes(expectedRule));
+  assert.equal(cards[0].id, 'custom');
+  assert.deepEqual(calls.map(call => call.slice(0, 2)), [['mistral', 30000], ['groq', 30000]]);
+
+  calls.length = 0;
+  assert.deepEqual(await generateCardsFromBrief('メモ', undefined, execImpl), STANDARD_CARDS);
+  const limits = calls.map(call => call[1]);
+  assert.deepEqual(limits, [30000, 30000, 15000]);
+});
+
+test('助け舟は全滅時に null を返し、失敗ログに字幕を含めない', async t => {
+  const logs = t.mock.method(console, 'error', () => {});
+  const providers = [];
+  const captionsText = '非公開の字幕本文';
+  let captured;
+  assert.equal(await generateHelpCue({ captionsText, execImpl: async (_, args, opts) => {
+    providers.push(args[args.indexOf('--provider') + 1]);
+    captured = { args, opts, prompt: fs.readFileSync(args.at(-1), 'utf8') };
+    throw Object.assign(Error(captionsText), { killed: true, stderr: captionsText });
+  } }), null);
+  assert.deepEqual(providers, ['mistral', 'groq', 'deepseek']);
+  assert.deepEqual(logs.mock.calls.map(c => c.arguments), providers.map(p => [`${p}: 時間切れ`]));
+  assert.equal(fs.existsSync(captured.args.at(-1)), false);
+  assert.equal(captured.opts.timeout, 9000);
+  assert.ok(!captured.args.includes('--no-fallback'));
+  assert.ok(captured.args.includes('--prefer-provider'));
+  assert.match(captured.prompt, /直近の字幕の発言に具体的に触れる/);
+});
+
+test('Docs は最新の区切り位置・revision を使い、再実行で重複せず、未反映を検出する', async () => {
+  let body = '【Meetカンペ】商談\n冒頭で『オージャストAIが同席しております』\n※ 使い方: 手順\n---\n事前メモ本文\n';
+  const writes = [];
+  let apply = true;
+  const options = { docId: 'd', getToken: async () => 't', api: async (_, url, init) => {
+    if (!init) {
+      const content = Array.from(body.matchAll(/.*\n/g), m => ({
+        startIndex: 1 + m.index, endIndex: 1 + m.index + m[0].length,
+        paragraph: { elements: [{ textRun: { content: m[0] } }] },
+      }));
+      return { json: async () => ({ revisionId: 'v1', body: { content } }) };
+    }
+    const change = JSON.parse(init.body);
+    writes.push(change);
+    if (apply) for (const { deleteContentRange, insertText } of change.requests) {
+      if (deleteContentRange) body = body.slice(0, deleteContentRange.range.startIndex - 1) + body.slice(deleteContentRange.range.endIndex - 1);
+      if (insertText) body = body.slice(0, insertText.location.index - 1) + insertText.text + body.slice(insertText.location.index - 1);
+    }
+  } };
+  assert.equal((await insertGreetingIfNeeded(options)).inserted, false);
+  await setDocStatusLine({ ...options, text: 'AI同席: 確認中' });
+  await setDocStatusLine({ ...options, text: 'AI同席: 入室済み' });
+  assert.match(body, /^【Meetカンペ】商談\nAI同席: 入室済み\n冒頭/);
+  assert.equal((await readCueDocument(options)).memoText, '事前メモ本文');
+  body = '手書き\n' + body + 'この 件です\n未反映\n12:00:00 【kimより】この 件です\n';
+  await insertCueToDocument({ ...options, cue: { say: 'この 件です' }, insertIndex: 1 });
+  assert.match(body, /---\n\d\d:\d\d:\d\d 【言うこと】この 件です/);
+  assert.equal(await insertCueToDocument({ ...options, cue: { say: ' この  件です ' } }), 'duplicate');
+  assert.equal(writes.length, 3);
+  assert.ok(writes.every(w => w.writeControl.requiredRevisionId === 'v1'));
+  apply = false;
+  await assert.rejects(insertCueToDocument({ ...options, cue: { say: '未反映' } }), /差し込み後/);
+});
+
+test('文書名とヘッダは予定の日本時間を使う', async () => {
+  let header, permission;
+  const info = await setupCueDocument({ staff: 'staff@orgiast.jp', start: '2026-12-25T01:00:00Z', end: '2026-12-25T02:00:00Z',
+    getToken: async () => 't', ensureEditor: async () => {}, api: async (_, url, init) => {
+      if (url.includes('/permissions?')) permission = JSON.parse(init.body);
+      if (url.endsWith(':batchUpdate')) header = JSON.parse(init.body).requests[0].insertText.text;
+      return { json: async () => ({ files: [{ id: 'folder' }], id: 'd' }) };
+    } });
+  assert.deepEqual(permission, { role: 'writer', type: 'user', emailAddress: 'staff@orgiast.jp' });
+  assert.match(info.docName, /2026-12-25 10:00〜11:00/);
+  assert.match(header, /日時: 2026-12-25 10:00〜11:00/);
+  assert.match(buildDocHeaderRequests({}).requests[0].insertText.text, /日時: 未設定/);
+});
+
+test('start は事前メモを先頭に置き、同席状況の書き込み失敗でも理由別に通知する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'meet-start-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const statuses = [], notices = [];
+  let brief;
+  const result = await main(['start', '--url', meetingUrl, '--staff', 'kim@orgiast.jp', '--doc-id', 'existing', '--brief', '予定名'], {
+    home, readCueDocument: async () => ({ memoText: '事前情報' }),
+    generateCardsFromBrief: async value => { brief = value; return []; },
+    startMeetBot: async callbacks => {
+      callbacks.onJoinState('in_call');
+      callbacks.onCaptionsOn(true);
+      callbacks.onCaptionsOn(false);
+      throw Object.assign(Error('denied'), { reason: 'join_denied' });
+    },
+    setDocStatusLine: async ({ text }) => { statuses.push(text); throw Error('revision changed'); },
+    addItem: async (_, item) => notices.push(item.text),
+  });
+  assert.equal(result.joinError, 'join_denied');
+  assert.equal(brief, '事前情報\n予定名');
+  assert.match(statuses[1], /^AI同席: 入室済み（\d\d:\d\d）・字幕オン$/);
+  assert.match(statuses[2], /字幕オンを確認できません/);
+  assert.match(statuses[3], /入室できていません（段階: 会議側が参加を拒否（ログイン失効の可能性あり）／\d\d:\d\d）。事前メモはこのまま使えます/);
+  assert.match(notices[0], /会議側が参加を拒否/);
+  assert.match(notices[0], /ログイン失効の可能性あり/);
 });

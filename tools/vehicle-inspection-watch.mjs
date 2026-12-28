@@ -176,10 +176,13 @@ async function withBodyFile(body, fn) {
   }
 }
 
-export function retireVehicleAsks(home, row) {
+export function retireVehicleAsks(home, row, openItems) {
   if (!row.name || !row.plate) return;
-  for (const item of listItems(home, { status: 'open' })) {
-    if (item.kind === 'ask' && item.source === 'vehicle-inspection' && item.text.startsWith(`【車検】${row.name}（${row.plate}）`)) dropItem(home, item.id, '期限レーンに移行');
+  for (const item of openItems || listItems(home, { status: 'open' })) {
+    if (item.status === 'open' && item.kind === 'ask' && item.source === 'vehicle-inspection' && item.text.startsWith(`【車検】${row.name}（${row.plate}）`)) {
+      dropItem(home, item.id, '期限レーンに移行');
+      item.status = 'dropped';
+    }
   }
 }
 
@@ -195,15 +198,9 @@ export async function defaultNotifyKim({ home, kind, body, key, due, remainingDa
 }
 
 export async function defaultNotifyStaff({ home, assignee, body }) {
-  const script = path.join(toolsDir, 'discord-dm.mjs');
-  if (!fs.existsSync(script)) {
-    const error = new Error('no route');
-    error.code = 'NO_ROUTE';
-    throw error;
-  }
-  return withBodyFile(body, (file) => execFileAsync(process.execPath, [
-    script, assignee, '--body-file', file,
-  ], { encoding: 'utf8', windowsHide: true, timeout: 60_000, env: { ...process.env, ORGIAST_HOME: home } }));
+  const { sendDiscordDm } = await import('./discord-dm.mjs');
+  // 車検証の所在を固定テンプレートだけでは確認できないため、警告例外を監査する。
+  return sendDiscordDm(assignee, body, { home, temaMode: 'warn', source: 'vehicle-inspection-watch' });
 }
 
 async function locateRow({ sheets, sheetId, tab, id }) {
@@ -293,7 +290,13 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
 
   for (const row of rows) {
     if (row.status === CLOSED_STATUS) {
-      if (!args.dryRun) closeKey(home, row.id);
+      if (!args.dryRun) {
+        try {
+          closeKey(home, row.id);
+        } catch (error) {
+          errors.push(`${row.id}: closeKey 失敗 (${error.message})`);
+        }
+      }
       decisions.push(decision(row, 'skip', '売却済'));
       continue;
     }

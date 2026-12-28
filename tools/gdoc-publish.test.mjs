@@ -237,7 +237,9 @@ test('--share shares the created document and records recipients using the same 
   assert.deepEqual(writes.map(p => p.role), ['writer', 'commenter', 'writer']);
   const rows = readFileSync(join(home, '.claude/share-ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(rows.map(r => r.fileId), ['doc-id', 'doc-id', 'doc-id']);
-  assert.equal(output.length, 3);
+  // 共有済みの3行に続けて、自動で足した宛先の1行が出る。
+  assert.equal(output.length, 4);
+  assert.match(output[3], /^autoAdded: \[".+"]$/);
 });
 
 test('containsSecret は正例6種と負例を正しく判定する', () => {

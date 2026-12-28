@@ -32,6 +32,42 @@ test('extractInvoiceLinks extracts target links correctly and ignores general li
   ]);
 });
 
+test('extractInvoiceLinks ignores distant invoice words across HTML lines', () => {
+  for (const separator of ['<br>', '<BR />', '</p><p class="line">']) {
+    const body = ['請求について', '別件の資料', '<a href="https://docs.google.com/spreadsheets/d/x">共有表</a>',
+      'https://forms.gle/abc https://example.org/guide.pdf https://secure.freee.co.jp/settings'].join(separator);
+    assert.deepEqual(extractInvoiceLinks(body), []);
+  }
+});
+
+test('extractInvoiceLinks ignores estimates, delivery slips and receipts', () => {
+  for (const label of ['見積書', '納品書', '領収書']) {
+    assert.deepEqual(extractInvoiceLinks(label + '\nhttps://docs.google.com/spreadsheets/d/x'), []);
+  }
+});
+
+test('extractInvoiceLinks returns one clean URL for repeated HTML and plain links', () => {
+  const url = 'https://kashispace.com/owner_admin/login?rsvid=152195';
+  assert.deepEqual(extractInvoiceLinks(`<a href="${url}">${url}</a>`), []);
+  assert.deepEqual(extractInvoiceLinks(`請求書 <a href="${url}">${url}</a> "${url}" ${url}</a`), [url]);
+});
+
+test('extractInvoiceLinks keeps invoice services and linked labels, decoding entities once', () => {
+  assert.deepEqual(extractInvoiceLinks('<a href="https://app.misoca.jp/123">確認</a><br>https://invoice.freee.co.jp/456<br>https://secure.freee.co.jp/invoices/789'),
+    ['https://app.misoca.jp/123', 'https://invoice.freee.co.jp/456', 'https://secure.freee.co.jp/invoices/789']);
+  const docs = 'https://docs.google.com/document/d/x?a=1&b=2';
+  assert.deepEqual(extractInvoiceLinks('請求書はこちら\n' + docs), [docs]);
+  assert.deepEqual(extractInvoiceLinks('<p>請求書はこちら</p>\n<p>' + docs + '</p>'), [docs]);
+  assert.deepEqual(extractInvoiceLinks('請求書はこちら<br>\n' + docs), [docs]);
+  assert.deepEqual(extractInvoiceLinks('<p><b>請求書</b>はこちら</p><p><a href="https://docs.google.com/document/d/x?a=1&amp;b=2">確認</a></p>'), [docs]);
+});
+
+test('extractInvoiceLinks checks each occurrence without passing invoice URL words to unrelated links', () => {
+  const url = 'https://docs.google.com/document/d/x';
+  assert.deepEqual(extractInvoiceLinks(`${url}<br>別件<br>請求書はこちら<br>${url}`), [url]);
+  assert.deepEqual(extractInvoiceLinks(`https://invoice.freee.co.jp/123<br>${url}`), ['https://invoice.freee.co.jp/123']);
+});
+
 test('recordInvoiceLink deduplicates and forms valid ledger row without guessing amount', async () => {
   const rows = [];
   const cache = new Set();

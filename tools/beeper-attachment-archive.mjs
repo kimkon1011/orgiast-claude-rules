@@ -24,7 +24,7 @@ const FOLLOWUP_SIGNAL = /この(?:ぶん|分|件)|これ(?:です|になりま�
 const INVOICE_SIGNAL = /請求書|ご請求|請求|invoice|bill(?:ing)?/iu;
 const BANK_SIGNAL = /振込|振り込み|銀行|口座|金融機関|bank|account|transfer/iu;
 const AMOUNT_SIGNAL = /(?:¥|￥)\s?[\d,]+|[\d,]+\s?円|\bJPY\s?[\d,]+/iu;
-const INVOICE_WORDS = /請求書|ご請求|請求|invoice|見積書|納品書|領収書/iu;
+const INVOICE_WORDS = /請求書|ご請求|請求|invoice/iu;
 const MIME_BY_EXTENSION = {
   '.pdf': 'application/pdf',
   '.jpg': 'image/jpeg',
@@ -53,54 +53,50 @@ const isoDate = value => new Date(value).toLocaleDateString('sv-SE', { timeZone:
 const getRows = value => Array.isArray(value) ? value : value?.items || [];
 const escapeQuery = value => String(value).replaceAll('\\', '\\\\').replaceAll("'", "\\'");
 
+const HTML_ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
+
+function normalizeLinkText(text) {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/<\/(?:p|div|li)\s*>\s*<(?:p|div|li)\b[^>]*>/gi, '\n')
+    .replace(/<br\b[^>]*>[ \t]*\n?|<\/?(?:p|div|li)\b[^>]*>/gi, '\n')
+    // 「こちら」のように表示文字がURLでないリンクも、同じ行にリンク先を残す。
+    .replace(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi,
+      (_, double, single, bare) => ' ' + (double ?? single ?? bare) + ' ')
+    .replace(/<\/a\s*>/gi, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&(amp|quot|apos|lt|gt|nbsp|#x[\da-f]+|#\d+);/gi, (entity, name) => {
+      const key = name.toLowerCase();
+      if (key[0] !== '#') return HTML_ENTITIES[key];
+      const code = key[1] === 'x' ? parseInt(key.slice(2), 16) : Number(key.slice(1));
+      return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+    });
+}
+
 export function extractInvoiceLinks(text) {
   if (!text || typeof text !== 'string') return [];
-  const rawUrls = text.match(/https?:\/\/[^\s\u3000\n\r]+/g) || [];
-  const results = [];
-  const seen = new Set();
-
-  for (const rawUrl of rawUrls) {
-    const cleanUrl = rawUrl.replace(/[。、,.)\]}）」』＞>"'`・；：:;]+$/u, '');
-    let parsed;
-    try {
-      parsed = new URL(cleanUrl);
-    } catch {
-      continue;
-    }
-    const host = parsed.hostname.toLowerCase();
-    const fullPathAndQuery = parsed.pathname + parsed.search + parsed.hash;
-    if (host === 'matrix.to' || host === 'mail.google.com') continue;
-    // 同じ行と直前の行だけを「URLの前後の本文」とみなす（メッセージ全体だと無関係なURLまで拾う）
-    const lines = text.split('\n');
-    const lineIndex = lines.findIndex(line => line.includes(rawUrl));
-    const nearText = lines.slice(Math.max(0, lineIndex - 1), lineIndex + 1).join('\n');
-
-    let isMatch = false;
-    if (host === 'misoca.jp' || host.endsWith('.misoca.jp')) {
-      isMatch = true;
-    } else if (host === 'invoice.freee.co.jp') {
-      isMatch = true;
-    } else if (host === 'freee.co.jp' || host.endsWith('.freee.co.jp')) {
-      if (/invoice|請求/i.test(fullPathAndQuery) || /invoice|請求/i.test(text)) {
-        isMatch = true;
+  const urls = /https?:\/\/[^\s<>"']+/gi;
+  const results = new Set();
+  let previous = '';
+  for (const line of normalizeLinkText(text).split('\n')) {
+    // 別のURLに含まれる invoice は周辺の本文に含めない。
+    const current = line.replace(urls, ' ');
+    const nearby = INVOICE_WORDS.test(previous) || INVOICE_WORDS.test(current);
+    previous = current;
+    for (const rawUrl of line.match(urls) || []) {
+      const cleanUrl = rawUrl.replace(/[。、,.)\]}）」』＞>"'`・；：:;]+$/u, '');
+      let host;
+      try {
+        host = new URL(cleanUrl).hostname;
+      } catch {
+        continue;
       }
-    } else if (host === 'board.jp' || host.endsWith('.board.jp')) {
-      isMatch = true;
-    } else if (host === 'drive.google.com' || host === 'docs.google.com') {
-      // 社内の資料共有が大量に混ざるため、請求語がある時だけ拾う
-      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(nearText)) isMatch = true;
-    } else {
-      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(nearText)) {
-        isMatch = true;
-      }
-    }
-
-    if (isMatch && !seen.has(cleanUrl)) {
-      seen.add(cleanUrl);
-      results.push(cleanUrl);
+      if (host === 'matrix.to' || host === 'mail.google.com') continue;
+      const dedicated = host === 'invoice.freee.co.jp' || /(?:^|\.)(?:misoca|board)\.jp$/.test(host);
+      if (dedicated || nearby || INVOICE_WORDS.test(cleanUrl)) results.add(cleanUrl);
     }
   }
-  return results;
+  return [...results];
 }
 
 export function isLikelyMissingAttachment(message, previousMessages = []) {

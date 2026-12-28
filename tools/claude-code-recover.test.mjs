@@ -484,7 +484,8 @@ for (const connected of [false,true]) {
   });
 }
 
-test('remote 記録なし・不正・古い・別の作業場所は期限で失敗し起動コマンドを終了',async t=>{
+// 裏のサービスが遅いと記録は数分後に出る（000 実測 12/28）。期限までに出なければ確認待ちにして見張りに任せる。
+test('remote 記録なし・不正・古い・別の作業場所は期限で確認待ちにし起動コマンドを終了',async t=>{
   t.mock.timers.enable({apis:['Date'],now});
   const f=remoteFixture(t), child=fakeChild();
   let calls=0;
@@ -498,7 +499,8 @@ test('remote 記録なし・不正・古い・別の作業場所は期限で失�
   assert.equal(calls,30);
   assert.equal(Date.now(),now+45000);
   assert.equal(child.killed,true);
-  assert.equal(f.read()[0].result,'failed');
+  assert.equal(f.read()[0].result,'launched');
+  assert.equal(f.read()[0].resumedAs,f.row.id.toLowerCase());
 });
 
 test('remote 一部の記録が出なくても先に接続した会話を期限まで保持する',async t=>{
@@ -509,10 +511,11 @@ test('remote 一部の記録が出なくても先に接続した会話を期限�
     remoteSessionFiles:async()=>Date.now()===now
       ? [{sessionId:f.row.id,startedAt:now,bridgeSessionId:f.row.rcId}] : []});
   assert.equal(Date.now(),now+3000);
-  assert.deepEqual(f.read().map(row=>row.result),['fixed','failed']);
+  assert.deepEqual(f.read().map(row=>row.result),['fixed','launched']);
 });
 
-test('remote 接続確認中の異常終了は記録があっても失敗',async t=>{
+// 裏のサービスが詰まると起動コマンドは異常終了しても会話は立ち上がる（000 実測 12/28）。記録と接続で判定する。
+test('remote 起動コマンドが異常終了しても記録が出て接続済みなら復旧',async t=>{
   const f=remoteFixture(t), child=fakeChild();
   await f.check({remoteStart:(...args)=>{ f.launches.push(args); return child; },
     remoteApi:async()=>{
@@ -521,7 +524,7 @@ test('remote 接続確認中の異常終了は記録があっても失敗',async
       child.emit('exit',1);
       return [{id:f.row.rcId,connection_status:'connected'}];
     }});
-  assert.equal(f.read()[0].result,'failed');
+  assert.equal(f.read()[0].result,'fixed');
   assert.equal(child.killed,false);
 });
 

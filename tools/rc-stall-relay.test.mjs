@@ -99,6 +99,17 @@ test('CIMはClaudeのUUID引数だけ抽出し失敗時は不明',async()=>{
   assert.equal(await liveSessionIds(undefined,async()=>{throw Error();}),null);
 });
 
+// 000 実測 12/28: 複製は `--session-id <複製> --fork-session --resume <元>` で動き、元は止まっている。
+test('複製プロセスの --resume の元IDは動作中に数えない',async()=>{
+  const rows=[
+    {Name:'claude.exe',CommandLine:`claude.exe --session-id ${uuid(3)} --fork-session --resume ${uuid(4)} --remote-control`},
+    {Name:'claude.exe',CommandLine:`claude.exe --bg-pty-host pipe 200 50 -- claude.exe --session-id ${uuid(3)} --fork-session --resume=${uuid(4)}`},
+    {Name:'claude.exe',CommandLine:`claude.exe --resume ${uuid(5)} --remote-control`},
+  ];
+  const ids=await liveSessionIds(undefined,async()=>({stdout:JSON.stringify(rows)}));
+  assert.deepEqual(ids,new Set([uuid(3),uuid(5)]));
+});
+
 test('10分の境界、複数まとめ、両judgeと送信後の記録',async()=>{
   const f=fixture();
   f.add({title:'KimPC｜会話'});
@@ -165,6 +176,31 @@ for (const source of ['sessions','jsonl','元RC']) {
     assert.equal(f.items.length,0);
   });
 }
+
+// 000 実測 12/28: 裏のサービスが遅いと複製の記録は起動の数分後に出る。作業場所と起動時刻で照合する。
+test('確認待ちの複製は作業場所と起動時刻で見つけて復旧、起動前の記録と他の行の会話は使わない',async()=>{
+  const f=fixture();
+  await f.tick(0); await f.tick(10);
+  const [row]=readRows(f.pending);
+  const other={...row,id:uuid(7),rcId:'session_7',resumedAs:uuid(8),result:'fixed',resolvedAt:date(11)};
+  fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'launched',launchedAt:date(11),resumedAs:row.id},other]));
+  const dir=join(f.home,'.claude','sessions');
+  fs.mkdirSync(dir,{recursive:true});
+  const write=(name,sessionId,startedAt,bridge)=>fs.writeFileSync(join(dir,name),
+    JSON.stringify({sessionId,cwd:row.cwd,startedAt:Date.parse(startedAt),kind:'bg',bridgeSessionId:bridge}));
+  write('1.json',uuid(8),date(12),'cse_claimed');
+  write('2.json',uuid(9),date(1),'cse_old');
+  f.rows.push({...f.first,id:'session_claimed',connection_status:'connected'},
+    {...f.first,id:'session_old',connection_status:'connected'});
+  await f.tick(13);
+  assert.equal(readRows(f.pending)[0].resolvedAt,undefined);
+  write('3.json',uuid(6),date(14),'cse_copy');
+  f.rows.push({...f.first,id:'session_copy',connection_status:'connected'});
+  assert.equal(await f.tick(15),0);
+  assert.equal(readRows(f.pending)[0].resolvedAt,date(15));
+  assert.equal(readRows(f.pending)[0].resumedAs,uuid(6));
+  assert.equal(f.sent.length,1);
+});
 
 test('fixedでもAPIで接続を確認できなければ再依頼する',async()=>{
   const f=fixture();

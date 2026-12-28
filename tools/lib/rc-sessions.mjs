@@ -28,7 +28,11 @@ export async function liveSessionIds(signal, execute=promisify(execFile)) {
         const entry=args.slice(1).find(arg=>!arg.startsWith('-'));
         if (!/(?:^|[\\/])(?:claude(?:\.c?js|\.mjs)?|claude-code[\\/]cli\.js)$/i.test(entry)) continue;
       } else if (!/^claude\.exe$/i.test(Name)) return null;
-      for (const arg of args.slice(1)) {
+      // 複製（--fork-session）は --resume の元IDを読むだけで、動いているのは --session-id の会話。
+      const fork=args.includes('--fork-session');
+      for (const [i,arg] of args.entries()) {
+        if (!i) continue;
+        if (fork && (/^--resume=/.test(arg) || args[i-1]==='--resume')) continue;
         const id=arg.replace(/^--(?:resume|session-id)=/,'');
         if (uuid.test(id)) ids.add(id.toLowerCase());
       }
@@ -85,6 +89,15 @@ export async function sessionFiles(home,signal,io=fs.promises) {
     catch { /* 書き込み途中や終了直後は次の巡回へ */ }
   }
   return rows;
+}
+
+// 見張り用: 確認待ちの行について、元IDか、同じ作業場所で launchedAt 以降に始まった記録を探す。
+export function launchedRecord(rows,row) {
+  const started=Date.parse(row.launchedAt);
+  if (!Array.isArray(rows) || !Number.isFinite(started) || typeof row.cwd!=='string') return;
+  const commands=new Map([[row.id,{started}]]);
+  return matchSessions(rows.filter(r=>typeof r?.bridgeSessionId==='string' && r.bridgeSessionId),commands,
+    new Map([[row.id,row]])).get(row.id);
 }
 
 function matchSessions(rows,commands,targets) {
@@ -186,7 +199,8 @@ export async function reconnect(options) {
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
 async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,
   files=sessionFiles,pollMs=1500,waitMs=45000,sleep=wait,processes=liveSessionIds}) {
-  const deadline=Math.min(end,Date.now()+Math.min(45000,waitMs));
+  // 起動前の確認（API・プロセス一覧）は最大25秒。記録ファイルを待つ45秒は起動後から数える。
+  let deadline=Math.min(end,Date.now()+25000);
   const file = pendingPath(home);
   const rows = readRows(file);
   const targets = new Map();
@@ -227,6 +241,7 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
   const running=count-targets.size;
   if (!targets.size || diagnoseOnly) return {count,running,launched:0};
+  deadline=Math.min(end,Date.now()+Math.min(45000,waitMs));
   const commands=new Map(), launched=new Map(), fixed=new Map();
   const stop=child=>{
     if (child && child.exitCode==null && child.signalCode==null && !child.killed) child.kill();
@@ -250,14 +265,17 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
     // 一部だけ起動した場合も、残りを待つ間に接続を確認する。
     let checking;
     const checkedBridges=new Set();
-    while (Date.now()<deadline && [...commands.values()].some(cmd=>!cmd.failed)) {
+    // 裏のサービスが詰まると起動コマンドは異常終了しても会話は立ち上がるため、記録ファイルが出るまで待つ。
+    // 起動コマンドが自分で異常終了した会話（存在しないID等）は待たない。
+    const waiting=()=>[...commands].some(([id,cmd])=>!cmd.failed && !matches.has(id));
+    while (Date.now()<deadline && waiting()) {
       const records=await bounded(deadline,signal=>files(home,signal));
       if (Array.isArray(records)) matches=matchSessions([...records,...matches.values()],commands,targets);
       if (matches.size && !checking) {
         for (const row of matches.values()) checkedBridges.add(row.bridgeSessionId);
         checking=inspect();
       }
-      if ([...commands].every(([id,cmd])=>cmd.failed || matches.has(id))) break;
+      if (!waiting()) break;
       await sleep(Math.max(0,Math.min(pollMs,deadline-Date.now())));
     }
     let current=await checking;
@@ -265,7 +283,6 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
       current=await inspect() ?? current;
     }
     for (const [id,record] of matches) {
-      if (commands.get(id).failed) continue;
       const resumedAs=record.sessionId.toLowerCase();
       const resumedRcId=record.bridgeSessionId;
       launched.set(id,resumedAs);
@@ -274,6 +291,9 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
         fixed.set(id,{resumedAs,resumedRcId});
       }
     }
+    // 裏のサービスが遅いと会話の記録は数分後に出る（000 実測 12/28: 1分半〜6分半）。
+    // 起動コマンドを出せた会話は確認待ちにし、見張りが launchedAt 以降の記録で照合する。
+    for (const [id,cmd] of commands) if (!launched.has(id) && !cmd.failed) launched.set(id,id.toLowerCase());
   } finally {
     for (const {child} of commands.values()) stop(child);
   }

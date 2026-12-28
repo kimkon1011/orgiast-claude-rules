@@ -308,7 +308,7 @@ export async function recover({
   let remoteFixed=false;
   if (pc==='000' && platform==='win32') {
     try {
-      const remoteEnd=Math.min(began+145000,Date.now()+50000);
+      const remoteEnd=Math.min(began+145000,Date.now()+80000);
       if (active && remoteEnd>end && fs.existsSync(pendingPath(home))) {
         end=remoteEnd;
         if (!renewNeeded) extend();

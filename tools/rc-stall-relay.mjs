@@ -15,7 +15,7 @@ import { addItem } from './kim-inbox.mjs';
 import { localIndex } from './reopen-lost-sessions.mjs';
 import { unusedStandby, stripId } from './mobile-standby-status.mjs';
 import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid, liveSessionIds,
-  awaitingConnection, resumedSession } from './lib/rc-sessions.mjs';
+  awaitingConnection, resumedSession, sessionFiles, launchedRecord } from './lib/rc-sessions.mjs';
 
 const minute = 60000;
 const source = 'rc-stall-relay';
@@ -85,7 +85,7 @@ async function candidates(rows,base,now,index,signal) {
 
 export async function run(opts={}) {
   const {home=homedir(),pc=pcNumber(),now=Date.now,thresholdMinutes=10,dryRun=false,
-    api=sessions,index=projectIndex,processes=liveSessionIds,online=available,kim=addItem,print=console.log,
+    api=sessions,index=projectIndex,processes=liveSessionIds,records=sessionFiles,online=available,kim=addItem,print=console.log,
     chatID=config.relayChat,check=preflight,send=sendMessage,read=listMessages,cleanup=afterSendCleanup}=opts;
   if (pc!=='000') return 0;
   const base=join(home,'.claude'), pending=pendingPath(home);
@@ -137,7 +137,7 @@ export async function run(opts={}) {
     const waiting=new Set();
     const lookupDeadline=Date.now()+10000;
     const connected=rc=>rows?.get(stripId(rc))?.connection_status==='connected';
-    let changed=false;
+    let changed=false, files;
     for (const row of list) {
       const p=pcs[row.id];
       if (!rows || row.resolvedAt || !['fixed','launched'].includes(row.result) ||
@@ -150,6 +150,17 @@ export async function run(opts={}) {
           signal.throwIfAborted();
           bridge=actual.bridges.find(connected);
           if (bridge) row.resumedAs=actual.id;
+        }
+        // 起動時に記録が間に合わなかった確認待ちは、作業場所と起動時刻で複製先を探す（他の行が使った会話は除く）。
+        if (!bridge && row.result==='launched') {
+          files??=await Promise.resolve().then(()=>records(home,signal)).catch(()=>[]);
+          if (!Array.isArray(files)) files=[];
+          const claimed=new Set(list.filter(r=>r!==row && r.resumedAs).map(r=>String(r.resumedAs).toLowerCase()));
+          const found=launchedRecord(files.filter(r=>!claimed.has(String(r?.sessionId).toLowerCase())),row);
+          if (found && connected(found.bridgeSessionId)) {
+            bridge=found.bridgeSessionId;
+            row.resumedAs=found.sessionId.toLowerCase();
+          }
         }
         if (!bridge) {
           if (awaitingConnection(row,time)) waiting.add(row.id);

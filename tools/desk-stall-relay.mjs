@@ -20,6 +20,7 @@ import { judge as verifyDelegation } from './delegation-prompt-check.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { runPremiseGate } from './lib/premise-check.mjs';
 import { isKimDelivered } from './lib/kim-delivery.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { listChats, listMessages, sendMessage, resolveBeeperTarget } from './beeper-api.mjs';
 
 // 設定は実行時に読む（human-ask.mjs と同じ）。tools だけの写しでは設定が無いので、送り先は未設定として扱い送らない。
@@ -158,7 +159,49 @@ function validate(rows) {
   }
 }
 
-export async function deliver({source,chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,cleanup,event,state,failure}) {
+function normalizedBody(text) {
+  const entities={amp:'&',lt:'<',gt:'>',quot:'"',nbsp:' '};
+  return text.replace(/<br\s*\/?>|<\/p\s*>/gi,'\n')
+    .replace(/<\/?[a-z][^>]*>/gi,'')
+    .replace(/&(amp|lt|gt|quot|nbsp|#\d+|#x[\da-f]+);/gi,(raw,key)=>{
+      if (key[0]!=='#') return entities[key.toLowerCase()];
+      const code=key[1].toLowerCase()==='x'?parseInt(key.slice(2),16):Number(key.slice(1));
+      return code<=0x10ffff ? String.fromCodePoint(code) : raw;
+    })
+    .replace(/\s+/g,' ').trim();
+}
+
+async function readBack({read,chatID,text,pendingId,at,signal,readWait=delay}) {
+  const expected=normalizedBody(text);
+  if (!expected) return;
+  const limit=new AbortController();
+  const timer=setTimeout(()=>limit.abort(),10000);
+  const stop=AbortSignal.any([signal,limit.signal]);
+  const aborted=new Promise(resolve=>stop.addEventListener('abort',()=>resolve(),{once:true}));
+  const end=Date.now()+10000;
+  try {
+    for (let i=0;i<4 && !stop.aborted;i++) {
+      if (i) await Promise.race([readWait(1500,undefined,{signal:stop}),aborted]);
+      const timeoutMs=end-Date.now();
+      if (stop.aborted || timeoutMs<=0) break;
+      try {
+        const result=await Promise.race([read(chatID,{limit:30},{timeoutMs}),aborted]);
+        if (stop.aborted) break;
+        const match=result.items.find(m=>m.isSender===true && !m.isDeleted &&
+          (m.id===pendingId && m.id || new Date(m.timestamp).getTime() >= at-2000) &&
+          typeof m.text==='string' && normalizedBody(m.text)===expected);
+        if (match) return match;
+      } catch { /* 一時的な取得失敗も読み戻しだけ再試行する */ }
+    }
+  } catch (error) {
+    if (!stop.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+    limit.abort();
+  }
+}
+
+export async function deliver({source,chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,readWait,cleanup,event,state,failure}) {
   const draftId=source+'-'+createHash('sha256').update(JSON.stringify([chatID,attempts])).digest('hex').slice(0,32);
   let why;
   try { why=await check({chatID,text,home,routesConfig,signal,draftId}); }
@@ -200,12 +243,8 @@ export async function deliver({source,chatID,text,attempts,check,home,routesConf
   delete state.checkError;
   save();
   signal.throwIfAborted();
-  let match;
-  try {
-    const result=await read(chatID,{limit:30});
-    match=result.items.find(m=>m.isSender===true && m.text===text && !m.isDeleted &&
-      (m.id===pcs[ids[0]].lastMessageId && m.id || new Date(m.timestamp).getTime() >= at-2000));
-  } catch { /* 再送しない */ }
+  const match=await readBack({read,chatID,text,pendingId:pcs[ids[0]].lastMessageId,at,signal,readWait});
+  signal.throwIfAborted();
   if (match) for (const pc of ids) {
     pcs[pc].uncertain=false;
     pcs[pc].lastMessageId=safeId(match.id) ?? pcs[pc].lastMessageId;
@@ -408,7 +447,7 @@ export async function run(opts = {}) {
     timer=setTimeout(()=>controller.abort(),Math.max(0,110000-(now()-started)));
     const text=body(batch);
     const attempts=ids.slice().sort().map(pc=>[pc,pcs[pc].firstSeenAt,pcs[pc].relayCount+1]);
-    return deliver({source:'desk-stall-relay',chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,cleanup,event,state,failure});
+    return deliver({source:'desk-stall-relay',chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,checkpoint,send,read,readWait:opts.readWait,cleanup,event,state,failure});
   }
   const expired = new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
   try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick().finally(()=>checkpoint()),expired]); }

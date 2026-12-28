@@ -197,7 +197,7 @@ export async function run(opts={}) {
     const ids=batch.map(p=>p.id).sort();
     const attempts=ids.map(id=>[id,pcs[id].since,pcs[id].relayCount+1]);
     return deliver({source,chatID,text,attempts,check,home,routesConfig,signal,ids,pcs,now,save,
-      checkpoint:async()=>{},send,read,cleanup,event,state,
+      checkpoint:async()=>{},send,read,readWait:opts.readWait,cleanup,event,state,
       failure:async(key,why,code)=>{
         event(why);
         state[key]=(state[key]??0)+1;

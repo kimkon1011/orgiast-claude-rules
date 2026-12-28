@@ -30,6 +30,7 @@ function fixture(t, pc = '000') {
       disk: () => ({ bavail: 2, bsize: 2 ** 30 }),
       async run(file, args, settings) {
         calls.push({ file, args, settings });
+        if (file === process.execPath && args[0]?.endsWith('claude-login-renew.mjs') && f.renew) return f.renew();
         if (file === 'claude') return JSON.stringify(f.auth);
         if (file === 'git') return f.counts;
         if (file !== 'powershell.exe') throw Error();
@@ -356,8 +357,24 @@ function remoteFixture(t) {
     remoteApi:async()=>[{id:row.rcId,connection_status:launches.length?'connected':'disconnected'}],
     ...options,
   });
-  return {check,read,launches,row,save};
+  return {check,read,launches,row,save,f};
 }
+
+test('ログイン更新に85.5秒かかっても延長後の締切でプロセス確認と再接続を行う',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const {f,check,launches,read}=remoteFixture(t);
+  f.auth.loginExpiresAt=at(60);
+  f.renew=()=>{
+    t.mock.timers.tick(85500);
+    return JSON.stringify({state:'needs-login',screen:'timeout'});
+  };
+  const processes=t.mock.fn(async()=>new Set());
+  await check({remoteProcesses:processes,remotePollMs:100});
+  assert.equal(Date.now(),now+85500);
+  assert.equal(processes.mock.callCount(),1);
+  assert.equal(launches.length,1);
+  assert.equal(read()[0].result,'fixed');
+});
 
 test('remote 作業中・取得不能は起動も試行結果の更新もしない',async t=>{
   const f=remoteFixture(t);

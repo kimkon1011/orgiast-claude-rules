@@ -167,7 +167,6 @@ export async function recover({
   apps = ensureApps, remoteApi, remoteStart, remotePollMs, remoteProcesses,
 } = {}) {
   let end = Date.now() + Math.min(budgetMs, 57_000);
-  const remoteEnd = end;
   const safeEnv = Object.fromEntries(Object.entries(env).filter(([k]) =>
     /^(path|systemroot|windir|pathext|temp|tmp|home|userprofile|localappdata|appdata|programfiles|programfiles\(x86\)|programdata|computername|username|userdomain|comspec)$/i.test(k)));
   Object.assign(safeEnv, { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
@@ -309,7 +308,7 @@ export async function recover({
     try {
       // 再接続する会話は Remote Control の通信が要るため、診断用の通信抑止を外して起動する。
       const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
-      const {count,fixed,busy,running,unknown} = await reconnect({home,now,end:remoteEnd,env:remoteEnv,diagnoseOnly,
+      const {count,fixed,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
         api:remoteApi,start:remoteStart,pollMs:remotePollMs,processes:remoteProcesses});
       const result = !count ? 'no-action' : diagnoseOnly || running || unknown ? 'needs-human' : fixed===count ? 'fixed' : 'failed';
       const note = running ? '（うち作業中のプロセスあり '+running+'件のため起動せず）' :

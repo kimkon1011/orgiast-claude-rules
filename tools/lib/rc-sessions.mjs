@@ -78,7 +78,7 @@ function launch(file,args,options) {
 }
 
 // 短いIDしかない場合も、会話本文を開くのは一致したファイルだけ。
-async function resumedSession(home,cwd,prefix,deadline,connected) {
+export async function resumedSession(home,cwd,prefix,deadline,connected) {
   const base=path.join(home,'.claude');
   const matches=id=>typeof id==='string' && uuid.test(id) && id.toLowerCase().startsWith(prefix);
   const names=dir=>fs.promises.readdir(dir).catch(()=>[]);
@@ -130,16 +130,21 @@ async function resumedSession(home,cwd,prefix,deadline,connected) {
   return {id,bridges};
 }
 
+export function awaitingConnection(row,now) {
+  const age=now-Date.parse(row.launchedAt);
+  return row.result==='launched' && age>=0 && age<=15*60000;
+}
+
 // 別経路から同時に復旧を要求されても同じ会話を二重に起動しない。
 export async function reconnect(options) {
   const file = pendingPath(options.home);
-  if (!fs.existsSync(file)) return {count:0};
+  if (!fs.existsSync(file)) return {count:0,launched:0};
   if (options.diagnoseOnly) return attempt(options);
   const lock = file+'.lock';
   if (fs.existsSync(lock) && Date.now()-fs.statSync(lock).mtimeMs>120000) fs.unlinkSync(lock);
   try { fs.writeFileSync(lock,'',{flag:'wx'}); }
   catch (error) {
-    if (error.code==='EEXIST') return {count:0,busy:true};
+    if (error.code==='EEXIST') return {count:0,launched:0,busy:true};
     throw error;
   }
   try { return await attempt(options); }
@@ -147,20 +152,20 @@ export async function reconnect(options) {
 }
 
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
-async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,pollMs=20000,processes=liveSessionIds}) {
+async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,pollMs=20000,processes=liveSessionIds}) {
   const file = pendingPath(home);
   const rows = readRows(file);
   const targets = new Map();
   for (const row of rows) {
     const age = now-Date.parse(row?.createdAt ?? row?.disconnectedSince);
-    if (row?.resolvedAt || row?.result==='fixed' || !(age>=0 && age<=21600000) ||
+    if (row?.resolvedAt || row?.result==='fixed' || !(age>=0 && age<=21600000) || awaitingConnection(row,now) ||
         typeof row.id!=='string' || !uuid.test(row.id) || typeof row.cwd!=='string' ||
         !path.isAbsolute(row.cwd)) continue;
     try { if (!fs.statSync(row.cwd).isDirectory()) continue; }
     catch { continue; }
     targets.set(row.id,row);
   }
-  if (!targets.size) return {count:0};
+  if (!targets.size) return {count:0,launched:0};
   async function bounded(deadline,fn) {
     const ms = deadline-Date.now();
     if (ms<=0) return;
@@ -182,20 +187,22 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
         session.title?.includes('【閉じて可】'))) targets.delete(id);
   }
   const count = targets.size;
-  if (!count) return {count};
+  if (!count) return {count,launched:0};
   const live=await bounded(Math.min(end,Date.now()+10000),processes);
-  if (!live) return {count,unknown:count};
+  if (!live) return {count,launched:0,unknown:count};
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
   const running=count-targets.size;
-  if (!targets.size || diagnoseOnly) return {count,running};
-  const launched = new Map(), fixed = new Map();
+  if (!targets.size || diagnoseOnly) return {count,running,launched:0};
+  const launched = new Map(), fixed = new Map(), launchedAt = new Map();
   await Promise.all([...targets.values()].map(async row=>{
     const prefix = await bounded(Math.min(end,Date.now()+15000),async ()=>{
       const output=await start('claude',['--bg','--resume',row.id,'--remote-control'],
         {cwd:row.cwd,env,windowsHide:true,stdio:['ignore','pipe','ignore']});
-      return /backgrounded\s*·\s*([\da-f]{8})\s*·/i.exec(output?.stdout??output)?.[1] ?? row.id;
+      const reported=/backgrounded\s*·\s*([\da-f-]+)\s*·/i.exec(output?.stdout??output)?.[1];
+      return uuid.test(reported) || /^[\da-f]{8}$/i.test(reported) ? reported : row.id;
     });
     if (prefix) {
+      launchedAt.set(row.id,new Date(clock()).toISOString());
       const key=prefix.toLowerCase();
       launched.set(row.id,row.id.toLowerCase().startsWith(key) ? row.id.toLowerCase() : key);
     }
@@ -208,7 +215,8 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
       const {rcId,cwd}=targets.get(id);
       const connected=rc=>current.get(stripId(rc))?.connection_status==='connected';
       const actual=connected(rcId) && uuid.test(prefix)
-        ? {id,bridges:[]} : await bounded(deadline,()=>resumedSession(home,cwd,prefix,deadline,connected));
+        ? {id:prefix,bridges:[]} : await bounded(deadline,()=>resumedSession(home,cwd,prefix,deadline,connected));
+      if (actual) launched.set(id,actual.id);
       const resumedRcId=actual?.bridges.find(connected) ?? (connected(rcId) ? rcId : undefined);
       if (resumedRcId) fixed.set(id,{resumedAs:actual?.id??prefix,resumedRcId});
     }));
@@ -220,10 +228,14 @@ async function attempt({home,now,end,env,diagnoseOnly,api=sessions,start=launch,
     const original = targets.get(row?.id);
     if (original && original.disconnectedSince===row.disconnectedSince && original.rcId===row.rcId && !row.resolvedAt) {
       row.attemptedAt = new Date(now).toISOString();
-      row.result = fixed.has(row.id) ? 'fixed' : 'failed';
+      row.result = fixed.has(row.id) ? 'fixed' : launched.has(row.id) ? 'launched' : 'failed';
+      if (row.result==='launched') {
+        row.launchedAt=launchedAt.get(row.id);
+        row.resumedAs=launched.get(row.id);
+      }
       if (fixed.has(row.id)) Object.assign(row,fixed.get(row.id));
     }
   }
   writeJson(file,latest);
-  return {count,running,fixed:fixed.size};
+  return {count,running,fixed:fixed.size,launched:launched.size-fixed.size};
 }

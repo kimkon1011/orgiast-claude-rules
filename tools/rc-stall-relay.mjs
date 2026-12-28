@@ -14,7 +14,8 @@ import { afterSendCleanup } from './send-consistency-check.mjs';
 import { addItem } from './kim-inbox.mjs';
 import { localIndex } from './reopen-lost-sessions.mjs';
 import { unusedStandby, stripId } from './mobile-standby-status.mjs';
-import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid, liveSessionIds } from './lib/rc-sessions.mjs';
+import { sessions, byRemoteId, pendingPath, readRows, writeJson, uuid, liveSessionIds,
+  awaitingConnection, resumedSession } from './lib/rc-sessions.mjs';
 
 const minute = 60000;
 const source = 'rc-stall-relay';
@@ -133,10 +134,29 @@ export async function run(opts={}) {
     signal.throwIfAborted();
     const list=readRows(pending);
     const recovered=state.recovered??={};
+    const waiting=new Set();
+    const lookupDeadline=Date.now()+10000;
+    const connected=rc=>rows?.get(stripId(rc))?.connection_status==='connected';
     let changed=false;
     for (const row of list) {
       const p=pcs[row.id];
-      if (row.result!=='fixed' || !p || p.rcId!==row.rcId || row.disconnectedSince!==iso(p.since)) continue;
+      if (!rows || row.resolvedAt || !['fixed','launched'].includes(row.result) ||
+          !p || p.rcId!==row.rcId || row.disconnectedSince!==iso(p.since)) continue;
+      let bridge;
+      if (!connected(row.rcId)) {
+        if (row.resumedRcId && connected(row.resumedRcId)) bridge=row.resumedRcId;
+        else if (uuid.test(row.resumedAs) || /^[\da-f]{8}$/i.test(row.resumedAs)) {
+          const actual=await resumedSession(home,row.cwd??'',row.resumedAs.toLowerCase(),lookupDeadline,connected);
+          signal.throwIfAborted();
+          bridge=actual.bridges.find(connected);
+          if (bridge) row.resumedAs=actual.id;
+        }
+        if (!bridge) {
+          if (awaitingConnection(row,time)) waiting.add(row.id);
+          continue;
+        }
+        row.resumedRcId=bridge;
+      }
       event('復旧 '+row.id.slice(-8));
       recovered[row.id]=row.rcId;
       delete pcs[row.id];
@@ -166,6 +186,8 @@ export async function run(opts={}) {
         }
       }
       for (const [id,p] of Object.entries(pcs)) {
+        // 起動直後はプロセスだけが先に現れる。候補から外れても確認待ちを消さない。
+        if (waiting.has(id) && !found.has(id)) continue;
         if (id==='api' || !found.has(id) || found.get(id).connected || found.get(id).rcId!==p.rcId) {
           if (id==='api' || found.get(id)?.connected || rows.get(stripId(p.rcId))?.connection_status==='connected')
             event('復旧 '+id.slice(-8));
@@ -176,7 +198,7 @@ export async function run(opts={}) {
         if (item.connected) continue;
         const p=pcs[item.id]??={since:time,relayCount:0};
         Object.assign(p,item);
-        if (time-p.since>=thresholdMinutes*minute) active.push(p);
+        if (!waiting.has(item.id) && time-p.since>=thresholdMinutes*minute) active.push(p);
       }
       if (!dryRun) {
         for (const row of list) {

@@ -140,6 +140,56 @@ test('複製で復旧した元RCは再依頼・通知せず、複製先と再接
   assert.equal(f.sent.length,3);
 });
 
+for (const source of ['sessions','jsonl','元RC']) {
+  test('確認待ちからAPIで復旧を確認 '+source,async()=>{
+    const f=fixture(uuid(1).slice(0,-8)+'abcd1234');
+    await f.tick(0); await f.tick(10);
+    const [row]=readRows(f.pending);
+    const id='abcdef12'+uuid(2).slice(8);
+    fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'launched',launchedAt:date(11),resumedAs:id.slice(0,8)}]));
+    await f.tick(15,{processes:async()=>new Set([row.id])});
+    assert.equal(readRows(f.pending)[0].resolvedAt,undefined);
+    if (source==='元RC') f.first.connection_status='connected';
+    else {
+      const dir=join(f.home,'.claude',source==='sessions'?'sessions':'projects/example');
+      fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(join(dir,source==='sessions'?'12.json':id+'.jsonl'),
+        JSON.stringify({type:'bridge-session',sessionId:id,bridgeSessionId:'cse_new'}));
+      f.rows.push({...f.first,id:'session_new',connection_status:'connected'});
+    }
+    assert.equal(await f.tick(20),0);
+    assert.deepEqual(f.logs.at(-1).events,['復旧 abcd1234']);
+    assert.equal(readRows(f.pending)[0].resolvedAt,date(20));
+    await f.tick(75);
+    assert.equal(f.sent.length,1);
+    assert.equal(f.items.length,0);
+  });
+}
+
+test('fixedでもAPIで接続を確認できなければ再依頼する',async()=>{
+  const f=fixture();
+  await f.tick(0); await f.tick(10);
+  const [row]=readRows(f.pending);
+  fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'fixed',resumedRcId:'cse_other'}]));
+  await f.tick(70);
+  assert.equal(f.sent.length,2);
+  assert.equal(readRows(f.pending)[0].resolvedAt,undefined);
+});
+
+test('確認待ちは再依頼のみ15分抑え、30分通知と期限後の再依頼を通す',async()=>{
+  const f=fixture();
+  await f.tick(0); await f.tick(10);
+  const [row]=readRows(f.pending);
+  fs.writeFileSync(f.pending,JSON.stringify([{...row,result:'launched',launchedAt:date(60),resumedAs:row.id}]));
+  await f.tick(70); await f.tick(75);
+  assert.equal(f.sent.length,1);
+  assert.equal(f.items.length,1);
+  assert.equal(readRows(f.pending)[0].resolvedAt,undefined);
+  await f.tick(76);
+  assert.equal(f.sent.length,2);
+  assert.equal(f.items.length,1);
+});
+
 test('以前の切断や別RCのfixedでは現在の依頼を止めない',async()=>{
   const f=fixture();
   await f.tick(0); await f.tick(10);

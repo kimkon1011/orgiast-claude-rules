@@ -166,7 +166,8 @@ export async function recover({
   disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
   apps = ensureApps, remoteApi, remoteStart, remotePollMs, remoteProcesses,
 } = {}) {
-  let end = Date.now() + Math.min(budgetMs, 57_000);
+  const began=Date.now();
+  let end = began + Math.min(budgetMs, 57_000);
   const safeEnv = Object.fromEntries(Object.entries(env).filter(([k]) =>
     /^(path|systemroot|windir|pathext|temp|tmp|home|userprofile|localappdata|appdata|programfiles|programfiles\(x86\)|programdata|computername|username|userdomain|comspec)$/i.test(k)));
   Object.assign(safeEnv, { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
@@ -304,18 +305,25 @@ export async function recover({
     try { await repairTasks(); } catch { add('タスク', '起動失敗', 'failed'); }
     finish(2, checks.slice(count).every(c => c.action) ? 'fixed' : 'failed');
   }
+  let remoteFixed=false;
   if (pc==='000' && platform==='win32') {
     try {
       // 再接続する会話は Remote Control の通信が要るため、診断用の通信抑止を外して起動する。
       const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
-      const {count,fixed,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
+      const {count,fixed,launched,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
+        clock:()=>now+(Date.now()-began),
         api:remoteApi,start:remoteStart,pollMs:remotePollMs,processes:remoteProcesses});
-      const result = !count ? 'no-action' : diagnoseOnly || running || unknown ? 'needs-human' : fixed===count ? 'fixed' : 'failed';
+      const failed = fixed!=null && fixed+launched+running<count;
+      const result = !count ? 'no-action' : failed ? 'failed' : diagnoseOnly || running || unknown ? 'needs-human'
+        : fixed===count ? 'fixed' : 'started';
       const note = running ? '（うち作業中のプロセスあり '+running+'件のため起動せず）' :
-        unknown ? '（うちプロセスの有無が不明 '+unknown+'件のため起動せず）' : '';
-      if (fixed) issues.add('fixed');
+        unknown ? '（うちプロセスの有無が不明 '+unknown+'件のため起動せず）' :
+        launched ? '（うち再接続を起動して接続確認待ち '+launched+'件。見張りが5分ごとに確認）' : '';
+      remoteFixed=Boolean(fixed);
+      if (result==='fixed') issues.add('fixed');
       add('Remote Control', busy ? '再接続を実行中' : 'Remote Control 切断 '+count+'件'+note,
-        count && result!=='fixed' ? result : null, fixed==null ? null : '再接続確認 '+fixed+'件');
+        ['failed','needs-human'].includes(result) ? result : null,
+        launched ? '再接続を起動 '+launched+'件' : fixed==null ? null : '再接続確認 '+fixed+'件');
       finish(3,result,!diagnoseOnly);
     } catch { add('Remote Control','確認失敗','failed'); finish(3,'failed'); }
   } else add('Remote Control','skipped');
@@ -351,10 +359,12 @@ export async function recover({
       const step = prior.ladder[i+1];
       return step?.name === name && step.tried === true && step.result === 'failed';
     });
-  if (stalled && recent && !issues.has('fixed') && !rebootLadder.slice(1,4).every(s => s.result === 'failed')) {
+  // 一部でも復旧した場合の再起動抑止は、確認待ちの報告分類と切り離して維持する。
+  const anyFixed=remoteFixed || issues.has('fixed');
+  if (stalled && recent && !anyFixed && !rebootLadder.slice(1,4).every(s => s.result === 'failed')) {
     snapshot.failedAttempt = { at:prior.at, ladder:prior.ladder.slice(0,4) };
   }
-  if (active && !boot && allowReboot && !issues.has('fixed')) {
+  if (active && !boot && allowReboot && !anyFixed) {
     const minutes = stalledMinutes ?? (now - Date.parse(snapshot.stalledSince)) / 60000;
     rebootResult = await reboot({ call, home, pc, now, minutes, ladder:rebootLadder, stalled, worker:workerState,
       validHistory, recent: recent ? prior : null });

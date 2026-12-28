@@ -460,20 +460,86 @@ for (const source of ['sessions','jsonl','同じUUID','記録なし','未接続'
         {id:'cse_X',connection_status:source==='未接続'?'disconnected':'connected'}],
     });
     const [row]=f.read();
-    assert.equal(r.state,success?'fixed':'failed');
-    assert.equal(row.result,r.state);
+    assert.equal(r.state,success?'fixed':'healthy');
+    assert.equal(r.ladder[3].result,success?'fixed':'started');
+    assert.equal(row.result,success?'fixed':'launched');
     assert.equal(row.attemptedAt,at(0));
-    assert.equal(row.resumedAs,success?id:undefined);
+    assert.equal(row.resumedAs,source==='記録なし'?id.slice(0,8):id);
     assert.equal(row.resumedRcId,success?'session_X':undefined);
   });
 }
 
-test('remote 接続済みは起動しない、API障害なら記録を利用し確認不能をfailedにする',async t=>{
+test('remote 接続済みは起動しない、API障害でも起動成功は確認待ち',async t=>{
   const f=remoteFixture(t);
   assert.equal((await f.check({remoteApi:async()=>[{id:f.row.rcId,connection_status:'connected'}]})).state,'healthy');
   assert.equal(f.launches.length,0);
   const r=await f.check({remoteApi:async()=>{throw Error();},remotePollMs:5});
   assert.equal(f.launches.length,1);
-  assert.equal(r.state,'failed');
+  assert.equal(r.state,'healthy');
+  assert.equal(f.read()[0].result,'launched');
+});
+
+test('remote 確認待ちは15分まで再起動せず、超過後に再試行する',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const f=remoteFixture(t);
+  const opts={remoteApi:async()=>[],remotePollMs:0,allowReboot:true};
+  const r=await f.check(opts);
+  const [row]=f.read();
+  assert.equal(row.result,'launched');
+  assert.equal(row.resumedAs,f.row.id);
+  assert.equal(row.launchedAt,at(0));
+  assert.equal(r.ladder[3].result,'started');
+  assert.equal(r.state,'healthy');
+  const check=r.checks.find(c=>c.name==='Remote Control');
+  assert.equal(check.ok,true);
+  assert.match(check.detail,/接続確認待ち 1件/);
+  assert.equal(check.action,'再接続を起動 1件');
+  assert.equal(r.ladder[5].result,'blocked');
+  assert.deepEqual((await f.check(opts)).reboot,r.reboot);
+  await f.check({...opts,now:now+15*60000});
+  assert.equal(f.launches.length,1);
+  await f.check({...opts,now:now+15*60000+1});
+  assert.equal(f.launches.length,2);
+});
+
+test('remote 起動成功後に20秒の接続確認期限を迎えても起動時刻を保持する',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const f=remoteFixture(t);
+  const r=await f.check({remoteApi:async()=>{
+    if (f.launches.length) t.mock.timers.tick(20000);
+    return [];
+  }});
+  assert.equal(Date.now(),now+20000);
+  assert.equal(r.ladder[3].result,'started');
+  assert.equal(f.read()[0].result,'launched');
+  assert.equal(f.read()[0].launchedAt,at(0));
+});
+
+test('remote 起動自体が時間切れならfailed',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const f=remoteFixture(t);
+  const r=await f.check({remoteStart:()=>{
+    t.mock.timers.tick(15001);
+    return new Promise(()=>{});
+  }});
+  assert.equal(r.ladder[3].result,'failed');
   assert.equal(f.read()[0].result,'failed');
+  assert.equal(f.read()[0].launchedAt,undefined);
+});
+
+test('remote 接続済みと確認待ちの混在はstarted、起動失敗を含めばfailed',async t=>{
+  for (const fail of [false,true]) {
+    const f=remoteFixture(t);
+    const second={...f.row,id:f.row.id.slice(0,-1)+'3',rcId:'session_2'};
+    f.save([f.row,second]);
+    let started=false;
+    const r=await f.check({allowReboot:true,remotePollMs:200,remoteStart:(_,args)=>{
+      started=true;
+      if (fail && args[2]===second.id) throw Error('claude exit 1');
+    },remoteApi:async()=>started?[{id:f.row.rcId,connection_status:'connected'}]:[]});
+    assert.deepEqual(f.read().map(row=>row.result),['fixed',fail?'failed':'launched']);
+    assert.equal(r.ladder[3].result,fail?'failed':'started');
+    assert.equal(r.state,fail?'failed':'healthy');
+    assert.equal(r.ladder[5].result,'skipped');
+  }
 });

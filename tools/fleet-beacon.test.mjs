@@ -5,13 +5,19 @@ import path from 'node:path';
 import test from 'node:test';
 import { buildBeacon } from './fleet-beacon.mjs';
 
+test('beacon は取得できた5時間・7日の利用率を載せる', () => {
+  const beacon = buildBeacon({ label: 'pc-usage', identity: {}, pcMap: {}, planUsage: { available: true, fiveHour: { utilization: 12.5 }, sevenDay: { utilization: 34 } } });
+  assert.equal(beacon.planFiveHourPct, 12.5);
+  assert.equal(beacon.planSevenDayPct, 34);
+});
+
 test('optional 項目(mobile-standby)の NG もビーコンの failing に載る（fleet-status の「失敗:」欄）', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-'));
   const beacon = buildBeacon({ home, label: 'pc-1', identity: {}, pcMap: {}, results: [
     { item: { id: 'a', severity: 'required' }, status: 'OK' },
     { item: { id: 'mobile-standby', severity: 'optional' }, status: 'NG', reason: 'VSCode の痕跡あり but code.cmd 未検出' },
   ] });
-  assert.deepEqual(beacon.failing.filter(id => id !== 'stuck-dialog-watch'), ['mobile-standby','production-sales-knowledge']);
+  assert.deepEqual(beacon.failing.filter(id => id !== 'stuck-dialog-watch'), ['mobile-standby','absolute-rules-tema','production-sales-knowledge']);
   assert.equal(beacon.steps.find((s) => s.id === 'mobile-standby').status, 'fail');
   assert.match(beacon.steps.find((s) => s.id === 'mobile-standby').reason, /code\.cmd 未検出/);
 });

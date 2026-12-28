@@ -411,7 +411,7 @@ function replenishFixture(t, { localState, state = {}, remoteCount = 0 } = {}) {
     sleep: async ms => { sleeps.push(ms); time += ms; },
   };
   return {
-    options, opened, messages, sleeps,
+    options, opened, messages, sleeps, localFile,
     readState: () => JSON.parse(fs.readFileSync(stateFile, 'utf8')),
     advance: ms => { time += ms; },
   };
@@ -440,7 +440,8 @@ test('local waiting tabs prevent opening and notify once per six hours', async t
 for (const [name, localState, expected] of [
   ['stale at sixteen minutes', { waiting: 7, updatedAt: NOW - 16 * 60_000 }, 3],
   ['fresh at fifteen minutes', { waiting: 7, updatedAt: NOW - 15 * 60_000 }, 0],
-  ['one local tab', { waiting: 1, updatedAt: NOW }, 2],
+  ['one local tab', { waiting: 1, updatedAt: NOW }, 0],
+  ['no local tabs yet', { waiting: 0, updatedAt: NOW }, 0],
   ['missing local file', undefined, 3],
   ['invalid waiting type', { waiting: '7', updatedAt: NOW }, 3],
   ['invalid timestamp type', { waiting: 7, updatedAt: String(NOW) }, 3],
@@ -454,10 +455,49 @@ for (const [name, localState, expected] of [
   });
 }
 
-test('uses the greater of remote and local counts rather than adding them', async t => {
+test('leaves a shortfall to the local extension without notifying', async t => {
   const f = replenishFixture(t, { localState: { waiting: 1, updatedAt: NOW }, remoteCount: 2 });
-  await replenishStandby(f.options);
-  assert.deepEqual(f.opened, [1]);
+  const result = await replenishStandby(f.options);
+  assert.equal(result.reason, 'local-extension-managed');
+  assert.equal(result.localWaiting, 1);
+  assert.equal(result.before.standby, 2);
+  assert.deepEqual(f.opened, []);
+  assert.deepEqual(f.messages, []);
+});
+
+test('recognizes a local update during the API request', async t => {
+  const f = replenishFixture(t);
+  const result = await replenishStandby({ ...f.options, fetchImpl: async () => {
+    f.advance(12_000);
+    fs.writeFileSync(f.localFile, JSON.stringify({ waiting: 3, updatedAt: NOW + 10_000 }));
+    return response([]);
+  } });
+  assert.deepEqual(f.opened, []);
+  assert.equal(result.reason, 'local-tabs-present');
+  assert.equal(f.messages.length, 1);
+});
+
+test('skips unreadable JSON after three retries', async t => {
+  const f = replenishFixture(t);
+  fs.writeFileSync(f.localFile, '{');
+  const result = await replenishStandby(f.options);
+  assert.equal(result.reason, 'local-state-unreadable');
+  assert.deepEqual(f.sleeps, [50, 50, 50]);
+  assert.deepEqual(f.opened, []);
+  assert.deepEqual(f.messages, []);
+});
+
+test('uses local state restored during retry', async t => {
+  const f = replenishFixture(t);
+  fs.writeFileSync(f.localFile, '{');
+  const result = await replenishStandby({ ...f.options, sleep: async ms => {
+    await f.options.sleep(ms);
+    fs.writeFileSync(f.localFile, JSON.stringify({ waiting: 3, updatedAt: f.options.now() }));
+  } });
+  assert.deepEqual(f.sleeps, [50]);
+  assert.equal(result.reason, 'local-tabs-present');
+  assert.deepEqual(f.opened, []);
+  assert.equal(f.messages.length, 1);
 });
 
 test('a failure one hour ago backs off while recording the check', async t => {

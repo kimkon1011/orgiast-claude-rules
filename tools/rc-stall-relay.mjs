@@ -39,8 +39,9 @@ function selected(row,now) {
   const title = String(row.title??'').trim();
   if (row.status==='archived' || title.includes('【閉じて可】')) return false;
   const standby = unusedStandby(row);
-  if (!/^(?:000(?:kim-?pc)?|kim-?pc)[｜|]/i.test(title) &&
-      !(standby && /^(?:remote-control-|000-)/.test(title))) return false;
+  // 別のPC番号を名乗る会話だけ除く。`claude --bg` の会話は題名が自動で付け替えられ頭の番号が消えるため、
+  // 頭の無い会話も対象にし、このPCのものかは手元の会話記録の有無（candidates）で確かめる。
+  if (/^\d{3}[｜|]/.test(title) && !/^000[｜|]/.test(title)) return false;
   const last = Date.parse(row.last_event_at??row.updated_at??row.created_at);
   return standby || (last<=now && now-last<=86400000);
 }

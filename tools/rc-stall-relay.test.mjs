@@ -136,9 +136,11 @@ test('除外条件と古い空き枠、手元に記録のない会話',async()=>
   f.add({last_event_at:date(-1441)});
   f.add({title:'008｜他PC'});
   f.add({title:'000｜待機中',last_event_at:date(-2000)});
+  // claude --bg の会話は題名が自動で付け替えられ番号の頭が消える（000 で実測 12/28）。手元に記録があれば対象。
+  f.add({title:'Remote Control 見張り試験'});
   f.rows.push({...f.first,id:'session_404',title:'000｜記録なし'});
   await f.tick(0,{thresholdMinutes:0});
-  assert.deepEqual(readRows(f.pending).map(r=>r.id),[uuid(5)]);
+  assert.deepEqual(readRows(f.pending).map(r=>r.id),[uuid(5),uuid(6)]);
 });
 
 test('30分で1回通知、60分ごとに最大3回',async()=>{

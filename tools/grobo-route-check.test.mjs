@@ -11,6 +11,10 @@ const fixturesDir = path.join(__dirname, 'fixtures', 'grobo-route-check');
 const cli = path.join(__dirname, 'grobo-route-check.mjs');
 
 const FIXTURES = [
+  { file: 'bad-cannot-verify-ask.md', ok: false, codes: ['GROBO_ROUTE_MISSING_VERIFY'], exit: 2 },
+  { file: 'good-cannot-verify-grobo.md', ok: true, codes: [], exit: 0 },
+  { file: 'good-review-question.md', ok: true, codes: [], exit: 0 },
+  { file: 'good-resolved.md', ok: true, codes: [], exit: 0 },
   { file: 'real-1243-018-switch.md', ok: false, codes: ['GROBO_ROUTE_MISSING'], exit: 2 },
   { file: 'case-login-approval.md', ok: false, codes: ['GROBO_ROUTE_MISSING'], exit: 2 },
   { file: 'case-screen-op.md', ok: false, codes: ['GROBO_ROUTE_MISSING'], exit: 2 },
@@ -135,4 +139,39 @@ describe('grobo-route-check', () => {
       assert(result.stderr.toString().includes('使い方'));
     });
   });
+});
+
+describe('cannot-verify-ask', () => {
+  for (const text of [
+    'こちらでは照会できません。切替済みでしょうか。',
+    '契約が読めません。状況を教えてください。',
+    '結果が返ってきません。返事の例：完了',
+    '取得できません。「済んだ」／「まだ」',
+    '管理画面が開けません。表示は今どうなっていますか？',
+    '開けません。確認できましたか？',
+    'もう済みですか。API が情報を返しません。',
+  ]) it(text, () => {
+    const result = evaluateGroboRoute(text);
+    assert.deepEqual(result.asks, []);
+    assert.equal(result.findings[0].code, 'GROBO_ROUTE_MISSING_VERIFY');
+    assert.equal(result.findings[0].severity, 'reject');
+  });
+
+  for (const text of [
+    'スマホの本人確認は確認できません。済みましたか。',
+    '見られません。日程はいつですか。返事の例：明日',
+    '見られません。別経路で判定しました。済みましたか。',
+    '読めませんでしたが、別の方法で確かめました。済みましたか。',
+    '【AI不可】開けません。読めません。\n済みましたか。',
+    '確認できません。\n【到達経路】保存ログイン 結果: 失敗 返事の例',
+    '分かりません。済みましたか。\n【グロボ経路】人のみ: 生体認証',
+    '開けません。調査を続けます。',
+    // 「分からない」は原因不明などグロボで読めない場面にも使うため対象外（全PCでの誤差し戻しを避ける）。
+    '原因はまだ分かりません。進めてよいですか？',
+    // 許可・承認の質問は状態の質問ではない（2026-12-28 実データ再生で誤検知した型）。
+    'ログが読めません。コピーを止めて再開してよいですか？',
+    // 「できない」文から4文以上離れた質問は対象外。
+    'API が情報を返しません。別の経路で進めます。台帳に書きました。見張りを置きました。報告は明朝です。切り替えは済みましたか。',
+    '切り替えは済みましたか。',
+  ]) it(text, () => assert.equal(evaluateGroboRoute(text).ok, true));
 });

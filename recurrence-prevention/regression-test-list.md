@@ -228,3 +228,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 ## RT-39 再発防止の報告に型・横展開（数）・ゲート・カタログ・効きの確認・正本がそろっているか（R-180・R-081・R-117）
 - 週次テスト：`node --test tools/recurrence-procedure-gate.test.mjs`。不足は差し戻し、完全な報告・引用・名詞での言及は通す。書き直しの上限と記録も確認する。
 - 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `recurrence-procedure-gate` がある行を抽出し、差し戻し（block）と上限後の残存（pass_after_cap）を別々に数える。記録がなければ測定不能とする。
+
+## RT-40 できない・確かめられないことを人に聞く前に、グロボの経路を試す（R-006 の9）
+- 発端：2026-12-28、トークンが契約情報を返さないという理由で、GitHub Pro への切り替えが済んだかを代表に聞いた。グロボのブラウザで読む経路も、間接的な確認も試していなかった。検査 `grobo-route-check` はこの文を合格にし、どの hook からも呼ばれていなかった。
+- 週次テスト：`node --test tools/grobo-route-check.test.mjs tools/grobo-route-check-k098.test.mjs tools/grobo-route-check-review.test.mjs`。事故の実文（`tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md`）が reject、【グロボ経路】行つき・レビュー質問・解決済みの文が合格になることを確かめる。CLI `node tools/grobo-route-check.mjs --file tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md` が exit 2。
+- 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `grobo-route-stop` がある行を数える。あわせて、代表の「グロボを使えばできたのでは」型の指摘をカイゼンの記録で日付つきで数える。記録がなければ測定不能とする。

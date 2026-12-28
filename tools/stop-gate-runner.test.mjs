@@ -959,3 +959,38 @@ ${journals}`;
     assert.equal(record.verdict, 'pass');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('grobo-route-stopは受信箱も1回差し戻し、warn設定と経路記録済みの応答は通す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-grobo-'));
+  const previous = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ORGIAST_HOME;
+    else process.env.ORGIAST_HOME = previous;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const policyOptions = {
+    home, keepDenyFile: fileURLToPath(new URL('../config/gate-keep-deny.json', import.meta.url)),
+    notify: async () => ({ delivered: 'test' })
+  };
+  const fixture = file => fs.readFileSync(new URL(`./fixtures/grobo-route-check/${file}.md`, import.meta.url), 'utf8');
+  const bad = fixture('bad-cannot-verify-ask');
+  const check = (session_id, text, manifest) => run({ session_id, last_assistant_message: text },
+    { assistantText: '', humanText: '', raw: '' }, { mode: 'off', policyOptions: { ...policyOptions, manifest } });
+  const first = await check('grobo', bad);
+  assert.equal(first.decision, 'block');
+  assert.ok(first.record.blockedBy.includes('grobo-route-stop'));
+  assert.match(first.reason, /R-006 の9/);
+  assert.match(first.reason, /もうブラウザで済ませましたか/);
+  const repeated = await check('grobo', bad);
+  assert.notEqual(repeated.decision, 'block');
+  assert.match(repeated.systemMessage, /grobo-route-stop/);
+  const warning = await check('warn', bad, { gates: { 'grobo-route-stop': { rollout: 'warn' } } });
+  assert.notEqual(warning.decision, 'block');
+  assert.match(warning.systemMessage, /grobo-route-stop/);
+  for (const file of ['good-cannot-verify-grobo', 'good-review-question', 'good-resolved']) {
+    const result = await check(file, fixture(file));
+    assert.notEqual(result.decision, 'block', result.reason);
+    assert.doesNotMatch(result.systemMessage || '', /grobo-route-stop/);
+  }
+});

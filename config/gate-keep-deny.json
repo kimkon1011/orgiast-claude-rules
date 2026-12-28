@@ -19,6 +19,7 @@
     "rules-write-gate",
     "pretooluse-line-broadcast-guard",
     "oneoff-send-gate",
+    "grobo-route-stop",
     "recurrence-procedure-gate"
   ]
 }

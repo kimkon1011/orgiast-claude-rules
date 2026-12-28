@@ -8,6 +8,7 @@ import { evaluatePastSessionAbsence } from './past-session-absence-gate.mjs';
 import { judgeDeliverableDriveLink, registerDeliverableCheck } from './deliverable-drive-link-gate.mjs';
 import { evaluateInvitePermissions } from './hooks/discord-invite-permission-gate.mjs';
 import { evaluateNoResponse } from './no-response-gate.mjs';
+import { evaluateGroboRoute } from './lib/grobo-route-check.mjs';
 import { applyNamedGatePolicy } from './gate-runtime.mjs';
 import os from 'node:os';
 import { evaluateProgressCron } from './progress-cron-gate.mjs';
@@ -131,6 +132,15 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['message-locator-gate', () => { const result = judgeMessageLocator(ctx.assistantText); return result.triggered ? { decision: 'block', reason: messageLocatorReason(result.missing, result.line), code: 'MSG-LOCATOR' } : { decision: 'pass' }; }],
     ['decision-research-gate', () => { const result = judgeDecisionResearch(ctx.assistantText); return result.triggered ? { decision: 'block', reason: decisionResearchReason(result.missing), code: 'RESEARCH-FIRST' } : { decision: 'pass' }; }],
     ['unverified-checkable-fact-gate', () => evaluateUnverifiedCheckable({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw })],
+    ['grobo-route-stop', () => {
+      // 受信箱も対象。途中経過や書き直し前の依頼は含めない。
+      const rejects = evaluateGroboRoute(ctx.finalText ?? ctx.assistantText).findings.filter(f => f.severity === 'reject');
+      if (!rejects.length) return { decision: 'pass' };
+      return {
+        decision: 'block', reasonCodes: rejects.map(f => f.code),
+        reason: rejects.map(f => `${f.message}\n該当文: ${[...f.sentence].slice(0, 80).join('')}`).join('\n')
+      };
+    }],
     ['user-task-delegation', () => { const result = judgeUserTaskDelegation(ctx.assistantText); return result.triggered ? { decision: 'block', reason: userTaskDelegationReason(result.missing), code: 'USER-TASK-DELEGATION' } : { decision: 'pass' }; }],
     ['negative-claim-gate', () => { const result = evaluateNegativeClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && configuredMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
     ['external-state-claim-gate', () => { const result = evaluateExternalStateClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && externalStateMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
@@ -172,7 +182,10 @@ export async function evaluateGates(ctx, auditOptions = {}) {
   for (const [name, evaluate] of gates) {
     if (name === 'handoff-audit-gate' || (unchangedPeriodicReport && PERIODIC_REPORT_GATES.has(name))) continue;
     try { const result = await evaluate(); if (['block', 'warn'].includes(result?.decision)) results.push({ name, ...result }); }
-    catch { errors.push(`error:${name}`); }
+    catch (error) {
+      errors.push(`error:${name}`);
+      if (name === 'grobo-route-stop') process.stderr.write(`[${name}] ${String(error.message || error).replace(/[\r\n]+/g, ' ')}\n`);
+    }
   }
   const audit = unchangedPeriodicReport
     ? { decision: 'pass', record: { skipped: 'unchanged-periodic-report', evidence: 'unchanged-periodic-report' } }
@@ -354,13 +367,18 @@ async function runOtherGates(input, context, auditOptions = {}) {
   }
   const transcriptTurnText = currentTurnAssistantText(context.raw);
   const turnText = transcriptTurnText.includes(assistantText) ? transcriptTurnText : [transcriptTurnText, assistantText].filter(Boolean).join('\n\n');
-  const evaluated = await evaluateGates({ input, assistantText: gateText, turnText: stripInboxSection(turnText), humanText: context.humanText, lastUserPrompt: context.lastUserPrompt, transcriptRaw: context.raw, sessionId }, auditOptions);
+  const evaluated = await evaluateGates({ input, finalText: assistantText, assistantText: gateText, turnText: stripInboxSection(turnText), humanText: context.humanText, lastUserPrompt: context.lastUserPrompt, transcriptRaw: context.raw, sessionId }, auditOptions);
   const audit = evaluated.audit;
   const warnings = [];
   const effective = [];
+  const repeatedGates = [];
   const policyResults = await Promise.all(evaluated.results.map(result => applyNamedGatePolicy(result.name, result, { home: home(), retry: () => evaluated.retry(result.name), ...auditOptions.policyOptions })));
   for (const value of policyResults) {
-    if (value.decision === 'block') effective.push(value);
+    if (value.decision === 'block' && value.name === 'grobo-route-stop'
+      && splitRepeatedGateBlocks({ input, gates: [value.name], home: home(), now: auditOptions.now }).repeated.length) {
+      repeatedGates.push(value.name);
+      warnings.push(`${value.name}（同じターンのため警告のみ）: ${value.reason}`);
+    } else if (value.decision === 'block') effective.push(value);
     else if (value.decision === 'warn') warnings.push(`${value.name}: ${value.reason}`);
   }
   const handoffKind = classifyHandoff(assistantText);
@@ -383,9 +401,11 @@ async function runOtherGates(input, context, auditOptions = {}) {
   const reasonCodes = [...new Set(evaluated.results.flatMap(codesFor)), ...evaluated.errors];
   // Watch registration is repaired by the runner, never charged to the rewrite budget.
   const retryResults = evaluated.results.filter(result => codesFor(result).some(code => !WATCH_REGISTRATION_CODES.has(code)));
+  // 同じ本文の再試行で警告へ移したゲートも署名に残す。署名が変わると
+  // registerStopViolation が別 hook の同時実行とみなし、再試行を数えない。
   const retryBlockedBy = retryResults.map(({ name }) => name);
   const retryReasonCodes = retryResults.flatMap(codesFor).filter(code => !WATCH_REGISTRATION_CODES.has(code));
-  const cap = retryBlockedBy.length ? registerStopViolation({ input, assistantText, blockedBy: retryBlockedBy, reasonCodes: retryReasonCodes, home: home() }) : { retryCap: false, sameTextRetries: 0 };
+  const cap = retryBlockedBy.length ? registerStopViolation({ input, assistantText, blockedBy: retryBlockedBy.concat(repeatedGates), reasonCodes: retryReasonCodes, home: home() }) : { retryCap: false, sameTextRetries: 0 };
   // Keep the caller-facing verdict compatible; the ledger records the new
   // operational outcome separately so nightly metrics can count it.
   let verdict = cap.retryCap ? 'retry-cap' : retryBlockedBy.length ? 'block' : 'pass';

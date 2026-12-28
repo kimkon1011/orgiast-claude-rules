@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "date": "2026-12-28",
-  "generatedAtJst": "2026-12-28T07:30:02.080+09:00",
-  "generatedAtIso": "2026-12-27T22:30:02.080Z",
+  "date": "2026-12-29",
+  "generatedAtJst": "2026-12-29T07:30:02.399+09:00",
+  "generatedAtIso": "2026-12-28T22:30:02.399Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
@@ -14,34 +14,32 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 3,
-        "resetsAtJst": "2026-12-28T10:10:00+09:00",
-        "resetsAtIso": "2026-12-28T01:10:00.000Z"
+        "usedPercent": 0,
+        "resetsAtJst": null,
+        "resetsAtIso": null
       },
       "sevenDay": {
-        "usedPercent": 22,
+        "usedPercent": 26,
         "resetsAtJst": "2026-12-31T00:00:00+09:00",
         "resetsAtIso": "2026-12-30T15:00:00.000Z"
       },
-      "elapsedRatio": 0.6153828158068783,
-      "previousDayConsumedPt": 6,
-      "dailyTargetDeltaPt": -6.9,
-      "targetLinePct": 55.384453422619046,
-      "deltaPt": -33.384453422619046,
+      "elapsedRatio": 0.7582457523148148,
+      "previousDayConsumedPt": 4,
+      "dailyTargetDeltaPt": -8.9,
+      "targetLinePct": 68.24211770833334,
+      "deltaPt": -42.24211770833334,
       "effectiveTolerancePt": 10,
       "status": "behind",
       "statusJa": "遅れ",
-      "projectedLandingPct": 35.75010454452489,
-      "unusedForecastPt": 64.24989545547511,
+      "projectedLandingPct": 34.28967445003912,
+      "unusedForecastPt": 65.71032554996088,
       "todayTargetPct": 12.9,
       "hold": false,
-      "actionsTaken": [
-        "kim@orgiast.jp（000KimPC）: 台帳に作業起動判定を記録（理由: behind）"
-      ],
+      "actionsTaken": [],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 2
+          "usedPercent": 4
         }
       ]
     }
@@ -52,8 +50,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-28T07:23:03.527+09:00",
-      "lastSnapshotAtIso": "2026-12-27T22:23:03.527Z",
+      "lastSnapshotAtJst": "2026-12-29T07:23:07.031+09:00",
+      "lastSnapshotAtIso": "2026-12-28T22:23:07.031Z",
       "registered": true
     },
     {
@@ -70,8 +68,8 @@
       "account": "nishi@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-28T07:23:01.615+09:00",
-      "lastSnapshotAtIso": "2026-12-27T22:23:01.615Z",
+      "lastSnapshotAtJst": "2026-12-29T07:23:01.839+09:00",
+      "lastSnapshotAtIso": "2026-12-28T22:23:01.839Z",
       "registered": true
     },
     {
@@ -106,8 +104,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-28T07:23:01.672+09:00",
-      "lastSnapshotAtIso": "2026-12-27T22:23:01.672Z",
+      "lastSnapshotAtJst": "2026-12-29T07:23:05.008+09:00",
+      "lastSnapshotAtIso": "2026-12-28T22:23:05.008Z",
       "registered": true
     },
     {
@@ -148,7 +146,7 @@
     "onDemandResetsAtIso": null,
     "selfExecutedTasks": null,
     "delegatedTasks": null,
-    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-28.json が無い）"
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-29.json が無い）"
   },
   "nextTasks": [
     {
@@ -206,38 +204,66 @@
     }
   ],
   "groboDirect": {
-    "date": "2026-12-27",
+    "date": "2026-12-28",
     "hosts": [
       {
         "host": "000",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
-          "total": 1,
-          "direct": 1,
+          "total": 196,
+          "direct": 187,
           "urgentExempt": 0,
-          "violations": 1,
+          "violations": 187,
           "launch": 0,
           "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-12-27T08:08:21.5249498Z",
+            "ts": "2026-12-27T23:49:44.8359732Z",
             "kind": "direct",
             "exempt": null,
-            "first": "node -e \"fetch('https://paypayfleamarket.yahoo.co.jp/item/d1257515545',{headers:{'User-Agent':'Mozilla/5.0'}}).then(r=>r.text()).then(h=>{const k='ACアダプタ';const i=h.indexOf(k);const j=h.indexOf('付属品')…"
+            "first": "schtasks /query /fo csv /v | findstr /i \"Lahaina Kpi weekly\""
+          },
+          {
+            "ts": "2026-12-27T23:51:15.6489671Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\uers\\.claude -Directory | Where-Object { $_.Name -match 'sched|routine|cron|task' } | Select-Object -ExpandProperty FullName"
+          },
+          {
+            "ts": "2026-12-27T23:51:21.5291224Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\uers\\.claude\\scheduled-tasks -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'lahaina|ラハイナ|weekly|週次' } | Select-Object -ExpandProperty FullName…"
+          },
+          {
+            "ts": "2026-12-28T00:02:24.5139944Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\uers\\.claude\\scheduled-tasks, C:\\Users\\uers\\.claude\\scheduled-prompts, C:\\Users\\uers\\.claude\\scheduled, C:\\Users\\uers\\gb-reports -Recurse -File -ErrorAction SilentlyContin…"
+          },
+          {
+            "ts": "2026-12-28T00:18:59.6153306Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "$s = Get-Date '2026-12-28 05:30'; $e = Get-Date '2026-12-28 06:30'; Get-ChildItem -Path C:\\Users\\uers\\gb-reports -Directory -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $s -and $…"
           }
         ],
-        "heartbeatLastRun": "2026-12-27T21:47:02.505Z",
+        "heartbeatLastRun": "2026-12-28T21:47:05.456Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 000 2026-12-27: 違反 1件（例外(急ぎ) 0件）",
-          "  - 17:08 node -e \"fetch('https://paypayfleamarket.yahoo.co.jp/item/d1257515545',{headers:{'User-Agent':'Mozilla/5.0'}}).then(r=>r.text()).then(h=>{const k='ACアダプタ';const i=h.indexOf(k);const j=h.indexOf('付属品')…"
+          "⚠️ グロボ直接実行 000 2026-12-28: 違反 187件（例外(急ぎ) 0件）",
+          "  - 08:49 schtasks /query /fo csv /v | findstr /i \"Lahaina Kpi weekly\"",
+          "  - 08:51 Get-ChildItem -Path C:\\Users\\uers\\.claude -Directory | Where-Object { $_.Name -match 'sched|routine|cron|task' } | Select-Object -ExpandProperty FullName",
+          "  - 08:51 Get-ChildItem -Path C:\\Users\\uers\\.claude\\scheduled-tasks -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'lahaina|ラハイナ|weekly|週次' } | Select-Object -ExpandProperty FullName…",
+          "  - 09:02 Get-ChildItem -Path C:\\Users\\uers\\.claude\\scheduled-tasks, C:\\Users\\uers\\.claude\\scheduled-prompts, C:\\Users\\uers\\.claude\\scheduled, C:\\Users\\uers\\gb-reports -Recurse -File -ErrorAction SilentlyContin…",
+          "  - 09:18 $s = Get-Date '2026-12-28 05:30'; $e = Get-Date '2026-12-28 06:30'; Get-ChildItem -Path C:\\Users\\uers\\gb-reports -Directory -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $s -and $…"
         ]
       },
       {
         "host": "004",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -252,50 +278,94 @@
         "reason": "最終実行が26時間より前（2026-12-09T22:47:01.569Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（004・理由: 最終実行が26時間より前（2026-12-09T22:47:01.569Z））",
-          "グロボ直接実行 004 2026-12-27: 0件"
+          "グロボ直接実行 004 2026-12-28: 0件"
         ]
       },
       {
         "host": "008",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
-          "total": 0,
-          "direct": 0,
+          "total": 1,
+          "direct": 1,
           "urgentExempt": 0,
-          "violations": 0,
+          "violations": 1,
           "launch": 0,
           "readback": 0
         },
-        "entries": [],
-        "heartbeatLastRun": "2026-12-27T21:47:01.215Z",
+        "entries": [
+          {
+            "ts": "2026-12-28T00:14:49.344Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\user\\.claude\\scheduled-tasks, C:\\Users\\user\\.claude\\scheduled-prompts, C:\\Users\\user\\.claude\\scheduled, C:\\Users\\user\\gb-reports -Recurse -File -ErrorAction SilentlyContin…"
+          }
+        ],
+        "heartbeatLastRun": "2026-12-28T21:47:00.466Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 008 2026-12-27: 0件"
+          "⚠️ グロボ直接実行 008 2026-12-28: 違反 1件（例外(急ぎ) 0件）",
+          "  - 09:14 Get-ChildItem -Path C:\\Users\\user\\.claude\\scheduled-tasks, C:\\Users\\user\\.claude\\scheduled-prompts, C:\\Users\\user\\.claude\\scheduled, C:\\Users\\user\\gb-reports -Recurse -File -ErrorAction SilentlyContin…"
         ]
       },
       {
         "host": "011",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
-          "total": 0,
-          "direct": 0,
+          "total": 33,
+          "direct": 33,
           "urgentExempt": 0,
-          "violations": 0,
+          "violations": 33,
           "launch": 0,
           "readback": 0
         },
-        "entries": [],
-        "heartbeatLastRun": "2026-12-27T21:47:02.652Z",
+        "entries": [
+          {
+            "ts": "2026-12-28T00:06:45.478Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\kimko\\.claude\\scheduled-tasks, C:\\Users\\kimko\\.claude\\scheduled-prompts, C:\\Users\\kimko\\.claude\\scheduled, C:\\Users\\kimko\\gb-reports -Recurse -File -ErrorAction SilentlyCo…"
+          },
+          {
+            "ts": "2026-12-28T12:14:25.8502200Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "powershell -NoProfile -EncodedCommand [MASK]"
+          },
+          {
+            "ts": "2026-12-28T12:16:40.2239567Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "powershell -NoProfile -EncodedCommand [MASK]"
+          },
+          {
+            "ts": "2026-12-28T12:17:37.4943124Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "echo hello; $env:TEMP; Get-Date"
+          },
+          {
+            "ts": "2026-12-28T12:18:15.4932220Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-Content $env:TEMP\\relogin-email-011.log -Encoding UTF8; '===== relogin-claude.ps1 gb-tools'; Get-Content C:\\Users\\kimko\\gb-tools\\relogin-claude.ps1 -Encoding UTF8 | Select-Object -Skip 40 -First 1…"
+          }
+        ],
+        "heartbeatLastRun": "2026-12-28T21:47:01.913Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 011 2026-12-27: 0件"
+          "⚠️ グロボ直接実行 011 2026-12-28: 違反 33件（例外(急ぎ) 0件）",
+          "  - 09:06 Get-ChildItem -Path C:\\Users\\kimko\\.claude\\scheduled-tasks, C:\\Users\\kimko\\.claude\\scheduled-prompts, C:\\Users\\kimko\\.claude\\scheduled, C:\\Users\\kimko\\gb-reports -Recurse -File -ErrorAction SilentlyCo…",
+          "  - 21:14 powershell -NoProfile -EncodedCommand [MASK]",
+          "  - 21:16 powershell -NoProfile -EncodedCommand [MASK]",
+          "  - 21:17 echo hello; $env:TEMP; Get-Date",
+          "  - 21:18 Get-Content $env:TEMP\\relogin-email-011.log -Encoding UTF8; '===== relogin-claude.ps1 gb-tools'; Get-Content C:\\Users\\kimko\\gb-tools\\relogin-claude.ps1 -Encoding UTF8 | Select-Object -Skip 40 -First 1…"
         ]
       },
       {
         "host": "014",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -310,31 +380,39 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:15:48.381Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（014・理由: 最終実行が26時間より前（2026-11-29T18:15:48.381Z））",
-          "グロボ直接実行 014 2026-12-27: 0件"
+          "グロボ直接実行 014 2026-12-28: 0件"
         ]
       },
       {
         "host": "015",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
-          "total": 0,
-          "direct": 0,
+          "total": 1,
+          "direct": 1,
           "urgentExempt": 0,
-          "violations": 0,
+          "violations": 1,
           "launch": 0,
           "readback": 0
         },
-        "entries": [],
-        "heartbeatLastRun": "2026-12-27T21:47:01.633Z",
+        "entries": [
+          {
+            "ts": "2026-12-28T00:37:15.138Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem -Path C:\\Users\\kimko\\.claude -Recurse -File -Filter '0dfc8476*' -ErrorAction SilentlyContinue | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width…"
+          }
+        ],
+        "heartbeatLastRun": "2026-12-28T21:47:01.849Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 015 2026-12-27: 0件"
+          "⚠️ グロボ直接実行 015 2026-12-28: 違反 1件（例外(急ぎ) 0件）",
+          "  - 09:37 Get-ChildItem -Path C:\\Users\\kimko\\.claude -Recurse -File -Filter '0dfc8476*' -ErrorAction SilentlyContinue | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width…"
         ]
       },
       {
         "host": "018",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -349,12 +427,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:17:01.275Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（018・理由: 最終実行が26時間より前（2026-11-29T18:17:01.275Z））",
-          "グロボ直接実行 018 2026-12-27: 0件"
+          "グロボ直接実行 018 2026-12-28: 0件"
         ]
       },
       {
         "host": "019",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -369,12 +447,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:18:53.877Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（019・理由: 最終実行が26時間より前（2026-11-29T18:18:53.877Z））",
-          "グロボ直接実行 019 2026-12-27: 0件"
+          "グロボ直接実行 019 2026-12-28: 0件"
         ]
       },
       {
         "host": "999",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -389,12 +467,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:09:07.513Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（999・理由: 最終実行が26時間より前（2026-11-29T18:09:07.513Z））",
-          "グロボ直接実行 999 2026-12-27: 0件"
+          "グロボ直接実行 999 2026-12-28: 0件"
         ]
       },
       {
         "host": "HP",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -409,12 +487,12 @@
         "reason": "最終実行が26時間より前（2026-12-01T15:42:12.277Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（HP・理由: 最終実行が26時間より前（2026-12-01T15:42:12.277Z））",
-          "グロボ直接実行 HP 2026-12-27: 0件"
+          "グロボ直接実行 HP 2026-12-28: 0件"
         ]
       }
     ],
     "totals": {
-      "violations": 1,
+      "violations": 222,
       "urgentExempt": 0,
       "launch": 0,
       "readback": 0,

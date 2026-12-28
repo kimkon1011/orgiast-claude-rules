@@ -69,12 +69,37 @@ export function byRemoteId(rows) {
 // `claude --bg` は裏のサービスへ会話を渡してすぐ終了する。終了コード0を起動成功とみなす。
 function launch(file,args,options) {
   return new Promise((resolve,reject)=>{
-    const child = spawn(file,args,{...options,windowsHide:true});
-    let stdout='';
-    child.stdout.setEncoding('utf8').on('data',chunk=>{ stdout+=chunk; });
+    const child = spawn(file,args,{...options,stdio:'ignore',windowsHide:true});
     child.once('error',reject);
-    child.once('close',code=>code===0 ? resolve(stdout) : reject(Error('claude exit '+code)));
+    child.once('exit',code=>code===0 ? resolve() : reject(Error('claude exit '+code)));
   });
+}
+
+async function listAgents(signal,timeout,env) {
+  const {stdout}=await promisify(execFile)('claude',['agents','--json','--all'],
+    {env,signal,shell:false,windowsHide:true,timeout,maxBuffer:8*1024*1024});
+  return JSON.parse(stdout.replace(/^\uFEFF/,''));
+}
+
+function matchAgents(rows,launched,targets,started) {
+  if (!Array.isArray(rows)) return;
+  const cwdKey=dir=>dir.replaceAll('\\','/').replace(/\/+$/,'').toLowerCase();
+  const candidates=rows.filter(row=>typeof row?.sessionId==='string' && uuid.test(row.sessionId) &&
+    Number.isFinite(row.startedAt)).sort((a,b)=>b.startedAt-a.startedAt);
+  // 同じcwdの別の起動が、元IDで再開した会話を先に取らないようにする。
+  const used=new Set([...launched.values()]);
+  for (const [id,original] of launched) {
+    const recent=row=>row.startedAt>=started.get(id)-5000;
+    if (candidates.some(row=>recent(row) && row.sessionId.toLowerCase()===original)) continue;
+    const cwd=cwdKey(targets.get(id).cwd);
+    const copy=candidates.find(row=>recent(row) && !used.has(row.sessionId.toLowerCase()) &&
+      typeof row.cwd==='string' && cwdKey(row.cwd)===cwd);
+    if (copy) {
+      const sessionId=copy.sessionId.toLowerCase();
+      used.add(sessionId);
+      launched.set(id,sessionId);
+    }
+  }
 }
 
 // 短いIDしかない場合も、会話本文を開くのは一致したファイルだけ。
@@ -152,7 +177,7 @@ export async function reconnect(options) {
 }
 
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
-async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,pollMs=20000,processes=liveSessionIds}) {
+async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,agents=listAgents,pollMs=20000,processes=liveSessionIds}) {
   const file = pendingPath(home);
   const rows = readRows(file);
   const targets = new Map();
@@ -193,20 +218,24 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
   const running=count-targets.size;
   if (!targets.size || diagnoseOnly) return {count,running,launched:0};
-  const launched = new Map(), fixed = new Map(), launchedAt = new Map();
+  const launched = new Map(), fixed = new Map(), launchedAt = new Map(), started = new Map();
   await Promise.all([...targets.values()].map(async row=>{
-    const prefix = await bounded(Math.min(end,Date.now()+15000),async ()=>{
-      const output=await start('claude',['--bg','--resume',row.id,'--remote-control'],
-        {cwd:row.cwd,env,windowsHide:true,stdio:['ignore','pipe','ignore']});
-      const reported=/backgrounded\s*·\s*([\da-f-]+)\s*·/i.exec(output?.stdout??output)?.[1];
-      return uuid.test(reported) || /^[\da-f]{8}$/i.test(reported) ? reported : row.id;
+    const ok = await bounded(Math.min(end,Date.now()+15000),async ()=>{
+      started.set(row.id,clock());
+      await start('claude',['--bg','--resume',row.id,'--remote-control'],
+        {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
+      return true;
     });
-    if (prefix) {
+    if (ok) {
       launchedAt.set(row.id,new Date(clock()).toISOString());
-      const key=prefix.toLowerCase();
-      launched.set(row.id,row.id.toLowerCase().startsWith(key) ? row.id.toLowerCase() : key);
+      launched.set(row.id,row.id.toLowerCase());
     }
   }));
+  if (launched.size) {
+    const until=Math.min(end,Date.now()+10000);
+    const rows=await bounded(until,signal=>agents(signal,Math.max(1,until-Date.now()),env));
+    matchAgents(rows,launched,targets,started);
+  }
   const deadline = Math.min(end,Date.now()+Math.min(20000,pollMs));
   while (fixed.size<launched.size && Date.now()<deadline) {
     const current = await inspect(deadline);

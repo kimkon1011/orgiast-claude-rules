@@ -164,7 +164,7 @@ export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
   disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
-  apps = ensureApps, remoteApi, remoteStart, remotePollMs, remoteProcesses,
+  apps = ensureApps, remoteApi, remoteStart, remoteAgents, remotePollMs, remoteProcesses,
 } = {}) {
   const began=Date.now();
   let end = began + Math.min(budgetMs, 57_000);
@@ -312,7 +312,7 @@ export async function recover({
       const { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: _quiet, ...remoteEnv } = safeEnv;
       const {count,fixed,launched,busy,running,unknown} = await reconnect({home,now,end,env:remoteEnv,diagnoseOnly,
         clock:()=>now+(Date.now()-began),
-        api:remoteApi,start:remoteStart,pollMs:remotePollMs,processes:remoteProcesses});
+        api:remoteApi,start:remoteStart,agents:remoteAgents,pollMs:remotePollMs,processes:remoteProcesses});
       const failed = fixed!=null && fixed+launched+running<count;
       const result = !count ? 'no-action' : failed ? 'failed' : diagnoseOnly || running || unknown ? 'needs-human'
         : fixed===count ? 'fixed' : 'started';

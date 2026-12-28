@@ -36,6 +36,27 @@ export function isTimeoutRow(row) {
   return row?.status === 'timeout' || row?.timedOut === true;
 }
 
+// チェーンの個別要素(1試行)の secs が budgetSecs + killGrace + tolerance を
+// 超えているか判定する。delegation-health で「1試行が予算を守らなかった」ことを
+// 機械判定し、runtime で連鎖を短縮する根拠にする。
+// secs または budgetSecs が無効な行は「超過なし」とみなす。
+export function chainUnitExcess(entry, { killGraceSecs = DEFAULT_TIMEOUT_KILL_GRACE_SECS, toleranceSecs = DEFAULT_TOLERANCE_SECS } = {}) {
+  if (!entry || typeof entry.secs !== 'number' || !Number.isFinite(entry.secs)) return { exceeds: false, excessSecs: 0 };
+  if (typeof entry.budgetSecs !== 'number' || !Number.isFinite(entry.budgetSecs)) return { exceeds: false, excessSecs: 0 };
+  const allowable = entry.budgetSecs + killGraceSecs + toleranceSecs;
+  const excess = Math.max(0, entry.secs - allowable);
+  return {
+    exceeds: excess > 0,
+    excessSecs: excess,
+    budgetSecs: entry.budgetSecs,
+    secs: entry.secs,
+    killGraceSecs,
+    toleranceSecs,
+    allowable,
+    backend: entry.backend ?? entry.model ?? null,
+  };
+}
+
 function attemptBudgetSecs(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;

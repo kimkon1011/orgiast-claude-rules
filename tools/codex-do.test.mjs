@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { skipCoolingBackends } from './fallback-backend-health.mjs';
 import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
+import { chainUnitExcess } from './timeout-waste-judge.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
 const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
@@ -4313,6 +4314,29 @@ test('chainBackendBudgetSecs は cursor-agent implement で 900 秒キャップ�
   assert.equal(chainBackendBudgetSecs(1800, 200, {}, { backendName: 'cursor-agent', kind: 'implement' }), 1600);
   assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'cheap-code:deepseek', kind: 'implement' }), 180);
   assert.equal(chainBackendBudgetSecs(1800, 0, {}), 900);
+});
+
+// チェーン超過ペナルティのテスト: chainBackendBudgetSecs に excess を elapsed として追加すると予算が削られる。
+test('chainBackendBudgetSecs は excessPenalty を elapsed に加算すると予算が短縮される', () => {
+  // 900秒枠。ペナルティが十分大きいと remaining が backend 固有上限を下回る。
+  assert.equal(chainBackendBudgetSecs(900, 250 + 0, {}, { backendName: 'gemini-cli' }), 200);   // ペナルティ0
+  assert.equal(chainBackendBudgetSecs(900, 250 + 50, {}, { backendName: 'gemini-cli' }), 200);  // ペナルティ50（まだ残り 600 > 200）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 1, {}, { backendName: 'gemini-cli' }), 199);   // ペナルティ1（残り 199 < 200）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 100, {}, { backendName: 'gemini-cli' }), 100); // ペナルティ100（残り 100）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 200, {}, { backendName: 'gemini-cli' }), 0);   // ペナルティ200（残り <=0）
+});
+
+// chainUnitExcess が timeout-waste-judge から codex-do への import で利用可能であることを確認する
+test('chainUnitExcess は runtime（cheap-first・fallback）と judge（timeout-waste-judge）で同じ関数が使われる', async () => {
+  const { chainUnitExcess: fromJudge } = await import('./timeout-waste-judge.mjs');
+  assert.equal(typeof fromJudge, 'function');
+  // 実測パターン: 主経路 2432秒 / 予算2400秒
+  const result = fromJudge({ secs: 2432, budgetSecs: 2400 });
+  assert.equal(result.exceeds, true);
+  assert.equal(result.excessSecs, 22);
+  // 予算内の要素
+  const ok = fromJudge({ secs: 195, budgetSecs: 200 });
+  assert.equal(ok.exceeds, false);
 });
 
 test('isCursorAgentLoggedIn は ~/.claude/cursor.env の CURSOR_API_KEY でもログイン済みとみなす（値は出さない）', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTimeoutRow, timeoutAttempts, judgeTimeoutRows, TIMEOUT_FIX_MERGED_AT, TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
+import { isTimeoutRow, timeoutAttempts, judgeTimeoutRows, TIMEOUT_FIX_MERGED_AT, TIMEOUT_KILL_FIX_MERGED_AT, chainUnitExcess } from './timeout-waste-judge.mjs';
 
 const SINCE = '2026-10-16T18:50:03Z';
 
@@ -276,4 +276,61 @@ test('主経路 timeout 超過の overCapAttempts に path/backend/model を正�
   assert.equal(a.killGraceSecs, 5);
   assert.equal(a.provider, 'codex');
   assert.ok(a.t);
+});
+
+// chain unit(entry, secs) — 個別チェーン要素の secs が budgetSecs を超えているか判定する
+test('chainUnitExcess は予算内の chain 要素を超過なしと判定する', () => {
+  const result = chainUnitExcess({ backend: 'gemini-cli', secs: 195, budgetSecs: 200 });
+  assert.equal(result.exceeds, false);
+  assert.equal(result.excessSecs, 0);
+  assert.equal(result.backend, 'gemini-cli');
+});
+
+test('chainUnitExcess は予算+猶予+許容を超えた chain 要素を超過ありと判定する', () => {
+  // 予算 200 + 猶予 5 + 許容 5 = 210 秒。215 > 210 → 超過
+  const result = chainUnitExcess({ backend: 'cheap-code:deepseek', secs: 215, budgetSecs: 200 });
+  assert.equal(result.exceeds, true);
+  assert.equal(Math.round(result.excessSecs), 5);
+  assert.equal(result.backend, 'cheap-code:deepseek');
+});
+
+test('chainUnitExcess は猶予と許容を超えない範囲の超過を超過なしと判定する', () => {
+  // 予算 200 + 猶予 5 + 許容 5 = 210 秒。205 ≤ 210 → 超過なし
+  const result = chainUnitExcess({ backend: 'gemini-cli', secs: 205, budgetSecs: 200 });
+  assert.equal(result.exceeds, false);
+});
+
+test('chainUnitExcess は secs が無効な chain 要素を超過なしと判定する', () => {
+  assert.equal(chainUnitExcess({}).exceeds, false);
+  assert.equal(chainUnitExcess(null).exceeds, false);
+  assert.equal(chainUnitExcess({ secs: NaN, budgetSecs: 200 }).exceeds, false);
+  assert.equal(chainUnitExcess({ secs: 100 }).exceeds, false);
+});
+
+test('chainUnitExcess は killGraceSecs / toleranceSecs を引数で変更できる', () => {
+  // 予算 200 + 猶予 10 + 許容 10 = 220 秒。215 ≤ 220 → 超過なし
+  const within = chainUnitExcess({ backend: 'gemini-cli', secs: 215, budgetSecs: 200 }, { killGraceSecs: 10, toleranceSecs: 10 });
+  assert.equal(within.exceeds, false);
+
+  // 予算 200 + 猶予 0 + 許容 0 = 200 秒。205 > 200 → 超過
+  const over = chainUnitExcess({ backend: 'gemini-cli', secs: 205, budgetSecs: 200 }, { killGraceSecs: 0, toleranceSecs: 0 });
+  assert.equal(over.exceeds, true);
+});
+
+test('chainUnitExcess は excessive な entry の excessSecs を正しく計算する（2026-12-25〜26 実測パターン）', () => {
+  // 主経路: 予算 2400 + 猶予 5 + 許容 5 = 2410 秒。2432 - 2410 = 22 秒超過
+  const result = chainUnitExcess({ secs: 2432, budgetSecs: 2400, backend: 'codex' });
+  assert.equal(result.exceeds, true);
+  assert.equal(result.excessSecs, 22);
+  assert.equal(Math.round(result.allowable), 2410);
+
+  // 主経路: 予算 2700 + 猶予 5 + 許容 5 = 2710 秒。2755 - 2710 = 45 秒超過
+  const result2 = chainUnitExcess({ secs: 2755, budgetSecs: 2700, backend: 'codex' });
+  assert.equal(result2.exceeds, true);
+  assert.equal(result2.excessSecs, 45);
+
+  // chain fallback: 予算 900 + 猶予 5 + 許容 5 = 910 秒。950 - 910 = 40 秒超過
+  const result3 = chainUnitExcess({ secs: 950, budgetSecs: 900, backend: 'gemini-cli' });
+  assert.equal(result3.exceeds, true);
+  assert.equal(result3.excessSecs, 40);
 });

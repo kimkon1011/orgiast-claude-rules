@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-28 15:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-28 16:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 84
+- 案件数: 83
 
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
 - 999・better-place-register-1203-999-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -11,9 +11,9 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/28 15:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/28 16:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・gb-reports-order-poll-999・停止・最終更新 12/28 15:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・gb-reports-order-poll-999・停止・最終更新 12/28 16:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
 - 999・STATUS — gb594-999-order-exec（order-999 既存2指示の実行）・金さん待ち・到達できる範囲（棚卸し・候補一覧・記録）は完了。この先は承認が要る4件（鈴木さんへの依頼送信／ディスク削除／VSCodeセッション終了／Codex再ログイン）と、999 では直せない1件（keyserve の鍵設定エラー）で止まっている。・期限2026-12-18 18:00 JST（週間サイクルのリセット）・次:金さんの判断を受けて、鈴木さんへ Seller Central の出品レポート出力を依頼する。出品レポートが入手でき次第、真の未出品を機械的に洗い出して出品データを作る。
 - 999・grobo-resume-999-20261226-2230・停止・最終更新 12/26 23:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -72,7 +72,6 @@
 - 999・STATUS・金さん待ち・999の通常Chrome（Default・kim@orgiast.jp）でFacebook 2段階認証を進行中。パスキー経路はWindowsがUSBキー要求のみでQR読み取りに進めず（2回試行・同結果）。「他のデバイスでの通知」を選択すると「Windows PCとLinuxに通知」と表示され、スマホのFacebookアプリでの承認待ち状態にして待機中。AUT・期限2026-12-04 18:00 (Asia/Tokyo)・次:金さんがスマホのFacebookアプリで承認通知の有無を確認（AUTH-READY.md参照）。999側は最大15分待機し、進まなければ保存ログインから1回だけ再試行。承認後はラハイナIG自動投稿の接続確認（テスト投稿なし）へ。
 - 999・t1688u-tetsuko-global-site-1204・完了（後続の案件フォルダへ引き継ぎ）・金さんが 2026-12-25 に3問とも「推奨のとおり」と回答。PR #43・#45・#46・#48 で公開済み。この案件の PR #35 は #43 で置き換わった（#35 は開いたまま）。・期限なし・次:gb-reports/tetsuko-overseas-1225/STATUS.md を見る
 - 999・t1781u-impl-ok-permanent-999-1205・停止・999PC(999GENBA)のCドライブが空き0バイト(実測)。git clone/fetch・node --testが実行不能。副次的にCodex OAuth失効でBash/PowerShellが断続的にゲート拒否。・期限2026-12-05 13:15 JST・次:Cドライブの空き容量確保(人による対応)、またはCodex再ログイン後、node tools/lane-doctor.mjs --probeから再開し、~/.claude/nightly-repoの既存クローンでworktree展開してPR #3341のCI修正(onboarding-sync等の正規生成ツール再実行)を行う。
-- 999・STATUS・完了・指示 20261225-1533-999-fuwa-all-sessions-restart の 16:00 区切り。999担当の未実行orderは本指示1件のみで、期限超過の 20261224-2305-000-desk-runner-999（Telegram窓口の作業役）を実物確認で解消し、fleet-mail へ回答済み。・期限なし（次の order 待ち）・次:`node tools/fleet-mail.mjs --sent-status mail-chase-0782157-96753d5e-08f7a052-1`（nightly-repo を cwd に）で 000 への到達を確認。その後、3億円プランの B（ヒューマノイド事業計画）・C（ふくろう鋼材 自動化計画）を次セッションの主目的にする。
 - 999・t1914u-window-cleanup・停止・最終更新 12/06 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・tetsuko-1m-1225・金さん待ち・配信を Cloudflare Workers 有料（月5ドル）へ移す作業中（期限 12/25 16:00 は過ぎた）。Workers への公開と確認は済み（https://tetsuko.kim-dc0.workers.dev）。Cloudflare 側の DNS が空なので、金さんの tetsuko-dns.txt の読み込みを待っている。100万点化その・期限2026-12-25 16:00（過ぎた。金さんの操作が済みしだい続ける）・次:dns-compare.mjs が一致したら、金さんにムームードメインの手順（ns-change-howto.md）を値入りで渡す。別件で、未公開の6材質（C1020・SPCC-SB・G3321・A1100・SPHC・SPHC-P、＋84,322点）を公開してよいかの返事を待っている。
 - 999・tetsuko-402-restore-1126・金さん待ち・tetsuko.co.jp の DNS がまだ Vercel を向いている。切り替えにはムームードメインへのログインが必要で Claude には実行できない。サイト本体は GitHub Pages 上で復旧済み（https://genbateamtoho-ctrl.github.io/ が 200）。・期限なし（ただし Vercel の自動解除は 2026-12-21 01:42 JST。それまでは DNS を変えない限り 402 のまま）・次:金さんにムームーDNS の A レコード4件（185.199.108〜111.153）と www の CNAME（genbateamtoho-ctrl.github.io.）への変更をしてもらう。MX は触らない。変更後、Claude が GitHub Pages のカスタムドメイン（CNAME）と HTTPS 有効化を行い、curl で tetsuko.c
@@ -83,7 +82,7 @@
 - 999・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・toho-profit-100-1224・金さん待ち・利益向上100施策と実行用の資料（値上げ対象67社・休眠/減少客52社・請求漏れ候補15行・文面3種・鉄系価格是正案48パターン）を作成済み。TETSUKO はトップ刷新とキャッシュ化（PR #38）、商品10万点化（PR #40）、価格表の板厚誤差の修正（PR #41。21材質の t2.3・1,235行が値段なしだった。本番データも修正済み・元の値は ba・期限2026-12-26 18:00（1月出荷分の値上げ通知に間に合わせるため）・次:判断シートの「はい」に応じて実行する。値上げは担当別の訪問リストと依頼文、スクラップは3社への相見積依頼（送信前に全文確認）、鉄系は SS400・SPHC の t3.2・t4.5 から kg単価・原価・比重を登録して2週間試す、10万点は CPU を見てから PRODUCT_SITEMAPS=1。ドメインを戻す件は「鉄製スキッド商品登録」のセッションが聞く。
 - 999・toho-trial-balance-1226・進行中（11月分の試算表の到着待ち）・10月分は正しいと確認し、複製の疑いを取り下げた。照合ツールは完成（テスト16件合格）。11月分は 2026-12-26 22時台の Drive 照会で0件・期限2027-01-05（11月分が未着なら、税理士事務所への依頼文 reminder-draft-v2.md を金さんの承認に回す日）・次:11月分が届いたら check-trial-balance.mjs で照合する（使い方は REPORT.md）。011 へ頼んだ「3億円 実行計画」と KPI への記入、014 へ頼んだ部門別損益の有無の返事を確かめる
-- 999・usage-beat・停止・最終更新 12/28 15:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・usage-beat・停止・最終更新 12/28 16:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0343・停止・最終更新 12/03 03:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0349・停止・最終更新 12/03 03:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

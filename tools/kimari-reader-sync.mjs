@@ -37,12 +37,12 @@ async function notify(status) {
   fs.writeFileSync(body, '閲覧サイトの自動更新に失敗しました（' + status + '）。次回の定期処理で再試行します。', { flag: 'wx' });
   try {
     await exec(process.execPath, [fileURLToPath(new URL('./kim-inbox.mjs', import.meta.url)),
-      '--add', 'info', '--source', 'kimari-reader-sync', '--body-file', body], { ...options, timeout: 90_000 });
+      '--add', 'info', '--source', 'kimari-reader-sync', '--body-file', body], { ...options, windowsHide: true, timeout: 90_000 });
   } finally { fs.unlinkSync(body); }
 }
 
 async function revision(repo, ref) {
-  const { stdout } = await exec('git', ['rev-parse', '--verify', ref + '^{commit}'], { ...options, cwd: repo });
+  const { stdout } = await exec('git', ['rev-parse', '--verify', ref + '^{commit}'], { ...options, windowsHide: true, cwd: repo });
   return stdout.trim();
 }
 

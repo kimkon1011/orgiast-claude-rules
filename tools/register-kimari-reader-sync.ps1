@@ -4,8 +4,10 @@ $node = (Get-Command node.exe -ErrorAction Stop).Source
 & $node (Join-Path $PSScriptRoot 'register-kimari-reader-sync.mjs') --is-controller
 if ($LASTEXITCODE -eq 2) { exit 0 }
 if ($LASTEXITCODE -ne 0) { throw 'fleet label check failed' }
-$repo = Join-Path $env:USERPROFILE '.claude\nightly-repo'
-$script = Join-Path $repo 'tools\kimari-reader-sync.mjs'
+. (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
+$toolsDir = Resolve-RegisterToolsDir -Fallback $PSScriptRoot -RequiredLeaves @('kimari-reader-sync.mjs')
+$repo = Split-Path -Parent $toolsDir
+$script = Join-Path $toolsDir 'kimari-reader-sync.mjs'
 if (-not (Test-Path -LiteralPath $script -PathType Leaf)) { throw 'kimari-reader-sync.mjs not found' }
 . (Join-Path $PSScriptRoot 'ensure-run-hidden.ps1')
 $action = New-HiddenScheduledTaskAction -Execute $node -ChildArgument @($script, '--json') -WorkingDirectory $repo

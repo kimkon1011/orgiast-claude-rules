@@ -87,3 +87,13 @@ python seo/x0065-tech-seo-crawler.py https://example.com --max-pages 50
 - [x0020-content-gap-analysis.md](./x0020-content-gap-analysis.md) — 上位3記事の分析（答える内容/悪い説明/不足例）×自社サイトギャップ比較
 - [x0020-missing-content-proposal.md](./x0020-missing-content-proposal.md) — 不足説明の構築（費用完全ガイド/選び方ガイド/Re:ブースFAQの3コンテンツ案）
 - 成果物: 2ファイル。サイト実装には公開リポジトリが必要（このPCには無し）
+
+## X-0024b: 事例ページの画像・動画・一次情報 × GSC生成AIレポート
+
+```bash
+node seo/x0024-case-media.mjs audit --booth
+node seo/x0024-case-media.mjs generate --manifest seo/data/x0024-case-manifest.example.json --out ./tmp --allow-example
+node seo/x0024-case-media.mjs gsc-compare --before before.csv --after after.csv --filter /event/
+```
+
+運用手順と根拠は [`docs/ai-news-x0024-gsc-ai-media.md`](../docs/ai-news-x0024-gsc-ai-media.md) を参照。

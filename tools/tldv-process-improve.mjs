@@ -78,7 +78,7 @@ export function isTimeTight(deadline) {
 export function runNode(args, { timeout = 120000, execFileImpl } = {}) {
   return new Promise(resolve => {
     const fn = execFileImpl || execFile;
-    fn(process.execPath, args, { timeout, maxBuffer: 10 * 1024 * 1024, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
+    fn(process.execPath, args, { timeout, env: { ...process.env, ORGIAST_CALLER: 'tldv-process-improve.mjs' }, maxBuffer: 10 * 1024 * 1024, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
       resolve({ exitCode: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
     });
   });
@@ -570,7 +570,7 @@ export async function extractImprovements(meeting, { config, state, fetchImpl = 
   const seenInCall = []; // 同一呼び出し内の重複除去用
   for (const chunk of chunks) {
     if (state && state.llmCallsToday >= MAX_LLM_CALLS) {
-      appendLog({ event: 'llm-limit-reached', meetingId: meeting.id });
+      appendLog({ event: 'llm-limit-reached', phase: 'chunk-loop', meetingId: meeting.id });
       break;
     }
 
@@ -613,6 +613,8 @@ export async function extractImprovements(meeting, { config, state, fetchImpl = 
       state.llmCallsToday = (state.llmCallsToday || 0) + 1;
     }
   }
+  // 本文が空でチャンク0（改善項目なし）の会議を後から判別できるように記録する
+  appendLog({ event: 'meeting-extracted', meetingId: meeting.id, chunks: chunks.length, items: allItems.length });
   return allItems;
 }
 
@@ -718,13 +720,39 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
   }
   const writeStartRow = lastNonEmptyRow + 1;
 
+  // ★ ここから: H 列の出典URLから既存会議URLを抽出し、重複 item を除外する
+  const existingMeetingUrls = new Set();
+  const urlRe = /［出典:\s*tl;dv\s*([^］\s]+)\s*］/;
+  for (const row of allValues) {
+    const hVal = String(row[7] ?? '').trim();
+    const m = hVal.match(urlRe);
+    if (m) existingMeetingUrls.add(m[1]);
+  }
+  const filteredItems = [];
+  const skippedMeetingUrls = [];
+  for (const item of items) {
+    if (item.meetingUrl && existingMeetingUrls.has(item.meetingUrl)) {
+      skippedMeetingUrls.push(item.meetingUrl);
+    } else {
+      filteredItems.push(item);
+    }
+  }
+  if (skippedMeetingUrls.length > 0) {
+    appendLog({ event: 'skip-existing-meeting', skipped: skippedMeetingUrls.length, meetingUrls: [...new Set(skippedMeetingUrls)] });
+  }
+  const writeItems = filteredItems;
+  if (writeItems.length === 0 && !dryRun) {
+    return { written: 0, writeStartRow: null, skippedExisting: skippedMeetingUrls.length };
+  }
+  // ★ ここまで
+
   // 4. batchUpdate 用データ生成（A:B / D:E / F:H の3範囲）
   const kindJp = { app: 'アプリ改善', template: 'テンプレート修正', knowhow: 'ノウハウ', manual: 'マニュアル修正', process: '業務フロー' };
   const abValues = [];
   const deValues = [];
   const fghValues = [];
 
-  for (const item of items) {
+  for (const item of writeItems) {
     const kj = kindJp[item.kind] || item.kind;
     const meetingName = (item.caseName || '').replace(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}（日本時間）\s*/, '');
     const eventText = `【${kj}】${item.event || ''}`;
@@ -737,7 +765,7 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
   }
 
   if (dryRun) {
-    const plannedRows = items.map((item, i) => {
+    const plannedRows = writeItems.map((item, i) => {
       const kj = kindJp[item.kind] || item.kind;
       const meetingName = (item.caseName || '').replace(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}（日本時間）\s*/, '');
       return {
@@ -751,7 +779,7 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
         H: `${item.solution || ''}［出典: tl;dv ${item.meetingUrl || ''}］`,
       };
     });
-    return { planned: items.length, writeStartRow, tabName, rows: plannedRows };
+    return { planned: writeItems.length, writeStartRow, tabName, rows: plannedRows, skippedExisting: skippedMeetingUrls.length };
   }
 
   // 5. 書き込み前にグリッド行数を確認し、必要なら appendDimension で行を追加
@@ -764,7 +792,7 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
     const targetSheet = sheets.find(s => s.properties?.title === tabName);
     if (!targetSheet) throw new ProcessImproveError('sheet-tab-not-found');
     const rowCount = targetSheet.properties.gridProperties.rowCount;
-    const needed = writeStartRow + items.length - 1;
+    const needed = writeStartRow + writeItems.length - 1;
     if (needed > rowCount) {
       const added = needed - rowCount;
       await driveFetch(
@@ -789,9 +817,9 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
   const batchBody = {
     valueInputOption: 'USER_ENTERED',
     data: [
-      { range: `${safeTabName}!A${writeStartRow}:B${writeStartRow + items.length - 1}`, majorDimension: 'ROWS', values: abValues },
-      { range: `${safeTabName}!D${writeStartRow}:E${writeStartRow + items.length - 1}`, majorDimension: 'ROWS', values: deValues },
-      { range: `${safeTabName}!F${writeStartRow}:H${writeStartRow + items.length - 1}`, majorDimension: 'ROWS', values: fghValues },
+      { range: `${safeTabName}!A${writeStartRow}:B${writeStartRow + writeItems.length - 1}`, majorDimension: 'ROWS', values: abValues },
+      { range: `${safeTabName}!D${writeStartRow}:E${writeStartRow + writeItems.length - 1}`, majorDimension: 'ROWS', values: deValues },
+      { range: `${safeTabName}!F${writeStartRow}:H${writeStartRow + writeItems.length - 1}`, majorDimension: 'ROWS', values: fghValues },
     ],
   };
   await driveFetch(
@@ -801,21 +829,21 @@ export async function writeImprovementSheet(items, { token, dryRun = false, fetc
   );
 
   // 7. 読み戻し確認（F と H）
-  const verifyRange = `${safeTabName}!F${writeStartRow}:H${writeStartRow + items.length - 1}`;
+  const verifyRange = `${safeTabName}!F${writeStartRow}:H${writeStartRow + writeItems.length - 1}`;
   const verify = await driveFetch(
     `${SHEETS_BASE}/${sheetId}/values/${encodeURIComponent(verifyRange)}?valueRenderOption=FORMATTED_VALUE`,
     {}, token, { fetchImpl }
   );
   const writtenF = (verify.values || []).map(r => String(r[0] || ''));
   const writtenH = (verify.values || []).map(r => String(r[2] || ''));
-  for (let i = 0; i < items.length; i++) {
+  for (let i = 0; i < writeItems.length; i++) {
     if (writtenF[i] !== fghValues[i][0] || writtenH[i] !== fghValues[i][2]) {
       appendLog({ event: 'write-verification-failed', idx: i, expectedF: fghValues[i][0], actualF: writtenF[i] });
       throw new ProcessImproveError('write-verification-failed');
     }
   }
 
-  return { written: items.length, writeStartRow };
+  return { written: writeItems.length, writeStartRow, skippedExisting: skippedMeetingUrls.length };
 }
 
 // -- ログシートの作成または取得 --
@@ -1146,6 +1174,8 @@ export async function runImprove(options = {}, dependencies = {}) {
   const opts = { ...options };
   const config = loadConfig();
   let state = readState(getStatePath());
+  // llmCallsToday は前回の実行から持ち越さない（毎回リセットして MAX_LLM_CALLS を新たに使えるようにする）
+  state.llmCallsToday = 0;
   // dry-run では状態を更新しない
   const persistState = !opts.dryRun && state;
 
@@ -1154,9 +1184,9 @@ export async function runImprove(options = {}, dependencies = {}) {
 
   const summary = {
     fetched: 0, processed: 0, extracted: 0, duplicates: 0, skippedOld: 0,
-    skippedDuplicateSource: 0, skippedExcluded: 0,
+    skippedDuplicateSource: 0, skippedExcluded: 0, skippedExisting: 0,
     sheetWritten: 0, feedbackSent: 0, knowhowAdded: 0, templateReflected: 0, failed: 0,
-    totalItems: 0, error: '',
+    attempted: 0, totalItems: 0, error: '',
     timeBudgetSkipped: 0, knowhowSkipped: 0,
   };
   const allItems = [];
@@ -1267,7 +1297,10 @@ export async function runImprove(options = {}, dependencies = {}) {
     const excludePatterns = config.excludeTitlePatterns || [];
     const targetMeetings = newMeetings.slice(0, opts.limit || Infinity);
     for (const [index, meeting] of targetMeetings.entries()) {
-      if (state && state.llmCallsToday >= MAX_LLM_CALLS) break;
+      if (state && state.llmCallsToday >= MAX_LLM_CALLS) {
+        appendLog({ event: 'llm-limit-reached', phase: 'meeting-loop', meetingId: meeting.id });
+        break;
+      }
       // 時間予算を超えたら残りの会議をスキップして正常終了へ移行
       if (!hasTimeBudget(deadline)) {
         summary.timeBudgetSkipped = targetMeetings.length - index;
@@ -1283,6 +1316,8 @@ export async function runImprove(options = {}, dependencies = {}) {
         continue;
       }
 
+      // 除外・時間予算・LLM上限のスキップを除いた「実際に LLM 処理を試みた」会議数
+      summary.attempted++;
       try {
         const items = await extractImprovements(meeting, { config, state, fetchImpl, execFileImpl });
         for (const item of items) {
@@ -1305,10 +1340,12 @@ export async function runImprove(options = {}, dependencies = {}) {
 
     summary.totalItems = allItems.length;
 
-    // -- 全会議が process-error で成功0なら exit 2 --
-    if (summary.processed > 0 && summary.extracted === 0 && summary.totalItems === 0) {
+    // -- 実際に LLM 処理を試みた全会議が例外（summary.failed）で成功0なら exit 2 --
+    // 除外・時間予算・LLM上限のスキップは attempted に数えない。LLM が正常に空配列（改善項目なし）を
+    // 返した会議は failed ではなく processedIds に入ったまま通常終了する。
+    if (summary.attempted > 0 && summary.failed === summary.attempted && summary.extracted === 0 && summary.totalItems === 0) {
       summary.error = 'all-meetings-process-error';
-      appendLog({ event: 'all-meetings-process-error', processed: summary.processed, failed: summary.failed });
+      appendLog({ event: 'all-meetings-process-error', processed: summary.processed, attempted: summary.attempted, failed: summary.failed });
       return 2;
     }
 
@@ -1324,6 +1361,7 @@ export async function runImprove(options = {}, dependencies = {}) {
         }
         try {
           sheetPlan = await writeImprovementSheet(allItems, { token, dryRun: true, fetchImpl });
+          if (sheetPlan && sheetPlan.skippedExisting) summary.skippedExisting += sheetPlan.skippedExisting;
         } catch (error) {
           if (error instanceof ProcessImproveError && error.code === 'sheet-header-mismatch') {
             summary.error = 'sheet-header-mismatch';
@@ -1357,6 +1395,7 @@ export async function runImprove(options = {}, dependencies = {}) {
       try {
         const sheetResult = await writeImprovementSheet(allItems, { token, fetchImpl });
         summary.sheetWritten = sheetResult.written;
+        if (sheetResult.skippedExisting) summary.skippedExisting += sheetResult.skippedExisting;
       } catch (sheetError) {
         if (sheetError instanceof ProcessImproveError && sheetError.code === 'sheet-header-mismatch') {
           summary.error = 'sheet-header-mismatch';
@@ -1470,7 +1509,7 @@ export async function runImprove(options = {}, dependencies = {}) {
 
     // -- 標準出力サマリ --
     console.log(`fetched=${summary.fetched} processed=${summary.processed} extracted=${summary.extracted} ` +
-      `duplicates=${summary.duplicates} sheet=${summary.sheetWritten} feedback=${summary.feedbackSent} ` +
+      `duplicates=${summary.duplicates} skippedExisting=${summary.skippedExisting} sheet=${summary.sheetWritten} feedback=${summary.feedbackSent} ` +
       `knowhow=${summary.knowhowAdded} template=${summary.templateReflected} failed=${summary.failed} ` +
       `timeBudgetSkipped=${summary.timeBudgetSkipped} knowhowSkipped=${summary.knowhowSkipped}`);
 

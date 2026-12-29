@@ -1,0 +1,7 @@
+{
+  "approvalChatIDs": ["!4rzASvDDxYoWxnREcQaY:beeper.local"],
+  "kimSenderIDs": ["@kimkon1011:beeper.com"],
+  "fuwaSenderPrefix": "@muse_assistant",
+  "maxAgeHours": 24,
+  "approvalReadLimit": 100
+}

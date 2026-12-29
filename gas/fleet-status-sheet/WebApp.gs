@@ -82,6 +82,8 @@ function doPost(e) {
   if (payload && payload.kind === 'install-beacon') return _fleetJson_(receiveInstallBeacon(e, payload));
   const expected = PropertiesService.getScriptProperties().getProperty('FLEET_TOKEN');
   if (!expected || payload.token !== expected) return _fleetJson_({ ok: false, status: 401, error: 'unauthorized' });
+  // 旧版の配布先でも読み取り専用の一覧へ着地する。
+  if (payload.kind === 'fleet-beacon-list' && payload.deskWatch === 1) return _fleetJson_(deskWatch(payload));
   const labelRequiredKinds = { 'plan-usage': true, extensions: true, 'cloud-login': true, 'cost-improve-heartbeat': true };
   if (labelRequiredKinds[payload.kind] && (typeof payload.label !== 'string' || payload.label.trim() === '')) {
     return _fleetJson_({ ok: false, status: 400, error: 'label_required' });

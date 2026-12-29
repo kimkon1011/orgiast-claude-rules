@@ -9,7 +9,7 @@ import { localDate } from './auto-session.mjs';
 import { main as register } from './register-stuck-dialog-task.mjs';
 const now=Date.parse('2026-10-17T01:00:00Z');
 const proc=(pid,ppid,seconds,name='node.exe')=>({pid,ppid,creationDate:new Date(now+seconds*1000).toISOString(),name,commandLine:`${name} task-${pid}.mjs`});
-function fixture(t){const home=fs.mkdtempSync(path.join(os.tmpdir(),'dialog-test-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
+function fixture(t, base = os.tmpdir()){const home=fs.mkdtempSync(path.join(base,'dialog-test-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
 const dialog=proc(30,4,0,'OpenWith.exe');
 test('history captures exited candidates, four ancestor levels, bounded retention and PID reuse',()=>{
   const h=new ProcessHistory();h.update([proc(1,0,-100),proc(2,1,-90),proc(3,2,-80),proc(4,3,-70),proc(5,4,-60),proc(6,5,-4),proc(7,0,-16)],now-2000);
@@ -44,20 +44,88 @@ test('close selects guarded Stop-Process or WM_CLOSE, no process tree kill',()=>
   closeDialog({...dialog,kind:'openwith.exe'},spawn);closeDialog({...proc(4,1,-1),kind:'title:Runtime Error',handle:'42'},spawn);
   assert.match(scripts[0],/PID reused/);assert.match(scripts[0],/Stop-Process -InputObject/);assert.match(scripts[1],/PostMessage\(\$h,0x0010/);assert.doesNotMatch(scripts[1],/Stop-Process/);
 });
+test('guard falls back to CIM CreationDate when StartTime is null, includes PID unverifiable path',()=>{
+  const scripts=[];const spawn=(exe,args,opts)=>{scripts.push(Buffer.from(args.at(-1),'base64').toString('utf16le'));return {status:0,stdout:''};};
+  closeDialog({...dialog,kind:'openwith.exe'},spawn);
+  assert.match(scripts[0],/Get-CimInstance Win32_Process/);
+  assert.match(scripts[0],/PID reused/);
+  assert.match(scripts[0],/PID unverifiable/);
+});
+test('system process guard includes csrss/wininit/smss check in the script',()=>{
+  const scripts=[];const spawn=(exe,args,opts)=>{scripts.push(Buffer.from(args.at(-1),'base64').toString('utf16le'));return {status:0,stdout:''};};
+  closeDialog({...dialog,pid:4,name:'csrss.exe',kind:'openwith.exe'},spawn);
+  assert.match(scripts[0],/SYSTEM_PROCESS/);
+  assert.match(scripts[0],/@\('csrss','wininit','smss'\)/);
+  // SYSTEM_PROCESS comes before Stop-Process in the guard, so Stop-Process
+  // is still in the script but in real execution PowerShell would throw first.
+  assert.match(scripts[0],/Stop-Process/);
+});
+test('close errors logged once per identity per error; still-open markers once per day', async t => {
+  const home = fixture(t), history = new ProcessHistory(), context = { home, history, patterns: [] };
+  let closes = 0;
+  const io = {
+    now: () => now,
+    snapshot: () => ({ processes: [{ ...dialog, creationDate: new Date(now).toISOString() }], windows: [] }),
+    runningTasks: () => [],
+    close: () => { closes++; throw new Error('blocked'); },
+    notify: () => {},
+    label: () => 'PC-test',
+  };
+  // Tick 1: fresh dialog + 1 close error
+  const r1 = await tick(context, io);
+  assert.equal(r1.errors.length, 1);
+  assert.equal(r1.errors[0].error, 'blocked');
+  assert.equal(closes, 1);
+  // Tick 2: same dialog, same error deduped; still-open logged once
+  await tick(context, io);
+  assert.equal(closes, 2);
+  // Tick 3: both deduped → no closeErrors line
+  await tick(context, io);
+  assert.equal(closes, 3);
+  const logFile = path.join(home, '.claude/logs/stuck-dialog', `${localDate(new Date(now))}.jsonl`);
+  const closeErrorLines = fs.readFileSync(logFile, 'utf8').trim().split('\n')
+    .filter(l => JSON.parse(l).closeErrors);
+  assert.equal(closeErrorLines.length, 2);
+  const blockedLines = closeErrorLines.filter(l => JSON.parse(l).closeErrors.some(e => e.error === 'blocked'));
+  assert.equal(blockedLines.length, 1);
+  const stillOpenLines = closeErrorLines.filter(l => JSON.parse(l).closeErrors.some(e => e.stillOpen));
+  assert.equal(stillOpenLines.length, 1);
+});
+test('system process error prevents retry; close not attempted again', async t => {
+  const home = fixture(t), history = new ProcessHistory(), context = { home, history, patterns: [] };
+  let closes = 0;
+  const io = {
+    now: () => now,
+    snapshot: () => ({ processes: [{ ...dialog, creationDate: new Date(now).toISOString() }], windows: [] }),
+    runningTasks: () => [],
+    close: () => { closes++; throw new Error('SYSTEM_PROCESS'); },
+    notify: () => {},
+    label: () => 'PC-test',
+  };
+  // Tick 1: close throws SYSTEM_PROCESS → added to closeFailed
+  await tick(context, io);
+  assert.equal(closes, 1);
+  // Tick 2: dialog skipped (in closeFailed)
+  await tick(context, io);
+  assert.equal(closes, 1); // close not called again
+  // Tick 3: still skipped
+  await tick(context, io);
+  assert.equal(closes, 1);
+});
 test('loop heartbeats on capture failure and releases lock, bounded mock time',async t=>{
   const home=fixture(t);let time=now,released=false,hb=[];
   await main(['loop','--seconds','4','--interval','2'],{home,platform:'win32',now:()=>time,acquireLock:()=>({acquired:true}),releaseLock:()=>released=true,sleep:async ms=>{time+=ms;},snapshot:()=>{throw new Error('CIM unavailable');},heartbeat:async (r,opts)=>{hb.push(r);assert.equal(opts.localOnly,true);}});
   assert.equal(hb.length,2);assert.equal(hb[0].ok,false);assert.ok(released);
 });
 test('registration dry-run and mock registration use hidden interactive 5-minute task',async t=>{
-  const home=fixture(t),repo=path.resolve(import.meta.dirname,'..');let script='',started=false;
+  const home=fixture(t, import.meta.dirname),repo=path.resolve(import.meta.dirname,'..');let script='',started=false;
   const plan=await register(['--dry-run'],{home,repo});assert.equal(plan.interval,'PT5M');assert.match(plan.arguments,/loop.*290.*--interval.*2/);
   await register([],{home,repo,platform:'win32',spawnImpl:(exe,args)=>{script=args.at(-1);return {status:0,stdout:''};},start:()=>started=true});
   assert.match(script,/-LogonType Interactive/);assert.match(script,/-MultipleInstances IgnoreNew/);assert.match(script,/run-hidden.vbs/);assert.ok(started);
 });
 
 test('existing-PC ensure skips healthy watcher and repairs failed heartbeat; manifests deliver registration and runbook', async t => {
- const home=fixture(t),repo=path.resolve(import.meta.dirname,'..');
+ const home=fixture(t, import.meta.dirname),repo=path.resolve(import.meta.dirname,'..');
  const hb=path.join(home,'.claude/heartbeat/stuck-dialog-watch.json');fs.mkdirSync(path.dirname(hb),{recursive:true});
  fs.writeFileSync(hb,JSON.stringify({ok:true}));
  const healthy=await register(['--ensure'],{home,repo,platform:'win32',info:async()=>({state:'Ready'}),spawnImpl:()=>assert.fail('registration'),start:()=>assert.fail('start')});
@@ -140,7 +208,7 @@ test('task query timeout preserves evidence and closes dialogs; next fresh dialo
 });
 
 test('registration resolves the automatically synced tree before its own checkout', async t => {
-  const home = fixture(t), synced = path.join(home, 'synced-repo');
+  const home = fixture(t, import.meta.dirname), synced = path.join(home, 'synced-repo');
   fs.mkdirSync(path.join(synced, 'tools'), { recursive: true });
   for (const leaf of ['stuck-dialog-watch.mjs', 'run-hidden.vbs']) fs.writeFileSync(path.join(synced, 'tools', leaf), '');
   const previous = process.env.ORGIAST_NIGHTLY_REPO;

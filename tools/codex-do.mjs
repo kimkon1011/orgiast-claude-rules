@@ -1371,6 +1371,10 @@ export function resolveFallbackBackends(homeDir, options = {}) {
   }
   function acceptBackend(backend) {
     if (!backend) return null;
+    if (backend.kind === 'cheap-code' && isBackendPermanentlyBroken(homeDir, backend.name)) {
+      console.error(`[codex-do] ${backend.name} は lane-health.json で恒久故障(unrecognized_model)のため候補から外します`);
+      return null;
+    }
     if (isBackendDisabled(backend)) {
       console.error(`[codex-do] ${backend.name} は lanes-disabled.json で無効化されているため候補から外します`);
       return null;
@@ -1465,6 +1469,28 @@ export function isProviderBillingBlocked(homeDir, provider, now = Date.now()) {
     if (Number(state?.until) > now && /billing|payment|402/i.test(String(state?.reason || ''))) return true;
   } catch {}
   return false;
+}
+
+export function isBackendPermanentlyBroken(homeDir, backend) {
+  try {
+    const health = JSON.parse(fs.readFileSync(path.join(homeDir, '.claude', 'lane-health.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const lane = health?.lanes?.[backend];
+    return lane?.alive === false && lane?.reason === 'broken' && lane?.errorKind === 'unrecognized_model';
+  } catch { return false; }
+}
+
+export function rememberBackendPermanentlyBroken(homeDir, backend, errorKind, now = Date.now()) {
+  const file = path.join(homeDir, '.claude', 'lane-health.json');
+  let health = {};
+  try { health = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch {}
+  if (!health || typeof health !== 'object' || Array.isArray(health)) health = {};
+  if (!health.lanes || typeof health.lanes !== 'object' || Array.isArray(health.lanes)) health.lanes = {};
+  health.lanes[backend] = { alive: false, reason: 'broken', errorKind, probedAt: new Date(now).toISOString() };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(health, null, 2)}\n`, 'utf8');
+  try { fs.renameSync(tmp, file); } catch { fs.writeFileSync(file, `${JSON.stringify(health, null, 2)}\n`, 'utf8'); try { fs.unlinkSync(tmp); } catch {} }
+  return health.lanes[backend];
 }
 
 function rememberProviderBillingFailure(homeDir, provider, now = Date.now()) {
@@ -2417,6 +2443,7 @@ async function tryCheapFirstFallback() {
     })) : '';
     const outcome = quality ? 'quality_fail' : (invalid || dec.outcome);
     if (outcome === 'incompatible') {
+      if (backend.kind === 'cheap-code') rememberBackendPermanentlyBroken(home, backend.name, 'unrecognized_model');
       console.error(`[codex-do] cheap-first: ${backend.name} はモデル非対応 (incompatible) のため次の安いレーンへ移ります`);
     }
     if (invalid) {
@@ -3029,6 +3056,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         } else if (outcome === 'exhausted') {
           console.error(`[codex-do] backend=${backend.name} が上限/エラーで使えないため次へ`);
         } else if (outcome === 'incompatible') {
+          if (backend.kind === 'cheap-code') rememberBackendPermanentlyBroken(home, backend.name, 'unrecognized_model');
           console.error(`[codex-do] backend=${backend.name} はモデル非対応 (incompatible) のため次のバックエンドへ移ります`);
         }
         if (decision.advance) {

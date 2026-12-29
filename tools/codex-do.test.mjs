@@ -9,7 +9,7 @@ import { skipCoolingBackends } from './fallback-backend-health.mjs';
 import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, isBackendPermanentlyBroken, rememberBackendPermanentlyBroken, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -1910,9 +1910,13 @@ test('cheap-first: implement with zero changed files starts Codex', () => {
 test('cheap-first: 先頭レーンが unrecognized_model なら incompatible を記録して次レーンを呼ぶ', () => {
   const home = workDir();
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'openrouter.env'), 'OPENROUTER_API_KEY=test');
+  fs.writeFileSync(path.join(home, '.claude', 'gemini.env'), 'GEMINI_API_KEY=test');
+  const candidates = () => resolveFallbackBackends(home, { taskKind: 'implement', executableAvailable: () => true }).map(b => b.name);
   // テスト対象は deepseek→gemini の連鎖なので Cursor 挿入を明示的に外す
   fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']), 'utf8');
   fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']), 'utf8');
+  assert.ok(candidates().includes('cheap-code:deepseek'));
   const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
     home,
     env: {
@@ -1934,6 +1938,41 @@ test('cheap-first: 先頭レーンが unrecognized_model なら incompatible を
   const history = fs.readFileSync(path.join(home, '.claude', 'fallback-backend-history.jsonl'), 'utf8')
     .trim().split(/\r?\n/).map((line) => JSON.parse(line));
   assert.equal(history.some((row) => row.backend === 'cheap-code:deepseek' && row.outcome === 'incompatible'), true);
+  const health = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'lane-health.json'), 'utf8'));
+  assert.equal(health.lanes['cheap-code:deepseek'].reason, 'broken');
+  assert.equal(health.lanes['cheap-code:deepseek'].errorKind, 'unrecognized_model');
+  const next = candidates();
+  assert.equal(next.includes('cheap-code:deepseek'), false);
+  assert.ok(next.includes('gemini-cli'));
+});
+
+test('cheap-first: cheap-code がモデル警告付きで回答に成功したら隔離しない', () => {
+  const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['cheap-code:deepseek']));
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
+    home, env: {
+      CODEX_DO_CHEAP_FIRST: '1', CODEX_DO_SKIP_CURSOR_AGENT: '1', OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([
+        { status: 0, output: 'Implementation complete.', writeFiles: { 'feature.txt': 'implemented' }, stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}' },
+      ]),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /cheap-first: cheap-code:deepseek model=/);
+  assert.doesNotMatch(result.stdout, /executor=codex/);
+  assert.equal(isBackendPermanentlyBroken(home, 'cheap-code:deepseek'), false);
+});
+
+test('恒久故障の記録は既存 lane-health を保ち、対象 backend だけ broken にする', () => {
+  const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'lane-health.json'), JSON.stringify({ probedAt: 'old', lanes: { gemini: { alive: true } } }));
+  rememberBackendPermanentlyBroken(home, 'cheap-code:deepseek', 'unrecognized_model', Date.parse('2026-11-18T00:00:00Z'));
+  assert.equal(isBackendPermanentlyBroken(home, 'cheap-code:deepseek'), true);
+  const health = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'lane-health.json'), 'utf8'));
+  assert.deepEqual(health.lanes.gemini, { alive: true });
+  assert.equal(health.lanes['cheap-code:deepseek'].probedAt, '2026-11-18T00:00:00.000Z');
 });
 
 test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれる', () => {

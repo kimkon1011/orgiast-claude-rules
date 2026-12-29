@@ -10,8 +10,8 @@ AIニュース提案 X-0079「Grep・ログに高価モデルを使わず80倍�
 
 | ファイル | 内容 |
 |---------|------|
-| `research/ai-news-x0079-cheap-model-grep-log.md` | 提案全文（外部事例4本・方式比較・オージャストP0-P3導入計画・リスク分析） |
-| `pr-body.md` | PR説明文 |
+| [提案書](../../research/ai-news-x0079-cheap-model-grep-log.md) | 提案全文（外部事例4本・方式比較・オージャストP0-P3導入計画・リスク分析） |
+| [pr-body.md](pr-body.md) | PR説明文 |
 
 ## 関連X提案
 

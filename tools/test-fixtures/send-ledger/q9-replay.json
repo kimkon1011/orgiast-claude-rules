@@ -1,0 +1,21 @@
+{
+  "description": "Anonymous Q9-style regression: no live accounts or customer content",
+  "config": { "mailboxes": ["sender@example.test", "owner@example.test"], "kimSenderIDs": ["@approver:example.test"] },
+  "chats": [{ "chatID": "fixture-project-chat", "name": "架空制作案件" }],
+  "sendFailure": "GATE_BLOCKED",
+  "messages": [
+    { "id": "shown-0725", "chatID": "fixture-project-chat", "senderID": "@muse_assistant_fixture", "at": "2026-12-15T07:25:00+09:00", "text": "件名: 展示日程のご案内\n【送信文面】宛先: customer@example.test / 経路: mail\n架空商事 ご担当者様\n展示日程は12月20日です。\nよろしくお願いいたします。\n【ここまで】" },
+    { "id": "edit-0726", "chatID": "fixture-project-chat", "senderID": "@approver:example.test", "at": "2026-12-15T07:26:00+09:00", "text": "オッケーです。AIで送っているというのは外して送ってください" },
+    { "id": "approval-0753", "chatID": "fixture-project-chat", "senderID": "@approver:example.test", "at": "2026-12-15T07:53:00+09:00", "text": "送って" }
+  ],
+  "sentMessages": [
+    { "id": "sent-1602", "mailbox": "sender@example.test", "at": "2026-12-15T16:02:00+09:00", "to": "customer@example.test", "cc": "", "subject": "展示日程のご案内", "body": "架空商事 ご担当者様\n展示日程は12月20日です。\nよろしくお願いいたします。", "labels": ["SENT"] }
+  ],
+  "timeline": [
+    { "at": "2026-12-15T07:55:00+09:00", "action": "watch" },
+    { "at": "2026-12-15T07:55:00+09:00", "action": "execute" },
+    { "at": "2026-12-15T08:55:00+09:00", "action": "watch" },
+    { "at": "2026-12-15T16:05:00+09:00", "action": "watch" },
+    { "at": "2026-12-15T20:05:00+09:00", "action": "watch" }
+  ]
+}

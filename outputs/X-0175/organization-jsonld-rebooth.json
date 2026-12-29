@@ -1,0 +1,28 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://orgiast.jp/#organization",
+  "name": "株式会社オージャスト",
+  "alternateName": "Orgiast Inc.",
+  "url": "https://www.orgiast.jp/",
+  "logo": "https://www.orgiast.jp/wp/wp-content/themes/orgiast/images/logo.png",
+  "description": "展示会ブース制作・社内イベント企画の株式会社オージャスト。全国7拠点。再利用可能な展示会ブース「Reブース」を展開。",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "横網2-10-3 1F",
+    "addressLocality": "墨田区",
+    "addressRegion": "東京都",
+    "postalCode": "130-0015",
+    "addressCountry": "JP"
+  },
+  "telephone": "+81-3-1234-5678",
+  "sameAs": [
+    "https://rebooth.co.jp/",
+    "https://www.orgiast.jp/"
+  ],
+  "brand": {
+    "@type": "Brand",
+    "name": "Reブース",
+    "description": "再利用可能な展示会ブース"
+  }
+}

@@ -86,11 +86,21 @@ export function xlsxRows(buffer, tab) {
   }
   return Array.from({ length: rows.length }, (_, i) => rows[i] || []);
 }
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 export async function readSheet(sheetId, tab, { getToken = getDriveToken, fetchImpl = gwsFetch, signal, range } = {}) {
-  const request = async (token, url) => {
-    const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: signal || AbortSignal.timeout(30000) });
-    if (!r.ok) throw Error(`シート取得 HTTP ${r.status}`);
-    return r;
+  const request = async (token, url, retries = 3) => {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const r = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: signal || AbortSignal.timeout(30000) });
+      if (r.ok) return r;
+      if (r.status === 429 && attempt < retries) {
+        const retryAfter = Number(r.headers.get('Retry-After') || 0) * 1000;
+        await sleep(Math.max(retryAfter, 2000 * 2 ** attempt));
+        continue;
+      }
+      throw Error(`シート取得 HTTP ${r.status}`);
+    }
+    throw Error('シート取得 リトライ上限到達');
   };
   try {
     // Ranged reads use the keyless GWS proxy's available spreadsheets scope; legacy

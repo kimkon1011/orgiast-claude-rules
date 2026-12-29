@@ -53,3 +53,19 @@ test('semantic shrink and unavailable AI cannot be bypassed by a send approval',
   await assert.rejects(main(args, { ...deps, runLlm: () => { throw Error('AI unavailable'); } }), /AI unavailable/);
   assert.equal(fs.existsSync(path.join(home, '.claude/send-context-checks')), false);
 });
+test('a legitimate progress report passes both checks with the configured provider and timeout', () => {
+  const prompts = [];
+  const result = runLlm([], '課題企業は現在1社確定、目標10社へ引き続き募集します。', {
+    goals: goals(), providers: ['groq'], timeoutMs: 12345,
+    spawn: (_node, args, options) => {
+      assert.equal(args[args.indexOf('--provider') + 1], 'groq');
+      assert.equal(options.timeout, 12345);
+      prompts.push(fs.readFileSync(args[args.indexOf('--prompt-file') + 1], 'utf8'));
+      return { status: 0, stdout: JSON.stringify({ verdict: 'OK', warnings: [] }) };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /GOAL-SHRINK/);
+  assert.match(prompts[1], /宛先履歴/);
+});

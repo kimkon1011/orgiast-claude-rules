@@ -6,7 +6,7 @@
 
 Stop は `case-binding/<session_id>.json` の全案件・全metricを照合する。期日当日を含む目標には `【目標進捗】課題提供企業: 目標 10 / 現状 1 / 期日 2026-12-12 / 必要ペース 0.38/日` の形の行が必要。未達で残り7日以内なら同じ段落に `遅れ。明日10社へ送信する` や `遅れ。別経路: 電話で追加打診する` を書く。台帳の数値と異なる行・他の節の打ち手・コードブロックの例示では通らない。台帳破損はGOAL-PACEとして停止する。
 
-送信前の `send-context-check.mjs` は `--case <caseId>`、`--session <sessionId>`（またはCLAUDE_SESSION_ID）、本文に明記した案件IDから目標を集める。案件IDのない社外本文では必ず `--case` または `--session` を付ける。現在確定している数の報告と目標枠の縮小を区別し、明白な縮小は機械判定、言い換え・合算は既存のGemini→Groq→DeepSeek照合で検査する。送信承認・意図した変更のオプションでGOAL-SHRINKを解除できない。Claude APIは使用しない。
+送信前の `send-context-check.mjs` は `--case <caseId>`、`--session <sessionId>`（またはCLAUDE_SESSION_ID）、本文に明記した案件IDから目標を集める。案件IDのない社外本文では必ず `--case` または `--session` を付ける。現在確定している数の報告と目標枠の縮小を区別し、明白な縮小は機械判定、言い換え・合算は既存の `config/send-context-llm.json` のプロバイダー設定で検査する。送信承認・意図した変更のオプションでGOAL-SHRINKを解除できない。Claude APIは使用しない。
 
 ## Driveへの引継ぎ
 
@@ -14,4 +14,4 @@ Stop は `case-binding/<session_id>.json` の全案件・全metricを照合す�
 
 Drive v3プロキシには条件付き更新がないため、`GOALS.<revision>.json` を変更不可の履歴として保存し、`GOALS.json` は最新履歴の投影にする。全revisionを読み、祖先の包含・承認履歴の連続性を検証してからローカルに反映する。複数席の同時更新が分岐した場合はGOAL-SYNCとして停止し、両方の履歴を保持する。削除・時刻だけでの上書き・無承認の自動縮小はしない。競合時は両方の目標と承認文を照合して台帳を修復してから再同期する。ローカルだけを消してやり直さない。
 
-配布は `setup --converge` → register-hooks → hook-dispatch の共通経路。Stop実体は `hooks/goal-pace-gate.mjs`、既存レジストリ互換の入口は `tools/goal-pace-gate.mjs`。全PC・全アカウントで即時deny、hook-selfcheckも欠落を修復する。ルールはONBOARDINGの🔴行からCLAUDE.mdへ同期する。
+配布は `setup --converge` → register-hooks → hook-dispatch の共通経路。Stop の登録先と実体は `tools/goal-pace-gate.mjs`。全PC・全アカウントで即時deny、hook-selfcheckも欠落を修復する。CLAUDE.md が案内する [RULES-MASTER の案件目標の規定](../RULES-MASTER.md#rule-5e32e496714bc612) を参照。

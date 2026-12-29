@@ -1,0 +1,17 @@
+{
+  "measured": false,
+  "rows": [],
+  "summary": {
+    "comparisons": [
+      {
+        "model": "example-model",
+        "target": "saas-hr",
+        "control": 60,
+        "negative": 85,
+        "improvement": 25,
+        "note": "schema example only; not an observed result"
+      }
+    ],
+    "references": []
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "approvalButtons": ["Authorize", "Allow", "承認", "許可", "承認する", "許可する"],
+  "apps": [
+    {"name":"Grok Bot","processes":["Grok Bot"],"run":"GrokBot","paths":["%ProgramFiles%\\Grok Bot\\Grok Bot.exe"]},
+    {"name":"Muse","processes":["Muse.Root","Muse.ChromeHost"],"package":"Facebook.Muse"},
+    {"name":"Beeper","processes":["Beeper"],"run":"com.automattic.beeper.desktop"},
+    {"name":"Tailscale","processes":["tailscale-ipn"],"paths":["%ProgramFiles%\\Tailscale\\tailscale-ipn.exe"],"bootOnly":true},
+    {"name":"Chrome","processes":["chrome"],"paths":["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe","%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe","%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"],"bootOnly":true}
+  ]
+}

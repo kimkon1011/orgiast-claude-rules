@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "yahoo-kantan-monthly-statement",
+      "what": "Yahoo!かんたん決済 月次明細PDF",
+      "recipient": "辻有香（経理）",
+      "destination": { "kind": "drive-folder", "folderId": "1EhGbsPTL2IY-dB8tubNNzqJNGx57WGXM" },
+      "period": "monthly",
+      "coverageStart": "2026-10",
+      "coverageEnd": "previous-month",
+      "periodPattern": "(\\d{4})[-年]?(\\d{1,2})",
+      "owner": "018",
+      "source": "指示 20261228-2328-000-kaizen-recurring-delivery-scope-gap",
+      "graceDays": 5
+    }
+  ]
+}

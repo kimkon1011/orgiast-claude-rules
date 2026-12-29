@@ -446,7 +446,8 @@ async function withTempKey(fn) {
 
 test('runImprove exits 2 when all meetings have process-error', async () => {
   await withTempKey(async (keyPath, tmpDir) => {
-    const mockExecFile = (file, args, opts, cb) => cb(null, 'this is not valid JSON', '');
+    // 全プロバイダが空 stdout で失敗 → callLlm が llm-failed を throw → extractImprovements が例外 → summary.failed に計上
+    const mockExecFile = (file, args, opts, cb) => cb({ code: 1 }, '', '');
     const mockFetch = async (url, init) => {
       if (url.includes('oauth2.googleapis.com/token')) {
         return new Response(JSON.stringify({ access_token: 'mock-token' }));
@@ -474,6 +475,106 @@ test('runImprove exits 2 when all meetings have process-error', async () => {
 
     const exitCode = await runImprove({ dryRun: true, limit: 1 }, { fetch: mockFetch, execFile: mockExecFile });
     assert.equal(exitCode, 2);
+  });
+});
+
+// ===== 修正: LLM が正常に空配列（改善項目なし）を返した会議は失敗扱いにならない =====
+test('runImprove exits 0 and saves processedIds when LLM returns empty array', async () => {
+  await withTempKey(async (keyPath, tmpDir) => {
+    // LLM が全会議で [] を返す → 抽出0は正常（exit 2 にしない）→ processedIds が state に保存される
+    const mockExecFile = (file, args, opts, cb) => cb(null, '[]', '');
+    const logSheetId = 'abcdefghijklmnopqrstuvwxyz123456';
+    const mockFetch = async (url, init) => {
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'mock-token' }));
+      }
+      if (url.includes('/export?mimeType=text/plain')) {
+        return new Response('会議の本文', { status: 200 });
+      }
+      // drive 権限付与POST／権限確認GET（権限URLは drive/v3/files を含むため先に判定）
+      if (url.includes('/permissions')) {
+        return new Response(JSON.stringify({ permissions: [{ emailAddress: 'kim@orgiast.jp', role: 'writer' }] }));
+      }
+      if (url.includes('drive/v3/files')) {
+        return new Response(JSON.stringify({
+          files: [{
+            id: 'doc1', name: '会議1', modifiedTime: new Date(Date.now() - 3600000).toISOString(),
+            webViewLink: 'https://docs.google.com/document/d/doc1',
+            appProperties: { tldvMeetingId: 'mtg1' },
+          }],
+        }), { status: 200 });
+      }
+      if (url.includes('gmail.googleapis.com')) {
+        return new Response(JSON.stringify({ messages: [] }));
+      }
+      // 既存改善項目のタブ名解決 → 値取得（improvementTabGid=354072335 に一致させる）
+      if (url.includes('fields=sheets.properties')) {
+        return new Response(JSON.stringify({ sheets: [{ properties: { sheetId: 354072335, title: '改善項目登録シート' } }] }));
+      }
+      if (url.includes('values/')) {
+        return new Response(JSON.stringify({ values: [] }));
+      }
+      // ログシート初回作成
+      if (url.includes('fields=spreadsheetId,spreadsheetUrl')) {
+        return new Response(JSON.stringify({ spreadsheetId: logSheetId }));
+      }
+      // ログシートヘッダー／実行サマリへの書き込み（append URL は values/ を含むため先に判定）
+      if (url.includes(':append')) {
+        return new Response(JSON.stringify({}));
+      }
+      return new Response(JSON.stringify({}));
+    };
+
+    const exitCode = await runImprove({ limit: 1 }, { fetch: mockFetch, execFile: mockExecFile });
+    assert.equal(exitCode, 0);
+
+    const statePath = path.join(process.env.TLDV_PROCESS_IMPROVE_STATE_DIR, 'tldv-process-improve.json');
+    assert.ok(fs.existsSync(statePath), 'state file should be written on non-dry-run');
+    const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.ok(state.processedMeetings && state.processedMeetings['mtg1'], 'processedIds should be saved to state');
+  });
+});
+
+// ===== 修正: 一部失敗・一部成功の会議は exit 0 =====
+test('runImprove exits 0 with partial success and partial failure', async () => {
+  await withTempKey(async (keyPath, tmpDir) => {
+    // 会議1 = 3プロバイダ分の呼び出しが全失敗 → 例外。会議2 = 4回目の呼び出しで成功 → 項目抽出
+    let llmCalls = 0;
+    const mockExecFile = (file, args, opts, cb) => {
+      llmCalls++;
+      if (llmCalls <= 3) return cb({ code: 1 }, '', '');
+      cb(null, JSON.stringify([{ kind: 'process', event: 'test event', confidence: 0.9 }]), '');
+    };
+    const mockFetch = async (url, init) => {
+      if (url.includes('oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'mock-token' }));
+      }
+      if (url.includes('/export?mimeType=text/plain')) {
+        return new Response('会議の本文', { status: 200 });
+      }
+      if (url.includes('drive/v3/files')) {
+        return new Response(JSON.stringify({
+          files: [
+            { id: 'doc1', name: '会議1', modifiedTime: new Date(Date.now() - 3600000).toISOString(), webViewLink: 'https://docs.google.com/document/d/doc1', appProperties: { tldvMeetingId: 'mtg1' } },
+            { id: 'doc2', name: '会議2', modifiedTime: new Date(Date.now() - 3600000).toISOString(), webViewLink: 'https://docs.google.com/document/d/doc2', appProperties: { tldvMeetingId: 'mtg2' } },
+          ],
+        }), { status: 200 });
+      }
+      if (url.includes('gmail.googleapis.com')) {
+        return new Response(JSON.stringify({ messages: [] }));
+      }
+      // 既存改善項目のタブ名解決 → 値取得（improvementTabGid=354072335 に一致させる）
+      if (url.includes('fields=sheets.properties')) {
+        return new Response(JSON.stringify({ sheets: [{ properties: { sheetId: 354072335, title: '改善項目登録シート' } }] }));
+      }
+      if (url.includes('values/')) {
+        return new Response(JSON.stringify({ values: [] }));
+      }
+      return new Response(JSON.stringify({}));
+    };
+
+    const exitCode = await runImprove({ dryRun: true, limit: 2 }, { fetch: mockFetch, execFile: mockExecFile });
+    assert.equal(exitCode, 0);
   });
 });
 
@@ -1867,4 +1968,85 @@ test('requestJson 4xx body capture does not break 5xx retry', async () => {
   const result = await requestJson('https://api.test/endpoint', {}, { fetchImpl: mockFetch, label: 'test-api', attempts: 3 });
   assert.deepEqual(result, { data: 'ok' });
   assert.equal(callCount, 3);
+});
+
+// ===== writeImprovementSheet URL-based duplicate guard =====
+test('writeImprovementSheet dry-run skips items whose meetingUrl exists in H column', async () => {
+  const mockFetch = async (url) => {
+    if (url.includes('oauth2')) return jsonResponse({ access_token: 'mock-token' });
+    if (url.includes('fields=sheets.properties')) {
+      return jsonResponse({ sheets: [{ properties: { sheetId: 354072335, title: '改善シート' } }] });
+    }
+    const decoded = decodeURIComponent(url);
+    if (decoded.includes('A2:H2')) {
+      return jsonResponse({ values: [['タイムスタンプ', '担当', '責任者（プロデューサー）', 'カテゴリ', '改善されるコスト（金額）', 'エピソード・発生内容', '発生原因', '発生原因対策']] });
+    }
+    if (decoded.includes('A1:J')) {
+      // H 列に AAA の URL を持つ行がある
+      return jsonResponse({ values: [
+        ['集計: 100'],
+        ['タイムスタンプ', '担当', '責任者（プロデューサー）', 'カテゴリ', '改善されるコスト（金額）', 'エピソード・発生内容', '発生原因', '発生原因対策'],
+        ['', '', '', '', '', '事象A', '原因A', '解決策［出典: tl;dv https://tldv.io/app/meetings/AAA］'],
+      ]});
+    }
+    return jsonResponse({});
+  };
+  // AAA は既存 → skip, BBB は新規 → write, 空 meetingUrl → write
+  const items = [
+    { kind: 'process', event: 'event AAA', solution: 'sol', cause: '', caseName: '会議A', meetingUrl: 'https://tldv.io/app/meetings/AAA' },
+    { kind: 'process', event: 'event BBB', solution: 'sol', cause: '', caseName: '会議B', meetingUrl: 'https://tldv.io/app/meetings/BBB' },
+    { kind: 'process', event: 'event empty', solution: 'sol', cause: '', caseName: '会議C', meetingUrl: '' },
+  ];
+  const result = await writeImprovementSheet(items, { token: 'mock-token', dryRun: true, fetchImpl: mockFetch });
+  assert.equal(result.planned, 2, 'should plan 2 items (BBB + empty)');
+  assert.equal(result.skippedExisting, 1, 'should skip 1 existing');
+  // AAA の行がないこと
+  assert.equal(result.rows.length, 2);
+  assert.ok(result.rows.every(r => !r.F.includes('event AAA')), 'AAA should not appear in planned rows');
+});
+
+test('writeImprovementSheet non-dry run skips all-existing items and does not call batchUpdate or appendDimension', async () => {
+  let batchUpdateCalled = false;
+  let appendDimensionCalled = false;
+  const mockFetch = async (url, init) => {
+    if (url.includes('oauth2')) return jsonResponse({ access_token: 'mock-token' });
+    if (url.includes('fields=sheets.properties(sheetId,title,gridProperties.rowCount)')) {
+      return jsonResponse({ sheets: [{ properties: { sheetId: 354072335, title: '改善シート', gridProperties: { rowCount: 4000 } } }] });
+    }
+    if (url.includes('fields=sheets.properties')) {
+      return jsonResponse({ sheets: [{ properties: { sheetId: 354072335, title: '改善シート' } }] });
+    }
+    const decoded = decodeURIComponent(url);
+    if (decoded.includes('A2:H2')) {
+      return jsonResponse({ values: [['タイムスタンプ', '担当', '責任者（プロデューサー）', 'カテゴリ', '改善されるコスト（金額）', 'エピソード・発生内容', '発生原因', '発生原因対策']] });
+    }
+    if (decoded.includes('A1:J')) {
+      return jsonResponse({ values: [
+        ['集計: 100'],
+        ['タイムスタンプ', '担当', '責任者（プロデューサー）', 'カテゴリ', '改善されるコスト（金額）', 'エピソード・発生内容', '発生原因', '発生原因対策'],
+        ['', '', '', '', '', '事象A', '原因A', '解決策［出典: tl;dv https://tldv.io/app/meetings/AAA］'],
+      ]});
+    }
+    if (url.includes(':batchUpdate')) {
+      if (url.includes('values:batchUpdate')) {
+        batchUpdateCalled = true;
+      } else {
+        appendDimensionCalled = true;
+      }
+      return jsonResponse({});
+    }
+    if (decoded.includes('!F') && decoded.includes(':H')) {
+      return jsonResponse({ values: [['', '', '']] });
+    }
+    return jsonResponse({});
+  };
+  // AAA のみ → すべてスキップ → Sheets API を呼ばない
+  const result = await writeImprovementSheet(
+    [{ kind: 'process', event: 'event AAA', solution: 'sol', cause: '', caseName: '会議A', meetingUrl: 'https://tldv.io/app/meetings/AAA' }],
+    { token: 'mock-token', dryRun: false, fetchImpl: mockFetch }
+  );
+  assert.equal(result.written, 0);
+  assert.equal(result.skippedExisting, 1);
+  assert.equal(batchUpdateCalled, false, 'batchUpdate should NOT be called when all items skipped');
+  assert.equal(appendDimensionCalled, false, 'appendDimension should NOT be called when all items skipped');
 });

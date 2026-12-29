@@ -3,13 +3,24 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {gwsFetch,proxyCredential,GWS_MARKER,GWS_SA_SELF_MARKER,channelRequest,retrySource} from './lib/gws-proxy.mjs';
+import {gwsFetch,proxyCredential,googleRoute,GWS_MARKER,GWS_KIM_MARKER,GWS_CR_MARKER,GWS_SA_SELF_MARKER,channelRequest,retrySource} from './lib/gws-proxy.mjs';
 import {collectLineRows,syncLineHistory} from './line-history-sync.mjs';
 import {syncKnowledge} from './onboarding-sync.mjs';
 test('missing key routes only fixed account and approved scopes without token relay',()=>{
  assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'seisaku-team@orgiast.jp',scope:'https://www.googleapis.com/auth/drive'}),GWS_MARKER);
  assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'seisaku-team@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.modify'}),GWS_MARKER);
  assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:'https://www.googleapis.com/auth/drive'}));
+ // kim@・cr@ の Gmail 読み取りは作業用014（keyserve PC名 DELL）だけ（送信前の整合性チェック用・2026-12-08 kim 承認）
+ const ro='https://www.googleapis.com/auth/gmail.readonly';
+ assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:ro,pcId:'DELL'}),GWS_KIM_MARKER);
+ assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:ro,pcId:'DELL'}),GWS_CR_MARKER);
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:ro,pcId:'WORK008'}),/kim is calendar-only/);
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:ro,pcId:'WORK008'}),/unsupported subject/);
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.compose',pcId:'DELL'}),/kim is calendar-only/);
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.send',pcId:'DELL'}));
+ assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x',GWS_KIM_MARKER).service,'gmail-kim');
+ assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x',GWS_CR_MARKER).service,'gmail-cr');
+ assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x').service,'gmail');
  assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'seisaku-team@orgiast.jp',scope:'https://www.googleapis.com/auth/cloud-platform'}));
 });
 test('sa-self routes only Drive and Sheets scopes and marks relay requests without changing existing routes',async()=>{

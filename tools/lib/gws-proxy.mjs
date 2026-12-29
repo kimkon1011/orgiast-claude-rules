@@ -91,12 +91,18 @@ export async function gwsFetch(url, options = {}, dependencies = {}) {
   // Pass Range header as query parameter for chunked reads through proxy
   const rangeHeader = method === 'GET' ? headers.get('range') : null;
   if (rangeHeader) extra.range = rangeHeader;
+  if (headers.has('content-range')) extra.contentRange = headers.get('content-range');
   const request = dependencies.request || channelRequest;
   const result = await request('gws', { ...dependencies, signal: options.signal,
     ...(method === 'GET' ? { query: { ...route, ...extra } } : { body: { ...route, ...extra, method,
       contentType: headers.get('content-type') || '', body: Buffer.from(options.body || '').toString('base64'),
       dryRun: headers.get('x-orgiast-dry-run') === 'true' } }) });
   if (!Number.isInteger(result.status) || typeof result.body !== 'string') throw Error('GWS proxy: invalid response');
+  const responseHeaders = new Headers();
+  for (const [name, value] of Object.entries(result.headers ?? {})) {
+    if (typeof value === 'string') responseHeaders.set(name, value);
+  }
+  responseHeaders.set('Content-Type', result.contentType || 'application/json');
   return new Response([204, 304].includes(result.status) ? null : Buffer.from(result.body, 'base64'),
-    { status: result.status, headers: { 'Content-Type': result.contentType || 'application/json' } });
+    { status: result.status, headers: responseHeaders });
 }

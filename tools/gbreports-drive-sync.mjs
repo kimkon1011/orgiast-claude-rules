@@ -7,6 +7,7 @@
 //   --data-only: data-<PC番号> ツリー同期だけを実行（usage 取得・summary/latest 同期をしない）
 //   --selftest: 除外ルールの単体確認を実行して終了
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,6 +25,11 @@ const { isEntry } = await import(pathToFileURL(ENTRY_PATH).href);
 const { getDriveToken, driveApi } = await import(pathToFileURL(join(LIB_DIR, 'drive-auth.mjs')).href);
 const { ensureKimEditor } = await import(pathToFileURL(join(LIB_DIR, 'kim-editor.mjs')).href);
 
+const { gwsFetch } = await import(pathToFileURL(join(LIB_DIR, 'gws-proxy.mjs')).href);
+const RELAY_MAX_BYTES = 2_800_000;
+const CHUNK_BYTES = 2_000_000;
+// Drive requires non-final chunks to be multiples of 256 KiB.
+const DRIVE_CHUNK_BYTES = Math.floor(CHUNK_BYTES / 262144) * 262144;
 const FOLDER_ID = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
 const IMPERSONATE = process.env.GREPORTS_IMPERSONATE || 'seisaku-team@orgiast.jp';
 const SRC_DIR = join(homedir(), 'gb-reports');
@@ -501,7 +507,7 @@ export async function validatePinnedParent(token, state, key, parentId, { driveA
  * @param {string} [namePrefix=''] - 既存フォルダを使えない場合、ファイル名に付ける前置詞（例: "subdir__"）。空でなければフォルダ検索を省く。
  * @param {object} [deps] - テスト用依存注入。{ driveApiFn, ensureKimEditorFn, appendLogFn }
  */
-export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog, onStateChange = () => {} } = {}) {
+export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog, onStateChange = () => {}, recordSize = () => {} } = {}) {
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
   if (!existsSync(localDir)) return;
   for (const name of readdirSync(localDir)) {
@@ -513,11 +519,11 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
       // 合成名フォールバック中は、親直下の同名・無関係なフォルダを検索しない
       const subId = namePrefix ? null : await ensureDriveFolder(token, name, parentDriveId, dataLabel, { driveApiFn, appendLogFn, ensureKimEditorFn });
       if (subId !== null) {
-        await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates, dataLabel, namePrefix, { driveApiFn, ensureKimEditorFn, appendLogFn });
+        await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates, dataLabel, namePrefix, { driveApiFn, ensureKimEditorFn, appendLogFn, recordSize });
       } else {
         // 未存在・GWS 403 フォールバック: フォルダを作らず、親フォルダに合成名で配置
         const newPrefix = `${namePrefix}${name}__`;
-        await syncData011Tree(token, parentDriveId, localPath, relKey, state, unuploaded, duplicates, dataLabel, newPrefix, { driveApiFn, ensureKimEditorFn, appendLogFn });
+        await syncData011Tree(token, parentDriveId, localPath, relKey, state, unuploaded, duplicates, dataLabel, newPrefix, { driveApiFn, ensureKimEditorFn, appendLogFn, recordSize });
       }
       continue;
     }
@@ -560,7 +566,10 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
     const remoteFileName = namePrefix ? `${namePrefix}${name}` : name;
     try {
       await validatePinnedParent(token, state, relKey, parentDriveId, { driveApiFn });
-      if (state[relKey]?.hash === digest && state[relKey]?.fileId) continue;
+      if (state[relKey]?.hash === digest && state[relKey]?.fileId) {
+        recordSize(dataLabel + '/' + relKey, buf.length);
+        continue;
+      }
       const mime = mimeFromExt(name);
       const resolved = await resolveRemoteFile({
         remoteName: relKey,
@@ -576,18 +585,17 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
       });
       let result = resolved.result;
       if (!resolved.created) {
-        const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files/${resolved.fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
-          method: 'PATCH', headers: { 'Content-Type': mime }, body: buf,
-        });
-        result = await res.json();
+        result = await updateFile(token, resolved.fileId, buf, driveApiFn, mime);
       }
       if (!result?.id) throw new Error(`${relKey}: Drive 更新応答に fileId がない`);
       try { await ensureKimEditorFn(result.id, { actingUser: IMPERSONATE, token, created: resolved.created }); } catch (e) {
         appendLogFn(`${dataLabel}: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
       }
+      recordSize(dataLabel + '/' + relKey, buf.length);
       state[relKey] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
       if (resolved.created) { try { onStateChange(state); } catch (e) { appendLogFn(`${dataLabel}: onStateChange 失敗 ${e.message}`); } }
     } catch (error) {
+      recordSize(dataLabel + '/' + relKey, buf.length, error);
       unuploaded.push({ path: relKey, reason: `失敗: ${error.message}` });
     }
   }
@@ -701,7 +709,56 @@ function targetFiles(pc) {
   return list;
 }
 
-async function createFile(token, name, content, mime, parentId, driveApiFn) {
+// driveApi throws on 308 and discards Range. Preserve the raw session response.
+async function sessionRequest(token, url, options) {
+  const target = new URL(url);
+  if (target.origin !== 'https://www.googleapis.com' || !target.pathname.startsWith('/upload/drive/')) {
+    throw new Error('Drive resumable: セッションURLが不正です');
+  }
+  return gwsFetch(url, { ...options, redirect: 'manual',
+    headers: { ...options.headers, Authorization: `Bearer ${token}` } });
+}
+
+async function checkUploadResponse(res) {
+  if (res.status >= 400) throw new Error(`${res.status} ${await res.text()}`);
+}
+
+export async function uploadResumable(token, { fileId, name, parentId, content, mime }, driveApiFn = driveApi,
+  chunkBytes = driveApiFn === driveApi ? DRIVE_CHUNK_BYTES : CHUNK_BYTES) {
+  const request = driveApiFn === driveApi ? sessionRequest : driveApiFn;
+  const path = fileId ? '/' + encodeURIComponent(fileId) : '';
+  const init = await request(token, `https://www.googleapis.com/upload/drive/v3/files${path}?uploadType=resumable&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+    method: fileId ? 'PATCH' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fileId ? {} : { name, parents: [parentId] }),
+  });
+  await checkUploadResponse(init);
+  const location = init.headers?.get('location');
+  if (!location) throw new Error('中継が resumable に未対応（location ヘッダーなし）');
+  const total = content.length;
+  let start = 0;
+  while (start < total) {
+    const end = Math.min(start + chunkBytes, total);
+    const res = await request(token, location, {
+      method: 'PUT', body: content.subarray(start, end),
+      headers: { 'Content-Type': mime, 'Content-Range': `bytes ${start}-${end - 1}/${total}` },
+    });
+    await checkUploadResponse(res);
+    if (res.status === 200 || res.status === 201) {
+      if (end !== total) throw new Error('Drive resumable: 全バイト送信前に完了応答');
+      return res.json();
+    }
+    if (res.status !== 308) throw new Error(`Drive resumable: HTTP ${res.status}`);
+    const range = res.headers?.get('range');
+    const next = range ? Number(/^bytes=0-(\d+)$/i.exec(range)?.[1]) + 1 : end;
+    if (!(next > start && next <= end)) throw new Error('Drive resumable: Range が不正または進捗なし');
+    start = next;
+  }
+  throw new Error('Drive resumable: 完了応答なし');
+}
+
+export async function createFile(token, name, content, mime, parentId, driveApiFn = driveApi) {
+  if (content.length > RELAY_MAX_BYTES) return uploadResumable(token, { name, parentId, content, mime }, driveApiFn, DRIVE_CHUNK_BYTES);
   const boundary = `gbr-sync-${Date.now().toString(36)}`;
   const metadata = { name, parents: [parentId] };
   const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
@@ -709,18 +766,22 @@ async function createFile(token, name, content, mime, parentId, driveApiFn) {
   const res = await driveApiFn(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
     method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
   });
+  await checkUploadResponse(res);
   return res.json();
 }
 
-async function updateFile(token, fileId, content, driveApiFn) {
+export async function updateFile(token, fileId, content, driveApiFn = driveApi, mime = 'text/markdown') {
+  if (content.length > RELAY_MAX_BYTES) return uploadResumable(token, { fileId, content, mime }, driveApiFn, DRIVE_CHUNK_BYTES);
   const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
-    method: 'PATCH', headers: { 'Content-Type': 'text/markdown' }, body: content,
+    method: 'PATCH', headers: { 'Content-Type': mime }, body: content,
   });
+  await checkUploadResponse(res);
   return res.json();
 }
 
 export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   const content = readFileSync(local);
+  deps.onBytes?.(content.length);
   const digest = hashOf(content);
   const driveApiFn = deps.driveApiFn ?? driveApi;
   await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get, driveApiFn });
@@ -755,6 +816,50 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   return { remoteName, fileId: resolved.fileId, modifiedTime: result.modifiedTime, skipped: false, created: resolved.created, duplicates: duplicateReports.flatMap((r) => r.duplicateFileIds) };
 }
 
+export function notifyKimInbox(lines, spawn = spawnSync) {
+  if (!lines.length) return;
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), 'gbreports-inbox-'));
+    const file = join(dir, 'body.txt');
+    writeFileSync(file, lines.join('\n'), 'utf8');
+    const result = spawn(process.execPath, [join(LIB_DIR, '..', 'kim-inbox.mjs'),
+      '--add', '--kind', 'info', '--force-kind', '--dedupe-key', 'gbreports-drive-sync-413',
+      '--source', 'gbreports-drive-sync', '--body-file', file],
+    { windowsHide: true, timeout: 120000, encoding: 'utf8' });
+    if (result?.error) throw result.error;
+    if (result?.status) throw new Error('exit ' + result.status);
+  } catch (e) {
+    console.error('kim-inbox 通知失敗:', e.message);
+  } finally {
+    if (dir) { try { rmSync(dir, { recursive: true, force: true }); } catch {} }
+  }
+}
+
+export function sizeReport({ spawn, log = appendLog } = {}) {
+  const oversize = [];
+  const alerts = [];
+  function recordSize(remoteName, bytes, error) {
+    const near = bytes >= RELAY_MAX_BYTES * 0.85;
+    if (near) oversize.push({ remoteName, bytes, pctOfLimit: +(bytes * 100 / RELAY_MAX_BYTES).toFixed(2) });
+    const message = String(error?.message ?? error ?? '');
+    if (error) {
+      // 413 に限らず、同期失敗はすべて知らせる（403・502 が数週間ログに埋もれていた）。
+      const tooLarge = /413|request_too_large/i.test(message);
+      alerts.push(`${remoteName} (${bytes ?? '?'} bytes) 同期失敗${tooLarge ? '（中継の上限超過）' : ''}。Drive の内容が古いままになっている。 ${message.slice(0, 200)}`);
+    } else if (near) {
+      alerts.push(`${remoteName} (${bytes} bytes) 中継上限まで残り ${Math.max(0, RELAY_MAX_BYTES - bytes)} bytes`);
+    }
+  }
+  function finish() {
+    const report = { oversize, alerts };
+    notifyKimInbox(alerts, spawn);
+    try { log(JSON.stringify(report)); } catch (e) { console.error('サイズ記録失敗:', e.message); }
+    return report;
+  }
+  return { recordSize, finish };
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
@@ -764,13 +869,24 @@ async function main() {
     return;
   }
 
-  // --data-only: data-<PC番号> ツリー同期だけを実行
-  if (args.dataOnly) {
-    await runData011Sync(args.pc);
-    return;
+  const sizes = sizeReport();
+  const results = [];
+  let data;
+  try {
+    if (!args.dataOnly) await syncReports(args, results, sizes.recordSize);
+    data = await runData011Sync(args.pc, sizes.recordSize);
+  } finally {
+    const ok = Boolean(data?.ok) && !results.some(r => r.error);
+    if (!ok) process.exitCode = 1;
+    console.log(JSON.stringify({ ok, synced: results, data011: data?.synced,
+      duplicates: [...results.flatMap(r => r.duplicates || []), ...(data?.duplicates || [])],
+      unuploaded: data?.unuploaded ?? [], ...sizes.finish() }, null, 2));
   }
+}
 
-  // 通常実行: usage 取得 + summary/latest 同期 + data-011 同期
+async function syncReports(args, results, recordSize) {
+
+  // 通常実行: usage 取得 + summary/latest 同期
   const usagePath = join(SRC_DIR, `usage-${args.pc}.md`);
   // 収集処理も同じファイルに書き込むため、実行前に直前版を確保する。
   let prevMarkdown;
@@ -787,28 +903,24 @@ async function main() {
   const files = targetFiles(args.pc);
   if (files.length === 0) {
     appendLog(`対象ファイルなし (SRC_DIR=${SRC_DIR})`);
-    // data-<PC番号> 同期は行う
-    await runData011Sync(args.pc);
     return;
   }
   const state = loadState();
   const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
-  const results = [];
   for (const f of files) {
+    let bytes;
     try {
-      const r = await syncOne(token, f, state);
+      const r = await syncOne(token, f, state, { onBytes: n => { bytes = n; } });
+      recordSize(f.remoteName, bytes);
       results.push(r);
       appendLog(r.skipped ? `${r.remoteName}: 変更なしのためスキップ` : `${r.remoteName}: ${r.created ? '新規作成' : '更新'} id=${r.fileId}`);
     } catch (error) {
+      recordSize(f.remoteName, bytes, error);
       results.push({ remoteName: f.remoteName, error: error.message });
       appendLog(`${f.remoteName}: 失敗 ${error.message}`);
     }
   }
   saveState(state);
-  const failed = results.filter(r => r.error);
-  const data011Result = await runData011Sync(args.pc);
-  console.log(JSON.stringify({ ok: failed.length === 0 && data011Result.ok, synced: results, data011: data011Result.synced, duplicates: [...results.flatMap((r) => r.duplicates || []), ...data011Result.duplicates], unuploaded: data011Result.unuploaded }, null, 2));
-  if (failed.length > 0 || !data011Result.ok) process.exitCode = 1;
 }
 
 /** 既存の data ルートが無ければ、親フォルダ直下へ合成名で配置する。 */
@@ -819,13 +931,13 @@ export function resolveDataRoot(folderId, parentId, remoteName) {
 }
 
 /** data-<PC番号> ツリー同期の実行。戻り値: {ok, synced, unuploaded} */
-async function runData011Sync(pc) {
+async function runData011Sync(pc, recordSize) {
   const out = { ok: true, synced: [], duplicates: [], unuploaded: [] };
   const dataDir = getDataDir(pc);
   const remoteName = getDataRemote(pc);
   if (!existsSync(dataDir)) {
     appendLog(`${remoteName}: ディレクトリ無しのためスキップ`);
-    console.log(JSON.stringify({ ok: true, data011: { status: 'skipped', reason: `${remoteName} directory does not exist` }, unuploaded: [] }));
+    out.synced = { status: 'skipped', reason: `${remoteName} directory does not exist` };
     return out;
   }
   const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
@@ -836,7 +948,7 @@ async function runData011Sync(pc) {
   const unuploaded = [];
   const duplicates = [];
   try {
-    await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix, { onStateChange: () => saveData011State(pc, state) });
+    await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix, { recordSize, onStateChange: () => saveData011State(pc, state) });
   } finally {
     saveData011State(pc, state);
   }

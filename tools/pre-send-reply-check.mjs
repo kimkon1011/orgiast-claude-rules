@@ -23,7 +23,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   if (!Number.isFinite(windowHours) || windowHours <= 0) throw new Error('--window-hours は正の数を指定してください');
   const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
   const extraFindings = claimFindings(draft);
-  if (argv.includes('--facts')) extraFindings.push(...checkFiles(draft, argv).findings);
+  if (argv.includes('--facts') || argv.includes('--guest')) extraFindings.push(...checkFiles(draft, argv).findings);
   let result;
   if (channel === 'beeper') {
     result = await checkBeeperReply({ chatID: target, draft, now, windowHours, api: deps.api,

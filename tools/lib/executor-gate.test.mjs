@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseUsageLimitUntil, isUsageLimitText, countUnattendedToday, loadBudget, providerLimitedUntil, decideCodexGate, parseDeferred, readCodexCooldownUntil, writeCodexCooldownFile, DAY_MS } from './executor-gate.mjs';
+import { parseUsageLimitUntil, isUsageLimitText, countUnattendedToday, providerLimitedUntil, decideCodexGate, parseDeferred, readCodexCooldownUntil, writeCodexCooldownFile, DAY_MS } from './executor-gate.mjs';
 
 const tmp = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'executor-gate-'));
@@ -67,15 +67,6 @@ test('countUnattendedToday は当日・unattended・codex・非deferred だけ�
   assert.equal(countUnattendedToday(path.join(dir, 'none.jsonl'), 'codex', now), 0);
 });
 
-test('loadBudget: 無ければ既定を作り、あれば尊重し、足りないキーは補う', (t) => {
-  const dir = tmp(t);
-  const file = path.join(dir, '.claude', 'executor-budget.json');
-  assert.deepEqual(loadBudget(file), { codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } });
-  assert.ok(fs.existsSync(file));
-  fs.writeFileSync(file, JSON.stringify({ codex: { unattendedPerDay: 3 } }));
-  assert.deepEqual(loadBudget(file), { codex: { unattendedPerDay: 3 }, glm: { unattendedPerDay: 20 } });
-});
-
 test('providerLimitedUntil: 未来の until だけ有効', (t) => {
   const dir = tmp(t);
   const file = path.join(dir, 'h.jsonl');
@@ -86,12 +77,12 @@ test('providerLimitedUntil: 未来の until だけ有効', (t) => {
   assert.equal(providerLimitedUntil(path.join(dir, 'none'), 'glm', now), 0);
 });
 
-test('decideCodexGate: cooldown が優先、次に無人割当', (t) => {
+test('decideCodexGate: 日次履歴を無視し、実測の cooldown を守る', (t) => {
   const home = tmp(t);
   const now = Date.now();
   assert.deepEqual(decideCodexGate({ home, origin: 'unattended', now }), { deferred: false });
   fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 8 }, () => JSON.stringify({ t: new Date(now).toISOString(), provider: 'codex', origin: 'unattended', status: 'ok' })).join('\n')}\n`);
-  assert.equal(decideCodexGate({ home, origin: 'unattended', now }).reason, 'unattended_budget');
+  assert.equal(decideCodexGate({ home, origin: 'unattended', now }).deferred, false);
   assert.equal(decideCodexGate({ home, origin: 'interactive', now }).deferred, false);
   fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ until: now + 5000, reason: 'usage_limit', t: now }));
   assert.equal(decideCodexGate({ home, origin: 'interactive', now }).reason, 'codex_cooldown');
@@ -146,14 +137,3 @@ for (const [label, remaining, ago, allowed] of [
     } else assert.equal(fs.existsSync(file), false);
   });
 }
-
-test('recheck でも無人予算を適用し、予算超過なら確認時刻を記録しない', (t) => {
-  const home = tmp(t), now = Date.now();
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ codex: { until: now + 3 * DAY_MS } }));
-  const budget = path.join(home, '.claude', 'executor-budget.json');
-  fs.writeFileSync(budget, JSON.stringify({ codex: { unattendedPerDay: 0 } }));
-  assert.equal(decideCodexGate({ home, origin: 'unattended', now }).reason, 'unattended_budget');
-  assert.equal(fs.existsSync(path.join(home, '.claude', 'codex-cooldown-recheck.json')), false);
-  fs.writeFileSync(budget, JSON.stringify({ codex: { unattendedPerDay: 1 } }));
-  assert.deepEqual(decideCodexGate({ home, origin: 'unattended', now }), { deferred: false, recheck: true });
-});

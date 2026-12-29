@@ -41,7 +41,7 @@ Copy-Item "C:\Users\uers\Downloads\orgiast-claude-rules\tools\feedback-kit\gas\t
 ```javascript
 function doGet(e) {
   var params = (e && e.parameter) || {};
-  if (String(params.form || '') === 'feedback') return FeedbackRelay_serveForm(params);
+  if (String(params.form || '') === 'feedback') return FeedbackRelay_serveForm_(params);
 
   // ↓ここから既存の token 検証・画面振り分け処理（変更不要）
   ...
@@ -53,7 +53,7 @@ function doGet(e) {
 ```javascript
 function doGet(e) {
   var params = (e && e.parameter) || {};
-  if (String(params.form || '') === 'feedback') return FeedbackRelay_serveForm(params);
+  if (String(params.form || '') === 'feedback') return FeedbackRelay_serveForm_(params);
   return HtmlService.createHtmlOutput('このアプリには feedback フォーム以外の画面はありません。');
 }
 ```
@@ -69,7 +69,7 @@ clasp push -f
 
 Web アプリとして未デプロイの場合は、GAS エディタで「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」→ アクセスできるユーザー「全員」で発行し、表示された `/exec` の URL を控えます（既にデプロイ済みなら `clasp deploy` で更新するだけで既存 URL のまま反映されます）。
 
-## 5. Admin_setFeedbackRelay で設定を入れる
+## 5. Admin_setFeedbackRelay_ で設定を入れる
 
 **このリポジトリは public のため、URL・シークレットの値はどこにも書きません。** 値は GAS の Script Properties に保存し、そこからだけ読みます。
 
@@ -77,7 +77,7 @@ Web アプリとして未デプロイの場合は、GAS エディタで「デプ
 |---|---|---|
 | `FEEDBACK_OWNER_DISCORD_ID` | kim と併せて投稿通知を送る開発者の Discord user ID | 標準通知を使う全アプリで必須（17〜20桁） |
 
-`Admin_setFeedbackRelay(url, secret, appName, formUrl, ownerDiscordId)` を1回だけ実行します。引数は以下の通りです。
+`Admin_setFeedbackRelay_(url, secret, appName, formUrl, ownerDiscordId)` を1回だけ実行します。引数は以下の通りです。
 
 - `url`: 全社共通の中継エンドポイント URL（既存GASの Script Properties `FEEDBACK_RELAY_URL` を利用。設定済みアプリの権限が無ければ、秘密値が不要な方式Bを選び `node tools/onboarding-sync.mjs --keys-only --force` で `FEEDBACK_SHARED_FORM_URL` を取得）
 - `secret`: 設定済みGASの Script Properties `FEEDBACK_RELAY_SECRET`（未取得なら方式Bを選択。全員配布を前提にしない）
@@ -85,25 +85,42 @@ Web アプリとして未デプロイの場合は、GAS エディタで「デプ
 - `formUrl`: 手順4で控えた `/exec` URL（各画面に「🐛 不具合・要望」リンクを置く場合に使う。省略可）
 - `ownerDiscordId`: このアプリを開発した人の Discord user ID（17〜20桁）。`FEEDBACK_OWNER_DISCORD_ID` として保存され、kim と開発者の両方へ DM するため必須
 
-**コマンドキューがあるアプリ**（実行パネル等から関数を呼べる仕組みがある場合）: 実行パネルから `Admin_setFeedbackRelay` を選び、上記の値を引数で渡して実行します。
-
-**コマンドキューが無いアプリ**: GAS エディタ（`script.google.com/a/orgiast.jp/d/{スクリプトID}/edit`）を開き、関数選択プルダウンで対象を選べないため、エディタ下部の実行ログ用に一時的に次のような呼び出し専用関数を追加して1回だけ実行し、終わったら削除します。
+管理関数は末尾が `_` のため、画面から呼べず、GAS 編集画面の関数一覧にも出ません。管理者専用の命令キューから下記の包みを使うか、GAS 編集画面で未公開の一時関数を実行します。後者では Script Properties に設定ファイル ID を一時保存し、次の関数を選んで実行します。実行後は一時関数と一時設定を残さず、包みを含む版を公開しないでください。
 
 ```javascript
-function _tmp_setFeedbackRelay() {
-  Admin_setFeedbackRelay(
-    'https://中継のURL',
-    '共有シークレット',
-    'このアプリの表示名',
-    'https://script.google.com/.../exec',
-    'あなたの17〜20桁のDiscordユーザーID'
-  );
+function setupFeedbackOnce() {
+  var id = PropertiesService.getScriptProperties().getProperty('FEEDBACK_SETUP_FILE_ID');
+  var result = Admin_setFeedbackRelayFromFile_(id);
+  if (!result.ok) throw new Error(result.error);
+  console.log(FeedbackRelay_ping_());
 }
 ```
 
-GAS エディタ上部の関数選択で `_tmp_setFeedbackRelay` を選び「実行」ボタンを押します（初回のみ権限承認のダイアログが出るので許可してください）。実行後、この関数は削除して `clasp push -f` し直してください（シークレットをコードに残さないため）。
-
 記録先を既定（アクティブなスプレッドシート、シート名「不具合要望」）から変えたい場合は、Script Properties に `FEEDBACK_LOG_SS_ID`（スプレッドシートID）や `FEEDBACK_LOG_SHEET_NAME`（シート名）を追加で設定してください。
+
+## 導入済みアプリの更新
+
+1. 画面で指定していた記録先は先に上記の Script Properties に移します。投稿の `logSpreadsheetId` / `logSheetName` は無視されます。
+2. 手順1のインストーラーを `--upgrade` 付きで実行し、独自の分岐を保ったまま呼び出し側も次表に合わせます。手動導入の場合は Relay と呼び出し側を同時に更新します。
+
+| 旧名 | 新名 |
+|---|---|
+| `_FeedbackRelay_X`（全補助関数） | `FeedbackRelay_X_` |
+| `Admin_setFeedbackRelay` / `Admin_setFeedbackRelayFromFile` / `Admin_setFeedbackDiscord` | それぞれ末尾に `_` を追加 |
+| `FeedbackRelay_submit` / `FeedbackRelay_ping` / `FeedbackRelay_testDm` / `FeedbackRelay_installNagTrigger` | それぞれ末尾に `_` を追加 |
+| `FeedbackRelay_serveForm` / `FeedbackRelay_serveHistory` / `FeedbackRelay_historyUrl` / `FeedbackKit_originalDoGet` | それぞれ末尾に `_` を追加 |
+| `FeedbackRelay_submitFromForm` / `FeedbackRelay_nagPending` | 変更なし。時間トリガーの再作成は不要 |
+
+3. 管理者専用の `_COMMANDS_()` が返すオブジェクトに、必要な包みだけを登録します（引数を展開する場合）。既存のコマンド名は維持できます。
+
+```javascript
+// _COMMANDS_() の return { ... } 内
+feedbackSetup: function (id) { return Admin_setFeedbackRelayFromFile_(id); },
+feedbackPing: function () { return FeedbackRelay_ping_(); },
+feedbackPreview: function () { return FeedbackRelay_nagPendingCore_({ dryRun: true }); },
+```
+
+4. 旧名の呼び出しが残っていないことを確認し、投稿・履歴・既存画面と通知のプレビューを検証します。時間トリガーの入口にはオプションを渡せません。
 
 ## 6. 動作確認
 
@@ -111,7 +128,7 @@ GAS エディタ上部の関数選択で `_tmp_setFeedbackRelay` を選び「実
 2. 適当なタイトルを入力して送信し、「送信しました。」と表示されることを確認する
 3. 記録先スプレッドシートに「不具合要望」シートが作られ、送信内容が1行追加されていることを確認する
 4. kim と開発担当の Discord の両方に通知が届いていることを確認する
-5. 設定だけを確認したい場合は、実行パネルまたは GAS エディタから `FeedbackRelay_ping()` を実行する（`hasUrl` / `hasSecret` / `hasOwnerDiscordId` が `true` なら設定済み。値そのものは返ってこない）
+5. 設定だけを確認したい場合は、管理者専用の命令キューまたは編集画面の一時関数から `FeedbackRelay_ping_()` を実行する（`hasUrl` / `hasSecret` / `hasOwnerDiscordId` が `true` なら設定済み。値そのものは返ってこない）
 6. 対応 Issue を closed にし、夜間ジョブから投稿者本人へ完了 DM が届くことを確認する
 
 ## 7. うまくいかない時の対応表
@@ -120,7 +137,7 @@ GAS エディタ上部の関数選択で `_tmp_setFeedbackRelay` を選び「実
 |---|---|---|
 | `?form=feedback` を開いても既存の画面が出る | `doGet` の分岐が token 検証より後ろにある、または `params.form` の判定が無い | 手順3の1行を `doGet` の一番上に移動する |
 | フォームは開くが送信すると「エラー: 記録の読み戻しに失敗しました」 | 記録先スプレッドシートが特定できていない、または権限不足 | Script Property `FEEDBACK_LOG_SS_ID` を設定するか、スクリプトが対象スプレッドシートにコンテナバインドされているか確認する |
-| 送信は成功するが Discord に通知が来ない | `FEEDBACK_RELAY_URL` / `FEEDBACK_RELAY_SECRET` が未設定、または値が間違っている | `FeedbackRelay_ping()` で `hasUrl` / `hasSecret` を確認し、手順5をやり直す。`DISCORD_FEEDBACK_WEBHOOK` があればそちらにフォールバック通知が届いているはず |
+| 送信は成功するが Discord に通知が来ない | `FEEDBACK_RELAY_URL` / `FEEDBACK_RELAY_SECRET` が未設定、または値が間違っている | `FeedbackRelay_ping_()` で `hasUrl` / `hasSecret` を確認し、手順5をやり直す。`DISCORD_FEEDBACK_WEBHOOK` があればそちらにフォールバック通知が届いているはず |
 | 何度も連続送信すると「しばらく時間をおいて再度お試しください」と出る | レート制限（10分5件）に達した | 想定通りの挙動。10分待つ |
 | ボットらしき投稿が記録されない | honeypot（`company` 欄）が埋まっていたため成功を装って破棄された | 想定通りの挙動。対応不要 |
 | `clasp push -f` がエラーになる | ログイン切れ、または `appsscript.json` の記法ミス | `clasp login` を再実行し、`appsscript.json` の JSON 構文を確認する |
@@ -172,19 +189,19 @@ Web アプリとして公開する設定と、中継へ通信するスコープ�
 
 | 呼び出し方 | 例 | 登録の書き方 |
 |---|---|---|
-| `commands[fn].apply(null, args)`（配列を展開） | ブース制作アプリ | `function (url, secret, appName, formUrl, ownerDiscordId) { return Admin_setFeedbackRelay(url, secret, appName, formUrl, ownerDiscordId); }` |
-| `COMMANDS[fn](args)`（配列をそのまま第1引数へ） | CO2算出ツール | `(a) => { var o = Array.isArray(a) ? (a[0] \|\| {}) : (a \|\| {}); return Admin_setFeedbackRelay(o.url, o.secret, o.appName, o.formUrl, o.ownerDiscordId); }` |
+| `commands[fn].apply(null, args)`（配列を展開） | ブース制作アプリ | `function (id) { return Admin_setFeedbackRelayFromFile_(id); }` |
+| `COMMANDS[fn](args)`（配列をそのまま第1引数へ） | CO2算出ツール | `(a) => Admin_setFeedbackRelayFromFile_(Array.isArray(a) ? a[0] : a)` |
 
 確認せずにコピペすると `fileId は必須` のような「引数が届かない」エラーになります。
 
 ## 設定値の入れ方（シークレットをログに残さない）
 
-`Admin_setFeedbackRelay` に値を直接渡すと、コマンドファイルや作業ログにシークレットが残ります。
-**`Admin_setFeedbackRelayFromFile(fileId)` を使ってください。**
+`Admin_setFeedbackRelay_` に値を直接渡すと、コマンドファイルや作業ログにシークレットが残ります。
+**`Admin_setFeedbackRelayFromFile_(fileId)` を使ってください。**
 
 1. 設定 JSON を自分だけがアクセスできる Drive フォルダに置く
    ```json
-   { "url": "<中継URL>", "secret": "<シークレット>", "appName": "<アプリ名>", "formUrl": "<WebアプリのexecURL>" }
+   { "url": "<中継URL>", "secret": "<シークレット>", "appName": "<アプリ名>", "formUrl": "<WebアプリのexecURL>", "ownerDiscordId": "<開発者ID>" }
    ```
 2. そのファイルの ID だけをコマンドで渡す（**ID は秘密情報ではない**）
 3. 反映を確認したら、**設定ファイルは削除する**
@@ -244,7 +261,7 @@ io.open(path, 'w', encoding='utf-8', newline='\n').write(json.dumps(cfg, ensure_
 - 🔴 `appsscript.json` を変更しない（`webapp` 設定もスコープも触らない）
 - 🔴 `clasp deploy` しない（新規デプロイを作らない）
 - 🔴 サーバ側のコード（`doGet` 等）を変更しない
-- 🔴 `Admin_setFeedbackRelay` も不要（設定は共通フォーム側に既に入っている）
+- 🔴 `Admin_setFeedbackRelay_` も不要（設定は共通フォーム側に既に入っている）
 
 HTML に置く場合の注意:
 
@@ -285,14 +302,14 @@ HTML に置く場合の注意:
 
 **通知先を1つも設定しないまま導入完了にしてはいけない。** 記録はシートに残るが誰も気づかず、報告が事実上死ぬ（実測: あるアプリで中継だけ設定され webhook が空、中継が落ちたら通知ゼロだった）。
 
-`FeedbackRelay_submit()` は「①中継 `FEEDBACK_RELAY_URL` → ②Bot DM → ③`DISCORD_FEEDBACK_WEBHOOK`」の順に試し、**先に成功した1つで止める**。
+`FeedbackRelay_submit_()` は「①中継 `FEEDBACK_RELAY_URL` → ②Bot DM → ③`DISCORD_FEEDBACK_WEBHOOK`」の順に試し、**先に成功した1つで止める**。
 
 ### Discord DM（webhook では DM できない）
 
 DM は Bot トークンが必要（webhook はチャンネル投稿しかできない）。
 
 ```
-Admin_setFeedbackDiscord('<Bot トークン>', '<自分の Discord ユーザーID>')
+Admin_setFeedbackDiscord_('<Bot トークン>', '<自分の Discord ユーザーID>')
 ```
 
 - ユーザーID: Discord のユーザー設定 → 詳細設定 → **開発者モード ON** → 自分のアイコンを右クリック →「ユーザーIDをコピー」
@@ -303,10 +320,10 @@ Admin_setFeedbackDiscord('<Bot トークン>', '<自分の Discord ユーザーI
 ### 未対応の毎日プッシュ
 
 ```
-FeedbackRelay_installNagTrigger()
+FeedbackRelay_installNagTrigger_()
 ```
 
-毎日9時に `FeedbackRelay_nagPending()` を回す。同名ハンドラのトリガーを全削除してから1本だけ作る（重複防止。GAS のトリガー上限は20本）。
+初回の設定時だけ上記を実行する。毎日9時に `FeedbackRelay_nagPending(e)` を回す。同名ハンドラのトリガーを全削除してから1本だけ作る（重複防止。GAS のトリガー上限は20本）。
 
 - **「未対応」＝ 状態が `done`/`完了`/`対応済`/`却下` のいずれでもないもの全部**。対応メモが入っていても除外しない（実測で唯一の未完了1件が「メモ入りだが未完了」だった）。各行に `未返答` / `返答済・未完了` を出して区別する
 - 列は必ず**ヘッダー名で引く**（`受付ID` 列が後から増えた実績があり、列番号固定は壊れる）
@@ -315,12 +332,12 @@ FeedbackRelay_installNagTrigger()
 
 ### 完了条件
 
-**`FeedbackRelay_testDm()` で実際に着信を見るまで完了と呼ばない**（§1.4）。設定を入れただけでは検証にならない。
+**`FeedbackRelay_testDm_()` で実際に着信を見るまで完了と呼ばない**（§1.4）。設定を入れただけでは検証にならない。
 
 ## 送信内容・対応状況の閲覧（1.1.0以降の必須機能）
 
 フォームと送信完了表示に「送信した内容・対応状況を見る」リンク（`data-feedback-history-link`）を表示します。Script Properties の `FEEDBACK_HISTORY_URL`（HTTPS）があればそれを使い、未設定なら既存の記録先シートの一覧URLへ進みます。列「日時・種別・タイトル・内容・状態」で投稿と対応状況を確認できます。状態は new（未対応）／in_progress（対応中）／done（完了）など、既存の運用と同じ値です。
 
-Google の既存のシート閲覧権限でアクセスを制御します。投稿者には閲覧者権限で共有し、秘密情報・内部メモを含む管理シートを共有せず、必要なら送信者向けの読み取り専用一覧を作り `FEEDBACK_HISTORY_URL` に指定してください。共有権限はインストーラーでは変更しません。payloadで記録先を上書きするアプリや複数アプリ共用シートでは、対象の一覧をこのプロパティに明示してください。
+Google の既存のシート閲覧権限でアクセスを制御します。投稿者には閲覧者権限で共有し、秘密情報・内部メモを含む管理シートを共有せず、必要なら送信者向けの読み取り専用一覧を作り `FEEDBACK_HISTORY_URL` に指定してください。共有権限はインストーラーでは変更しません。複数アプリでシートを共用する場合は、対象の一覧をこのプロパティに明示してください。
 
-記録先自体が未設定でもリンクは消えず、アプリ既定の `?view=mine` の案内へ進みます。手動統合では `doGet` の先頭へ `if (params.view === 'mine') return FeedbackRelay_serveHistory();` を追加してください（kit installでは自動追加）。`FEEDBACK_FORM_URL` は当該Webアプリの `/exec` URLを指定します。導入後は投稿者アカウントでフォームと完了表示からリンクを開き、投稿・状態が見えて編集できないことを確認してください。verify はマーカーが無ければ「フォームに送信内容を見るリンクがありません」で不合格になります。
+記録先自体が未設定でもリンクは消えず、アプリ既定の `?view=mine` の案内へ進みます。手動統合では `doGet` の先頭へ `if (params.view === 'mine') return FeedbackRelay_serveHistory_();` を追加してください（kit installでは自動追加）。`FEEDBACK_FORM_URL` は当該Webアプリの `/exec` URLを指定します。導入後は投稿者アカウントでフォームと完了表示からリンクを開き、投稿・状態が見えて編集できないことを確認してください。verify はマーカーが無ければ「フォームに送信内容を見るリンクがありません」で不合格になります。

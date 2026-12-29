@@ -116,7 +116,7 @@ export function defaultLlm(prompt) {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
   const failures = [];
   for (const provider of ['kimi', 'gemini', 'groq', 'openrouter']) {
-    const call = extra => spawnSync(process.execPath, [script, '--provider', provider, '--no-fallback', '--prefer-provider', '--category', 'extraction', '--max', '4000', '--no-persist', prompt + extra], { encoding: 'utf8', timeout: 120000, windowsHide: true });
+    const call = extra => spawnSync(process.execPath, [script, '--provider', provider, '--no-fallback', '--prefer-provider', '--category', 'extraction', '--max', '4000', '--no-persist', prompt + extra], { env: { ...process.env, ORGIAST_CALLER: 'mail-consistency-check.mjs' }, encoding: 'utf8', timeout: 120000, windowsHide: true });
     let result = call('');
     if (result.status === 0) {
       try { return { ...parseJson(result.stdout), provider }; }

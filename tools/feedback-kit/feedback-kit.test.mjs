@@ -53,7 +53,7 @@ test('GAS integration never appends launcher HTML to a JSON doGet response',t=>{
   installApp({...f,name:'API アプリ'});
   const outputs=[{mime:'application/json'},{mime:''}].map(({mime})=>({content:'{"ok":true}',appends:0,append(s){this.appends+=1;this.content+=s;return this;},setMimeType(){return this;},getContent(){return this.content;},...(mime?{getMimeType:()=>mime}:{})}));
   for(const json of outputs){
-    const ctx=vm.createContext({ContentService:{createTextOutput:()=>json,MimeType:{JSON:'application/json'}},HtmlService:{createTemplateFromFile:()=>({evaluate:()=>({getContent:()=>'<div id="feedbackKitOpen">'})})},FeedbackRelay_serveForm:()=>({getContent:()=>'<form>'})});
+    const ctx=vm.createContext({ContentService:{createTextOutput:()=>json,MimeType:{JSON:'application/json'}},HtmlService:{createTemplateFromFile:()=>({evaluate:()=>({getContent:()=>'<div id="feedbackKitOpen">'})})},FeedbackRelay_serveForm_:()=>({getContent:()=>'<form>'})});
     vm.runInContext(fs.readFileSync(path.join(f.app,'src/Code.gs'),'utf8'),ctx);
     vm.runInContext(fs.readFileSync(path.join(f.app,'src/FeedbackKitIntegration.gs'),'utf8'),ctx);
     assert.equal(ctx.doGet({parameter:{}}),json);
@@ -64,7 +64,7 @@ test('GAS integration never appends launcher HTML to a JSON doGet response',t=>{
 test('GAS integration still appends the launcher to HTML pages',t=>{
   const f=fixture(t);installApp({...f,name:'画面アプリ'});
   const html={content:'<html>app</html>',appends:0,append(s){this.appends+=1;this.content+=s;return this;},setTitle(){return this;},getContent(){return this.content;},getMimeType:()=>'text/html'};
-  const ctx=vm.createContext({HtmlService:{createHtmlOutput:()=>html,createTemplateFromFile:()=>({evaluate:()=>({getContent:()=>'<div id="feedbackKitOpen">'})})},FeedbackRelay_serveForm:()=>({getContent:()=>'<form>'})});
+  const ctx=vm.createContext({HtmlService:{createHtmlOutput:()=>html,createTemplateFromFile:()=>({evaluate:()=>({getContent:()=>'<div id="feedbackKitOpen">'})})},FeedbackRelay_serveForm_:()=>({getContent:()=>'<form>'})});
   vm.runInContext(fs.readFileSync(path.join(f.app,'src/Code.gs'),'utf8'),ctx);
   vm.runInContext(fs.readFileSync(path.join(f.app,'src/FeedbackKitIntegration.gs'),'utf8'),ctx);
   assert.equal(ctx.doGet({parameter:{}}),html);
@@ -73,7 +73,7 @@ test('GAS integration still appends the launcher to HTML pages',t=>{
 });
 test('GAS backend rejects title-only and too many images before saving',()=>{
   const code=fs.readFileSync(new URL('./gas/templates/FeedbackRelay.js',import.meta.url),'utf8');
-  const ctx=vm.createContext({});vm.runInContext(code,ctx);ctx._FeedbackRelay_checkRateLimit=()=>true;
+  const ctx=vm.createContext({});vm.runInContext(code,ctx);ctx.FeedbackRelay_checkRateLimit_=()=>true;
   assert.equal(ctx.FeedbackRelay_submitFromForm({title:'only'}).ok,false);
   assert.equal(ctx.FeedbackRelay_submitFromForm({body:'required',images:Array(6).fill({})}).ok,false);
 });
@@ -133,6 +133,98 @@ test('standalone widget verify checks links before posting and accepts valid lin
   }
 });
 
+function gasRelay(globals = {}) {
+  const ctx = vm.createContext(globals);
+  vm.runInContext(fs.readFileSync(new URL('./gas/templates/FeedbackRelay.js', import.meta.url), 'utf8'), ctx);
+  return ctx;
+}
+
+test('GAS relay exposes only form submission and the scheduled entry point', () => {
+  const ctx = gasRelay();
+  const names = Object.keys(ctx).filter(key => typeof ctx[key] === 'function');
+  assert.deepEqual(names.filter(name => name.startsWith('_')), []);
+  assert.deepEqual(names.filter(name => !name.endsWith('_')).sort(),
+    ['FeedbackRelay_nagPending', 'FeedbackRelay_submitFromForm']);
+  const form = fs.readFileSync(new URL('./gas/templates/FeedbackForm.html', import.meta.url), 'utf8');
+  assert.deepEqual(form.match(/(?:FeedbackRelay_|Admin_)\w+(?=\s*\()/g), ['FeedbackRelay_submitFromForm']);
+});
+
+test('GAS nag requires its own registered clock and ignores caller options', () => {
+  const handler = 'FeedbackRelay_nagPending';
+  const trigger = (id, fn, source) => ({
+    getUniqueId: () => id, getHandlerFunction: () => fn, getTriggerSource: () => source,
+  });
+  const authMode = Object.freeze({ name: 'FULL' });
+  const ctx = gasRelay({ ScriptApp: { AuthMode: { FULL: authMode }, TriggerSource: { CLOCK: 'clock' }, getProjectTriggers: () => [
+    trigger('12', handler, 'clock'), trigger('13', 'other', 'clock'), trigger('14', handler, 'sheet'),
+  ] } });
+  const calls = [];
+  ctx.FeedbackRelay_nagPendingCore_ = (...args) => calls.push(args);
+  for (const triggerUid of [undefined, 'unknown', '13', '14', ['12']]) ctx[handler]({ authMode, triggerUid });
+  ctx[handler]({ triggerUid: '12', authMode: 'FULL' });
+  ctx[handler]({ triggerUid: '12' });
+  ctx[handler]();
+  assert.deepEqual(calls, []);
+  ctx[handler]({ authMode, triggerUid: '12', dryRun: true });
+  ctx[handler]({ authMode, triggerUid: 12 });
+  assert.deepEqual(calls, [[], []]);
+});
+
+test('GAS submission ignores client destinations and writes literal input without changing notifications', () => {
+  for (const configured of [true, false]) {
+    const props = configured ? { FEEDBACK_LOG_SS_ID: 'server', FEEDBACK_LOG_SHEET_NAME: 'reports' } : {};
+    const headers = ['内容', '送信元', 'タイトル', '状態'];
+    let written, notified;
+    const sheet = {
+      getLastColumn: () => headers.length, getLastRow: () => 1,
+      getRange: (row, col) => ({
+        getValues: () => [headers],
+        setValues: rows => { written = Array.from(rows[0]); },
+        getValue: () => written[col - 1].replace(/^'/, ''),
+      }),
+    };
+    const ss = { getSheetByName(name) {
+      assert.equal(name, configured ? 'reports' : '不具合要望');
+      return sheet;
+    } };
+    const ctx = gasRelay({
+      PropertiesService: { getScriptProperties: () => ({ getProperty: key => props[key] }) },
+      Utilities: { formatDate: () => 'now' },
+      SpreadsheetApp: {
+        openById(id) { assert.equal(id, 'server'); assert.ok(configured); return ss; },
+        getActiveSpreadsheet() { assert.ok(!configured); return ss; },
+        flush() {},
+      },
+    });
+    ctx.FeedbackRelay_checkRateLimit_ = () => true;
+    ctx.FeedbackRelay_submit_ = payload => { notified = payload; return { via: 'relay' }; };
+    for (const prefix of ['=', '+', '-', '@', '']) {
+      const input = prefix + 'text';
+      const result = ctx.FeedbackRelay_submitFromForm({
+        title: input, body: input, appName: input, logSpreadsheetId: 'client', logSheetName: 'other',
+      });
+      assert.equal(result.logged, true, result.error);
+      const literal = prefix ? "'" + input : input;
+      assert.deepEqual(written, [literal, literal + ' / フォーム', literal, 'new']);
+      assert.equal(notified.title, input);
+      assert.equal(notified.body, input);
+    }
+  }
+});
+
+test('GAS upgrade preserves the original application behind a private function', t => {
+  const f = fixture(t);
+  const file = path.join(f.app, 'src/Code.gs');
+  fs.writeFileSync(file, 'function FeedbackKit_originalDoGet(e) { return e.response; }');
+  installApp({ ...f, name: '更新', upgrade: true });
+  const ctx = vm.createContext({});
+  for (const name of ['Code.gs', 'FeedbackKitIntegration.gs']) {
+    vm.runInContext(fs.readFileSync(path.join(f.app, 'src', name), 'utf8'), ctx);
+  }
+  assert.equal(ctx.FeedbackKit_originalDoGet, undefined);
+  assert.equal(ctx.doGet({ response: 'original' }), 'original');
+});
+
 test('GAS history URL respects override, default Sheet ACL and unconfigured fallback', () => {
   let props = {}, spreadsheet = null;
   const ctx = vm.createContext({
@@ -141,14 +233,14 @@ test('GAS history URL respects override, default Sheet ACL and unconfigured fall
     ScriptApp: { getService: () => ({ getUrl: () => 'https://example.test/exec' }) },
   });
   vm.runInContext(fs.readFileSync(new URL('./gas/templates/FeedbackRelay.js', import.meta.url), 'utf8'), ctx);
-  assert.equal(ctx.FeedbackRelay_historyUrl(), 'https://example.test/exec?view=mine');
+  assert.equal(ctx.FeedbackRelay_historyUrl_(), 'https://example.test/exec?view=mine');
   props.FEEDBACK_HISTORY_URL = 'https://example.test/read-only';
-  assert.equal(ctx.FeedbackRelay_historyUrl(), props.FEEDBACK_HISTORY_URL);
+  assert.equal(ctx.FeedbackRelay_historyUrl_(), props.FEEDBACK_HISTORY_URL);
   props.FEEDBACK_HISTORY_URL = 'javascript:alert(1)';
   spreadsheet = { getSheetByName: name => { assert.equal(name, '不具合要望'); return { getSheetId: () => 42 }; }, getUrl: () => 'https://docs.google.com/spreadsheets/d/test/edit' };
-  assert.equal(ctx.FeedbackRelay_historyUrl(), 'https://docs.google.com/spreadsheets/d/test/edit#gid=42');
+  assert.equal(ctx.FeedbackRelay_historyUrl_(), 'https://docs.google.com/spreadsheets/d/test/edit#gid=42');
   spreadsheet.getSheetByName = () => null;
-  assert.equal(ctx.FeedbackRelay_historyUrl(), spreadsheet.getUrl());
+  assert.equal(ctx.FeedbackRelay_historyUrl_(), spreadsheet.getUrl());
 });
 
 test('GAS form receives history URL and fallback route precedes existing app', t => {
@@ -156,14 +248,14 @@ test('GAS form receives history URL and fallback route precedes existing app', t
   const ctx = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(f.app, 'src/FeedbackRelay.js'), 'utf8'), ctx);
   const template = { evaluate: () => ({ setTitle() { return this; }, addMetaTag() { return this; } }) };
-  ctx._FeedbackRelay_loadFormTemplate = () => template;
-  ctx.FeedbackRelay_historyUrl = () => 'https://example.test/history';
-  ctx.FeedbackRelay_serveForm({ app: 'test' });
+  ctx.FeedbackRelay_loadFormTemplate_ = () => template;
+  ctx.FeedbackRelay_historyUrl_ = () => 'https://example.test/history';
+  ctx.FeedbackRelay_serveForm_({ app: 'test' });
   assert.equal(template.historyUrl, 'https://example.test/history');
   vm.runInContext(fs.readFileSync(path.join(f.app, 'src/FeedbackKitIntegration.gs'), 'utf8'), ctx);
   const expected = {};
-  ctx.FeedbackRelay_serveHistory = () => expected;
-  ctx.FeedbackKit_originalDoGet = () => { throw new Error('must not reach existing app'); };
+  ctx.FeedbackRelay_serveHistory_ = () => expected;
+  ctx.FeedbackKit_originalDoGet_ = () => { throw new Error('must not reach existing app'); };
   assert.equal(ctx.doGet({ parameter: { view: 'mine' } }), expected);
 });
 

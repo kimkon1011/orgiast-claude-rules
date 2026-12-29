@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -126,6 +126,45 @@ function relativeFile(root, filename) {
   return relative;
 }
 
+function copyGitFiles(root, copiedRoot) {
+  const git = spawnSync('git', ['ls-files', '-z'], {
+    cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
+  });
+  if (git.error && git.error.code !== 'ENOENT') throw git.error;
+
+  function copyEntry(file, directory = false) {
+    const src = path.join(root, file);
+    const dst = path.join(copiedRoot, file);
+    try {
+      if (directory) {
+        mkdirSync(dst, { recursive: true });
+        for (const entry of readdirSync(src, { withFileTypes: true })) {
+          if (['node_modules', '.git', 'scratch', 'tmp'].includes(entry.name)
+              || entry.name.startsWith('.tmp')) continue;
+          copyEntry(path.join(file, entry.name), entry.isDirectory());
+        }
+      } else {
+        // ディレクトリへのリンクやサブモジュールの中身は列挙しない。
+        if (!statSync(src).isFile()) return;
+        mkdirSync(path.dirname(dst), { recursive: true });
+        copyFileSync(src, dst);
+      }
+    } catch (error) {
+      if (!['EACCES', 'ENOENT', 'ELOOP'].includes(error.code)) throw error;
+      process.stderr.write(`control-group-check: コピーをスキップ: ${JSON.stringify(file)} (${error.code})\n`);
+    }
+  }
+
+  if (git.status === 0) {
+    for (const file of git.stdout.split('\0')) {
+      if (file) copyEntry(file);
+    }
+  } else {
+    // Git 未導入またはリポジトリ外の検定用ディレクトリ。
+    copyEntry('', true);
+  }
+}
+
 export async function checkOne({
   gatePath,
   testPath,
@@ -157,15 +196,7 @@ export async function checkOne({
 
   try {
     const copiedRoot = path.join(temporary, 'root');
-    cpSync(root, copiedRoot, {
-      recursive: true,
-      // シンボリックリンクも実体をコピーし、原本への書き込みを防ぐ。
-      dereference: true,
-      filter: (source) => {
-        const parts = path.relative(root, source).split(path.sep);
-        return !parts.includes('node_modules') && !parts.includes('.git');
-      },
-    });
+    copyGitFiles(root, copiedRoot);
     const copiedGate = path.join(copiedRoot, gateRelative);
     const copiedTest = path.join(copiedRoot, testRelative);
     writeFileSync(copiedGate, originalSource, 'utf8');

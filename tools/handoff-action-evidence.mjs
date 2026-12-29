@@ -2,7 +2,7 @@
 // 2026-10-10 実測: handoff-quality-only 違反率 100% の原因はゲートが書式だけ見ていたこと。
 // 実例(e935bf27): IMAP に一度も接続せず「認証情報が無いので読めません」と手渡した。
 import { currentTurnEntries, blocks } from './state-claim-evidence.mjs';
-import { hasHandoff } from './handoff-quality-gate.mjs';
+import { hasHandoff } from './handoff-detection.mjs';
 import { hasManualRequest } from './manual-request-fullsteps-gate.mjs';
 
 // 実行位置での外部 CLI。echo/grep 内の言及は始まらない位置なので除外される

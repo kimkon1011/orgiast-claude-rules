@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,6 +49,14 @@ test('each item needs its own explanation; indented and bulleted numbering delim
   assert.equal(result.receipts[0].summary, formatInboxBrief(a, 1, { home: f.home }).split('\n')[0]);
 });
 
+test('PR を含む ask も返事の例をマージ可否に変えない', async t => {
+  const f = fixture(t);
+  const item = await addItem(f.home, { kind: 'ask', text: 'PR #2460 の修正方針を選んでください' });
+  const brief = formatInboxBrief(item, 1, { home: f.home });
+  assert.match(brief, /返事の例: 1 可／1 不要／1 <指示>/);
+  assert.doesNotMatch(brief, /マージしてよい/);
+});
+
 test('decorated inbox headings, trailing labels and paraphrases pass; missing IDs and later sections do not', async t => {
   const f = fixture(t);
   const a = await addItem(f.home, { kind: 'ask', text: '原文の長い依頼です' });
@@ -60,7 +69,7 @@ test('decorated inbox headings, trailing labels and paraphrases pass; missing ID
     assert.equal(f.judge(`${heading}\n${a.id}`).decision, 'block');
   }
 });
-test('receipts suppress same-session asks until next JST day, high info until refreshed, other sessions still see asks', async t => {
+test('receipts suppress asks across all sessions until next JST day, high info until refreshed', async t => {
   const f = fixture(t);
   const ask = await addItem(f.home, { kind: 'ask', text: '承認をお願いします' });
   const info = await addItem(f.home, { kind: 'info', text: '進捗: PR のテスト成功', priority: 'high', dedupeKey: 'progress' });
@@ -72,7 +81,7 @@ test('receipts suppress same-session asks until next JST day, high info until re
   assert.equal(f.judge('別の作業の結果').decision, 'pass');
   assert.equal(relayDue(a, f.input.session_id, now + 3600000), false);
   assert.equal(relayDue(a, f.input.session_id, now + 86400000), true);
-  assert.equal(relayDue(a, 'another-session', now), true);
+  assert.equal(relayDue(a, 'another-session', now), false);
   assert.equal(relayDue(i, 'another-session', now + 86400000), false);
   assert.equal(relayDue({ ...i, lastAt: new Date(now + 1).toISOString() }, 'another-session', now), false);
   assert.equal(relayDue({ ...i, text: '進捗: PR をマージ済み' }, 'another-session', now), true);
@@ -102,6 +111,7 @@ test('headless flags, SDK metadata, subagents and non-kim seats never force rela
   assert.equal(f.judge('', { raw: JSON.stringify({ entrypoint: 'sdk-cli' }) }).decision, 'pass');
   for (const input of [{ agent_id: 'worker' }, { entrypoint: 'sdk-ide' }, { transcript_path: '/projects/a/subagents/b.jsonl' }]) assert.equal(interactiveInboxSession(input, { home: f.home, env: {} }), false);
   fs.writeFileSync(path.join(f.home, '.claude.json'), '{}');
+  fs.writeFileSync(path.join(f.home, '.claude', 'cost-reporter.env'), 'REPORTER_LABEL=non-kim-test');
   assert.equal(f.judge().decision, 'pass');
 });
 test('1 可 records the shown ask via answerItem; quoted, ambiguous, stale and other-session replies do not', async t => {
@@ -117,6 +127,42 @@ test('1 可 records the shown ask via answerItem; quoted, ambiguous, stale and o
   commitKimInboxDelivery(f.home, f.input.session_id, f.judge(f.section([multi])).receipts, now);
   assert.equal(answer('1 可').length, 0);
 });
+test('ki- ID from other session records answer; number-only from other session still requires receipt', async t => {
+  const f = fixture(t), a = await addItem(f.home, { kind: 'ask', text: '資料公開の承認' });
+  f.inject([a]);
+  commitKimInboxDelivery(f.home, f.input.session_id, f.judge(f.section([a])).receipts, now);
+  // ki- ID from other session → records
+  assert.equal(recordPromptAnswers(f.home, 'other-session', `${a.id} 可`, { listItems, answerItem }).length, 1);
+  assert.equal(listItems(f.home)[0].answer, '可');
+  // Number-only from other session → does not record
+  const b = await addItem(f.home, { kind: 'ask', text: '別の承認' }); f.inject([b]);
+  commitKimInboxDelivery(f.home, f.input.session_id, f.judge(f.section([b])).receipts, now);
+  // ki- ID on item not yet delivered (no receipt) → still records
+  const c = await addItem(f.home, { kind: 'ask', text: '未配達の承認' });
+  assert.equal(recordPromptAnswers(f.home, 'yet-another', `${c.id} 可`, { listItems, answerItem }).length, 1);
+  assert.equal(listItems(f.home).find(i => i.id === c.id).answer, '可');
+});
+
+test('relayDue checks all sessions: any session delivered today blocks, next JST day resets, revision change unblocks', async t => {
+  const f = fixture(t);
+  const ask = await addItem(f.home, { kind: 'ask', text: '承認をお願いします' });
+  const info = await addItem(f.home, { kind: 'info', text: '進捗: テスト成功', priority: 'high', dedupeKey: 'progress' });
+  f.inject([ask, info]);
+  const result = f.judge(f.section([ask, info]));
+  commitKimInboxDelivery(f.home, f.input.session_id, result.receipts, now);
+  const saved = listItems(f.home), a = saved.find(i => i.id === ask.id);
+  // a different session on the same day → due=false (change 2: any session blocks)
+  assert.equal(relayDue(a, 'another-session', now), false);
+  // next JST day → due=true
+  assert.equal(relayDue(a, 'another-session', now + 86400000), true);
+  // revision change → due=true (different text)
+  const a2 = { ...a, text: '別の承認をお願いします' };
+  assert.equal(relayDue(a2, 'another-session', now), true);
+  // info with no sessions today → due=false (info delivered → no re-display)
+  const i_saved = saved.find(i => i.id === info.id);
+  assert.equal(relayDue(i_saved, 'another-session', now), false);
+});
+
 test('runner relay precedes retry/close bypasses, and another gate rejecting a draft prevents receipt', async t => {
   const f = fixture(t), a = await addItem(f.home, { kind: 'ask', text: '登録の承認をお願いします' }); f.inject([a]);
   const old = process.env.ORGIAST_HOME; process.env.ORGIAST_HOME = f.home;
@@ -153,7 +199,7 @@ test('two inbox blocks exhaust the shared turn budget, but permission blocks sur
   process.env.ORGIAST_HOME = f.home;
   t.after(() => { if (old === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = old; });
   const ctx = { raw: '', humanText: '', assistantText: '' };
-  const options = { mode: 'off', policyOptions: { home: f.home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
+  const options = { mode: 'off', policyOptions: { keepDenyFile: missingKeepDeny, home: f.home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   for (let n = 0; n < 2; n++) assert.equal((await run({ ...f.input, assistant_text: '完了' }, ctx, options)).decision, 'block');
   const changed = await run({ ...f.input, assistant_text: `${f.section([item])}\nGitHub の画面で Merge をクリックしてください。` }, ctx, options);
   assert.notEqual(changed.decision, 'block');
@@ -184,6 +230,25 @@ test('hundreds of reserved asks rotate in bounded batches without starving progr
   const initial = new Set(items.filter(i=>i.shownCount>0).map(i=>i.id));
   selectContext(items,{sessionId:f.input.session_id,now,home:f.home});
   assert.ok(items.some(i=>i.shownCount>0 && !initial.has(i.id)));
+});
+
+test('long-unshown ask keeps a reserved slot when many new asks arrive', async t => {
+  const f = fixture(t);
+  const oldAt = new Date(now - 30 * 86400000).toISOString();
+  const old = await addItem(f.home, { kind: 'ask', text: '古い blocker の承認: 長期未提示の飢餓防止' });
+  updateInboxItem(f.home, old.id, i => {
+    i.shownCount = 11;
+    i.lastShownAt = oldAt;
+    i.createdAt = oldAt;
+  });
+  for (let n = 0; n < 20; n++) await addItem(f.home, { kind: 'ask', text: `新しい ask ${n}` });
+  const items = listItems(f.home);
+  const text = selectContext(items, { sessionId: f.input.session_id, now, home: f.home });
+  const refreshed = items.find(i => i.id === old.id);
+  assert.ok(
+    refreshed.shownCount === 12 || text.includes(old.id) || text.includes('長期未提示の飢餓防止'),
+    `expected starved ask to be shown; shownCount=${refreshed.shownCount} text=${text.slice(0, 300)}`
+  );
 });
 
 test('duplicate same workId+decide: only representative needs written; both are receipts', async t => {

@@ -42,7 +42,31 @@ if (-not $git) {
   $zip = Join-Path $env:TEMP 'orgiast-claude-rules-main.zip'
   $tmpDir = Join-Path $env:TEMP 'orgiast-claude-rules-zip'
   try {
-    Invoke-WebRequest -UseBasicParsing 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip' -OutFile $zip
+    $zipToken = $env:GH_TOKEN
+    if (-not $zipToken) { $zipToken = $env:GITHUB_TOKEN }
+    if (-not $zipToken) {
+        try {
+            $value = & gh auth token --hostname github.com 2>$null
+            if ($LASTEXITCODE -eq 0 -and $value) { $zipToken = $value.Trim() }
+        } catch {}
+    }
+    $zipUrl = 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip'
+    try {
+        if ($zipToken) {
+            # Do not forward Authorization to the signed download URL.
+            $request = [Net.WebRequest]::Create('https://api.github.com/repos/kimkon1011/orgiast-claude-rules/zipball/main')
+            $request.AllowAutoRedirect = $false
+            $request.UserAgent = 'orgiast-rules-sync'
+            $request.Accept = 'application/vnd.github+json'
+            $request.Headers['Authorization'] = "Bearer $zipToken"
+            $response = $request.GetResponse()
+            try {
+                $zipUrl = [uri]$response.Headers['Location']
+                if ([int]$response.StatusCode -ne 302 -or $zipUrl.Scheme -ne 'https' -or $zipUrl.Authority -ne 'codeload.github.com' -or $zipUrl.UserInfo) { throw 'Invalid redirect' }
+            } finally { $response.Dispose() }
+        }
+        Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $zip -ErrorAction Stop
+    } catch { throw 'Repository ZIP download failed' } finally { $zipToken = $null; $value = $null; $request = $null }
     if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir }
     Expand-Archive -Path $zip -DestinationPath $tmpDir -Force
     $src = Get-ChildItem $tmpDir | Select-Object -First 1
@@ -51,13 +75,28 @@ if (-not $git) {
     Say 'repo: zip 展開 OK（git 無し）'
   } catch { Say ('NG: zip 取得に失敗: ' + $_.Exception.Message) }
 } else {
+  $gitAuth = @()
+  if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) {
+      $gitAuth = @('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+  }
   if (-not (Test-Path (Join-Path $repo '.git'))) {
-    git clone --quiet $repoUrl $repo 2>&1 | Out-Null
+    & git @gitAuth clone --quiet $repoUrl $repo 2>&1 | Out-Null
     Say ("repo: clone " + $(if (Test-Path (Join-Path $repo '.git')) { 'OK' } else { 'NG' }))
   } else {
-    $dirty = git -C $repo status --porcelain 2>$null
-    git -C $repo fetch --quiet origin main 2>&1 | Out-Null
-    if ($dirty) { git -C $repo stash push -u -q -m 'fleet-fix-now' 2>&1 | Out-Null; Say 'repo: 未コミット変更を stash に退避' }
+    $dirty = git -C $repo status --porcelain --untracked-files=no 2>$null
+    & git @gitAuth -C $repo fetch --quiet origin main 2>&1 | Out-Null
+    if ($dirty) {
+        $timestamp = Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ'
+        $hostname = $env:COMPUTERNAME
+        git -C $repo stash push -q -m "fleet-fix-now $timestamp $hostname" 2>&1 | Out-Null
+        $dirtyCount = ($dirty -split "`n" | Where-Object { $_ -ne '' } | Measure-Object).Count
+        Say "repo: $dirtyCount 件の追跡ファイルを stash に退避（git -C $repo stash list で確認し git -C $repo stash pop で戻せます）"
+    } else {
+        $untrackedOnly = git -C $repo status --porcelain 2>$null
+        if ($untrackedOnly) {
+            Say 'repo: 未追跡ファイルのみのため退避不要（reset --hard では消えません）'
+        }
+    }
     git -C $repo checkout -q main 2>&1 | Out-Null
     git -C $repo reset -q --hard origin/main 2>&1 | Out-Null
   }

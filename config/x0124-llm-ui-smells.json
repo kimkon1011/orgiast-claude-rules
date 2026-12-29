@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "fallback": null,
+  "runsPerModel": 1,
+  "models": [
+    { "id": "astra-6.3", "provider": "codex", "transport": "subscription" },
+    { "id": "juice-1", "provider": "magicpath", "transport": "manual-import" },
+    { "id": "gemini-3.6-pro", "provider": "gemini", "transport": "api" },
+    { "id": "grok-4.6", "provider": "xai", "transport": "api" },
+    { "id": "deepseek-v4", "provider": "openrouter", "transport": "api" },
+    { "id": "kimi-k3", "provider": "openrouter", "transport": "api" },
+    { "id": "gpt-oss-120b", "provider": "groq", "transport": "api" }
+  ],
+  "targets": [
+    { "id": "saas-hr", "brief": "日本企業向け人事労務SaaS。入退社、給与、年末調整を一画面で扱う。" },
+    { "id": "orgiast-corporate", "brief": "株式会社オージャストの展示会ブース制作コーポレートサイト。実績、価格目安、相談導線を示す。" },
+    { "id": "orgiast-event", "brief": "展示会特設ページ。開催概要、見どころ、来場登録、会場情報を迷わず確認できる。" }
+  ],
+  "references": [
+    { "id": "smarthr", "url": "https://smarthr.jp/" },
+    { "id": "cloudsign", "url": "https://www.cloudsign.jp/" }
+  ]
+}

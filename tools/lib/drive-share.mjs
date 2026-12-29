@@ -22,18 +22,26 @@ export function extractFileId(value) {
 
 export const defaultRole = email => /@orgiast\.jp$/i.test(email.trim()) ? 'writer' : 'commenter';
 const EMPLOYEE_GROUP = 'syain@orgiast.jp';
+export const companyDomain = EMPLOYEE_GROUP.split('@')[1];
 const KNOWN_GROUPS = new Set([EMPLOYEE_GROUP]);
-export function shareRecipients(emails, role) {
+export function shareRecipients(emails, role, { noGroup = false } = {}) {
   if (role !== undefined && !['reader', 'commenter', 'writer'].includes(role)) throw new Error('共有ロールは reader|commenter|writer を指定してください');
   const list = [...new Set((Array.isArray(emails) ? emails : String(emails ?? '').split(',')).map(e => e.trim().toLowerCase()).filter(Boolean))];
   if (!list.length || list.some(e => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(e))) throw new Error('共有先メールアドレスが不正です');
-  if (list.some(email => /@orgiast\.jp$/i.test(email) && !KNOWN_GROUPS.has(email)) && !list.includes(EMPLOYEE_GROUP)) list.push(EMPLOYEE_GROUP);
-  return list.map(email => ({ email, role: role ?? defaultRole(email), type: KNOWN_GROUPS.has(email) ? 'group' : 'user' }));
+  const autoAdded = [];
+  if (!noGroup && list.some(email => defaultRole(email) === 'writer' && !KNOWN_GROUPS.has(email)) && !list.includes(EMPLOYEE_GROUP)) {
+    list.push(EMPLOYEE_GROUP);
+    autoAdded.push(EMPLOYEE_GROUP);
+  }
+  const recipients = list.map(email => ({ email, role: role ?? defaultRole(email), type: KNOWN_GROUPS.has(email) ? 'group' : 'user' }));
+  // 従来の配列形式と列挙結果を保持する。
+  return Object.defineProperty(recipients, 'autoAdded', { value: autoAdded });
 }
 
 /** auth is an existing access-token string or getDriveToken options. */
-export async function shareFile({ fileId, emails, role, auth }) {
-  const recipients = shareRecipients(emails, role);
+export async function shareFile({ fileId, emails, role, auth, noGroup }) {
+  const recipients = shareRecipients(emails, role, { noGroup });
+  const withSummary = rows => Object.defineProperty(rows, 'autoAdded', { value: recipients.autoAdded });
   try {
     if (!extractFileId(fileId) || extractFileId(fileId) !== fileId) throw new Error('不正な fileId');
     const token = typeof auth === 'string' ? auth : await getDriveToken(auth);
@@ -61,8 +69,8 @@ export async function shareFile({ fileId, emails, role, auth }) {
         results.push({ ...recipient, status: 'added' });
       } catch (error) { results.push({ ...recipient, status: 'error', error: error.message }); }
     }
-    return results;
-  } catch (error) { return recipients.map(r => ({ ...r, status: 'error', error: error.message })); }
+    return withSummary(results);
+  } catch (error) { return withSummary(recipients.map(r => ({ ...r, status: 'error', error: error.message }))); }
 }
 
 export const shareLedgerPath = (home = process.env.ORGIAST_HOME || homedir()) => join(home, '.claude', 'share-ledger.jsonl');
@@ -80,6 +88,7 @@ export async function shareAndRecord({ name, ...options }, { stdout = console.lo
     if (r.status === 'error') stderr(`共有失敗: ${r.email} (${r.role}) ${r.error}`);
     else stdout(`共有済み: ${r.email} (${r.role}) ${name}`);
   }
+  stdout(`autoAdded: ${JSON.stringify(results.autoAdded)}`);
   if (results.some(r => r.status === 'error')) throw new Error('一部の宛先への共有に失敗しました');
   return results;
 }

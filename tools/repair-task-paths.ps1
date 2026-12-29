@@ -172,7 +172,10 @@ foreach ($snapshot in $snapshots) {
       $newArguments = $arguments
       # register-auto-session{,-verify}.ps1 uses the synced repo as its cwd,
       # even when the launcher/verifier lives in the fixed auto-session-repo.
-      if ($staleWd) { $newWorkingDirectory = $synced }
+      # Also honour $invalidWd: a cwd baked into %TEMP% is not a git checkout, so
+      # Get-StaleRoots never lists it, $staleWd stays false, and the pinned task
+      # keeps failing with 0x8007010B forever.
+      if ($staleWd -or $invalidWd) { $newWorkingDirectory = $synced }
     } elseif ($staleWd -or $invalidWd) {
       if ($bootstrap) { $newWorkingDirectory = $synced }
       else {

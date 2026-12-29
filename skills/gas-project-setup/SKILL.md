@@ -23,6 +23,8 @@ clasp create --type sheets --title "<名前>"   # 既存シートにバインド
 ## 2.5 不具合・要望フォームを必ず入れる（省略禁止）
 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**`node tools/feedback-kit/install.mjs --app . --name "<アプリ名>"` を必ず実行**してから初回 push する（kit が `tools/feedback-kit/gas/` の `FeedbackRelay.js` / `FeedbackForm.html` を配置し、`tools/feedback-zero-registry.json` へ登録する）。導入後は `node tools/feedback-kit/verify.mjs --app .` で必須6機能の欠落ゼロを確認する。`tools/feedback-form-gate.mjs` が `clasp push` 直前に未導入を deny するため、入れ忘れるとデプロイできない。
 
+フォームの画面から呼ぶのは `FeedbackRelay_submitFromForm` だけ。手動統合では `doGet` から `FeedbackRelay_serveForm_` / `FeedbackRelay_serveHistory_` を呼ぶ。管理関数は末尾が `_` で GAS 編集画面の関数一覧に出ないため、編集画面の未公開の一時関数か管理者専用の命令キューで実行する。例は `_COMMANDS_()` の戻り値に `feedbackSetup: function (id) { return Admin_setFeedbackRelayFromFile_(id); }` を追加（引数展開方式）。更新手順は `tools/feedback-kit/gas/INSTALL.md` を参照。
+
 実装テンプレの詳細: memory `feedback_gas_command_queue.md`（cmd/result の JSON 形式、セキュリティ、やってはいけない一覧）。
 
 ## 3. kim への依頼（1回だけ・4要素形式で）

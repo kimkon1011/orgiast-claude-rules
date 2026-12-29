@@ -84,10 +84,13 @@ test('other PCs and outside slots do not query watched cases', async t => {
   await run({ home: h, now, io }); await run({ home: h, now, slot: null, io: { ...io, label: 'kim-PC' } });
 });
 test('resume and digest share the same hub read function', async t => {
-  const h = home(t), requests = [];
-  const c = client({ home: h, pc: 'kim-PC', account: 'kim@orgiast.jp', fetchImpl: async url => { requests.push(url.searchParams.get('mode')); return { ok: true, json: async () => data() }; } });
+  const h = home(t), requests = [], synced = [];
+  const c = client({ home: h, pc: 'kim-PC', account: 'kim@orgiast.jp',
+    syncGoals: async (caseId, options) => { synced.push([caseId, options.home]); },
+    fetchImpl: async url => { requests.push(url.searchParams.get('mode')); return { ok: true, json: async () => data() }; } });
   assert.deepEqual(await c.fetchResume(id), data()); assert.match(await c.resume(id), /課題企業/);
   assert.deepEqual(requests, ['resume', 'resume']);
+  assert.deepEqual(synced, [[id, h]]);
 });
 test('changing citation timestamps does not repeat an already delivered decision', () => {
   const first = formatCaseProgress(id, data(), undefined, now);

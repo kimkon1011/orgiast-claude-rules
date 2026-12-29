@@ -67,8 +67,26 @@ env[name] = config.defaultModel;  // deepseek/deepseek-v4-flash
 
 **結論**: 探索・分類・ログ読みのサブエージェントを安価モデル（Haiku/深セン）にルーティングすることで、ブースデザインコード生成のサブエージェントコストを **$11.60 から $0.02〜$0.02 まで抑制**（99%超削減）。全タスクを Opus high で回す必要はない。
 
-## 残タスク
+### 4. セッションTTL・モデル整合性ゲート（2026-12-04 追加）
+
+AIニュース提案 X-0021 のコアルール「最初から1時間TTL、途中切替しない」を実装:
+
+| ファイル | 内容 |
+|---------|------|
+| `rules/session-ttl-integrity.md` | 5つのルールを定義（TTL設定・モデル切替禁止・案件別スレッド） |
+| `tools/session-ttl-integrity-gate.mjs` | セッションJSONLからのモデル切替・TTL変更検出ゲート |
+| `tools/session-ttl-integrity-gate.test.mjs` | 54テスト・全件パス |
+| `outputs/X-0021/implementation-report.md` | 実装レポート |
+
+検出機能:
+- 同一セッション内でのモデル切替をJSONLログから検出
+- 同一セッション内でのTTL変更を検出
+- 開始時のTTL設定が期待値以上かを検証
+
+テスト: `node --test tools/session-ttl-integrity-gate.test.mjs` → ✅ 54/54 pass
+
+## 残タスク（更新: 2026-12-04）
 
 - 次セッション起動時に `~/.claude/agents/Explore.md` が実際に読み込まれていることの実機確認（起動後 Agent リスト "Explore" の description が本ファイルの内容に変わっていることを目視）
 - 実際のブース提案ワークフロー 1 セッションを計測し、サブエージェントコールの内訳を `executor-usage.jsonl` で確認
-- `/compact` -> モデル切替の運用ルール徹底（同一セッション内でモデルを乱発しない）
+- session-ttl-integrity-gate の hook への組み込み評価（自動チェック有効化）

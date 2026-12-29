@@ -1,18 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readLedger } from './recurring-delivery-coverage.mjs';
 import { watch } from './recurring-delivery-watch.mjs';
 
-const e = readLedger().entries.find(row => row.id === 'yahoo-kantan-monthly-statement');
+const original = readLedger().entries.find(row => row.id === 'yahoo-kantan-monthly-statement');
+const e = { ...original, acceptance: { ...original.acceptance, checkedAt: '2027-01-06' } };
+const dir = mkdtempSync(join(tmpdir(), 'delivery-tests-'));
+test.after(() => rmSync(dir, { recursive: true, force: true }));
 const complete = ['2026-10', '2026-11', '2026-12'];
 function setup() {
   const notices = [];
   const options = {
     ledger: { entries: [e] }, now: new Date('2027-01-10'),
-    stateFile: join(mkdtempSync(join(tmpdir(), 'delivery-')), 'state.json'),
+    stateFile: join(mkdtempSync(join(dir, 'delivery-')), 'state.json'),
     listNames: async () => ['2026-12'], notify: async text => notices.push(text),
   };
   return { notices, options };
@@ -47,4 +50,90 @@ test('通知失敗は既報にせず、取得エラーで既報を消さない',
   assert.equal(report.results[0].error, '取得失敗');
   await watch(options);
   assert.equal(notices.length, 1);
+});
+
+test('取得エラーは連続2回で1件、3回目は増えず、復旧後は数え直す', async () => {
+  const { options, notices } = setup();
+  const fail = () => watch({ ...options, listNames: async () => { throw Error('取得失敗'); } });
+  assert.equal((await fail()).notified, false);
+  assert.equal(notices.length, 0);
+  assert.equal((await fail()).notified, true);
+  assert.match(notices[0], /yahoo-kantan-monthly-statement.*取得失敗/);
+  assert.equal((await fail()).notified, false);
+  assert.equal(notices.length, 1);
+  await watch({ ...options, listNames: async () => complete });
+  await fail();
+  assert.equal(notices.length, 1);
+  await fail();
+  assert.equal(notices.length, 2);
+});
+
+test('期待0件と台帳行の不備をID別に数え、通知失敗後に再試行する', async () => {
+  const { options, notices } = setup();
+  const empty = { ...e, coverageStart: '2027-01', requiredPeriods: [] };
+  const invalid = { ...e, id: 'invalid', startBasis: undefined };
+  options.ledger.entries = [empty];
+  await watch(options);
+  options.ledger.entries.push(invalid);
+  await assert.rejects(watch({ ...options, notify: async () => { throw Error('通知失敗'); } }), /通知失敗/);
+  await watch(options);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /期待期間が0件/);
+  assert.doesNotMatch(notices[0], /invalid/);
+  await watch(options);
+  assert.equal(notices.length, 2);
+  assert.match(notices[1], /invalid.*startBasis/);
+  assert.doesNotMatch(notices[1], /期待期間/);
+});
+
+test('台帳全体の不備も連続2回で知らせ、元の欠けの既報は維持する', async () => {
+  const { options, notices } = setup();
+  await watch(options);
+  const invalid = { ...options, ledger: { entries: [] } };
+  await watch(invalid);
+  assert.equal(notices.length, 1);
+  await watch(invalid);
+  assert.match(notices[1], /台帳.*entries/);
+  await watch(invalid);
+  await watch(options);
+  assert.equal(notices.length, 2);
+});
+
+test('未確認は日本時間の8日目に一度。確認日の更新で再計算し、confirmedで消す', async () => {
+  const { options, notices } = setup();
+  options.listNames = async () => complete;
+  const run = date => watch({ ...options, now: new Date(date + '+09:00') });
+  for (const date of ['2027-01-12T12:00','2027-01-13T23:59']) assert.equal((await run(date)).notified, false);
+  await run('2027-01-14T00:00');
+  await run('2027-01-15T00:00');
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /届いているが、受け手が使えたか未確認/);
+  const row = { ...e, acceptance: { ...e.acceptance, checkedAt: '2027-01-14' } };
+  options.ledger.entries = [row];
+  await run('2027-01-15T00:00');
+  assert.equal(notices.length, 1);
+  await run('2027-01-22T00:00');
+  assert.equal(notices.length, 2);
+  row.acceptance.status = 'confirmed';
+  row.acceptance.evidence = '経理から照合に使えたと返信あり';
+  await run('2027-01-23T00:00');
+  assert.deepEqual(JSON.parse(readFileSync(options.stateFile, 'utf8')), {});
+  assert.equal(notices.length, 2);
+});
+
+test('利用確認は欠け・取得エラーと独立し、通知失敗後は再試行する', async () => {
+  const { options, notices } = setup();
+  options.ledger.entries = [original];
+  await assert.rejects(watch({ ...options, notify: async () => { throw Error('通知失敗'); } }), /通知失敗/);
+  await watch(options);
+  assert.match(notices[0], /使えたか未確認/);
+  assert.match(notices[0], /欠け2件/);
+  assert.doesNotMatch(notices[0], /届いているが/);
+  const failed = { ...options, listNames: async () => { throw Error('取得失敗'); } };
+  await watch(failed);
+  await watch(failed);
+  await watch(options);
+  assert.equal(notices.length, 2);
+  assert.match(notices[1], /取得失敗/);
+  assert.doesNotMatch(notices[1], /使えたか未確認/);
 });

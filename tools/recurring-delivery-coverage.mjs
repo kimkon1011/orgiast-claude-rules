@@ -40,15 +40,31 @@ function startDate(period, value) {
   return null;
 }
 
+// 週番号、週初、台帳に記録された同じ週の初回報告日を照合する。
+export function weeklyStartForms(entry) {
+  const start = startDate('weekly', entry.coverageStart);
+  const dates = new Set([iso(start)]);
+  const report = entry.coverageStart.includes('W')
+    ? entry.startBasis.evidence.match(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/g) ?? []
+    : [entry.coverageStart];
+  for (const date of report) {
+    if (startDate('weekly', date)?.getTime() === +start) dates.add(date);
+  }
+  return { week: key('weekly', start), dates };
+}
+
 function endDate(entry, now) {
   const end = entry.coverageEnd ?? 'current';
   const date = new Date(+new Date(now) + 9 * 3600000);
   if (!Number.isFinite(+date)) throw Error('基準日が不正です');
   if (end === 'current') return date;
-  if (end === 'previous-month') {
-    // 日本時間の月初に猶予を設け、古い欠けはその間も検査する。
+  if (end === 'previous' || end === 'previous-month') {
+    // 日本時間で猶予を引き、当期の初日の前日までを検査する。
     date.setUTCDate(date.getUTCDate() - (entry.graceDays ?? 0));
-    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0));
+    const period = end === 'previous-month' ? 'monthly' : entry.period;
+    if (period === 'monthly') return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0));
+    if (period === 'yearly') return new Date(Date.UTC(date.getUTCFullYear(), 0, 0));
+    return new Date(+(period === 'weekly' ? monday(date) : date) - day);
   }
   const month = startDate('monthly', end);
   if (month) return new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
@@ -89,10 +105,14 @@ export function observedPeriods(names, entry) {
 }
 
 export function coverageGap(entry, names, now) {
-  const expected = expectedPeriods(entry, now);
+  const expected = [...new Set([...expectedPeriods(entry, now), ...(entry.requiredPeriods ?? [])])].sort();
   const seen = observedPeriods(names, entry);
   const missing = expected.filter(k => !seen.has(k));
-  return { id: entry.id, expected, observed: [...seen].sort(), missing, ok: !missing.length };
+  const result = { id: entry.id, expected, observed: [...seen].sort(), missing, ok: !missing.length };
+  if (!expected.length && entry.startBasis?.kind !== 'new-from-start') {
+    return { ...result, ok: false, error: '期待期間が0件です。起点と終点を確認してください' };
+  }
+  return result;
 }
 
 export const destinationId = d => d?.kind === 'drive-folder' ? d.folderId : d?.address ?? d?.email;
@@ -113,8 +133,21 @@ export function validateEntry(entry) {
   }
   if (!Object.hasOwn(defaults, e.period)) errors.push('period が不正です');
   if (!startDate(e.period, e.coverageStart)) errors.push('coverageStart は必須です。期間の形式を確認してください');
+  if (typeof e.purpose !== 'string' || [...e.purpose.trim()].length < 5) errors.push('purpose に用途を5文字以上で記入してください');
+  const a = e.acceptance;
+  if (!['pending', 'confirmed'].includes(a?.status)) errors.push('acceptance.status が不正です');
+  if (typeof a?.evidence !== 'string' || [...a.evidence.trim()].length < 10) errors.push('acceptance.evidence に利用確認の記録を10文字以上で記入してください');
+  if (!startDate('daily', a?.checkedAt)) errors.push('acceptance.checkedAt に実在する日付を YYYY-MM-DD で指定してください');
+  const basis = e.startBasis;
+  if (!['recipient-confirmed', 'source-earliest', 'new-from-start'].includes(basis?.kind)) errors.push('startBasis.kind が不正です');
+  if (typeof basis?.evidence !== 'string' || [...basis.evidence.trim()].length < 10) errors.push('startBasis.evidence に起点の根拠を10文字以上で記入してください');
+  if (!startDate('daily', basis?.checkedAt)) errors.push('startBasis.checkedAt に実在する日付を YYYY-MM-DD で指定してください');
+  if (e.requiredPeriods !== undefined && (!Array.isArray(e.requiredPeriods) || e.requiredPeriods.some(value => {
+    const date = startDate(e.period, value);
+    return !date || key(e.period, date) !== value;
+  }))) errors.push('requiredPeriods は period に合う期間の配列で指定してください');
   if (e.graceDays !== undefined && (!Number.isSafeInteger(e.graceDays) || e.graceDays < 0 || e.graceDays > 365)) errors.push('graceDays が不正です');
-  if (e.coverageEnd !== undefined && !['current', 'previous-month'].includes(e.coverageEnd)) {
+  if (e.coverageEnd !== undefined && !['current', 'previous', 'previous-month'].includes(e.coverageEnd)) {
     const end = endDate(e, 0);
     if (!end || end < startDate(e.period, e.coverageStart)) errors.push('coverageEnd が不正です');
   }
@@ -164,12 +197,13 @@ export async function listDestinationNames(entry, { drive, gmail } = {}) {
 export async function check({ ledger = readLedger(), id, now = new Date() } = {}, { listNames = listDestinationNames } = {}) {
   const results = [];
   for (const entry of entriesOf(ledger, id)) {
+    const acceptance = entry?.acceptance?.status;
     try {
       const errors = validateEntry(entry);
       if (errors.length) throw Error(errors.join('、'));
-      results.push(coverageGap(entry, await listNames(entry), now));
+      results.push({ ...coverageGap(entry, await listNames(entry), now), acceptance });
     } catch (error) {
-      results.push({ id: entry?.id, ok: false, error: error.message });
+      results.push({ id: entry?.id, acceptance, ok: false, error: error.message });
     }
   }
   return results;
@@ -179,7 +213,8 @@ export function formatResult(entry, result) {
   const d = entry?.destination;
   const status = result.error ? '確認エラー: ' + result.error
     : result.ok ? '欠けなし' : '欠け' + result.missing.length + '件: ' + result.missing.join(', ');
-  return ('[recurring-delivery] ' + entry?.id + ' ' + status + ' （届け先 ' + d?.kind + ' ' +
+  const note = result.acceptance === 'pending' ? '（受け手が使えたかは未確認）' : '';
+  return ('[recurring-delivery] ' + entry?.id + ' ' + status + note + ' （届け先 ' + d?.kind + ' ' +
     destinationId(d) + ' / 受け手 ' + entry?.recipient + '）').replace(/[\r\n]+/g, ' ');
 }
 

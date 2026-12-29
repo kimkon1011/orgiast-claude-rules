@@ -25,17 +25,45 @@ function readState(file) {
   }
 }
 
-export async function watch({ ledger = readLedger(), now = new Date(), listNames,
+export async function watch({ ledger, now = new Date(), listNames,
   stateFile = statePath, notify = notifyInbox } = {}) {
-  const results = await check({ ledger, now }, { listNames });
   const previous = readState(stateFile);
   const active = new Map();
   const lines = [];
+  let results;
+  try {
+    if (ledger === undefined) ledger = readLedger();
+    results = await check({ ledger, now }, { listNames });
+  } catch (error) {
+    // 台帳全体を読めない間も各行の既報は残す。
+    for (const [key, value] of Object.entries(previous)) active.set(key, value);
+    results = [{ id: ':ledger', ok: false, error: error.message }];
+  }
+  // checkedAt は日本時間の暦日。7日経過の翌日から知らせる。
+  const today = new Date(+new Date(now) + 9 * 3600000).toISOString().slice(0, 10);
   for (const [i, gap] of results.entries()) {
+    if (gap.acceptance === 'pending') {
+      const entry = ledger.entries[i];
+      const key = gap.id + ':acceptance';
+      const { checkedAt } = entry.acceptance;
+      if (previous[key] === checkedAt || Date.parse(today) - Date.parse(checkedAt) > 7 * 86400000) {
+        active.set(key, checkedAt);
+        if (previous[key] !== checkedAt) {
+          const delivery = gap.ok && gap.expected.length ? '届いているが、' : '';
+          lines.push('[recurring-delivery] ' + gap.id + ' ' + delivery + '受け手が使えたか未確認（' +
+            entry.recipient + '、確認日 ' + checkedAt + '） 用途: ' + entry.purpose);
+        }
+      }
+    }
     if (gap.ok) continue;
     // 取得失敗を全期間の欠けと誤認せず、前回の欠けの既報も維持する。
     if (gap.error) {
       if (Object.hasOwn(previous, gap.id)) active.set(gap.id, previous[gap.id]);
+      const key = gap.id + ':error';
+      const count = previous[key] ?? 0;
+      active.set(key, Math.min(count + 1, 2));
+      if (count === 1) lines.push(gap.id === ':ledger' ? '[recurring-delivery] 台帳の確認エラー: ' + gap.error
+        : formatResult(ledger.entries[i], gap));
       continue;
     }
     const hash = createHash('sha256').update(JSON.stringify([gap.id, gap.missing])).digest('hex');

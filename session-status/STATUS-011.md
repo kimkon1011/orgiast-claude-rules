@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-29 10:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-29 11:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 482
+- 案件数: 481
 
 - 011・.claude・停止・最終更新 12/25 15:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -35,7 +35,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/29 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/29 10:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -366,7 +366,6 @@
 - 011・order-011-20261226-0010-000-board-links-cancel-to011・停止・最終更新 12/26 01:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261226-0900-fuwa-uchite7-011・金さん待ち・承認パック完成（https://docs.google.com/spreadsheets/d/15M_Xk6PrhnHWULQC6oSCKMcjMynrzQfCNYLSFm_TxTk/edit）。学会運営会社30社・下書き10件はR-1469で送らない。送付候補7学会は承認待ち（社外送信0件）・期限2026-12-27 12:00（指示の期限・作成分は完了）／崩れる期限 2027-01-08・次:金さんが承認欄にチェックした学会だけ、送る直前に大会ページで宛先を再確認して seisaku-team@ から送り、送信済みを読み戻してシートN列と summary-011 に記入。決めてほしいこと: 7学会に送るか（作戦ボード 決めてほしい A8）
 - 011・order-011-20261226-0900-fuwa-uchite7-011-r1・停止・最終更新 12/26 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・order-011-20261226-0956-011-inbound-sales-dc0d7f・完了・受信1件（Alibaba Harry Zhu 関税）を確認し、summary-011.md に「次の行動」と返信案を書いた・期限なし・次:購買の「Sakura」担当が Alibaba チャットで当社側の質問を確かめて返信（社外送信は承認後）
 - 011・order-011-20261226-1104-011-inbound-sales-0659d2・金さん待ち・佐藤さんの稲沼様宛て依頼文の送信可否（依頼額・白河の扱い）が金さんの判断。Beeper 中継不通でチャット本体は未読・期限1/13 撮影の手配に間に合うよう早め（目安 12/26 中）・次:金さんが依頼額と白河の扱いを決める→佐藤さん（または川村さん）へ返信
 - 011・order-011-20261226-1141-011-inbound-sales-0ffc3a・停止・Beeper 中継（000 の :23380）不通で、濱川様のメンション本文が読めない。summary-011 に記録済み・期限なし・次:中継復旧後に !gcj9EvpIjhabl1yatDFU の前後30件を読み、用件に応じて返信案を作る。佐藤さん休み中の代わりの担当を金さんが決める
 - 011・order-011-20261226-1226-011-inbound-sales-79a0d2・金さん待ち・佐藤さんが LAIVA 稲沼様への依頼文を 13:00 に送ると予告。依頼額・白河店の扱いは金さん判断。Beeper 中継が不通で、金さんがもう返事したかは未確認・期限2026-12-26 13:00・次:金さんが佐藤さんへ「止める／直して送る／そのまま送る」のどれかを返す
@@ -473,7 +472,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/29 10:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/29 11:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

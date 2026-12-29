@@ -212,3 +212,68 @@ test('チェーン試行は budgetSecs が記録されていれば既定より�
   assert.equal(report.verdict, 'waste-within-cap');
   assert.equal(report.events[0].attempts[0].budgetSecs, 1200);
 });
+
+// 2026-12-25〜26 実測のパターン: 主経路 codex が timeoutSecs を 10〜55 秒超過。
+// killProcessTree と ref された main timer により、超過は killGrace(5秒) + 許容(5秒) = 10秒以内に
+// 収まるべきだが、timer が unref だった時期は 55 秒まで超過した。
+// ここでは超過の検出と killGrace の許容を検証する。
+test('主経路の timeout 超過が killGrace を超えたら waste-exceeds-cap として検出する', () => {
+  // 10秒超過（killGrace 5秒 + 許容 5秒 をちょうど超える）→ waste-exceeds-cap
+  const over = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-5.6-sol', timedOut: true, status: 'timeout', secs: 2411, timeoutSecs: 2400 },
+  ]);
+  assert.equal(over.verdict, 'waste-exceeds-cap');
+  assert.equal(over.overCapRows, 1);
+  assert.equal(over.overCapAttempts[0].path, 'primary');
+  assert.equal(over.overCapAttempts[0].backend, 'codex');
+  assert.equal(over.overCapAttempts[0].budgetSecs, 2400);
+  assert.equal(over.overCapAttempts[0].secs, 2411);
+  assert.equal(over.overCapAttempts[0].killGraceSecs, 5);
+
+  // 55秒超過 → waste-exceeds-cap
+  const over55 = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-5.6-sol', timedOut: true, status: 'timeout', secs: 2755, timeoutSecs: 2700 },
+  ]);
+  assert.equal(over55.verdict, 'waste-exceeds-cap');
+  assert.equal(over55.overCapRows, 1);
+  assert.equal(over55.overCapAttempts[0].budgetSecs, 2700);
+
+  // 超過が killGrace + tolerance 以内（32秒超過/予算2400、killGrace 5 + tolerance 5 = 10）
+  // 32 > 10 → waste-exceeds-cap
+  const over32 = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-5.6-sol', timedOut: true, status: 'timeout', secs: 1832, timeoutSecs: 1800 },
+  ]);
+  assert.equal(over32.verdict, 'waste-exceeds-cap');
+  assert.equal(over32.overCapRows, 1);
+
+  // 超過が killGrace + tolerance 以内（17秒超過/予算3000、killGrace 5 + tolerance 5 = 10）
+  // 17 > 10 → waste-exceeds-cap
+  const over17 = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-6-astra', timedOut: true, status: 'timeout', secs: 3017, timeoutSecs: 3000 },
+  ]);
+  assert.equal(over17.verdict, 'waste-exceeds-cap');
+  assert.equal(over17.overCapRows, 1);
+
+  // 超過が killGrace + tolerance 以内（9秒超過）→ waste-within-cap（許容範囲内）
+  const within = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-5.6-sol', timedOut: true, status: 'timeout', secs: 1809, timeoutSecs: 1800 },
+  ]);
+  assert.equal(within.verdict, 'waste-within-cap');
+  assert.equal(within.overCapRows, 0);
+});
+
+test('主経路 timeout 超過の overCapAttempts に path/backend/model を正しく載せる', () => {
+  const report = judgeTimeoutRows([
+    { t: AFTER_BASELINE(), provider: 'codex', model: 'codex-cli/gpt-5.6-sol', timedOut: true, status: 'timeout', secs: 2432, timeoutSecs: 2400 },
+  ]);
+  assert.equal(report.overCapAttempts.length, 1);
+  const a = report.overCapAttempts[0];
+  assert.equal(a.path, 'primary');
+  assert.equal(a.backend, 'codex');
+  assert.equal(a.model, 'codex-cli/gpt-5.6-sol');
+  assert.equal(a.secs, 2432);
+  assert.equal(a.budgetSecs, 2400);
+  assert.equal(a.killGraceSecs, 5);
+  assert.equal(a.provider, 'codex');
+  assert.ok(a.t);
+});

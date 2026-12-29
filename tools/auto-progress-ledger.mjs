@@ -45,6 +45,15 @@ export function extractNextKim(text) {
   return lastMatch(NEXT_KIM_RE, text) || '';
 }
 
+export function extractKimConfirmation(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const header = lines.findLastIndex(line => /^[\s#>*_-]*【kim\s*確認用の全文】[\s*_]*$/i.test(line));
+  if (header < 0) return '';
+  const body = lines.slice(header + 1);
+  const end = body.findIndex(line => /^[\s#>*_-]*次に\s*kim\s*がすること/i.test(line));
+  return body.slice(0, end < 0 ? body.length : end).join('\n').trim();
+}
+
 export const ledgerFile = (home = process.env.ORGIAST_HOME || os.homedir()) => path.join(home, '.claude', 'auto-progress-ledger.jsonl');
 
 export const LEDGER_RENAME_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
@@ -190,9 +199,10 @@ export function buildRecord(input, text, { now = Date.now(), hostname = os.hostn
   const transcriptPath = input?.transcript_path || input?.transcriptPath || '';
   const sessionId = input?.session_id || input?.sessionId || path.basename(transcriptPath, '.jsonl');
   if (!sessionId) return null;
+  const ask = extractKimConfirmation(text).slice(0, 2000);
   return {
     ts: new Date(now).toISOString(), pc: hostname, user, owner, sessionId, cwd: input?.cwd || process.cwd(), transcriptPath,
-    promise, nextKim: extractNextKim(text), status: 'open',
+    promise, nextKim: extractNextKim(text), ...(ask ? { ask } : {}), status: 'open',
   };
 }
 

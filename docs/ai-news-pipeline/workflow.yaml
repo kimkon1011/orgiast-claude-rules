@@ -4,7 +4,7 @@
 
 name: ai-article-pipeline
 version: 1.0.0
-description: 1つの指示（テーマ＋資料）から展示会ブース事例記事を全自動生成・WordPress公開
+description: 1つの指示（テーマ＋資料）から展示会ブース事例記事を全自動生成・WordPress下書き保存
 
 # ====================================================================
 # ワークフロー全体の設定
@@ -20,7 +20,7 @@ workflow:
 # ====================================================================
 agents:
   orchestrator:
-    model: claude-sonnet-5-5
+    model: gemini-2.0-flash
     role: オーケストレーター
     prompt_file: agent-prompt.md
     temperature: 0.3
@@ -55,14 +55,14 @@ agents:
       引用は @username と日付を明記。肯定的意見・批判的意見の両方を収集。
 
   wp_publisher:
-    model: claude-sonnet-5-5
+    model: gemini-2.0-flash
     role: WordPress投稿者
     tool: wordpress-api
     system_prompt: |
       あなたはWordPress投稿専門エージェントです。
       与えられたHTMLマークアップをWordPressブロックエディタ形式に変換し、
-      WordPress REST APIで投稿を公開してください。
-      投稿ステータスは "draft" とし、最終確認後に公開してください。
+      WordPress REST APIで下書き（status: "draft"）を保存してください。
+      公開は人間の承認後に別途行うため、この工程では公開しません。
 
 # ====================================================================
 # ステップ定義
@@ -112,7 +112,7 @@ steps:
     output: research_data
     fallback:
       - agent: orchestrator
-        model: claude-sonnet-5-5  # Geminiが使えない場合のフォールバック
+        model: grok-2  # Geminiが使えない場合のフォールバック
     quality_gates:
       - 3件以上の出典URLが明記されている
       - 各データに収集日が付与されている

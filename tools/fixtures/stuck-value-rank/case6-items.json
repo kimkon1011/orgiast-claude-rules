@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cycle-a",
+    "title": "循環A",
+    "unlocks": ["cycle-b"],
+    "value": { "oneTimeYen": 100000 },
+    "firstSeenAt": "2026-12-10T08:00:00+09:00"
+  },
+  {
+    "id": "cycle-b",
+    "title": "循環B",
+    "unlocks": ["cycle-a"],
+    "value": { "oneTimeYen": 200000 },
+    "firstSeenAt": "2026-12-11T08:00:00+09:00"
+  },
+  {
+    "id": "missing-ref",
+    "title": "存在しないID参照",
+    "unlocks": ["nonexistent-id"],
+    "value": { "oneTimeYen": 50000 },
+    "firstSeenAt": "2026-12-12T08:00:00+09:00"
+  }
+]

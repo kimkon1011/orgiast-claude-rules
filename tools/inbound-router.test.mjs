@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { classifyExclusion } from './lib/inbound-exclude.mjs';
 import { makeRuntimeDeps, buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
 
 test('アサイングループの募集メールだけを差出人と件名の組み合わせで除外する', () => {
@@ -37,6 +38,58 @@ const baseDeps = overrides => ({
   searchGmail: async () => ({ messages: [] }), classify: async () => '{"route":"unknown"}', sendFleet: async () => ({ id: 'mail-1', method: 'fleet-mail' }), launchLocal: async () => ({ id: 'local-1', method: 'local-hidden' }), statusFleet: async () => 'done', statusLocal: async () => 'done', ...overrides
 });
 const options = home => ({ home, stateFile: path.join(home, '.claude', 'inbound-router', 'state.json'), config, now: NOW, dryRun: true });
+
+test('AI廃人部だけ本人・全員への言及がない投稿を除外し、対応済みを優先する', () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const chatId = '!MVWhzPFb9CA9uTB5z2E2:beeper.local';
+  const item = { chatId, text: 'これは雑談の例文です' };
+  assert.deepEqual(classifyExclusion(item, { config }), { exclude: true, category: 'notification', reason: '雑談グループで本人への言及なし' });
+  assert.equal(classifyExclusion({ chatId }, { config }).category, 'notification');
+  for (const text of ['キムさん、例文です', '@全員 例文です']) {
+    assert.equal(classifyExclusion({ chatId, text }, { config }).exclude, false);
+  }
+  assert.equal(classifyExclusion({ chatId, body: 'Hi KIMKON!' }, { config }).exclude, false);
+  assert.equal(classifyExclusion({ ...item, chatId: chatId + '2' }, { config }).exclude, false);
+  assert.equal(classifyExclusion({ body: item.text }, { config }).exclude, false);
+  assert.equal(classifyExclusion(item, { config, laterSelfReply: () => true }).category, 'handled');
+  for (const group of [{ chatId }, { chatId, mentions: [] }]) {
+    assert.equal(classifyExclusion(item, { config: { ...config, quietGroups: [group] } }).exclude, false);
+  }
+});
+
+test('AI廃人部の雑談は収集時に除外し、配送も unknown も作らない', async () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const timestamp = new Date(NOW).toISOString();
+  const result = await collectNew({ state, config, since: NOW - 3600_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => [{ accountID: 'human', network: 'LINE' }],
+    listChats: async () => ({ items: [{ id: '!MVWhzPFb9CA9uTB5z2E2:beeper.local', accountID: 'human', network: 'LINE', lastActivity: timestamp }], hasMore: false }),
+    listMessages: async () => ({ items: [{ id: 'chat', timestamp, text: 'これは雑談の例文です' }], hasMore: false })
+  }) });
+  assert.deepEqual([...result.exclusions.values()], ['notification']);
+  assert.deepEqual(result.items, []);
+  assert.deepEqual(state.dispatches, []);
+  assert.deepEqual(state.unknown, []);
+});
+
+test('自動通知5件を除外し、同じ差出人の入金・承認・予定・警報・決済失敗は残す', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const demand = 'demand_systeminfo@n-techno.co.jp';
+  const bank = 'customer2@cc.paypay-bank.co.jp';
+  const invoice = 'invoice+statements@supabase.com';
+  for (const [from, subject] of [
+    [demand, '昨日の電気レポート'], [demand, 'スマートクロックメール'],
+    [bank, '【Ｖｉｓａデビット】ご利用代金お引き落としのお知らせ'],
+    [invoice, 'Payment received for Supabase'], ['support@subline.jp', 'ポイントがオートチャージされました']
+  ]) {
+    assert.equal(isGmailNoise({ from, subject }, actual), true, subject);
+    assert.equal(isGmailNoise({ from: 'x' + from, subject }, actual), false, subject);
+  }
+  for (const [from, subject] of [
+    [bank, '振込入金のご連絡'], [bank, '［ＢＡ−ＰＬＵＳ］ＷＥＢ総振承認依頼のお知らせ'], [bank, '引落予定のご案内'],
+    [demand, 'デマンド警報のお知らせ'], [invoice, 'Your payment failed']
+  ]) assert.equal(isGmailNoise({ from, subject }, actual), false, subject);
+});
 
 test('実設定は learning と discord-existing 以外を @rules-repo にする', () => {
   const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));

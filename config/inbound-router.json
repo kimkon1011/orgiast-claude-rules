@@ -9,7 +9,15 @@
   "selfBeeperNames": [],
   "notificationPatterns": ["(?:ネットプリント|networkprint).{0,40}登録完了", "カレンダー通知", "calendar-notification", "no-?reply[^\\s@]*@"],
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
+  "quietGroups": [
+    { "chatId": "!MVWhzPFb9CA9uTB5z2E2:beeper.local", "name": "AI廃人部", "mentions": ["キム", "きむ", "金さん", "金功勇", "kimkon", "@全員"] }
+  ],
   "noiseSenderSubjectPairs": [
+    { "sender": "demand_systeminfo@n-techno.co.jp", "subjectIncludes": "昨日の電気レポート" },
+    { "sender": "demand_systeminfo@n-techno.co.jp", "subjectIncludes": "スマートクロックメール" },
+    { "sender": "customer2@cc.paypay-bank.co.jp", "subjectIncludes": "【Ｖｉｓａデビット】ご利用代金お引き落としのお知らせ" },
+    { "sender": "invoice+statements@supabase.com", "subjectIncludes": "Payment received for" },
+    { "sender": "support@subline.jp", "subjectIncludes": "ポイントがオートチャージされました" },
     { "sender": "assing@orgiast.jp", "subjectIncludes": "お仕事のご案内｜オージャスト" }
   ],
   "noiseSenders": [

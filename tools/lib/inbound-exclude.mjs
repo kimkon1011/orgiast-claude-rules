@@ -54,6 +54,13 @@ export function classifyExclusion(item, ctx = {}) {
     return exclude('self-sent', '自社の送信');
   }
   if (ctx.laterSelfReply?.(item) === true) return exclude('handled', '同じ会話に後続の自社発言あり');
+  const mentions = item.chatId && config.quietGroups?.find(group => group.chatId === item.chatId)?.mentions;
+  if (Array.isArray(mentions) && mentions.length) {
+    const text = String(item.text ?? item.body ?? '').toLowerCase();
+    if (!mentions.some(name => text.includes(name.toLowerCase()))) {
+      return exclude('notification', '雑談グループで本人への言及なし');
+    }
+  }
   if (ctx.isNotification?.(item) || matches(config.noiseSenders, sender) || matches(config.noiseSubjects, title)
     || matches(config.notificationPatterns, [sender, title].join('\n'))) {
     return exclude('notification', '通知の条件に一致');

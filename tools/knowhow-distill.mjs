@@ -11,6 +11,7 @@ import { isKimOnly } from './comms-hub-sync.mjs';
 import { hasMessageText } from './lib/inbound-exclude.mjs';
 import { fingerprint, gate } from './lib/change-gate.mjs';
 import { getDriveToken, driveApi } from './lib/drive-auth.mjs';
+import { KIM_EMAIL } from './lib/kim-editor.mjs';
 
 const runFile = promisify(execFile);
 const config = name => JSON.parse(fs.readFileSync(new URL('../config/' + name + '.json', import.meta.url), 'utf8'));
@@ -230,7 +231,7 @@ async function publish(root, scope, businesses, id, execute, now, restrict) {
   write(file, ['最終更新 ' + new Date(now).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }),
     '# 目次\n' + toc.join('\n'), ...sections].join('\n\n') + '\n');
   const result = await execute('gdoc-publish', ['--title', title, '--file', file,
-    ...(id ? ['--update', id] : ['--folder', 'root']), '--authuser', 'kim@orgiast.jp']);
+    ...(id ? ['--update', id] : ['--folder', 'root']), '--authuser', KIM_EMAIL]);
   const doc = result.match(/\/document\/d\/([\w-]+)/)?.[1];
   if (!doc || (id && id !== doc)) throw new Error('document ID');
   await restrict(doc);

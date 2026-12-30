@@ -5,6 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeRuntimeDeps, buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
 
+test('アサイングループの募集メールだけを差出人と件名の組み合わせで除外する', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const from = 'assing@orgiast.jp';
+  const subject = '【2027年3月・茨城県】学会ブース設営のお仕事のご案内｜オージャスト';
+  assert.equal(isGmailNoise({ from, subject }, actual), true);
+  assert.equal(isGmailNoise({ from: '"株式会社オージャスト アサイングループ" <ASSING@orgiast.jp>', subject }, actual), true);
+  assert.equal(isGmailNoise({ from, subject: '【ご相談】来月の人員について' }, actual), false);
+  assert.equal(isGmailNoise({ from: 'partner@example.com', subject }, actual), false);
+  assert.equal(isGmailNoise({ from: 'passing@orgiast.jp', subject }, actual), false);
+  assert.equal(isGmailNoise({ from, subject }, {}), false);
+});
+
 const NOW = Date.parse('2026-11-23T06:10:00.000Z');
 const config = {
   dispatchMethod: 'fleet-mail',

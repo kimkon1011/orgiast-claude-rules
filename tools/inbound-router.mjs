@@ -155,6 +155,10 @@ export function isGmailNoise(m, config) {
   if (!!m.listUnsubscribe) return true;
   if (/(^|[<@._+-])(no-?reply|noreply|do-?not-?reply)/i.test(from)) return true;
   if (labels.some(x => x === 'CATEGORY_PROMOTIONS' || x === 'CATEGORY_SOCIAL')) return true;
+  const address = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim();
+  if ((config.noiseSenderSubjectPairs || []).some(({ sender, subjectIncludes }) =>
+    sender && subjectIncludes && address === sender.toLowerCase() && subject.includes(subjectIncludes)
+  )) return true;
   const senders = config.noiseSenders || [];
   if (senders.some(p => new RegExp(p, 'i').test(from))) return true;
   const subjects = config.noiseSubjects || [];

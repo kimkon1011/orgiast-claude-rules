@@ -9,6 +9,9 @@
   "selfBeeperNames": [],
   "notificationPatterns": ["(?:ネットプリント|networkprint).{0,40}登録完了", "カレンダー通知", "calendar-notification", "no-?reply[^\\s@]*@"],
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
+  "noiseSenderSubjectPairs": [
+    { "sender": "assing@orgiast.jp", "subjectIncludes": "お仕事のご案内｜オージャスト" }
+  ],
   "noiseSenders": [
     "notifications@github\\.com",
     "mailer-daemon",

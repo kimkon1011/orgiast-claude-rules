@@ -92,8 +92,9 @@ export class ProcessHistory {
 export function closeDialog(dialog, spawnImpl) {
   if (!Number.isSafeInteger(dialog.pid) || dialog.pid <= 0) throw new Error('invalid dialog pid');
   const quote = s => `'${String(s).replaceAll("'", "''")}'`;
-  // PID reuse must not kill a different process between capture and close.
-  const guard = `$p=Get-Process -Id ${dialog.pid} -ErrorAction SilentlyContinue;if(!$p){return};if([Math]::Abs(($p.StartTime.ToUniversalTime()-[DateTime]::Parse(${quote(dialog.creationDate)}).ToUniversalTime()).TotalMilliseconds) -gt 10){throw 'PID reused'}`;
+  // PID reuse guard: StartTime null (non-elevated → system process) falls back to CIM CreationDate.
+  // System processes (csrss, wininit, smss) are never touched.
+  const guard = `$p=Get-Process -Id ${dialog.pid} -ErrorAction SilentlyContinue;if(!$p){return};$st=try{$p.StartTime.ToUniversalTime()}catch{$null};if($st){if([Math]::Abs(($st-[DateTime]::Parse(${quote(dialog.creationDate)}).ToUniversalTime()).TotalMilliseconds) -gt 10){throw 'PID reused'}}else{$cim=Get-CimInstance Win32_Process -Filter "ProcessId=${dialog.pid}" -ErrorAction SilentlyContinue;if($cim -and $cim.CreationDate){$cs=$cim.CreationDate.ToUniversalTime();if([Math]::Abs(($cs-[DateTime]::Parse(${quote(dialog.creationDate)}).ToUniversalTime()).TotalMilliseconds) -gt 10){throw 'PID reused'}}else{throw 'PID unverifiable'}};if(@('csrss','wininit','smss') -contains $p.ProcessName){throw 'SYSTEM_PROCESS'}`;
   if (/^(openwith|werfault)\.exe$/.test(dialog.kind)) {
     powershell(`${guard};if(($p.ProcessName+'.exe') -ine ${quote(dialog.name)}){throw 'Process changed'};Stop-Process -InputObject $p -Force`, spawnImpl);
   } else {
@@ -125,10 +126,31 @@ export async function tick(context, io = {}) {
     state.seen.push(`${identity(dialog)}:${dialog.handle || ''}`);
     writeJson(stateFile, state);
   }
-  const errors = dialogs.filter(d => !fresh.includes(d)).map(d => ({ dialogPid: d.pid, stillOpen: true }));
+  const errors = [];
+  const closeFailed = state.closeFailed || (state.closeFailed = {});
+  const closeLogged = state.closeLogged || (state.closeLogged = {});
+  // Stale still-open markers: once per dialog per day
+  const loggedDate = localDate(new Date(now));
+  for (const dialog of dialogs) {
+    if (fresh.includes(dialog)) continue;
+    const stillKey = `${dialog.pid}:${dialog.creationDate}:${dialog.handle || ''}`;
+    if (closeLogged[stillKey] !== loggedDate) {
+      closeLogged[stillKey] = loggedDate;
+      errors.push({ dialogPid: dialog.pid, stillOpen: true });
+    }
+  }
   for (const dialog of dialogs) { // retry failed or ignored closes without duplicating evidence
+    const key = `${dialog.pid}:${dialog.creationDate}:${dialog.handle || ''}`;
+    if (closeFailed[key]) continue;
     try { await (io.close || closeDialog)(dialog); }
-    catch(e) { errors.push({ dialogPid: dialog.pid, error: e.message }); }
+    catch(e) {
+      if (e.message === 'SYSTEM_PROCESS') closeFailed[key] = true;
+      const errKey = `${key}:${e.message}`;
+      if (!closeLogged[errKey]) {
+        closeLogged[errKey] = true;
+        errors.push({ dialogPid: dialog.pid, error: e.message });
+      }
+    }
   }
   if (errors.length) fs.appendFileSync(file, JSON.stringify({ at: new Date(now).toISOString(), closeErrors: errors }) + '\n', { mode: 0o600 });
   for (const kind of new Set(state.events.map(e => e.kind))) {

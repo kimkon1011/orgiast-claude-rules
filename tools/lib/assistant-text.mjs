@@ -104,6 +104,33 @@ export function isRealHumanEntry(entry) {
   return !!text && !MACHINE_USER_PREFIXES.some(prefix => text.startsWith(prefix));
 }
 
+export function readFirstHumanText(transcriptPath) {
+  if (!transcriptPath) return { text: '' };
+  let fd;
+  try {
+    fd = fs.openSync(transcriptPath, 'r');
+    const buffer = Buffer.alloc(64 * 1024);
+    const decoder = new TextDecoder();
+    let pending = '';
+    let bytes;
+    do {
+      bytes = fs.readSync(fd, buffer, 0, buffer.length, null);
+      const lines = (pending + decoder.decode(buffer.subarray(0, bytes), { stream: bytes > 0 })).split('\n');
+      pending = bytes ? lines.pop() : '';
+      for (const line of lines) {
+        let entry;
+        try { entry = JSON.parse(line); } catch { continue; }
+        if (entry?.type === 'user' && isRealHumanEntry(entry)) return { text: entryText(entry) };
+      }
+    } while (bytes);
+  } catch {
+    return { text: '' };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+  return { text: '' };
+}
+
 // Stop hook feedback is encoded as a user entry, but it does not start a new conversational
 // turn. Keep every assistant text since the last real user request so a retry can add only the
 // missing lines instead of repeating the preceding response.

@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { evaluateProgressCron } from './progress-cron-gate.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 import { evaluateGates } from './stop-gate-runner.mjs';
 
 const footer = (auto = 'CI の結果を確認して報告', session = 'まだ閉じない（作業中）') => `報告\n次に kim がすること: なし\nこの後の自動進行: ${auto}\nこのセッション: ${session}`;
@@ -137,7 +137,7 @@ test('malformed and missing transcript fail open', t => {
 });
 test('new nonpilot PC enforces immediately and runner evaluates the registered gate', async t => {
   const f = fixture(t);
-  assert.equal(rolloutMode('progress-cron-gate', { home: f.home, hostname: 'new-pc' }), 'deny');
+  assertWarnAndFallback('progress-cron-gate', { home: f.home, hostname: 'new-pc' }, 'deny');
   const saved = process.env.ORGIAST_HOME;
   process.env.ORGIAST_HOME = f.home;
   t.after(() => { if (saved === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = saved; });

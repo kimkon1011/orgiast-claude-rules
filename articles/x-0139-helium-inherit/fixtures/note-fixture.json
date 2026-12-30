@@ -1,0 +1,10 @@
+{
+  "title": "高価モデルで型を作り、Heliumに継承してコスト1/10",
+  "parts": [
+    "01-intro.md",
+    "02-problem.md",
+    "03-solution.md",
+    "04-case.md",
+    "05-action.md"
+  ]
+}

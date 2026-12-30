@@ -13,6 +13,7 @@ function fixture(t, body) {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const dir = path.join(home, '.claude'); fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'gemini-pricing.json'), JSON.stringify({ models: { 'gemini-3.6-flash': { inputUsdPerMillion: 0.75, outputUsdPerMillion: 3.75, batchMultiplier: 0.5 }, 'gemini-3.7-flash': { inputUsdPerMillion: 0.75, outputUsdPerMillion: 3.75, batchMultiplier: 0.5 } } }));
+  fs.writeFileSync(path.join(dir, 'lane-suspend.json'), JSON.stringify({ 'gemini/gemini-3.6-flash': { status: 'active' } }));
   const preload = path.join(home, 'fetch.mjs');
   // Freeze the child's local clock before its batch deadline. A real 23:59 clock
   // skips the job even with --force, leaving no usage ledger for rows() to read.
@@ -26,26 +27,28 @@ globalThis.fetch = async () => new Response(JSON.stringify(${JSON.stringify(body
 }
 test('llm-ask Gemini compatible response is recorded once with USD', (t) => {
   const f = fixture(t, { choices: [{ message: { content: 'answer' } }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
-  const result = f.run('llm-ask.mjs', ['--provider', 'gemini', '--no-fallback', 'question']);
+  const result = f.run('llm-ask.mjs', ['--category', 'other', '--provider', 'gemini', '--no-fallback', 'question']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /answer/);
   const rows = f.rows(); assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, 'other'); assert.equal(rows[0].categorySource, 'flag'); assert.equal(rows[0].caller, 'llm-ask');
   assert.equal(rows[0].in, 12); assert.equal(rows[0].out, 34); assert.equal(typeof rows[0].usd, 'number');
 });
 test('llm-ask missing usage is null, never a zero-cost success', (t) => {
   const f = fixture(t, { choices: [{ message: { content: 'answer' } }] });
-  const result = f.run('llm-ask.mjs', ['--provider', 'gemini', '--no-fallback', 'question']);
+  const result = f.run('llm-ask.mjs', ['--category', 'other', '--provider', 'gemini', '--no-fallback', 'question']);
   assert.equal(result.status, 0, result.stderr);
   const [row] = f.rows(); assert.equal(row.in, null); assert.equal(row.out, null); assert.equal(row.usd, null); assert.equal(row.estimated, true);
 });
 test('native Gemini batch records usageMetadata once with batch rate and thinking', (t) => {
   const f = fixture(t, { name: 'batches/test', state: 'JOB_STATE_SUCCEEDED', output: { inlinedResponses: { inlinedResponses: [{ response: { candidates: [{ content: { parts: [{ text: 'answer' }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 30, thoughtsTokenCount: 4 } } }] } } });
   const queue = path.join(f.dir, 'batch-queue'); fs.mkdirSync(queue);
-  fs.writeFileSync(path.join(queue, 'pending.jsonl'), JSON.stringify({ id: 'test', provider: 'gemini', model: 'gemini-3.7-flash', prompt: 'question' }) + '\n');
+  fs.writeFileSync(path.join(queue, 'pending.jsonl'), JSON.stringify({ id: 'test', provider: 'gemini', model: 'gemini-3.7-flash', category: 'classification', prompt: 'classify question' }) + '\n');
   const result = f.run('batch-run.mjs', ['--force']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /OK test gemini-batch/, result.stderr);
   const rows = f.rows(); assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, 'classification'); assert.equal(rows[0].caller, 'batch-run');
   assert.equal(rows[0].in, 12); assert.equal(rows[0].out, 34); assert.equal(rows[0].mode, 'batch');
   assert.equal(rows[0].usd, (12 * 0.75 + 34 * 3.75) / 1e6 * 0.5);
 });

@@ -1,0 +1,26 @@
+{
+  "dailyMaxUsd": 1.00,
+  "excludeChatPatterns": ["採用", "応募", "面接"],
+  "businesses": {
+    "general": "全業務共通",
+    "accounting": "経理・請求・支払い",
+    "external": "社外への送信・連絡",
+    "internal": "社内連絡",
+    "customers": "お客様対応・日程",
+    "booths": "展示会ブース",
+    "events": "イベント",
+    "conferences": "学会",
+    "recruiting": "採用",
+    "property": "民泊・不動産",
+    "legal": "法務・役所の手続き",
+    "travel": "出張・移動",
+    "development": "開発・プログラム",
+    "ai": "AIの使い分け・費用",
+    "sessions": "セッション運用",
+    "drive": "Google Drive・シート",
+    "monitoring": "見回り・台帳",
+    "logistics": "在庫・備品・発送",
+    "sales": "営業",
+    "other": "その他"
+  }
+}

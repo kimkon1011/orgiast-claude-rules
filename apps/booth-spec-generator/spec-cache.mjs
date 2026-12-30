@@ -2,6 +2,7 @@
 
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { sortObjectKeys } from '../../tools/sort-json-keys.mjs';
 
 const REQUIRED_ARRAY_PATHS = new Set(['booth.open_sides', 'booth.walls', 'items', 'views']);
 
@@ -60,7 +61,7 @@ function readIndex(cacheDir) {
 }
 
 function writeIndex(cacheDir, index) {
-  writeFileSync(join(cacheDir, 'index.json'), `${JSON.stringify(index, null, 2)}\n`, 'utf8');
+  writeFileSync(join(cacheDir, 'index.json'), `${JSON.stringify(sortObjectKeys(index), null, 2)}\n`, 'utf8');
 }
 
 /**
@@ -128,7 +129,7 @@ export function save(cacheDir, spec) {
   const specsDir = join(cacheDir, 'specs');
   mkdirSync(specsDir, { recursive: true });
   const filePath = join(specsDir, file);
-  const serialized = `${JSON.stringify(compressed)}\n`;
+  const serialized = `${JSON.stringify(sortObjectKeys(compressed))}\n`;
   writeFileSync(filePath, serialized, 'utf8');
 
   const index = readIndex(cacheDir);

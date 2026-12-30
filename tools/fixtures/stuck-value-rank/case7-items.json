@@ -1,0 +1,34 @@
+[
+  {
+    "id": "beds24-kyc",
+    "title": "Beds24本人確認（法人形態1項目）",
+    "unlocks": ["ota"],
+    "firstSeenAt": "2026-12-10T09:00:00+09:00",
+    "blocker": "法人形態の書類が不足",
+    "replyExample": "書類を送りました、確認してください"
+  },
+  {
+    "id": "ota",
+    "title": "OTA経路構築",
+    "value": { "unitYen": 32643, "perMonth": 8, "months": 12 },
+    "firstSeenAt": "2026-12-12T10:00:00+09:00"
+  },
+  {
+    "id": "aw-print",
+    "title": "A3-4-2-1 印刷",
+    "value": { "oneTimeYen": 16500 },
+    "firstSeenAt": "2026-12-12T12:00:00+09:00",
+    "deadlineAt": "2026-12-20T18:00:00+09:00"
+  },
+  {
+    "id": "aw-big",
+    "title": "大型加工機導入",
+    "value": { "oneTimeYen": 232860 },
+    "firstSeenAt": "2026-12-12T11:00:00+09:00"
+  },
+  {
+    "id": "aw-unknown",
+    "title": "見積もり未実施案件",
+    "firstSeenAt": "2026-12-11T08:00:00+09:00"
+  }
+]

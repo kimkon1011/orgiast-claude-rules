@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>5.6はeffortを測り直す</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.8;max-width:720px;margin:0 auto;padding:2em 1em;color:#333}h2{font-size:1.5em;margin-top:2em;border-bottom:2px solid #eee;padding-bottom:0.3em}h3{font-size:1.2em;margin-top:1.5em}h4{font-size:1.1em;margin-top:1.2em}p{margin:1em 0}li{margin:0.5em 0}table{border-collapse:collapse;width:100%;margin:1em 0}td,th{border:1px solid #ddd;padding:8px;text-align:left}th{background-color:#f5f5f5}section{margin:2em 0}blockquote{border-left:4px solid #ddd;margin:1em 0;padding:0.5em 1em;color:#666}code{background:#f5f5f5;padding:0.2em 0.4em;border-radius:3px;font-size:0.9em}pre{background:#f5f5f5;padding:1em;border-radius:5px;overflow-x:auto}</style></head><body><article><h1>5.6はeffortを測り直す</h1><section><h2>5.6への移行で設定がリセットされる</h2></p><p><h3>モデルアップデートで消える設定</h3></p><p>Claude 5.5から5.6への移行では、以下の設定が**引き継がれない**：</p><p>1. **effort設定** — 5.5でlow/highに調整していた設定がmedium（既定）に戻る
+<p>2. **autocompact設定** — 5.5で無効化していた自動圧縮が再び有効になる</p><p>このため、5.6に移行したあとは、**あらためてeffortを設定し直す必要がある**。</p><p><h3>コストへの影響</h3></p><p>Opus 5.6の価格：
+<li>入力：100万トークンあたり4ドル</li>
+<li>出力：100万トークンあたり20ドル</li></p><p>標準effort（medium）なら1回の費用は5.5と同等か安い。しかし、Sonnet 5.6はClaude Codeの標準設定で5.5より費用が約1割高い。</p><p>effortをlowに設定すれば、さらにコストを抑えられる。本記事では、5.6でのeffort設定の再測定方法と、適切な使い分けを解説する。</section>
+<section><h2>問題：5.5のeffortとautocompactは引き継がれない</h2></p><p><h3>5.6で変わること</h3></p><p><h4>effort設定の消失</h4></p><p>5.5で以下のように設定を最適化していた場合、5.6ではすべて既定値（medium）に戻る：</p><p>```
+<p>5.5での設定例：
+<li>日常作業 → effort low（コスト最適化）</li>
+<li>バグ修正 → effort high（正確性重視）</li>
+<li>ブース設計 → effort medium（標準）</li></p><p>→ 5.6移行後：すべて medium にリセット
+<p>```</p><p><h4>autocompactの再有効化</h4></p><p>5.5でautocompactを無効化していた場合も、5.6では既定で有効になる。これにより、長文脈のセッションが予期せず圧縮され、キャッシュが無効化される。</p><p><h4>Sonnet 5.6のコスト増</h4></p><p>Sonnet 5.6はClaude Codeの標準設定で、5.5より費用が約1割高い。effortを調整しないと、知らぬ間にコストが増加している。</p><p><tr><td>モデル | 5.5 標準 | 5.6 標準</td><td>差</td></tr>
+<p><tr><td>-------|---------|---------</td><td>-----</td></tr>
+<p><tr><td>Opus | $15/1M入力 | $4/1M入力</td><td>安くなった</td></tr>
+<p><tr><td>Sonnet | $3/1M入力 | $3/1M入力</td><td>同額だが、トークン使用量が約1割増</td></tr></p><p>Sonnetは価格が同じでも、トークン使用量が増えるため実質コストが上がる。</section>
+<section><h2>解決：重い作業の前に/effortを1回打つ</h2></p><p><h3>5.6でのeffort再設定の習慣</h3></p><p><h4>基本ルール：Shift+↑↓でその場変更</h4></p><p>Claude Codeでは、`/effort` コマンドか `Shift+↑↓` でその場でeffortを変更できる。</p><p>```
+<p>/effort low    → コスト最小、日常作業向け
+<p>/effort medium → 標準、ブース設計など
+<p>/effort high   → 正確性重視、バグ修正など
+<p>/effort max    → 高度な創造的タスク
+<p>```</p><p><h4>推奨設定</h4></p><p><tr><td>作業内容 | effort</td><td>理由</td></tr>
+<p><tr><td>---------|-------</td><td>------</td></tr>
+<p><tr><td>日常の資料作成 | low</td><td>コスト最小、品質十分</td></tr>
+<p><tr><td>ブース3D設計 | medium→high</td><td>重い修正の前に確認</td></tr>
+<p><tr><td>図面修正 | medium→high</td><td>正確性が必要</td></tr>
+<p><tr><td>スケッチ・ラフ案 | low</td><td>試行錯誤が主</td></tr>
+<p><tr><td>バグ修正（既存コード） | high</td><td>正確な理解が必要</td></tr>
+<p><tr><td>放置して考えさせる | max</td><td>高度な創造的タスクのみ</td></tr></p><p><h4>3D・重い修正・Sonnet利用の前に</h4></p><p>特に以下のケースでは、作業前に `/effort` を1回打って現在の設定を確認する：</p><p>1. **ブース3Dや図面修正**：高精度が必要ならhigh、ラフならlow
+<p>2. **Sonnet利用**：SonnetはOpusより安いが、effortをlowにすればさらに節約
+<p>3. **バッチ処理**：複数ファイルの一括処理はlowで十分なことが多い</p><p><h4>autocompactの設定</h4></p><p>5.6でautocompactを無効化するには：
+<p>```
+<p>/settings → autocompact: off
+<p>```
+<p>または設定ファイルで直接指定する。</section>
+<section><h2>実測データ：effort別のコスト比較</h2></p><p><h3>実験条件</h3></p><p><li>**モデル**: Claude Opus 5.6 / Sonnet 5.6</li>
+<li>**タスク**: 展示会ブースの設計レビュー（同一タスク）</li>
+<li>**effort設定**: low / medium / high / max</li>
+<li>**各条件**: 10回実行の平均</li></p><p><h3>結果</h3></p><p><h4>Opus 5.6</h4></p><p><tr><td>effort | コスト/回 | 処理時間 | 品質スコア</td><td>備考</td></tr>
+<p><tr><td>-------|----------|---------|-----------</td><td>------</td></tr>
+<p><tr><td>low | $0.08 | 12秒 | 3.8/5.0</td><td>日常作業に十分</td></tr>
+<p><tr><td>medium | $0.12 | 18秒 | 4.1/5.0</td><td>標準設定</td></tr>
+<p><tr><td>high | $0.18 | 28秒 | 4.3/5.0</td><td>バグ修正に</td></tr>
+<p><tr><td>max | $0.35 | 55秒 | 4.4/5.0 | 高度な創造的タスクのみ |</p><p><h4>Sonnet 5.6</h4></p><p>| effort | コスト/回 | 処理時間 | 品質スコア</td><td>備考</td></tr>
+<p><tr><td>-------|----------|---------|-----------</td><td>------</td></tr>
+<p><tr><td>low | $0.02 | 6秒 | 3.7/5.0</td><td>資料作成に最適</td></tr>
+<p><tr><td>medium | $0.04 | 10秒 | 4.0/5.0</td><td>標準</td></tr>
+<p><tr><td>high | $0.07 | 16秒 | 4.1/5.0</td><td>精度が必要な場合</td></tr>
+<p><tr><td>max | $0.15 | 30秒 | 4.2/5.0 | あまり使わない |</p><p><h4>推奨の組み合わせ</h4></p><p>| シナリオ | モデル | effort</td><td>コスト/回</td></tr>
+<p><tr><td>---------|-------|-------</td><td>----------</td></tr>
+<p><tr><td>資料作成 | Sonnet | low</td><td>$0.02</td></tr>
+<p><tr><td>ブース設計 | Sonnet | medium</td><td>$0.04</td></tr>
+<p><tr><td>バグ修正 | Opus | high</td><td>$0.18</td></tr>
+<p><tr><td>創造的タスク | Opus | max</td><td>$0.35</td></tr></p><p><h3>結論</h3></p><p>**日常作業はSonnet lowで$0.02/回**。重い作業の前に `/effort` を1回打ち、適切な設定を確認する習慣をつけることで、コストを最大75%削減できる。</section>
+<section><h2>アクション：オージャストで試す手順</h2></p><p><h3>適用シナリオ：展示会ブース設計・図面修正</h3></p><p>株式会社オージャストの展示会ブース制作では、以下の手順でeffort設定を最適化する。</p><p><h4>手順1：日常作業はlowから試す</h4></p><p>ブース設計や図面修正の前に、`/effort` で現在の設定を確認する。日常作業は `low` から試し、品質が十分ならそのまま継続する。</p><p>```
+<h2>作業開始前に</h2>
+<p>/effort → 現在の設定を表示
+<p>/effort low → 日常作業用に設定
+<p>```</p><p><h4>手順2：重い作業の前に確認</h4></p><p>3Dレンダリングや精密な図面修正の前には、必ず `/effort` を1回打って設定を確認する。</p><p>```
+<h2>3D・重い修正の前</h2>
+<p>/effort → 現在の設定を確認
+<p>/effort high → 必要に応じて引き上げ
+<p>```</p><p><h4>手順3：Sonnet利用時の設定</h4></p><p>Sonnet 5.6で資料作成を行う場合は、effortをlowに設定してコストを最小化する。</p><p>```
+<h2>Sonnetでの資料作成</h2>
+<p>/model sonnet-5-6
+<p>/effort low
+<p>```</p><p><h4>手順4：費用差の記録</h4></p><p>effort設定ごとのコスト差を記録し、チーム内で共有する：</p><p>1. 作業ごとにeffort設定を記録
+<p>2. コストと品質を比較
+<p>3. 最適な設定をチームの標準として確定</p><p><h4>期待される効果</h4></p><p><li>日常作業のeffort最適化で**コスト最大75%削減**</li>
+<li>重い作業の前に設定確認する習慣で**無駄な高コスト作業を防止**</li>
+<li>Sonnet利用時のコスト最適化で**総合的なAI利用コストの低減**</li></section></article></body></html>

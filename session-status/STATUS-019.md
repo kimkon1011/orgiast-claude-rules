@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-30 16:10 JST
+# session-status  PC=019  host=019  updated 2026-12-30 17:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 295
@@ -29,7 +29,7 @@
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・event-shop-scale-019・停止・最終更新 12/26 23:03、STATUS.mdあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:次の手順に着手する
 - 019・fdl-draft-0110・停止・最終更新 12/30 15:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/30 15:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/30 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -234,7 +234,7 @@
 - 019・STATUS・金さん待ち・116回目の実測（12-27 08:14）の記録は完了。EC-019-037・040・041・042 は変化なしの未完了（人のログイン操作待ち）。classification は完了済み。kim-inbox の関連59件は表示0回で、金さんに届いていないおそれ・期限EC-019-040 は 2026-12-24 18:00、EC-019-041・042 は 2026-12-25 18:00 で、いずれも超過・次:金さんに決めてほしいこと＝Netlify の GitHub 連携の可否（#253）。ほかに kim@ の画面で日報GASの再デプロイ（EC-019-040）、LINE の鍵の発行（EC-019-041）が要る
 - 019・STATUS・金さん待ち・117回目の実測（12-27 08:44）の記録は完了。EC-019-037・040・041・042 は変化なしの未完了（人のログイン操作待ち）。classification は完了済み。kim-inbox の関連61件は表示0回で、金さんに届いていないおそれ・期限EC-019-040 は 2026-12-24 18:00、EC-019-041・042 は 2026-12-25 18:00 で、いずれも超過・次:金さんに決めてほしいこと＝Netlify の GitHub 連携の可否（#253）。ほかに kim@ の画面で日報GASの再デプロイ（EC-019-040）、LINE の鍵の発行（EC-019-041）が要る
 - 019・order-019-20261229-1939-019-gemini-lane-stop・進行中・停止設定は適用済み（PR #4694）。是正後24時間の集計待ち・期限2026-12-30 20:25・次:予約タスク OrgiastGeminiStopReport019 が 2026-12-30 20:25 に summary-019.md へ集計を記録し、この STATUS を更新する
-- 019・order-019-20261230-1500-fuwa-pace-019・停止・最終更新 12/30 16:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261230-1500-fuwa-pace-019・完了・受信ルーターの修正（PR #4706）と台帳の修正（PR #4707）を反映し、台帳12行を完了、summary-019 に記録した・期限なし・次:残り21行は summary-019 の「4. 残っている期限超過行」の待ち先しだい。最優先は Netlify の鍵の再発行の可否
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -289,7 +289,7 @@
 - 019・truststudio-1261・停止・最終更新 12/28 17:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・truststudio-backup-20261230・停止・最終更新 12/30 15:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・usage-beat・停止・最終更新 12/30 16:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・usage-beat・停止・最終更新 12/30 17:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・visit-selftest-repair・停止・最終更新 12/02 08:21、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・work-019-1211・停止・最終更新 12/11 02:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・x-ai-tips 成果0件・課金継続の調査・金さん待ち・真因は確定したが、修正を実装できる安いAIが全滅している（Codex 11/29 まで利用枠切れ / OpenRouter 402 残高不足 / Gemini 402 / GLM 11/27 19:53 まで cooldown / DeepSeek は書き込み不可で捏造報告）。入金は支払い行為のため無人セッションでは実行できない・期限なし（今夜は x.ai も OpenRouter も残高切れで呼び出しが失敗するため、費用の流出はほぼ止まっている）・次:どれかのレーンが復帰したら `C:\Users\user\pending-instructions\xai-stop-when-no-yield.md` をそのまま委譲する（作業ツリー `C:\Users\user\wt-xai-noyield` / ブランチ `fix/xai-stop-when-no-yield` は作成済み・コード変更はまだ0）。金さん

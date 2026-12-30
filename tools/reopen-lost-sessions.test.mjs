@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { getLoadGuardStatus, hasConversation, hasHostExit, exclusion, parseAgents, parseOptions, localIndex, acquireLock, resolveClaudeCli, reopenLost, watchReopen, findWorkspaceForCwd, parseJsonTolerant, uriToPath, resolveReopenFolder, agentsFromRegistry, writeProgress, measureCpuAsync, hasCodeWindow, resolveLaunchTarget, watchdogRecord, measureUserIdleSec, DEFAULT_REOPEN_MAX_CLAUDE } from './reopen-lost-sessions.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
-import { unverifiedStreakCounts, isSessionProcessRunning, connectedRcSessionIds, fetchWithRetry, recordApiResult } from './reopen-lost-sessions.mjs';
+import { CLAUDE_PROCESS_SCRIPT } from './lib/windows-process.mjs';
+import { unverifiedStreakCounts, isSessionProcessRunning, connectedRcSessionIds, recordApiResult, fetchWithRetry, readFailState, writeFailState, FAIL_STATE_FILE, CONSECUTIVE_FAIL_THRESHOLD } from './reopen-lost-sessions.mjs';
 
 const since = '2026-11-05T19:40:00Z', until = '2026-11-05T20:15:00Z';
 const exit = { event_type: 'system', payload: { reason: 'host_exit' }, created_at: since };
@@ -253,6 +256,94 @@ test('unknown agents prevents API/open; concurrent lock and stale lock', async t
   assert.equal(acquireLock(file), null); release();
   fs.writeFileSync(file, 'stale'); fs.utimesSync(file, new Date(0), new Date(0));
   acquireLock(file)();
+});
+
+function runReopenCli(base, ...args) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), ...args], {
+    env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+}
+
+test('watch CLI logs a live lock as a successful skip and preserves watch state', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  const stateFile = path.join(base, 'reopen-lost-sessions-state.json');
+  const state = JSON.stringify({ watermark: since });
+  fs.writeFileSync(stateFile, state);
+  writeFailState(base, { consecutiveFails: 7, lastFailAt: since });
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const log = fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8').trim();
+  const { at, skipped, holderPid, lockAgeSec, stale } = JSON.parse(log);
+  assert.equal(new Date(at).toISOString(), at);
+  assert.equal(skipped, 'locked');
+  assert.equal(holderPid, process.pid);
+  assert.ok(lockAgeSec >= 0 && lockAgeSec <= 600);
+  assert.equal(stale, false);
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), state);
+  assert.equal(readFailState(base).consecutiveFails, 7);
+});
+
+test('acquireLock reclaims an 11-minute-old lock with a live PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const now = Date.now();
+  const staleTime = new Date(now - 11 * 60_000);
+  fs.writeFileSync(lock, String(process.pid));
+  fs.utimesSync(lock, staleTime, staleTime);
+
+  const release = acquireLock(lock, now);
+  assert.equal(typeof release, 'function');
+  try {
+    assert.ok(fs.statSync(lock).mtimeMs > staleTime.getTime());
+  } finally {
+    release();
+  }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock reclaims a fresh lock left by a dead PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const child = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(child.status, 0);
+  fs.writeFileSync(lock, String(child.pid));
+
+  const release = acquireLock(lock);
+  assert.equal(typeof release, 'function');
+  try { assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid)); }
+  finally { release(); }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('watch CLI logs locked and exits 1 when the lock cannot be reclaimed', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions.lock'));
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+  assert.equal(entry.error, 'locked');
+});
+
+test('CLI logs an uncaught error and exits 1, with no log writes in dry run', t => {
+  const base = fixture(t);
+  const log = path.join(base, 'reopen-lost-sessions.log');
+  const dry = runReopenCli(base, '--dry-run', '--unknown-option');
+  assert.equal(dry.status, 1, dry.stderr || dry.stdout);
+  assert.equal(fs.existsSync(log), false);
+
+  const run = runReopenCli(base, '--unknown-option');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(log, 'utf8'));
+  assert.equal(new Date(entry.at).toISOString(), entry.at);
+  assert.equal(entry.stage, 'uncaught');
+  assert.equal(entry.error, 'Invalid option: --unknown-option');
 });
 
 test('API failure is explicit and partial candidates survive API-only deadline', async t => {
@@ -1590,7 +1681,7 @@ test('countWindowsClaudeProcesses: orphan claude processes (parent PID not alive
   assert.equal(count, 3, 'orphan process should be excluded');
 });
 
-test('loadGuard: credential diagnostics show missing file/field details', async t => {
+test('loadGuard: missing credential file is graceful; malformed credential/config diagnostics remain', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reopen-cred-diag-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const base = path.join(root, '.claude');
@@ -1599,8 +1690,8 @@ test('loadGuard: credential diagnostics show missing file/field details', async 
   // Case A: Missing .credentials.json
   let result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe',
     fetchImpl: async () => assert.fail(), spawn: () => { throw Error('should not spawn'); } });
-  assert.ok(result.error, 'should have error');
-  assert.match(result.error, /credentials file not found/, `missing cred file: ${result.error}`);
+  assert.equal(result.error, undefined, 'missing credential file should not be an error');
+  assert.equal(result.rcAvailable, false, 'missing credential file should mark RC unavailable');
 
   // Case B: Missing .claude.json
   fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
@@ -2255,106 +2346,379 @@ test('title containing 【閉じて可】 skips candidate and sets skipped.closa
   assert.equal(resultWatch.skipped.closable, 1);
 });
 
+test('measureUserIdleSec: 通常は15秒で打ち切り、タイムアウト時は測定不能を返す', () => {
+  let timeout;
+  const sec = measureUserIdleSec({ spawn: (_, __, options) => {
+    timeout = options.timeout;
+    return { error: new Error('ETIMEDOUT'), status: null };
+  } });
+  assert.equal(timeout, 15000);
+  assert.equal(sec, null);
+});
+
 test('measureUserIdleSec: Win32 実機で数値を返す（Add-Type 完全性の回帰防止）', { skip: process.platform !== 'win32' }, () => {
-  const sec = measureUserIdleSec();
+  // CI の並列実行時は PowerShell 起動と Add-Type に余裕を持たせる。実際のスクリプトと判定は共通。
+  const sec = measureUserIdleSec(process.env.CI ? {
+    spawn: (cmd, args, options) => spawnSync(cmd, args, { ...options, timeout: 60000 }),
+  } : {});
   assert.ok(Number.isInteger(sec), `measureUserIdleSec() returned non-integer: ${sec}`);
   assert.ok(sec >= 0, `measureUserIdleSec() returned negative: ${sec}`);
 });
 
 // ── fetchWithRetry ──────────────────────────────────────
 
-test('fetchWithRetry: 4xx (non-429) は再試行せずすぐ返す', async () => {
-  let attempts = 0;
-  const fetchImpl = async () => { attempts++; return { ok: false, status: 403 }; };
-  const response = await fetchWithRetry('http://x', { fetchImpl });
-  assert.equal(response.status, 403);
-  assert.equal(attempts, 1, 'should not retry 403');
+test('fetchWithRetry: 200 は1回目で返る', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 1);
 });
 
-test('fetchWithRetry: 429 は指数バックオフで再試行する', async () => {
-  let attempts = 0;
-  const fetchImpl = async () => { attempts++; return { ok: false, status: 429 }; };
-  const response = await fetchWithRetry('http://x', { fetchImpl, retries: 2, baseDelayMs: 1 });
-  assert.equal(response.status, 429);
-  assert.equal(attempts, 3, 'should retry 429 2+1=3 times');
+test('fetchWithRetry: 4xx（非 429）は即座に返りリトライしない', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 3, {
+    fetchImpl: async () => { calls++; return { ok: false, status: 403 }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.equal(res.status, 403);
+  assert.equal(calls, 1);
 });
 
-test('fetchWithRetry: 5xx は指数バックオフで再試行する', async () => {
-  let attempts = 0;
-  const fetchImpl = async () => { attempts++; return { ok: false, status: 502 }; };
-  const response = await fetchWithRetry('http://x', { fetchImpl, retries: 1, baseDelayMs: 1 });
-  assert.equal(response.status, 502);
-  assert.equal(attempts, 2, 'should retry 502');
+test('fetchWithRetry: 429 はリトライする', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return calls < 3 ? { ok: false, status: 429 } : { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 3);
 });
 
-test('fetchWithRetry: ネットワーク例外は再試行する', async () => {
-  let attempts = 0;
-  const fetchImpl = async () => { attempts++; throw Error('ENOTFOUND'); };
-  await assert.rejects(() => fetchWithRetry('http://x', { fetchImpl, retries: 1, baseDelayMs: 1 }));
-  assert.equal(attempts, 2);
+test('fetchWithRetry: 5xx はリトライする', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return calls < 3 ? { ok: false, status: 503 } : { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 3);
 });
 
-test('fetchWithRetry: 試行ごとに新しい signal が作られる', async () => {
-  const signals = [];
-  const fetchImpl = async (_url, opts) => { signals.push(opts.signal); throw Error('net err'); };
-  await assert.rejects(() => fetchWithRetry('http://x', { fetchImpl, retries: 1, baseDelayMs: 1 }));
-  assert.equal(signals.length, 2);
-  assert.notEqual(signals[0], signals[1], 'each attempt gets a new AbortSignal');
+test('fetchWithRetry: リトライ上限に達すると最後の response を返す（例外を投げない）', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return { ok: false, status: 503 }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.equal(res.status, 503);
+  assert.equal(calls, 3);
 });
 
-test('fetchWithRetry: deadline を超える再試行はしない', async () => {
-  let attempts = 0;
-  const now = () => 1000;
-  const deadline = 1000;
-  const fetchImpl = async () => { attempts++; return { ok: false, status: 502 }; };
-  const response = await fetchWithRetry('http://x', { fetchImpl, retries: 3, baseDelayMs: 10, deadline, now });
-  assert.equal(response.status, 502);
-  assert.equal(attempts, 1, 'deadline exceeded on first attempt');
+test('fetchWithRetry: ネットワーク例外はリトライし最後に throw', async () => {
+  await assert.rejects(fetchWithRetry('https://test', {}, 1, {
+    fetchImpl: async () => { throw new Error('ECONNREFUSED'); },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  }));
 });
 
-test('fetchWithRetry: 成功したら response を返す', async () => {
-  const fetchImpl = async () => ({ ok: true, status: 200 });
-  const response = await fetchWithRetry('http://x', { fetchImpl });
-  assert.equal(response.status, 200);
+test('fetchWithRetry: 再試行ごとに新しい signal を使う（古い signal の abort が残りの試行を妨げない）', async () => {
+  let calls = 0;
+  let signals = [];
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    timeoutMs: 50000,
+    fetchImpl: async (url, opts) => {
+      calls++;
+      signals.push(opts.signal);
+      if (calls === 1) { opts.signal.addEventListener('abort', () => {}); return { ok: false, status: 429 }; }
+      return { ok: true };
+    },
+    nowFn: () => 0, deadline: Infinity,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 2);
+  assert.notEqual(signals[0], signals[1], 'each retry should get a new signal');
 });
 
-// ── recordApiResult ─────────────────────────────────────
+test('fetchWithRetry: 次の試行が期限に間に合わない場合は最後の応答・例外を保持する', async () => {
+  const response = { ok: false, status: 502 };
+  const error = new Error('network unavailable');
+  for (const failure of [response, error]) {
+    let calls = 0;
+    const result = fetchWithRetry('https://test', {}, 2, {
+      nowFn: () => 100, deadline: 1100,
+      fetchImpl: async () => {
+        calls++;
+        if (failure === error) throw error;
+        return failure;
+      },
+    });
+    if (failure === error) await assert.rejects(result, e => e === error);
+    else assert.equal(await result, response);
+    assert.equal(calls, 1);
+  }
+});
 
-test('recordApiResult: 7回連続失敗まで false、8回目で true', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-api-'));
+test('fetchWithRetry: 待機後も期限内なら一時障害から復帰できる', async () => {
+  let calls = 0;
+  const result = await fetchWithRetry('https://test', {}, 2, {
+    nowFn: () => 100, deadline: 1101,
+    fetchImpl: async () => {
+      if (++calls === 1) throw new Error('fetch failed');
+      return { ok: true };
+    },
+  });
+  assert.ok(result.ok);
+  assert.equal(calls, 2);
+});
+
+test('fetchWithRetry: deadline 超過で throw', async () => {
+  let clock = 0;
+  await assert.rejects(fetchWithRetry('https://test', {}, 1, {
+    fetchImpl: async () => { clock = 100; return { ok: false, status: 429 }; },
+    nowFn: () => clock, deadline: 50, timeoutMs: 50000,
+  }));
+});
+
+// ── recordApiResult ────────────────────────────────────
+
+test('recordApiResult: 連続 7 回失敗でも exit 1 にならない', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-7-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const base = path.join(root, '.claude');
   fs.mkdirSync(base, { recursive: true });
   for (let i = 0; i < 7; i++) {
-    assert.equal(recordApiResult(base, 'fetch timeout'), false, `attempt ${i + 1} should be false`);
+    assert.equal(recordApiResult(base, 'some error', new Date().toISOString()), false);
   }
-  assert.equal(recordApiResult(base, 'fetch timeout'), true, '8th attempt should be true');
-  const state = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-fail-state.json'), 'utf8'));
-  assert.equal(state.count, 8);
+  const state = readFailState(base);
+  assert.equal(state.consecutiveFails, 7);
 });
 
-test('recordApiResult: 成功するとカウンタが0に戻る', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-reset-'));
+test('recordApiResult: 連続 8 回失敗で exit 1 が必要', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-8-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const base = path.join(root, '.claude');
   fs.mkdirSync(base, { recursive: true });
-  recordApiResult(base, 'error'); recordApiResult(base, 'error'); recordApiResult(base, 'error');
-  assert.equal(recordApiResult(base, null), false, 'success resets counter');
-  const state = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-fail-state.json'), 'utf8'));
-  assert.equal(state.count, 0);
+  for (let i = 0; i < 7; i++) {
+    recordApiResult(base, 'error');
+  }
+  assert.equal(recordApiResult(base, 'error'), true);
 });
 
-test('recordApiResult: 初回呼び出し（state ファイル無し）で count=1', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-first-'));
+test('recordApiResult: 成功でカウンターを 0 に戻す', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-reset-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const base = path.join(root, '.claude');
   fs.mkdirSync(base, { recursive: true });
-  assert.equal(recordApiResult(base, 'timeout'), false, 'first call should be false');
-  const state = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-fail-state.json'), 'utf8'));
-  assert.equal(state.count, 1);
+  for (let i = 0; i < 5; i++) recordApiResult(base, 'error');
+  assert.equal(readFailState(base).consecutiveFails, 5);
+  recordApiResult(base, null);
+  assert.equal(readFailState(base).consecutiveFails, 0);
 });
 
-test('recordApiResult: 既定の閾値は 8', () => {
-  const src = fs.readFileSync(new URL('./reopen-lost-sessions.mjs', import.meta.url), 'utf8');
-  assert.ok(src.includes('threshold = 8'), 'default threshold should be 8');
+test('CLI entry point: apiError 単発では process.exitCode を立てず、連続 8 回で立てる', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-exit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  // Simulate CLI entry point logic for watch mode (lines 1308-1312 equivalent)
+  // apiError alone without error/failed/unverified should not set exitCode
+  // because recordApiResult returns false for a single transient failure
+  let exitCode = 0;
+  const check = (result) => {
+    if (result.error || result.failed?.length || result.unverified?.length) exitCode = 1;
+    if ((result.candidates?.length || 0) > 0 && (result.reopened?.length || 0) === 0 && result.skipped?.loadGuard > 0) exitCode = 1;
+    if (recordApiResult(base, result.apiError)) exitCode = 1;
+  };
+  check({ apiError: 'API time limit', error: undefined, candidates: [], reopened: [], skipped: {} });
+  assert.equal(exitCode, 0, 'single apiError should not set exitCode');
+  // 連続 8 回で exitCode が立つ
+  for (let i = 0; i < 7; i++) recordApiResult(base, 'error');
+  exitCode = 0;
+  check({ apiError: 'error', error: undefined, candidates: [], reopened: [], skipped: {} });
+  assert.equal(exitCode, 1, '8th consecutive failure should set exitCode');
+});
+
+test('recordApiResult: 初回はカウンターが 1 になる', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-first-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  assert.equal(recordApiResult(base, 'error'), false);
+  assert.equal(readFailState(base).consecutiveFails, 1);
+});
+
+for (const scenario of ['verified', 'recovered by RC', 'still unverified', 'dispatch failure', 'closed meanwhile', 'alive meanwhile']) {
+  test(`拡張再試行: ${scenario}`, async t => {
+    const base = fixture(t), opts = guardOptions(base);
+    const { spawn, fetchImpl } = opts;
+    let waits = 0, attempts = 0, verificationAgentChecks = 0;
+    opts.wait = async ms => { if (ms === 90000) waits++; };
+    opts.spawn = (cmd, args) => {
+      if (waits && args[0] === 'agents') {
+        verificationAgentChecks++;
+        if (scenario === 'alive meanwhile' && verificationAgentChecks >= 2) {
+          return { status: 0, stdout: JSON.stringify([{ kind: 'interactive', sessionId: 'one' }]) };
+        }
+      }
+      if (args.at(-1).includes('vscode://orgiast.next-session/reopen?session=one')) {
+        attempts++;
+        if (scenario === 'dispatch failure') return { status: 1, stdout: '', stderr: 'mock failure' };
+      }
+      return spawn(cmd, args);
+    };
+    opts.fetchImpl = async url => {
+      if (!waits) return fetchImpl(url);
+      if (scenario === 'closed meanwhile') {
+        fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['one'] }));
+      }
+      const connected = scenario === 'verified' || (scenario === 'recovered by RC' && waits === 2);
+      return { ok: true, json: async () => ({ data: [{ id: 'cse_one', connection_status: connected ? 'connected' : 'disconnected' }] }) };
+    };
+    const result = await reopenLost(opts);
+    const retried = ['recovered by RC', 'still unverified'].includes(scenario);
+    const verified = ['verified', 'recovered by RC'].includes(scenario);
+    assert.equal(result.reopened.length, 1);
+    assert.equal(attempts, Number(retried || scenario === 'dispatch failure'));
+    assert.equal(waits, retried ? 2 : 1);
+    assert.deepEqual(result.retriedViaExtension, retried ? ['one'] : []);
+    assert.deepEqual(result.verified, verified ? ['one'] : []);
+    assert.deepEqual(result.unverified, verified ? [] : ['one']);
+    if (scenario === 'dispatch failure') assert.equal(result.extensionRetryFailed[0].id, 'one');
+    if (scenario === 'closed meanwhile') assert.equal(result.skipped.closed, 1);
+    if (scenario === 'alive meanwhile') assert.equal(result.skipped.alive, 1);
+  });
+}
+for (const count of [25, 19, 0]) {
+  test(`Windows reconnection uses one shared process snapshot with ${count} open sessions`, async t => {
+    const base = fixture(t);
+    fs.writeFileSync(path.join(base, 'projects', 'proj', 'two.jsonl'), [
+      { type: 'bridge-session', bridgeSessionId: 'cse_two' },
+      { type: 'user', cwd: 'C:\\work', message: { content: 'hello' } },
+    ].map(JSON.stringify).join('\n'));
+
+    const opts = guardOptions(base, {
+      concurrencyPlatform: 'win32', checkClaude: true,
+      env: { APPDATA: path.join(base, 'no-appdata'), REOPEN_MAX_CLAUDE: '30' },
+      fetchImpl: async url => ({
+        ok: true,
+        json: async () => url.includes('/events?') ? { data: [exit] } : {
+          data: ['cse_one', 'cse_two'].map(id => ({ id })),
+        },
+      }),
+    });
+    let snapshots = 0;
+    let uriCalls = 0;
+    const spawn = opts.spawn;
+    opts.spawn = (cmd, args) => {
+      if (args.at(-1) === CLAUDE_PROCESS_SCRIPT) {
+        snapshots++;
+        return { status: 0, stdout: JSON.stringify(Array.from({ length: count }, (_, index) => ({
+          Name: 'claude.exe', ProcessId: index + 100, CommandLine: 'claude.exe --resume=other',
+        }))) };
+      }
+      if (args.at(-1).includes('--open-url')) uriCalls++;
+      return spawn(cmd, args);
+    };
+
+    const result = await reopenLost(opts);
+    const expectedOpens = Math.min(2, Math.max(0, 20 - count));
+    // 拡張再試行の前再確認（isSessionProcessRunning）は共有スナップショットを使わず現時点を取り直す:
+    // この fixture は opened 全員 unverified → 全員拡張再試行 → スナップショットは 1 + retried 回
+    assert.equal(snapshots, 1 + expectedOpens);
+    assert.equal(uriCalls, expectedOpens * 2); // 初回オープン + 全員拡張再試行
+    assert.equal(result.candidates.length, 2);
+    assert.equal(result.reopened.length, expectedOpens);
+    if (expectedOpens < 2) {
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8')).sessionConcurrencyCap,
+        { ok: false, reason: 'session_concurrency_cap', count: count + expectedOpens, limit: 20 });
+    } else {
+      assert.equal(result.sessionConcurrencyCap, undefined);
+    }
+  });
+}
+
+test('progress records the scan in order and keeps its start time through completion', async t => {
+  const base = fixture(t);
+  const file = path.join(base, 'reopen-lost-sessions-progress.json');
+  const stages = [];
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (target, data, ...args) => {
+    if (target === file) stages.push(JSON.parse(data).stage);
+    return write(target, data, ...args);
+  });
+  const result = await reopenLost(guardOptions(base, {
+    fetchImpl: async url => ({ ok: true, json: async () => ({
+      data: url.includes('/events?') ? [] : [{ id: 'cse_one' }],
+    }) }),
+  }));
+  assert.equal(result.error, undefined);
+  assert.equal(result.apiError, undefined);
+  assert.deepEqual(stages, ['lock', 'auth', 'alive', 'index', 'api-list', 'events-batch', 'log-write', 'done']);
+  const progress = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(progress.stage, 'done');
+  assert.equal(progress.startedAt, result.at);
+  assert.equal(progress.pid, process.pid);
+  assert.ok(Number.isFinite(Date.parse(progress.at)));
+});
+
+for (const stalled of [true, false]) {
+  test(`watch CLI ${stalled ? 'exits 2 on a stalled listing' : 'clears the watchdog after a normal scan'}`, t => {
+    const base = fixture(t);
+    fs.mkdirSync(path.join(base, 'sessions'));
+    const preload = path.join(base, 'watch-test.cjs');
+    // Shorten only the 20-minute timer in the child and isolate all external calls.
+    fs.writeFileSync(preload, `
+      require('node:child_process').spawnSync = () => ({ status: 0, stdout: '[]' });
+      require('node:module').syncBuiltinESMExports();
+      const timer = global.setTimeout;
+      global.setTimeout = (fn, ms, ...args) => timer(fn, ms === 1200000 ? 50 : ms, ...args);
+      global.fetch = async () => ${stalled ? 'new Promise(() => {})' : '({ ok: true, json: async () => ({ data: [] }) })'};
+    `);
+    const run = spawnSync(process.execPath, ['--require', preload,
+      fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), '--watch'], {
+      env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+      encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(run.status, stalled ? 2 : 0, run.stderr || run.stdout);
+    assert.equal(fs.existsSync(path.join(base, 'reopen-lost-sessions.lock')), false);
+    const progress = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-progress.json'), 'utf8'));
+    assert.equal(progress.stage, stalled ? 'watchdog' : 'done');
+    const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+    assert.ok(Number.isFinite(Date.parse(entry.at)));
+    if (stalled) {
+      assert.equal(entry.error, 'watchdog timeout');
+      assert.equal(entry.stage, 'api-list');
+      assert.equal(entry.detail, 'page=1');
+    } else {
+      assert.equal(entry.error, undefined);
+      assert.deepEqual(entry.candidates, []);
+    }
+  });
+}
+
+test('watchdog still releases the lock and exits if progress cannot be written', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions-progress.json'));
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  let code;
+  watchdogRecord(base, { exitImpl: value => { code = value; } });
+  assert.equal(code, 2);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
+  const lock = path.join(fixture(t), 'test.lock');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(fs, 'futimesSync', () => { throw Error('unavailable'); });
+  const release = acquireLock(lock);
+  assert.ok(release);
+  fs.utimesSync(lock, new Date(0), new Date(0));
+  t.mock.timers.tick(30000);
+  assert.ok(fs.statSync(lock).mtimeMs > 0);
+  release();
+  assert.equal(fs.existsSync(lock), false);
 });

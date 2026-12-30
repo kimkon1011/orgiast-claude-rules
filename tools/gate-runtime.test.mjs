@@ -9,6 +9,54 @@ import { rolloutMode, applyGatePolicy, remedyStatus, reportGate } from './gate-r
 import { runHook, wrapRegisteredGates } from './gate-hook-runner.mjs';
 import { repoDir, toolsDir } from './gate-contracts.mjs';
 const DAY=86400000;
+const KEEP_DENY_FILE = path.join(repoDir, 'config', 'gate-keep-deny.json');
+process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-gate-runtime-tests-missing-keep-deny.json');
+test('KEEP_DENYだけdenyを維持し、それ以外と未登録ゲートを常にwarnへ格下げする', t => {
+  const home = temp(t);
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'rule-enforcement.json'), JSON.stringify({
+    'repair-failed-lane-first': { mode: 'block' },
+  }));
+  const names = ['mail-send-approval-gate', 'seat-name-gate', 'progress-handoff-check',
+    'claim-gate-stop', 'user-code-input-gate', 'lane-abandonment-gate'];
+  const manifest = { pilotHosts: ['test-PC'], gates: Object.fromEntries(names.map(name => [name, { rollout: 'deny', legacy: true }])) };
+  const options = { home, manifest, hostname: 'test-PC', keepDenyFile: KEEP_DENY_FILE };
+  assert.equal(rolloutMode('mail-send-approval-gate', options), 'deny');
+  for (const name of names.slice(1)) assert.equal(rolloutMode(name, options), 'warn', name);
+  assert.equal(rolloutMode('unregistered-gate', options), 'warn');
+});
+
+test('KEEP_DENYでkim-PCのLINE一斉配信と使い捨てスクリプト送信の拒否を維持する', async t => {
+  const home = temp(t);
+  const policyOptions = { home, hostname: 'kim-PC', keepDenyFile: KEEP_DENY_FILE, notify: async () => ({ delivered: 'dm' }) };
+  fs.writeFileSync(path.join(home, 'send.mjs'), "fetch('https://api.line.me/v2/bot/message/push');");
+  for (const [name, command] of [
+    ['pretooluse-line-broadcast-guard', 'curl https://api.line.me/v2/bot/message/broadcast'],
+    ['oneoff-send-gate', 'node send.mjs'],
+  ]) {
+    const raw = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', cwd: home, tool_input: { command } });
+    const result = await runHook(path.join(toolsDir, name + '.mjs'), raw, { policyOptions });
+    assert.equal(rolloutMode(name, policyOptions), 'deny', name);
+    assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny', name);
+  }
+});
+
+test('KEEP_DENY設定が読めない場合は従来のrollout判定へ戻る', t => {
+  const home = temp(t);
+  const missing = path.join(home, 'missing-gate-keep-deny.json');
+  const manifest = { gates: { 'seat-name-gate': { rollout: 'deny', legacy: true } } };
+  assert.equal(rolloutMode('seat-name-gate', { home, manifest, keepDenyFile: missing }), 'deny');
+});
+
+test('tool-stall-park-gateの配布契約は7日後にdenyへ昇格する', t => {
+  const home = temp(t);
+  const manifest = JSON.parse(fs.readFileSync(path.join(toolsDir, 'gate-rollout-manifest.json'), 'utf8'));
+  const name = 'tool-stall-park-gate', first = Date.parse('2026-12-12T12:00:00Z');
+  assert.equal(manifest.gates[name].denyAfter, '2026-12-19T12:00:00Z');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first }), 'warn');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first + 7 * DAY - 1 }), 'warn');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first + 7 * DAY }), 'deny');
+});
 const start=Date.parse('2026-10-09T00:00:00Z');
 const contract={name:'new-gate',remedies:[{kind:'keyserve-key',ref:'example.env#KEY'}]};
 function temp(t){const h=fs.mkdtempSync(path.join(os.tmpdir(),'gate-runtime-'));t.after(()=>fs.rmSync(h,{recursive:true,force:true}));return h;}
@@ -106,12 +154,18 @@ test('旧許可カテゴリとcost webhookがあってもkim宛報告は台帳�
  assert.equal(sent,0);assert.equal(result.delivered,'session-inbox');
  const items=listItems(home);assert.equal(items.length,1);assert.equal(items[0].id,result.id);assert.equal(items[0].text,'gate status');
 });
-test('Stop aggregate applies warning policy to each child and keeps its reason visible',async t=>{
+test('Stop aggregate demotes a child block even when its manifest rollout is deny',async t=>{
  const {run}=await import('./stop-gate-runner.mjs');const {discoverGates}=await import('./gate-contracts.mjs');
  const home=temp(t);const old=process.env.ORGIAST_HOME;process.env.ORGIAST_HOME=home;t.after(()=>{if(old===undefined)delete process.env.ORGIAST_HOME;else process.env.ORGIAST_HOME=old;});
  const text='PR を作成してください';let notifications=[];
- const result=await run({session_id:'warn-stop',assistant_text:text},{assistantText:text,humanText:'',raw:''},{mode:'off',policyOptions:{home,manifest:{gates:Object.fromEntries(discoverGates().map(n=>[n,{rollout:'warn'}]))},notify:async line=>{notifications.push(line);return {delivered:'dm'};}}});
+ const result=await run({session_id:'warn-stop',assistant_text:text},{assistantText:text,humanText:'',raw:''},{mode:'off',policyOptions:{home,keepDenyFile:KEEP_DENY_FILE,manifest:{gates:Object.fromEntries(discoverGates().map(n=>[n,{rollout:'deny',legacy:true}]))},notify:async line=>{notifications.push(line);return {delivered:'dm'};}}});
  assert.notEqual(result.decision,'block');assert.match(result.systemMessage,/pr-handoff-gate/);assert.ok(notifications.some(line=>line.includes('name=pr-handoff-gate verdict=warn')));
+});
+test('Stop aggregate finalizer demotes an early direct block outside KEEP_DENY', async t => {
+ const {applyStopRunnerPolicy}=await import('./stop-gate-runner.mjs');
+ const home=temp(t);const old=process.env.ORGIAST_HOME;process.env.ORGIAST_HOME=home;t.after(()=>{if(old===undefined)delete process.env.ORGIAST_HOME;else process.env.ORGIAST_HOME=old;});
+ const result=await applyStopRunnerPolicy({decision:'block',reason:'direct block'},{policyOptions:{home,keepDenyFile:KEEP_DENY_FILE,manifest:{gates:{'stop-gate-runner':{rollout:'deny',legacy:true}}},notify:async()=>({delivered:'dm'})}});
+ assert.equal(result.decision,'warn');assert.match(result.systemMessage,/direct block/);
 });
 test('他メンバーPCのgate報告はkim-inboxへ入れず統計だけに残す',async t=>{
  const {notifyKim}=await import('./notify-kim.mjs');const home=temp(t);fs.mkdirSync(path.join(home,'.claude'),{recursive:true});
@@ -133,6 +187,25 @@ test('pilotDenyはpilotだけ即denyとし他PCは観測期間を守る', t => {
   assert.equal(rolloutMode('past-log-search-gate', { ...opts, hostname: 'other', now: opts.now + 7 * DAY }), 'deny');
   manifest.gates['past-log-search-gate'].rollout = 'warn';
   assert.equal(rolloutMode('past-log-search-gate', { ...opts, hostname: 'kim-PC' }), 'deny');
+});
+
+test('account-ledger-gateはmanifestのpilotDenyとdenyAfterに従う', t => {
+  const home = temp(t);
+  const manifest = {
+    pilotHosts: ['kim-PC'],
+    gates: {
+      'account-ledger-gate': {
+        rollout: 'deny',
+        distributedAt: '2026-12-12T12:00:00Z',
+        denyAfter: '2026-12-19T12:00:00Z',
+        pilotDeny: true,
+      },
+    },
+  };
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'kim-PC', now }), 'deny');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'member-PC', now }), 'warn');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'member-PC', now: Date.parse('2026-12-19T12:00:00Z') }), 'deny');
 });
 
 test('mail account policy denies immediately on a new non-pilot PC', t => {
@@ -182,4 +255,8 @@ test('2026-11-05 mail/delete policies deny immediately through real runner on fi
     const result = await runHook(path.join(toolsDir,name+'.mjs'),JSON.stringify(input),{env:{...process.env,ORGIAST_HOME:home},policyOptions:{home,hostname:'new-pc',notify:async()=>({delivered:'mock'})}});
     assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision,'deny');
   }
+});
+
+test('user-code-input policy is warning-only under the KEEP_DENY decision', t => {
+  assert.equal(rolloutMode('user-code-input-gate', { home: temp(t), hostname: 'fresh-PC', keepDenyFile: KEEP_DENY_FILE }), 'warn');
 });

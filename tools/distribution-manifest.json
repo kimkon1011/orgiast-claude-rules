@@ -40,6 +40,7 @@
     "INDEX.md"
   ],
   "notDistributed": {
+    "booth-machine-info.html": { "reason": "X-0080 の Web 掲載用静的ページ。配布先PCの実行時参照なし" },
     "samples": { "reason": "このリポジトリの PostToolUse と単体テスト用の匿名レポート例。各PCには配布しない", "runtimeRefOk": true },
     "ledgers": { "reason": "停止条件の台帳は正本リポジトリで参照し、端末へ配布しない", "docRefOk": true },
     ".presend-verification": {

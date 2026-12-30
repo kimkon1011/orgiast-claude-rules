@@ -125,7 +125,7 @@ async function checkPaths(options, daily) {
   const identities = new Map();
   for (const p of [...protectedPaths, ...outputs]) {
     if (/(^|[/\\])(?:\.env(?:\.[^/\\]*)?|\.git)(?:[/\\]|$)/.test(p)) { if (outputs.includes(p)) throw auditError('資格情報・Git 管理ファイルへの出力は禁止'); }
-    try { const stat = await fs.lstat(p); if (stat.isSymbolicLink()) throw auditError('入出力 symlink は使用できません'); identities.set(p, `${stat.dev}:${stat.ino}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { const stat = await fs.lstat(p, { bigint: true }); if (stat.isSymbolicLink()) throw auditError('入出力 symlink は使用できません'); identities.set(p, `${stat.dev}:${stat.ino}`); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
   for (const output of [options.out, options.json].filter(Boolean).map(p => path.resolve(p))) {
     if (identities.has(output) && [sidecar, payeesFile].some(f => identities.get(output) === identities.get(path.resolve(f)))) throw auditError('検出結果JSONLと出力先が衝突');

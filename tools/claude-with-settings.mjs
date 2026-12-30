@@ -66,6 +66,7 @@ console.error(`[claude-with-settings] トークン削減: ~6,600→~150（97.7%�
 
 const child = spawn('claude', claudeArgs, {
   stdio: 'inherit',
+  windowsHide: true,
   shell: true,
 });
 

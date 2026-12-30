@@ -155,7 +155,7 @@ function callStrongAi(prompt, { dryRun = false } = {}) {
     '--timeout', '300',
     '--origin', 'unattended',
     '--kind', 'investigate',
-  ], { encoding: 'utf8', cwd: REPO_ROOT, timeout: 310000, windowsHide: true });
+  ], { env: { ...process.env, ORGIAST_CALLER: 'code-improve-plan.mjs' }, encoding: 'utf8', cwd: REPO_ROOT, timeout: 310000, windowsHide: true });
 
   // プロンプトファイルをクリーンアップ
   try { fs.unlinkSync(promptFile); } catch {}
@@ -234,7 +234,7 @@ ${task.testRequired ? '\nテストも追加または更新してください。'
       '--timeout', '300',
       '--origin', 'unattended',
       '--kind', 'implement',
-    ], { encoding: 'utf8', cwd, timeout: 310000, windowsHide: true });
+    ], { env: { ...process.env, ORGIAST_CALLER: 'code-improve-plan.mjs' }, encoding: 'utf8', cwd, timeout: 310000, windowsHide: true });
 
     try { fs.unlinkSync(promptFile); } catch {}
 

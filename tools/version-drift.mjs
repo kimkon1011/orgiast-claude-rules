@@ -5,8 +5,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { fetchRulesTree } from './lib/rules-repo-fetch.mjs';
 
-const TREE_URL = 'https://api.github.com/repos/kimkon1011/orgiast-claude-rules/git/trees/main?recursive=1';
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
 
 function scriptRepo() {
@@ -92,15 +92,6 @@ function normalizedLfSha(content) {
   return gitBlobSha(normalized);
 }
 
-async function defaultFetchTree(timeoutMs) {
-  const response = await fetch(TREE_URL, {
-    headers: { 'User-Agent': 'orgiast-version-drift' },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!response.ok) throw new Error(`GitHub API HTTP ${response.status}`);
-  return response.json();
-}
-
 function readCache(cacheFile, now, ttlMs) {
   try {
     const stat = fs.statSync(cacheFile);
@@ -164,7 +155,7 @@ export async function checkVersionDrift(options = {}) {
     }
     else {
       try {
-        tree = await (options.fetchTree || defaultFetchTree)(options.timeoutMs ?? 8000);
+        tree = await (options.fetchTree || fetchRulesTree)(options.timeoutMs ?? 8000);
         headSha = currentHeadSha || undefined;
         writeCache(cacheFile, currentHeadSha, tree);
       } catch (error) {

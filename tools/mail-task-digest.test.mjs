@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { dedupeKey, isNearDuplicate, mergeTasks } from './discord-task-digest.mjs';
 import { MAIL_NOISE_PATTERNS, gmailThreadLink, preprocessMails, runMailTaskDigest, sheetsRequest, validateExtractedItem, validatedDeadline } from './mail-task-digest.mjs';
+import { isCompletedPastEvidence } from './lib/task-evidence.mjs';
 
 const NOW = new Date('2026-09-03T03:00:00.000Z');
 const base = { id: 'm1', threadId: 'th1', date: 'Thu, 03 Sep 2026 10:00:00 +0900', from: '担当者 <staff@example.jp>', subject: '確認依頼', body: '申請内容を確認してください。' };
@@ -50,6 +51,15 @@ test('完了・御礼で終わるメールはスタブLLMが返しても捨て�
   assert.equal(validateExtractedItem(item, [mail], 'seisaku-team@orgiast.jp'), null);
 });
 
+test('実施済みの過去形evidenceは捨て、今後の予定と後続依頼は残す', () => {
+  assert.equal(isCompletedPastEvidence('タカサゴスチール・津田様へ材質確認をメールで依頼した。'), true);
+  assert.equal(isCompletedPastEvidence('明日12/4 11時過ぎにサンプルを回収に行き、タカサゴへ持ち込む予定。'), false);
+  assert.equal(isCompletedPastEvidence('資料を送付しました。ご確認ください。'), false);
+
+  const completed = { i: 0, type: 'タスク', title: '材質確認依頼メール送付', action: '材質確認を依頼する', evidence: 'タカサゴスチール・津田様へ材質確認をメールで依頼した。' };
+  assert.equal(validateExtractedItem(completed, [base], 'seisaku-team@orgiast.jp'), null);
+});
+
 test('link はユーザーを明示した #all/threadId 形式になる', () => {
   const link = gmailThreadLink('seisaku-team@orgiast.jp', 'abc123');
   assert.equal(link, 'https://mail.google.com/mail/u/seisaku-team@orgiast.jp/#all/abc123');
@@ -77,12 +87,16 @@ test('fixture + dry-run + スタブLLMでend-to-endに行を組み立てる', as
   fs.writeFileSync(fixture, JSON.stringify({ messages: [{ ...base, body: '振込申請を9月4日までに確認してください。' }] }));
   const logs = [];
   const llm = async () => ({ text: JSON.stringify({ items: [{ i: 0, type: '締切', title: '振込申請の確認', action: '担当者が振込申請を確認する', owner: '', deadline: '2026-09-04', urgency: 3, impact: 3, evidence: '振込申請を9月4日までに確認してください。' }] }) });
-  const result = await runMailTaskDigest({ args: ['--fixture', fixture, '--dry-run'], now: NOW, home: dir, llm, existingRows: [], log: (line) => logs.push(line) });
+  const staleRow = ['T-0001', '2026-08-20 10:00', 'P1', 100, '締切', '発送手配', '発送する', '', '2026-08-25', '', '', '', '進行中', '', '2026-08-20 10:00'];
+  const result = await runMailTaskDigest({ args: ['--fixture', fixture, '--dry-run'], now: NOW, home: dir, llm, existingRows: [staleRow], log: (line) => logs.push(line) });
   assert.equal(result.added, 1);
   assert.equal(result.top[0].rank, 'P1');
+  assert.equal(result.top[0].title, '振込申請の確認');
+  assert.deepEqual(result.staleOverdue, [{ id: 'T-0001', rank: 'P1', title: '発送手配', deadline: '2026-08-25' }]);
   const output = JSON.parse(logs[0]);
-  assert.equal(output.rows[0][5], '振込申請の確認');
-  assert.equal(output.rows[0][9], '✉ 担当者');
-  assert.equal(output.rows[0][11].endsWith('#all/th1'), true);
-  assert.equal(output.rows[0][12], '未着手');
+  assert.deepEqual(output.rows[0], [...staleRow.slice(0, -1), '2026-09-03 12:00']);
+  assert.equal(output.rows[1][5], '振込申請の確認');
+  assert.equal(output.rows[1][9], '✉ 担当者');
+  assert.equal(output.rows[1][11].endsWith('#all/th1'), true);
+  assert.equal(output.rows[1][12], '未着手');
 });

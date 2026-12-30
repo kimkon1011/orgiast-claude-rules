@@ -19,6 +19,8 @@ const KNOWN_STATIC_CYCLES = new Set([
   'handoff-action-evidence.mjs -> handoff-quality-gate.mjs -> handoff-action-evidence.mjs',
   // JSDoc の使用例の import 文が regex に捕捉される自己循環。実コード上の循環ではない。
   'self-verify-workflow.mjs -> self-verify-workflow.mjs',
+  // JSDoc の使用例の import 文が regex に捕捉される自己循環。実コード上の循環ではない。
+  'classification-router.mjs -> classification-router.mjs',
 ]);
 
 function listModules(dir) {

@@ -70,7 +70,7 @@ export const DEFAULT_REPO_MAP = {
 - `FEEDBACK_LOG_SS_ID`: 記録先スプレッドシート ID（未設定ならアクティブなスプレッドシート。シート名は既定 `不具合要望`、無ければ自動作成）
 - `FEEDBACK_RELAY_URL` / `FEEDBACK_RELAY_SECRET`: 全社共通の中継の POST 先とシークレット
 - `FEEDBACK_APP_NAME`: 呼び出し側が省略したときの既定アプリ名
-- 根拠: `orgiast-kado-inspect/FeedbackRelay.js:44-48`（config 読取）、同 `:345-355`（優先順位 `payload 指定 > FEEDBACK_LOG_SS_ID > アクティブSS`）、`kessan-link-importer/MediaRadarRelay.gs:23`（URL/SECRET 未設定なら throw）
+- 根拠: `orgiast-kado-inspect/FeedbackRelay.js:44-48`（config 読取）、同 `:345-355`（調査時の旧版は payload 指定を優先。現行テンプレートは画面の指定を無視）、`kessan-link-importer/MediaRadarRelay.gs:23`（URL/SECRET 未設定なら throw）
 
 ⇒ **「原票実測」はソース読解では完了できない。** 各 GAS プロジェクトの Script Properties を読む（clasp pull・Apps Script API・エディタ）か、設置者への確認が必要。原票が未確認なのは調査漏れではなく、設計上コードからは辿れないため。
 
@@ -82,7 +82,7 @@ export const DEFAULT_REPO_MAP = {
 - `トライアル合格審査アプリ/index.html:60`（`app=トライアル合格審査アプリ`）
 - `w-col-gas/コード.js:74-76`（`app=w-col-gas 案件管理`、`src=` に自スプレッドシート URL）
 
-この共通エンドポイントは `FeedbackRelay_serveForm`（doGet `?form=feedback`）を公開する 1 デプロイ。提出時は各アプリの `FeedbackRelay` が `FEEDBACK_RELAY_URL` へ POST する。
+この共通エンドポイントは `doGet`（`?form=feedback`、現行テンプレートでは内部で `FeedbackRelay_serveForm_` を呼ぶ）を公開する 1 デプロイ。提出時は各アプリの `FeedbackRelay` が `FEEDBACK_RELAY_URL` へ POST する。
 
 **事実 3 — リレー接続済みの送信は「沈黙」ではなく「未マッピング」として観測される。**
 `tools/feedback-to-issues.mjs` は共通リレーの pending を読み、`app_name` が `DEFAULT_REPO_MAP` に無い件を `未マッピング` として記録する（`:259-263`）。したがってリレーに接続済みのアプリの投稿は、行き先 repo が未登録でも**取込には現れる**。§4 の「未監視 6 アプリ＝監視対象外のため滞留検知が発生しない」は、リレー未接続のアプリにのみ当てはまる（要再点検）。

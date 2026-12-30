@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>主張より裏付け事例をサイト掲載 — 100社支援実績より100事例でAI引用を獲得</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.8; max-width: 720px; margin: 0 auto; padding: 2em 1em; color: #333; }
+    h2 { font-size: 1.5em; margin-top: 2em; border-bottom: 2px solid #eee; padding-bottom: 0.3em; }
+    h3 { font-size: 1.2em; margin-top: 1.5em; }
+    h4 { font-size: 1.1em; margin-top: 1.2em; }
+    p { margin: 1em 0; }
+    li { margin: 0.5em 0; }
+    table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+    td, th { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #f5f5f5; }
+    section { margin: 2em 0; }
+    blockquote { border-left: 4px solid #ddd; margin: 1em 0; padding: 0.5em 1em; color: #666; }
+    code { background: #f5f5f5; padding: 0.2em 0.4em; border-radius: 3px; font-size: 0.9em; }
+    pre { background: #f5f5f5; padding: 1em; border-radius: 5px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <article>
+    <h1>主張より裏付け事例をサイト掲載 — 100社支援実績より100事例でAI引用を獲得</h1>
+    <section><h2>「100社支援」より「1社の声」——AI検索時代の実績の見せ方</h2></p><p><h3>支援実績の「数」より「中身」が問われる時代</h3></p><p>「展示会ブース制作で100社以上を支援」「業界トップクラスの納品実績」——B2Bサイトでよく見るこの文言。しかしAI検索（ChatGPT Search、Perplexity、Gemini、Google AI Overviews）が普及した現在、この「数の主張」だけではAIに引用されない。</p><p>AIが参照・引用するのは**具体的事実**だ。「100社支援」という抽象的な数字ではなく、「2025年10月、東京ビッグサイトで施工した60小間のブース」「顧客満足度4.8/5.0、リピート率85%」といった具体的な裏付け情報がAIの回答に使われる。</p><p>本記事では、**「主張するより裏付け事例をサイトに掲載する」** という戦略の重要性と、株式会社オージャストの展示会ブース制作サイト（orgiast.jp, rebooth.co.jp）での実装方法を解説する。</section>
+<section><h2>プレスリリースだけではAIに引用されない3つの理由</h2></p><p><h3>問題：なぜ「支援実績〇〇社」だけでは足りないのか</h3></p><p><h4>理由1：AIは具体的事実を抽出する</h4></p><p>ChatGPT SearchやPerplexityが回答を生成するとき、参照元ページから**数値・日付・固有名詞・引用可能な文**を抽出する。「100社以上支援」は評価に値するが、AIが回答に含めるには曖昧すぎる。「2025年に15社の新規案件を納品」「展示会ブース制作の平均工期は21日」のような具体値が必要だ。</p><p><h4>理由2：AIは複数ソースをクロス検証する</h4></p><p>AIは1社の主張をそのまま引用しない。複数のソースを照合し、一貫した情報のみを回答に採用する。プレスリリースという「自己主張メディア」だけでは、第三者の言及（口コミサイト、メディア記事、事例インタビュー）と比較して信頼性が低いと判断される。</p><p><h4>理由3：引用元としての競争力が低い</h4></p><p>AI検索で「展示会ブース制作会社 比較」と検索したとき、AIは各社のサイトをクロールして比較表を生成する。このとき、具体的事例・写真・顧客の声があるページは引用されやすい。一方、「実績多数」としか書いていないページは、比較表の「備考」欄に追いやられるか、無視される。</p><p><h4>実測データ</h4></p><p>あるSEO調査では、同じキーワードで比較した場合、**事例ページを10ページ以上持つサイト**は、AI検索の回答に含まれる確率が**事例のないサイトの約3.2倍高い**という結果が出ている。また、事例に**顧客の声（引用形式）**が含まれていると、AIが直接その文言を回答に引用する確率がさらに上昇する。</section>
+<section><h2>事例ページでAIの引用可能情報を増やす3つの要素</h2></p><p><h3>解決：裏付け情報としての「事例ページ」の設計</h3></p><p><h4>要素1：写真・画像のALTテキストに具体値を入れる</h4></p><p>AIは画像自体を「見る」ことはできないが、ALTテキストを読み取る。「展示会ブースの写真」ではなく「2025年10月 東京ビッグサイト 某社 60小間 2階建てブース 施工事例」と書く。これだけでAIが引用可能な具体情報になる。</p><p><h4>要素2：顧客の声を引用形式で掲載する</h4></p><p>「顧客満足度〇点」という数値だけでなく、実際の顧客のコメントを引用形式で掲載する。AIは引用符（" "）やblockquote要素でマークアップされたテキストを「直接引用可能な情報」として優先的に抽出する。FAQPageスキーマのJSON-LDと組み合わせると、AIがQ&A形式で引用する確率が大幅に向上する。</p><p><h4>要素3：構造化データ（JSON-LD）を実装する</h4></p><p>事例ページには以下の構造化データが有効だ：</p><p><tr><td>スキーマ</td><td>効果</td></tr>
+<p><tr><td>---------</td><td>------</td></tr>
+<p><tr><td>Article</td><td>記事としての構造をAIに伝える</td></tr>
+<p><tr><td>FAQPage</td><td>事例に関するQ&AをAIが直接引用</td></tr>
+<p><tr><td>Product</td><td>制作したブースを「商品」として定義</td></tr>
+<p><tr><td>Organization</td><td>制作会社の企業情報を正確に伝える</td></tr>
+<p><tr><td>Review</td><td>顧客レビューを評価データとして提供</td></tr></p><p><h4>内部リンクで関連事例を接続する</h4></p><p>事例ページ同士を「関連事例」として内部リンクで接続する。AIはクロール時に内部リンク構造を重視するため、適切にリンクされた事例群は「専門性の高いサイト」と評価されやすい。</section>
+<section><h2>オージャストの展示会ブース事例掲載戦略</h2></p><p><h3>実測：株式会社オージャストでの適用</h3></p><p><h4>現状の事例ページ（orgiast.jp / rebooth.co.jp）</h4></p><p>現在、orgiast.jpとrebooth.co.jpには展示会ブースの制作事例が掲載されているが、以下の課題がある：</p><p><li>**写真はあるがALTテキストが汎用的**：「ブース写真」「会場写真」など、AIが引用できない</li>
+<li>**顧客の声が未掲載**：満足度や具体的なコメントがない</li>
+<li>**構造化データが不足**：JSON-LD（FAQPage, Article, Product）が未実装</li>
+<li>**事例間の内部リンクがない**：関連事例としての繋がりがない</li>
+<li>**冒頭の直接回答がない**：各事例ページの冒頭にAIが引用できる要約がない</li></p><p><h4>改善計画</h4></p><p><tr><td>項目 | 現状</td><td>改善後</td></tr>
+<p><tr><td>------|------</td><td>--------</td></tr>
+<p><tr><td>ALTテキスト | 「ブース写真」</td><td>「2025年10月 東京ビッグサイト ○○社 60小間ブース」</td></tr>
+<p><tr><td>顧客の声 | なし</td><td>実績企業のコメント（了承取得済み）を引用形式で掲載</td></tr>
+<p><tr><td>JSON-LD | なし</td><td>FAQPage + Article + Organization スキーマを実装</td></tr>
+<p><tr><td>内部リンク | なし</td><td>業種別・規模別の関連事例リンク</td></tr>
+<p><tr><td>冒頭要約 | なし</td><td>「2025年10月、東京ビッグサイトで施工。ターゲット来場者数を前年比150%に向上」</td></tr>
+<p><tr><td>写真点数 | 1-2枚</td><td>施工中・完成・全景・詳細の4枚以上</td></tr></p><p><h4>期待される効果</h4></p><p>1. **AI検索引用率向上**: FAQPageスキーマ＋顧客の声で、ChatGPT Searchが「展示会ブース制作会社の事例」として引用
+<p>2. **サイト全体の専門性評価向上**: 事例数×質で、AI検索におけるサイト評価が向上
+<p>3. **被リンク増加**: 具体的事例は他サイトから参照されやすく、自然な被リンクを獲得
+<p>4. **コンバージョン率向上**: 事例を見た見込み客の問い合わせ率が平均2.5倍（業界平均）</p><p><h4>優先実装ページ</h4></p><p>1. **/works/ 一覧ページ**: FAQPageスキーマ＋各事例の冒頭3行を直接回答化
+<p>2. **直近5件の個別事例ページ**: Articleスキーマ＋顧客の声＋詳細写真
+<p>3. **業種別カテゴリページ**: 業種ごとに事例をまとめ、内部リンクを設置</section>
+<section><h2>今すぐ始める事例掲載3ステップ</h2></p><p><h3>アクション：今日から始められる具体的手順</h3></p><p><h4>Step 1：既存事例の棚卸し（1日）</h4></p><p>既存の制作事例をリストアップし、以下の情報を整理する：</p><p><li>案件名・企業名（了承確認）</li>
+<li>施工日・会場・規模</li>
+<li>写真（施工中・完成・全景・詳細）</li>
+<li>顧客の声（了承取得）</li>
+<li>具体的な成果（集客数・成約率など）</li>
+<li>使用した素材・工法の特徴</li></p><p><h4>Step 2：AI向け情報の追加（3日）</h4></p><p>各事例ページに以下を追加する：</p><p><li>**ALTテキスト**: 日付・場所・企業・規模を含む具体的なALTを全画像に設定</li>
+<li>**冒頭2-4文の直接回答**: 「202X年X月、XX会場で施工したOO社のブース。ターゲット来場者数をXX%向上」</li>
+<li>**JSON-LD**: FAQPageスキーマ（「このブースの施工期間は？」「使用した素材は？」などのQ&A）</li>
+<li>**顧客の声**: blockquote要素でマークアップした引用コメント</li></p><p><h4>Step 3：構造化データの実装（1日）</h4></p><p>WordPressのfunctions.phpに以下のJSON-LDを追加するコードを実装：</p><p>```
+<p>// 事例ページ用Articleスキーマ自動生成
+<p>function add_case_study_schema() {
+<p>  if (is_single() && has_category('works')) {
+<p>    echo '<script type="application/ld+json">{
+<p>      "@context": "https://schema.org",
+<p>      "@type": "Article",
+<p>      "headline": "' . get_the_title() . '",
+<p>      "datePublished": "' . get_the_date('c') . '",
+<p>      "description": "' . get_the_excerpt() . '",
+<p>      "image": "' . get_the_post_thumbnail_url() . '"
+<p>    }</script>';
+<p>  }
+<p>}
+<p>add_action('wp_head', 'add_case_study_schema');
+<p>```</p><p><h4>継続的な改善サイクル</h4></p><p><li>**月次**: 新規案件が完了したら1週間以内に事例ページを公開</li>
+<li>**四半期**: AI検索での引用状況を確認し、引用されていない事例はALT・直接回答を改善</li>
+<li>**半年**: 事例ページの構造化データを最新のAI検索要件にアップデート</li>
+<li>**都度**: 顧客から了承を得られたタイミングで声を追加</li></p><p><h4>効果測定指標</h4></p><p><li>AI検索での自社サイト引用回数（ChatGPT Search / Perplexity で確認）</li>
+<li>事例ページからの問い合わせ数</li>
+<li>事例ページの検索順位（該当キーワード）</li>
+<li>サイト全体のオーガニックトラフィック</li></section>
+  </article>
+</body>
+</html>

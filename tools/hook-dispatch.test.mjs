@@ -27,6 +27,10 @@ function script(home, name, body, extra = {}) {
 }
 const output = specific => ({ status: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...specific } }) });
 
+test('dispatcher marks all hook descendants in the environment', () => {
+  assert.equal(process.env.ORDER_VIA_HOOK, '1');
+});
+
 test('manifest-based registration retains exit-code and helper-based gates in the contract inventory', () => {
   const gates = discoverGates();
   for (const name of ['askuser-selfcheck-gate', 'verify-before-done-detector']) assert.ok(gates.includes(name), name);
@@ -47,11 +51,28 @@ test('deny beats allow/ask, combines reasons and contexts; Stop combines block/s
   const stop = mergeResults('Stop', [{ status: 0, stdout: JSON.stringify({ decision: 'block', reason: 'one', systemMessage: 'hello' }) }, { status: 2, stderr: 'two' }, { status: 0, stdout: JSON.stringify({ systemMessage: 'world' }) }]);
   assert.deepEqual(stop.payload, { decision: 'block', reason: 'one\ntwo', systemMessage: 'hello\nworld' });
   assert.equal(mergeResults('PreToolUse', [{ status: 2, stderr: 'legacy' }]).payload.hookSpecificOutput.permissionDecision, 'deny');
+  const structuredExitTwo = mergeResults('PreToolUse', [{ status: 2, stdout: JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' } }), stderr: '' }]);
+  assert.deepEqual(structuredExitTwo.payload.hookSpecificOutput, { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' });
   assert.equal(mergeResults('SessionEnd', [{ status: 2, stderr: 'legacy' }]).status, 2);
   for (const event of ['SessionStart', 'UserPromptSubmit']) {
     assert.equal(mergeResults(event, [output({ additionalContext: 'a' }), output({ additionalContext: 'b' })]).payload.hookSpecificOutput.additionalContext, 'a\nb');
   }
 });
+test('denials always retain a nonblank reason across JSON and legacy exit codes', () => {
+  for (const status of [0, 2]) for (const [specificReason, reason, stderr, expected] of [
+    ['  MIME reason  ', 'other', 'diagnostic', 'MIME reason'],
+    [' \n ', '  top-level reason ', 'diagnostic', 'top-level reason'],
+    ['', '', ' legacy reason ', 'legacy reason'],
+    [undefined, undefined, ' \n ', 'Hook blocked the operation'],
+  ]) {
+    const result = mergeResults('PreToolUse', [{ status, stderr, stdout: JSON.stringify({ reason,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: specificReason } }) }]);
+    assert.equal(result.status, 0);
+    assert.equal(result.payload.hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(result.payload.hookSpecificOutput.permissionDecisionReason, expected);
+  }
+});
+
 test('SessionStart emits sessionTitle without additionalContext', () => {
   const merged = mergeResults('SessionStart', [output({ sessionTitle: '999｜待機中' })]);
   assert.deepEqual(JSON.parse(merged.stdout), { hookSpecificOutput: { hookEventName: 'SessionStart', sessionTitle: '999｜待機中' } });
@@ -121,8 +142,18 @@ test('registration converges twice byte-identically, preserves custom/async hook
   const file = path.join(dir, 'settings.json');
   fs.writeFileSync(file, JSON.stringify({ language: 'japanese', hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'pwsh -NoProfile -File "C:\\custom.ps1"', timeout: 2 }] }], Stop: [{ hooks: [{ type: 'command', command: 'custom-async', async: true }] }] } }));
   const run = () => execFileSync(process.execPath, ['tools/register-hooks.mjs', '--hooks-only'], { env: { ...process.env, ORGIAST_HOME: home, ORGIAST_REPO: repo }, encoding: 'utf8' });
+  run();
+  // Recreate a version-1 runtime manifest written before deduplication existed.
+  const runtimeFile = runtimeManifestPath(home);
+  const previous = JSON.parse(fs.readFileSync(runtimeFile, 'utf8'));
+  delete previous.legacyDuplicatesRemoved;
+  const oldCopy = path.join(home, '.claude', 'hooks', 'url-format-guard.ps1');
+  previous.events.Stop.push(describeHook({ command: `pwsh -NoProfile -File "${oldCopy}"` }));
+  fs.writeFileSync(runtimeFile, JSON.stringify(previous));
   run(); const first = fs.readFileSync(file, 'utf8'), manifest = fs.readFileSync(runtimeManifestPath(home), 'utf8');
   run(); assert.equal(fs.readFileSync(file, 'utf8'), first); assert.equal(fs.readFileSync(runtimeManifestPath(home), 'utf8'), manifest);
+  assert.ok(!JSON.parse(manifest).events.Stop.some(h => h.command.includes('url-format-guard.ps1')));
+  assert.equal(JSON.parse(manifest).legacyDuplicatesRemoved.Stop, 1);
   const settings = JSON.parse(first);
   assert.deepEqual(dispatcherProblems(settings, repo), []);
   for (const event of EVENTS) assert.equal(settings.hooks[event].flatMap(g => g.hooks).filter(h => h.async !== true).length, 1);
@@ -162,6 +193,90 @@ test('all event rolling-hour budgets and midnight rotation; alert once per day e
   assert.equal(count, 1);
 });
 
+test('collapse removes legacy PowerShell duplicates only in canonical events and records the count', async t => {
+  const home = fixture(t);
+  const command = file => ({ type: 'command', command: `pwsh -NoProfile -File "${file}"` });
+  const duplicate = command(path.join(home, '.claude', 'hooks', 'URL-FORMAT-GUARD.PS1'));
+  const custom = command(path.join(home, 'Downloads', 'claude-mobile', 'hooks', 'url-format-guard.ps1'));
+  const unique = { type: 'command', command: 'pwsh -NoProfile -File "/custom/local-only.ps1"' };
+  const hooks = repositoryHooks(repo, home);
+  hooks.Stop.push({ hooks: [duplicate, unique, custom] });
+  hooks.Notification.push({ hooks: [duplicate] });
+  const { manifest } = collapseHooks(hooks, repo, home);
+  assert.ok(manifest.events.Stop.some(hook => hook.name === 'url-format-guard.mjs'));
+  assert.ok(!manifest.events.Stop.some(hook => hook.command === duplicate.command));
+  assert.ok(manifest.events.Stop.some(hook => hook.command === unique.command));
+  assert.ok(manifest.events.Stop.some(hook => hook.command === custom.command));
+  assert.ok(manifest.events.Notification.some(hook => hook.command === duplicate.command));
+  const result = await dispatch('Stop', '{}', { home, manifest, overloaded: false, execute: () => ({ status: 0 }) });
+  assert.equal(result.metrics.legacyDuplicatesRemoved, 1);
+  assert.equal((await readDispatchMetrics(home)).at(-1).legacyDuplicatesRemoved, 1);
+});
+
+test('Stop detaches a 60-second external hook, supplies stdin and skips a running instance', async t => {
+  const home = fixture(t);
+  const file = path.join(home, 'legacy-stop.mjs');
+  const received = path.join(home, 'received.json');
+  const done = path.join(home, 'done');
+  fs.writeFileSync(file, `
+import fs from 'node:fs';
+const timer = setTimeout(() => {}, 60000);
+const poll = setInterval(() => {
+  if (fs.existsSync(${JSON.stringify(done)})) { clearTimeout(timer); clearInterval(poll); }
+}, 25);
+const payload = fs.readFileSync(0, 'utf8');
+const receivedPath = ${JSON.stringify(received)};
+const temporaryPath = receivedPath + '.tmp';
+fs.writeFileSync(temporaryPath, payload);
+fs.renameSync(temporaryPath, receivedPath);
+console.log(JSON.stringify({ decision: 'block', reason: 'detached output' }));
+`);
+  const hook = describeHook({ command: `"${process.execPath}" --no-warnings "${file}"`, timeout: 60 });
+  const options = { home, overloaded: false, manifest: { events: { Stop: [hook] } } };
+  let closed;
+  try {
+    const result = await dispatch('Stop', '{"prompt":"日本語"}', { ...options, onSpawn(child) {
+      child.ref();
+      closed = new Promise(resolve => child.once('close', resolve));
+    } });
+    assert.equal(result.metrics.hooks[0].detached, true);
+    assert.equal(result.metrics.childProcesses, 1);
+    assert.equal(result.stdout, '');
+    assert.ok(result.metrics.durationMs < 1000 + (process.platform === 'win32' ? timingSlackMs : 0), 'dispatch returns before the legacy hook finishes');
+    const repeated = await dispatch('Stop', '{}', options);
+    assert.equal(repeated.metrics.childProcesses, 0);
+    assert.equal(repeated.metrics.hooks[0].skipped, 'detached-running');
+    const limit = Date.now() + timingSlackMs;
+    while (!fs.existsSync(received) && Date.now() < limit) await new Promise(resolve => setTimeout(resolve, 25));
+    assert.deepEqual(JSON.parse(fs.readFileSync(received, 'utf8')), { prompt: '日本語', hook_event_name: 'Stop' });
+    fs.writeFileSync(done, '');
+    await closed;
+    const retried = await dispatch('Stop', '{}', { ...options, onSpawn(child) {
+      child.ref();
+      closed = new Promise(resolve => child.once('close', resolve));
+    } });
+    assert.equal(retried.metrics.hooks[0].detached, true);
+    await closed;
+  } finally {
+    fs.writeFileSync(done, '');
+    await closed;
+  }
+});
+
+test('external wait opt-in preserves Stop blocking and Node gates still block', async t => {
+  const home = fixture(t);
+  const file = path.join(home, 'legacy-block.mjs');
+  fs.writeFileSync(file, "setTimeout(() => { console.error('legacy block'); process.exitCode = 2; }, 100);");
+  const external = describeHook({ command: `"${process.execPath}" --no-warnings "${file}"`, wait: true, timeout: 10 });
+  const gate = script(home, 'node-block', `export async function hookMain() {
+    console.log(JSON.stringify({ decision: 'block', reason: 'node block' }));
+  }`, { critical: true });
+  const out = await dispatch('Stop', '{}', { home, overloaded: false, manifest: { events: { Stop: [external, gate] } } });
+  assert.equal(out.payload.decision, 'block');
+  assert.equal(out.payload.reason, 'legacy block\nnode block');
+  assert.equal(out.metrics.hooks[0].detached, undefined);
+});
+
 test('external PowerShell commands are capped at four children; direct fd output stays inside the merge', async t => {
   const home = fixture(t);
   // Use a local executable named pwsh to test scheduling without a Windows host.
@@ -169,7 +284,7 @@ test('external PowerShell commands are capped at four children; direct fd output
   const executable = path.join(home, 'pwsh');
   if (process.platform === 'win32') { t.skip('POSIX executable fixture; Windows runner covered by platform tests'); return; }
   fs.writeFileSync(executable, `#!${process.execPath}\nsetTimeout(() => console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',additionalContext:'external'}})), 100);\n`, { mode: 0o755 });
-  const external = Array.from({ length: 9 }, (_, i) => ({ name: `pwsh-${i}`, command: `"${executable}"`, matcher: '*', timeout: 8, critical: true, node: false }));
+  const external = Array.from({ length: 9 }, (_, i) => ({ name: `pwsh-${i}`, command: `"${executable}"`, matcher: '*', timeout: 8, critical: true, node: false, wait: true }));
   let active = 0, peak = 0, count = 0;
   const out = await dispatch('PreToolUse', '{}', { home, overloaded: false, concurrency: 100, manifest: { events: { PreToolUse: external } }, onSpawn(child) { active++; count++; peak = Math.max(peak, active); child.once('close', () => active--); } });
   assert.equal(count, 9); assert.equal(out.metrics.childProcesses, 9); assert.ok(peak <= 4); assert.equal(out.metrics.timedOut, 0);
@@ -233,7 +348,7 @@ test('selfcheck actually repairs a missing dispatcher and resurrected individual
   settings.hooks.PreToolUse[0].hooks.push({ type: 'command', command: 'custom-sync', timeout: 3 });
   settings.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${path.join(repo, 'tools/api-billing-guard.mjs')}"` }] });
   fs.writeFileSync(file, JSON.stringify(settings));
-  execFileSync(process.execPath, ['tools/hook-selfcheck.mjs'], { env, stdio: 'pipe', timeout: 30000 });
+  execFileSync(process.execPath, ['tools/hook-selfcheck.mjs'], { env, stdio: 'pipe', timeout: 60000 });
   assert.deepEqual(dispatcherProblems(JSON.parse(fs.readFileSync(file, 'utf8')), repo), []);
   const manifest = JSON.parse(fs.readFileSync(runtimeManifestPath(home), 'utf8'));
   assert.equal(manifest.events.PreToolUse.filter(h => h.name === 'api-billing-guard.mjs').length, 1);

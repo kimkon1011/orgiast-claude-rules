@@ -10,6 +10,23 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Canonical sync is the only active writer; keep legacy functions below for recovery.
+$canonHome = if ($env:ORGIAST_HOME) { $env:ORGIAST_HOME } else { $env:USERPROFILE }
+$canonCandidates = @((Join-Path $PSScriptRoot 'onboarding-sync.mjs'), (Join-Path $canonHome '.claude\nightly-repo\tools\onboarding-sync.mjs'), (Join-Path $canonHome 'orgiast-claude-rules\tools\onboarding-sync.mjs'))
+if ($env:ORGIAST_REPO) { $canonCandidates = @((Join-Path $env:ORGIAST_REPO 'tools\onboarding-sync.mjs')) + $canonCandidates }
+$canonSync = $canonCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($canonSync) {
+    $canonArgs = @($canonSync)
+    if ($Force) { $canonArgs += '--force' }
+    $canonNode = (Get-Command node -CommandType Application -ErrorAction Stop | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source
+    if (-not $canonNode) { throw 'node.exe not found' }
+    & $canonNode @canonArgs
+    exit $LASTEXITCODE
+}
+Write-Error 'Canonical onboarding-sync.mjs is missing; original instructions retained.'
+exit 2
+
+
 $SyncHome    = if ($env:ORGIAST_HOME) { $env:ORGIAST_HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { [Environment]::GetFolderPath('UserProfile') }
 if (-not $TargetPath) { $TargetPath = Join-Path $SyncHome '.claude\CLAUDE.md' }
 $RawUrl      = if ($env:ORGIAST_ONBOARDING_URL) { $env:ORGIAST_ONBOARDING_URL } else { 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/ONBOARDING.md' }
@@ -121,6 +138,12 @@ function New-OnboardingIndex {
 function Update-TargetFile {
     param([string]$NewBody, [string]$TodayLabel)
 
+    $current = $null
+    $indexBytes = [System.Text.Encoding]::UTF8.GetByteCount($NewBody)
+    if ($indexBytes -gt 81920) {
+        throw "onboarding index too large ($indexBytes bytes); refusing to write the full ONBOARDING into CLAUDE.md"
+    }
+
     $newBlock = "$BeginMarkerPrefix (自動同期 $TodayLabel) -->`r`n$NewBody`r`n$EndMarker"
 
     if (Test-Path -LiteralPath $TargetPath) {
@@ -130,7 +153,7 @@ function Update-TargetFile {
 
         $current = Get-Content -LiteralPath $TargetPath -Raw -Encoding UTF8
         # Multiline の行完全一致だけを対象にし、前後は Substring で一切変換しない。
-        $beginMatch = [regex]::Match($current, '(?m)^<!-- BEGIN: オージャスト共通ルール \(自動同期 \d{4}-\d{2}-\d{2}\) -->\r?$')
+        $beginMatch = [regex]::Match($current, '(?m)^<!-- BEGIN: オージャスト共通ルール .*-->\r?$')
         if ($beginMatch.Success) {
             $endRegex = [regex]::new('(?m)^<!-- END: オージャスト共通ルール -->\r?$')
             $endMatch = $endRegex.Match($current, $beginMatch.Index + $beginMatch.Length)
@@ -152,9 +175,118 @@ function Update-TargetFile {
         $updated = $newBlock
     }
 
+    $beforeBytes = if ($current) { [System.Text.Encoding]::UTF8.GetByteCount($current) } else { 0 }
+    $afterBytes = [System.Text.Encoding]::UTF8.GetByteCount($updated)
+    if ($beforeBytes -gt 0 -and ($afterBytes - $beforeBytes) -gt 102400) {
+        throw "CLAUDE.md would grow by $($afterBytes - $beforeBytes) bytes; aborting to prevent full-ONBOARDING bloat"
+    }
+
     # UTF-8 (BOM無し) で書き込む
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($TargetPath, $updated, $utf8NoBom)
+}
+
+$script:CommonIndexMaxBytes = 80 * 1024
+$script:ClaudeGrowthMaxBytes = 100 * 1024
+$script:AbsoluteBegin = '<!-- BEGIN: 絶対ルール (自動同期・編集しても上書きされる) -->'
+$script:AbsoluteEnd = '<!-- END: 絶対ルール -->'
+
+function Get-AbsoluteRulesFromOnboarding {
+    param([string]$Body)
+    $normalized = $Body -replace "`r`n", "`n"
+    $lines = $normalized -split "`n"
+    $start = -1
+    for ($i = 0; $i -lt $lines.Length; $i++) {
+        if ($lines[$i] -match '^#{2,3} 🛑 絶対ルール') { $start = $i; break }
+    }
+    if ($start -lt 0) { return '' }
+    $end = $lines.Length
+    $embeddedRuleBlock = $false
+    for ($i = $start + 1; $i -lt $lines.Length; $i++) {
+        if ($lines[$i] -match '^<!-- BEGIN: ') { $embeddedRuleBlock = $true }
+        if (-not $embeddedRuleBlock -and $lines[$i] -match '^#{1,3} ') { $end = $i; break }
+        if ($lines[$i] -match '^<!-- END: ') { $embeddedRuleBlock = $false }
+    }
+    $picked = [System.Collections.Generic.List[string]]::new()
+    for ($i = $start; $i -lt $end; $i++) {
+        if ($lines[$i] -match '全文はCLAUDE\.md最上部') { continue }
+        $line = $lines[$i]
+        if ($i -eq $start) { $line = $line -replace '^#{2,3} ', '# ' }
+        $picked.Add($line)
+    }
+    return (($picked -join "`n") -replace "`n{3,}", "`n`n").Trim()
+}
+
+function Set-AbsoluteRulesText {
+    param([string]$Current, [string]$Rules)
+    $text = [string]$Current
+    $b = $text.IndexOf($script:AbsoluteBegin)
+    if ($b -ge 0) {
+        $e = $text.IndexOf($script:AbsoluteEnd, $b)
+        if ($e -ge 0) {
+            $after = $e + $script:AbsoluteEnd.Length
+            $text = $text.Substring(0, $b) + $text.Substring($after)
+            $text = $text -replace '^(?:\r?\n)+', ''
+        }
+    }
+    if ($text.Length -gt 0 -and [int][char]$text[0] -eq 0xFEFF) { $text = $text.Substring(1) }
+    $text = $text.TrimStart()
+    if (-not $Rules) { return $text }
+    return ($script:AbsoluteBegin + "`n" + $Rules + "`n" + $script:AbsoluteEnd + "`n`n" + $text)
+}
+
+function Place-AbsoluteRulesOnTarget {
+    param([string]$Rules)
+    if (-not $Rules) { return }
+    $current = ''
+    if (Test-Path -LiteralPath $TargetPath) {
+        $current = [System.IO.File]::ReadAllText($TargetPath)
+    }
+    $updated = Set-AbsoluteRulesText -Current $current -Rules $Rules
+    if ($updated -eq $current) { return }
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($TargetPath, $updated, $utf8NoBom)
+}
+
+function Mirror-AbsoluteRules {
+    param([string]$Rules)
+    if (-not $Rules) { return }
+    foreach ($pair in @(@('.codex', 'AGENTS.md'), @('.gemini', 'GEMINI.md'))) {
+        $folder = Join-Path $SyncHome $pair[0]
+        if (-not (Test-Path -LiteralPath $folder)) { continue }
+        $file = Join-Path $folder $pair[1]
+        $current = ''
+        if (Test-Path -LiteralPath $file) { $current = [System.IO.File]::ReadAllText($file) }
+        $updated = Set-AbsoluteRulesText -Current $current -Rules $Rules
+        if ($updated -eq $current) { continue }
+        if ($current) { Copy-Item -LiteralPath $file -Destination ($file + '.bak-absolute-rules') -Force }
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($file, $updated, $utf8NoBom)
+        Write-SyncLog "absolute rules -> $file"
+    }
+}
+
+function Invoke-NodeRulesSync {
+    param([switch]$ForceRules)
+    try {
+        $repoRoot = if ($env:ORGIAST_REPO) { $env:ORGIAST_REPO }
+            elseif (Test-Path -LiteralPath (Join-Path $SyncHome 'orgiast-claude-rules\tools')) { Join-Path $SyncHome 'orgiast-claude-rules' }
+            else { Split-Path -Parent $PSScriptRoot }
+        $rulesSync = Join-Path $repoRoot 'tools\onboarding-sync.mjs'
+        $cmd = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq '.exe' } | Select-Object -First 1
+        $nodeExe = if ($cmd) { $cmd.Source } else { "$env:ProgramFiles\nodejs\node.exe" }
+        if (-not (Test-Path -LiteralPath $nodeExe)) { return $false }
+        if (-not (Test-Path -LiteralPath $rulesSync)) { return $false }
+        $argList = @($rulesSync, '--rules-only')
+        if ($ForceRules) { $argList += '--force' }
+        & $nodeExe @argList
+        if ($LASTEXITCODE -eq 0) { return $true }
+        Write-SyncLog "rules-only sync failed: exit $LASTEXITCODE"
+        return $false
+    } catch {
+        Write-SyncLog "rules-only sync failed: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Main {
@@ -188,25 +320,46 @@ function Main {
         }
     }
 
+    # 正本の node 実装が先頭の絶対ルール差し込みと AGENTS/GEMINI ミラーまで行う。
+    # 2026-11-27 実害: この ps1 が索引だけを書き、先頭ブロックとミラーが古いまま残った。
+    if (Invoke-NodeRulesSync -ForceRules) {
+        return
+    }
+    Write-SyncLog 'falling back to PowerShell rules write (node --rules-only unavailable)'
+
     # 2. 最新 ONBOARDING.md を取得(失敗時はサイレントに終了、オフライン時にセッションを妨げない)
     $bodyBytes = $null
-    try {
-        $client = [System.Net.Http.HttpClient]::new()
-        $client.Timeout = [TimeSpan]::FromSeconds(15)
-        try { $bodyBytes = $client.GetByteArrayAsync($RawUrl).GetAwaiter().GetResult() } finally { $client.Dispose() }
-    } catch {
-        # Windows PowerShell 5.1 は System.Net.Http が既定でロードされておらず [HttpClient] を解決できない。
-        # hook は pwsh が無いPCでは powershell(5.1) で起動されるため、そのPCではルール同期だけが
-        # 静かに止まっていた(2026-08-25 実測: "fetch failed: Unable to find type [System.Net.Http.HttpClient]")。
-        try {
-            try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-            $bodyBytes = (Invoke-WebRequest -Uri $RawUrl -UseBasicParsing -TimeoutSec 15).RawContentStream.ToArray()
-        } catch {
-            Write-SyncLog "fetch failed: $($_.Exception.Message)"
-            return
+    $repoRoot = if ($env:ORGIAST_REPO) { $env:ORGIAST_REPO }
+        elseif (Test-Path -LiteralPath (Join-Path $SyncHome 'orgiast-claude-rules\tools')) { Join-Path $SyncHome 'orgiast-claude-rules' }
+        else { Split-Path -Parent $PSScriptRoot }
+    $rulesFetchPath = Join-Path $repoRoot 'tools\lib\RulesRepoFetch.ps1'
+    if (-not $env:ORGIAST_ONBOARDING_URL -and (Test-Path -LiteralPath $rulesFetchPath)) {
+        try { . $rulesFetchPath } catch {}
+        if (Get-Command Get-RulesRepoFile -ErrorAction SilentlyContinue) {
+            $fetchResult = Get-RulesRepoFile -Path 'ONBOARDING.md' -RemoteOnly
+            if ($fetchResult.ok) {
+                $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($fetchResult.content)
+            }
         }
     }
-
+    if (-not $bodyBytes) {
+        try {
+            $client = [System.Net.Http.HttpClient]::new()
+            $client.Timeout = [TimeSpan]::FromSeconds(15)
+            try { $bodyBytes = $client.GetByteArrayAsync($RawUrl).GetAwaiter().GetResult() } finally { $client.Dispose() }
+        } catch {
+            # Windows PowerShell 5.1 は System.Net.Http が既定でロードされておらず [HttpClient] を解決できない。
+            # hook は pwsh が無いPCでは powershell(5.1) で起動されるため、そのPCではルール同期だけが
+            # 静かに止まっていた(2026-08-25 実測: "fetch failed: Unable to find type [System.Net.Http.HttpClient]")。
+            try {
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+                $bodyBytes = (Invoke-WebRequest -Uri $RawUrl -UseBasicParsing -TimeoutSec 15).RawContentStream.ToArray()
+            } catch {
+                Write-SyncLog "fetch failed: $($_.Exception.Message)"
+                return
+            }
+        }
+    }
     if (-not $bodyBytes -or $bodyBytes.Length -eq 0) {
         Write-SyncLog 'fetch returned empty body, skip'
         return
@@ -225,6 +378,9 @@ function Main {
         [System.IO.File]::WriteAllBytes($RulesPath, $bodyBytes)
         $blockBody = New-OnboardingIndex -Body $body
         Update-TargetFile -NewBody $blockBody -TodayLabel $todayLabel
+        $absoluteRules = Get-AbsoluteRulesFromOnboarding -Body $body
+        Place-AbsoluteRulesOnTarget -Rules $absoluteRules
+        Mirror-AbsoluteRules -Rules $absoluteRules
         Save-SyncState -Hash $hash -CheckedAt $now
 
         $shortHash = $hash.Substring(0, 8)
@@ -263,16 +419,46 @@ try {
             $repoSyncTemp = $null
             try {
                 if ((Test-Path -LiteralPath (Join-Path $repoRoot '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
-                    & git -C $repoRoot pull --ff-only 2>$null | Out-Null
+                    $gitAuth = @()
+                    if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) {
+                        $gitAuth = @('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+                    }
+                    & git @gitAuth -C $repoRoot pull --ff-only 2>$null | Out-Null
                     if ($LASTEXITCODE -ne 0) { throw "git pull failed (exit $LASTEXITCODE)" }
                     $repoSyncMethod = 'git'
                 } else {
                     $repoSyncTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("orgiast-repo-sync-" + [guid]::NewGuid().ToString('N'))
                     New-Item -ItemType Directory -Path $repoSyncTemp -Force | Out-Null
                     $repoZip = Join-Path $repoSyncTemp 'main.zip'; $repoExpanded = Join-Path $repoSyncTemp 'expanded'
-                    Invoke-WebRequest -Uri 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip' -OutFile $repoZip -UseBasicParsing
+                    $zipToken = $env:GH_TOKEN
+                    if (-not $zipToken) { $zipToken = $env:GITHUB_TOKEN }
+                    if (-not $zipToken) {
+                        try {
+                            $value = & gh auth token --hostname github.com 2>$null
+                            if ($LASTEXITCODE -eq 0 -and $value) { $zipToken = $value.Trim() }
+                        } catch {}
+                    }
+                    $zipUrl = 'https://github.com/kimkon1011/orgiast-claude-rules/archive/refs/heads/main.zip'
+                    try {
+                        if ($zipToken) {
+                            # Do not forward Authorization to the signed download URL.
+                            $request = [Net.WebRequest]::Create('https://api.github.com/repos/kimkon1011/orgiast-claude-rules/zipball/main')
+                            $request.AllowAutoRedirect = $false
+                            $request.UserAgent = 'orgiast-rules-sync'
+                            $request.Accept = 'application/vnd.github+json'
+                            $request.Headers['Authorization'] = "Bearer $zipToken"
+                            $response = $request.GetResponse()
+                            try {
+                                $zipUrl = [uri]$response.Headers['Location']
+                                if ([int]$response.StatusCode -ne 302 -or $zipUrl.Scheme -ne 'https' -or $zipUrl.Authority -ne 'codeload.github.com' -or $zipUrl.UserInfo) { throw 'Invalid redirect' }
+                            } finally { $response.Dispose() }
+                        }
+                        Invoke-WebRequest -UseBasicParsing -Uri $zipUrl -OutFile $repoZip -ErrorAction Stop
+                    } catch { throw 'Repository ZIP download failed' } finally { $zipToken = $null; $value = $null; $request = $null }
                     Expand-Archive -LiteralPath $repoZip -DestinationPath $repoExpanded -Force
-                    $repoSource = Join-Path $repoExpanded 'orgiast-claude-rules-main'; $repoDistribution = Get-OrgiastDistribution $repoSource
+                    $roots = @(Get-ChildItem -LiteralPath $repoExpanded -Directory)
+                    if ($roots.Count -ne 1) { throw 'Invalid repo zip root' }
+                    $repoSource = $roots[0].FullName; $repoDistribution = Get-OrgiastDistribution $repoSource
                     foreach ($name in @($repoDistribution.dirs + $repoDistribution.files)) {
                         $source = Join-Path $repoSource $name
                         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $repoRoot -Recurse -Force }

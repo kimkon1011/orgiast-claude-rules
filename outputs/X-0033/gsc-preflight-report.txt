@@ -1,0 +1,41 @@
+# GSC Preflight
+
+入力行数: 22
+除外行数: 2
+保持行数: 20
+正規化統合後行数: 20
+空ページ落とし: 0
+表示回数下限: 10
+合計チェック: 22 （入力 22）
+
+| 主クエリ | 判定 | 最良ページ | 順位 | クリック | 表示 | 内部リンク候補（上位5） |
+|---|---|---|---:|---:|---:|---|
+| 展示会ブース 制作 | REWRITE | https://orgiast.jp/service/booth-construction | 11.2 | 45 | 3200 | — |
+| イベント ブース デザイン | NEW_OK | — | — | — | — | — |
+| ブース レンタル | REWRITE | https://rebooth.co.jp/rental | 18.1 | 33 | 4100 | — |
+| Reブース | REWRITE | https://rebooth.co.jp/pricing | 9.8 | 12 | 890 | — |
+| 展示会 出展 | REWRITE | https://orgiast.jp/blog/exhibition-guide | 22.3 | 8 | 1800 | — |
+| ブース 設計 施工 | REWRITE | https://orgiast.jp/service/booth-construction | 12.8 | 22 | 1650 | — |
+| ブース制作 会社 おすすめ | REWRITE | https://orgiast.jp/service/booth-construction | 8.4 | 52 | 2800 | — |
+
+## 展示会ブース 制作
+既存 https://orgiast.jp/service/booth-construction（平均順位 11.2・表示 3200）を直し、即答500字以内＋内部リンク追加を勧める。
+
+## イベント ブース デザイン
+一致行が無いため新規記事（NEW）可。
+
+## ブース レンタル
+既存 https://rebooth.co.jp/rental（平均順位 18.1・表示 4100）を直し、即答500字以内＋内部リンク追加を勧める。
+
+## Reブース
+既存 https://rebooth.co.jp/pricing（平均順位 9.8・表示 890）を直し、即答500字以内＋内部リンク追加を勧める。
+
+## 展示会 出展
+既存 https://orgiast.jp/blog/exhibition-guide（平均順位 22.3・表示 1800）を直し、即答500字以内＋内部リンク追加を勧める。
+
+## ブース 設計 施工
+既存 https://orgiast.jp/service/booth-construction（平均順位 12.8・表示 1650）を直し、即答500字以内＋内部リンク追加を勧める。
+
+## ブース制作 会社 おすすめ
+既存 https://orgiast.jp/service/booth-construction（平均順位 8.4・表示 2800）を直し、即答500字以内＋内部リンク追加を勧める。
+

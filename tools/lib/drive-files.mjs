@@ -19,9 +19,20 @@ export async function findByTitle(token, title, parentId, { apiFn = api } = {}) 
  */
 export async function listFiles(token, parentId, { apiFn = api } = {}) {
   const q = encodeURIComponent(`'${parentId}' in parents and trashed=false`);
-  const res = await apiFn(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,modifiedTime)&orderBy=name`);
-  const json = await res.json();
-  return json.files ?? [];
+  const files = [];
+  const seen = new Set();
+  let pageToken;
+  do {
+    const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const res = await apiFn(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,mimeType,modifiedTime)&orderBy=name&pageSize=1000${page}`);
+    const json = await res.json();
+    if (json.error || !Array.isArray(json.files)) throw new Error('Drive file listing failed');
+    files.push(...json.files);
+    pageToken = json.nextPageToken;
+    if (pageToken && seen.has(pageToken)) throw new Error('Drive file listing repeated a page token');
+    seen.add(pageToken);
+  } while (pageToken);
+  return files;
 }
 
 /**

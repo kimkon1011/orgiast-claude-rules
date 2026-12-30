@@ -196,3 +196,25 @@ test('実データのgtasks取得JSONを実行失敗として数えない', asyn
   for (const day of ['29', '30']) fs.writeFileSync(path.join(f.runsDir, `2026-09-${day}-1-gtasks.json`), JSON.stringify({ updatedAt: `2026-09-${day}T00:00:00Z`, rows: [{ status: 'needsAction' }] }));
   assert.equal((await runAutoSessionStreakWatch({ home: f.home, dryRun: true })).detected.length, 0);
 });
+
+test('座席ガードのスキップが3日続いても検出しない', async (t) => {
+  const f = fixture(); t.after(() => fs.rmSync(f.home, { recursive: true, force: true }));
+  for (const day of ['02', '03', '04']) addRun(f, `2026-12-${day}`, { skippedSeatGuard: true, status: 'skipped', exitCode: 0 });
+  const result = await runAutoSessionStreakWatch({ home: f.home, dryRun: true });
+  assert.equal(result.detected.length, 0);
+});
+
+test('座席ガードのスキップを挟んだ前後の本物の失敗日を連続扱いにしない', async (t) => {
+  const f = fixture(); t.after(() => fs.rmSync(f.home, { recursive: true, force: true }));
+  addRun(f, '2026-12-01');
+  for (const day of ['02', '03', '04']) addRun(f, `2026-12-${day}`, { skippedSeatGuard: true, status: 'skipped', exitCode: 0 });
+  addRun(f, '2026-12-05'); addRun(f, '2026-12-06');
+  const { detected } = await runAutoSessionStreakWatch({ home: f.home, dryRun: true });
+  assert.equal(detected.length, 1);
+  // 12/02〜12/04 はスキップで集計外。12/01 の失敗とは日が繋がらないので streak は 2 日で止まる。
+  assert.equal(detected[0].streak, 2);
+  assert.equal(detected[0].firstFailureDate, '2026-12-05');
+  // 最新エラーにスキップ run を選ばない。
+  assert.equal(detected[0].latest.run.skippedSeatGuard, undefined);
+  assert.equal(detected[0].latest.date, '2026-12-06');
+});

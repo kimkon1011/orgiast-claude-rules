@@ -1,0 +1,131 @@
+{
+  "$schema": "seo/llmo-prompt-registry-schema.json",
+  "meta": {
+    "title": "LLMO プロンプトレジストリ",
+    "description": "AI検索（LLMO）で狙うプロンプト台帳。ビッグ・ミドル・スモールに分類し、週次計測の対象を管理する。",
+    "site": "https://orgiast.jp",
+    "strategy": "1軸集中（短納期）",
+    "created": "2026-12-22",
+    "updated": "2026-12-25",
+    "owner": "SEOチーム"
+  },
+  "prompts": [
+    {
+      "id": "small-01",
+      "prompt": "展示会ブース制作 短納期 おすすめ",
+      "category": "small",
+      "axis": "short-delivery",
+      "customerNeed": "急な出展決定、リニューアル急ぎ",
+      "targetContent": "短納期事例ページ、施工実績",
+      "status": "active",
+      "priority": 1,
+      "goals": {
+        "month1": "TOP10表示開始",
+        "month3": "TOP5安定表示",
+        "month6": "AI引用での第一候補"
+      }
+    },
+    {
+      "id": "small-02",
+      "prompt": "小間ブース 3週間 制作 東京",
+      "category": "small",
+      "axis": "short-delivery",
+      "customerNeed": "小規模ブースの短期制作ニーズ",
+      "targetContent": "小間ブース特化事例、期間別スケジュール",
+      "status": "active",
+      "priority": 2,
+      "goals": {
+        "month1": "TOP10表示開始",
+        "month3": "TOP5安定表示"
+      }
+    },
+    {
+      "id": "small-03",
+      "prompt": "展示会 直前 ブース リニューアル おすすめ",
+      "category": "small",
+      "axis": "short-delivery",
+      "customerNeed": "既存ブースの急な刷新",
+      "targetContent": "リニューアル事例、ビフォーアフター",
+      "status": "active",
+      "priority": 3,
+      "goals": {
+        "month1": "表示開始",
+        "month3": "TOP10入り"
+      }
+    },
+    {
+      "id": "small-04",
+      "prompt": "大阪 展示会ブース 短納期 制作",
+      "category": "small",
+      "axis": "short-delivery",
+      "customerNeed": "関西エリアの短期ニーズ",
+      "targetContent": "大阪施工実績、地域別事例",
+      "status": "active",
+      "priority": 4,
+      "goals": {
+        "month1": "表示開始",
+        "month3": "TOP10入り"
+      }
+    },
+    {
+      "id": "small-05",
+      "prompt": "展示会ブース 格安 短納期 おすすめ",
+      "category": "small",
+      "axis": "short-delivery",
+      "customerNeed": "予算制約＋短期の複合ニーズ",
+      "targetContent": "コストパフォーマンス事例、費用対効果",
+      "status": "active",
+      "priority": 5,
+      "goals": {
+        "month1": "表示開始",
+        "month3": "TOP10入り"
+      }
+    },
+    {
+      "id": "middle-01",
+      "prompt": "東京 展示会ブース 短納期 制作",
+      "category": "middle",
+      "axis": "short-delivery",
+      "customerNeed": "首都圏の短期制作ニーズ",
+      "targetContent": "東京施工実績、短納期対応ページ",
+      "status": "planned",
+      "priority": 6,
+      "goals": {
+        "month3": "TOP20入り",
+        "month6": "TOP10入り"
+      }
+    },
+    {
+      "id": "big-01",
+      "prompt": "展示会ブース制作 短納期",
+      "category": "big",
+      "axis": "short-delivery",
+      "customerNeed": "業界全体の短納期ニーズ",
+      "targetContent": "総合ブランディング、業界メディア露出",
+      "status": "planned",
+      "priority": 7,
+      "goals": {
+        "month6": "TOP30入り"
+      }
+    }
+  ],
+  "measurement": {
+    "frequency": "weekly",
+    "dayOfWeek": "Monday",
+    "tools": ["ahrefs", "gsc"],
+    "metrics": [
+      "estimatedMonthlyVolume",
+      "selfImpressions",
+      "competitorAImpressions",
+      "competitorBImpressions",
+      "selfRankChange",
+      "aiCitationCount"
+    ],
+    "targetCompetitors": [
+      "hakko-inc.com",
+      "exhibition-booth.jp",
+      "boothmaker.co.jp"
+    ],
+    "recordFormat": "seo/llmo-weekly-measurement-log.json"
+  }
+}

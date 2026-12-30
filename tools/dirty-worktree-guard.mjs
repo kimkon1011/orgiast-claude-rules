@@ -2,6 +2,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { filterCollapsedWindowsPaths, isCollapsedWindowsPath } from './lib/collapsed-win-path.mjs';
+import { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
+
+export { filterCollapsedWindowsPaths } from './lib/collapsed-win-path.mjs';
+
+export function statusPaths(status) {
+  const entries = status.split('\0').filter(Boolean);
+  const paths = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    paths.push(entry.slice(3));
+    const x = entry[0];
+    if ((x === 'R' || x === 'C') && entries[i + 1] !== undefined) paths.push(entries[++i]);
+  }
+  return paths;
+}
 
 // git が強制終了されると `.git/index.lock` が残る。残骸があると `git add`(救済)も
 // 索引を書き換える `git status` も `File exists.` で失敗し、救済ブランチだけが作られて
@@ -36,6 +52,7 @@ export function clearStaleIndexLock(dir, { log = console.error, maxAgeMs = DEFAU
 export function createDirtyWorktreeGuard({
   home = os.homedir(), log = console.error,
   staleIndexLockMs = DEFAULT_STALE_INDEX_LOCK_MS,
+  syncEolOnly,
   git = (dir, args) => execFileSync('git', ['-C', dir, ...args], {
     encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 120000,
@@ -57,7 +74,7 @@ export function createDirtyWorktreeGuard({
       }
     };
     let status;
-    try { status = gitRetryingStaleLock(['status', '--porcelain', '--untracked-files=all']); }
+    try { status = gitRetryingStaleLock(['status', '--porcelain', '-z', '--untracked-files=all']); }
     catch (error) {
       blocked.add(key);
       log(`[DIRTY_WORKTREE_SKIP] ${dir}: status failed: ${error.message}`);
@@ -65,6 +82,26 @@ export function createDirtyWorktreeGuard({
     }
     if (!status.trim()) return true;
     blocked.add(key);
+    // The shared checkout has already fetched main. A successful EOL sync
+    // finishes the job here and blocks the launcher's subsequent cleanup.
+    if (syncEolOnly) {
+      try {
+        const count = syncEolOnly(dir);
+        if (count) {
+          log(`[EOL_NORMALIZED] 改行だけの差 ${count}件を正規化して同期を進めた`);
+          return false;
+        }
+      } catch {
+        log(`[DIRTY_WORKTREE_SKIP] ${dir}: EOL sync failed; tree preserved`);
+        return false;
+      }
+    }
+    const paths = statusPaths(status);
+    const rescuePaths = filterCollapsedWindowsPaths(paths, { log });
+    if (rescuePaths.length === 0) {
+      log(`[DIRTY_WORKTREE_SKIP] ${dir}: only collapsed Windows paths remain; destructive updates skipped`);
+      return false;
+    }
     log(`[DIRTY_WORKTREE_SKIP] ${dir}: uncommitted changes; all destructive updates skipped`);
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     const base = `rescue/auto-session-${stamp}`;
@@ -76,8 +113,23 @@ export function createDirtyWorktreeGuard({
       branch = `${base}-${n}`;
     }
     try {
+      let originalBranch = '';
+      try { originalBranch = git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']).trim(); }
+      catch { /* Detached HEAD is valid; restore it by commit below. */ }
+      const originalHead = git(dir, ['rev-parse', 'HEAD']).trim();
       gitRetryingStaleLock(['switch', '-c', branch]);
-      gitRetryingStaleLock(['add', '-A']);
+      const exclusions = paths.filter(isCollapsedWindowsPath)
+        .map(name => `:(exclude,top,literal)${name}`);
+      gitRetryingStaleLock(['add', '-A', '--', '.', ...exclusions]);
+      const droppedLinks = unstageUndeclaredGitlinks(dir);
+      if (droppedLinks.length) log(`[RESCUE_GITLINK_DROPPED] ${dir}: ${droppedLinks.join(' ')}`);
+      if (!git(dir, ['diff', '--cached', '--name-only']).trim()) {
+        if (originalBranch) gitRetryingStaleLock(['switch', originalBranch]);
+        else gitRetryingStaleLock(['switch', '--detach', originalHead]);
+        gitRetryingStaleLock(['branch', '-D', branch]);
+        log(`[RESCUE_EMPTY_AFTER_GITLINK_DROP] ${dir}: no rescue branch created`);
+        return false;
+      }
       gitRetryingStaleLock(['-c', 'user.name=Auto Session Rescue', '-c', 'user.email=auto-session-rescue@localhost',
         'commit', '-m', `auto-session-rescue-${stamp}`]);
       const sha = git(dir, ['rev-parse', 'HEAD']).trim();

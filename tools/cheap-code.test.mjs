@@ -213,6 +213,23 @@ test('402/Insufficient Balance と 429/Usage limit を分類し失敗台帳とco
   assert.equal(JSON.parse(fs.readFileSync(path.join(claude, 'provider-cooldown.json'))).deepseek.until, now + 86400000);
 });
 
+test('ORDER_ID と hook 由来を executor-usage に付与する', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-order-'));
+  process.env.ORDER_ID = 'order-123'; delete process.env.ORDER_VIA_HOOK;
+  let row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, 'order-123');
+  process.env.ORDER_VIA_HOOK = '1';
+  row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, 'order-123');
+  assert.equal(row.via, 'hook');
+  delete process.env.ORDER_ID; delete process.env.ORDER_VIA_HOOK;
+});
+
+test('401/403 の恒久認証エラーも課金停止系として分類する', () => {
+  assert.equal(detectBillingFailure('HTTP 401 Unauthorized: invalid API key'), 401);
+  assert.equal(detectBillingFailure('HTTP 403 Forbidden'), 403);
+});
+
 test('writeProviderCooldown は usage_limit 履歴も残す', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-cooldown-'));
   const claude = path.join(home, '.claude');
@@ -291,4 +308,56 @@ test('OpenRouter pins coding model slots and GLM sets ANTHROPIC_MODEL but leaves
   assert.equal(glmEnv.ANTHROPIC_DEFAULT_OPUS_MODEL, undefined);
   assert.equal(glmEnv.ANTHROPIC_DEFAULT_SONNET_MODEL, undefined);
   assert.equal(glmEnv.CLAUDE_CODE_SUBAGENT_MODEL, undefined);
+});
+
+test('DeepSeek のモデル警告と回答を別々に転送し、終了コードを維持する', { skip: process.platform === 'win32' }, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-warning-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const cli = path.join(home, 'fake-claude');
+  const warning = '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}';
+  fs.writeFileSync(cli, `#!/bin/sh
+cat >/dev/null
+printf '%s\\n' '${warning}' >&2
+printf '%s\\n' OK
+exit 0
+`, { mode: 0o755 });
+  const result = spawnSync(process.execPath, [tool, '--provider', 'deepseek', '--cwd', home, '確認する'], {
+    encoding: 'utf8',
+    env: { ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'test-key', CLAUDE_CLI: cli },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'OK');
+  assert.ok(result.stderr.split(/\r?\n/).includes(warning));
+});
+
+test('direct cheap-code ledger records categories for work and exact probes', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const [prompt, expected] of [['Implement this', 'code_routine'], ['Reply with exactly: ok', 'health_probe']]) {
+    const row = appendUsageLedger({ home, provider: 'deepseek', model: 'test', prompt, promptChars: prompt.length, outputChars: 4, secs: 1, ok: true });
+    assert.equal(row.category, expected); assert.equal(row.caller, 'cheap-code.mjs');
+  }
+});
+import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+
+test('health probe shares or refuses before starting cheap-code and does not write API usage', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-probe-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, '.claude', 'health-probe-budget.json');
+  const at = Date.now() - 60000;
+  recordProbeResult({ provider: 'glm', file, now: at, ok: true, text: 'PONG' });
+  const env = { ...process.env, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '1', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120' };
+  const invoke = overrides => spawnSync(process.execPath, [tool, '--provider', 'glm', '--cwd', home, 'PONG'], { env: { ...env, ...overrides }, encoding: 'utf8', timeout: 10000 });
+  const shared = invoke({});
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.equal(shared.stdout.trim(), 'PONG');
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+  assert.equal(JSON.parse(fs.readFileSync(file)).last.glm.at, at);
+  recordProbeResult({ provider: 'glm', file, now: at, ok: false, error: 'cached error' });
+  assert.equal(invoke({}).status, 1);
+  decideProbe({ provider: 'glm', file, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const refused = invoke({ ORGIAST_HEALTH_PROBE_CYCLE: '1' });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.match(refused.stderr, /\[probe-budget\]/);
 });

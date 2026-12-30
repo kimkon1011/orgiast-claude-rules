@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pickDistro } from './lib/codex-wsl-auth-sync.mjs';
+import { wslListQuiet } from './lib/wsl-list.mjs';
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; }
@@ -44,7 +45,7 @@ export function codexAuthStatusAny(home, { platform = process.platform, spawnImp
   const missing = { ...local, source: null };
   if (platform !== 'win32') return missing;
   try {
-    const listed = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 15000 });
+    const listed = wslListQuiet(spawnImpl);
     const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
     if (!distro) return missing;
     const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });

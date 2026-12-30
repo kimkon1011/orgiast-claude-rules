@@ -37,11 +37,17 @@ export function detectEffortDowngrade(toolName, toolInput, settingsPath) {
   }
   if (['bash', 'powershell'].includes(name)) {
     const command = String(input.command || '');
-    const identifiesSettings = /settings\.json/i.test(command)
-      || /(?:sed\b|node\s+-e\b|Set-Content|>)/i.test(command);
     const assignments = [...command.replace(/\\(["'])/g, '$1').matchAll(/effortLevel["']?\]?\s*[:=]\s*["'](\w+)["']/gi)];
-    // sedの検索側にある旧lowを拒否しない。置換・代入先の最後の値を判定する。
-    if (identifiesSettings && assignments.length && isDowngradeValue(assignments.at(-1)[1])) {
+    // sed の検索側は旧値なので、置換・代入先の最後の値を判定する。
+    const level = assignments.at(-1)?.[1].toLowerCase();
+    const namesSettings = /settings\.json/i.test(command);
+    const possibleWrite = /(?:sed\b|node\s+-e\b|Set-Content|>)/i.test(command);
+    // low の検出範囲は維持。medium も変数経由の書き込みは保護し、明らかな別ファイルや表示だけを除く。
+    const unrelatedMedium = level === 'medium' && !namesSettings && (
+      /^(?:sed\s+-i\s+|echo\s+|Set-Content\s+)[^;&|\r\n]*\s+["']?[\w./\\-]+\.json["']?\s*$/i.test(command)
+      || /^node\s+-e\s+['"]console\.log\(\s*\{[^();]*\}\s*\);?['"]\s*$/i.test(command)
+    );
+    if ((namesSettings || possibleWrite) && isDowngradeValue(level) && !unrelatedMedium) {
       return { blocked: true, reason: REASON };
     }
   }
@@ -54,7 +60,7 @@ export function normalizeSessionSettings(settingsPath, { env = process.env } = {
   try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { return { changed: false }; }
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return { changed: false };
   const model = settings.model;
-  if (model != null && model !== '' && /opus|haiku/i.test(String(model))) return { changed: false };
+  if (model != null && model !== '' && /opus|sonnet|haiku/i.test(String(model))) return { changed: false };
   const from = model == null || model === '' ? '未設定' : String(model);
   settings.model = 'opus';
   fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');

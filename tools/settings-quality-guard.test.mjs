@@ -35,6 +35,29 @@ test('Edit は settings.json の許容外 effortLevel だけ block する', () =
   assert.equal(detectEffortDowngrade('Edit', { file_path: '/tmp/other.json', new_string: '"effortLevel": "low"' }, settingsPath).blocked, false);
 });
 
+test('medium への変更は設定ファイルだけを対象に拒否する', () => {
+  const text = '"effortLevel": "medium"';
+  for (const [tool, input] of [['Write', { content: `{${text}}` }], ['MultiEdit', { edits: [{ new_string: text }] }]]) {
+    assert.equal(detectEffortDowngrade(tool, { file_path: settingsPath, ...input }, settingsPath).blocked, true);
+    assert.equal(detectEffortDowngrade(tool, { file_path: '/tmp/other.json', ...input }, settingsPath).blocked, false);
+  }
+  assert.equal(detectEffortDowngrade('Bash', { command: `sed -i 's/"effortLevel": "high"/${text}/' settings.json` }, settingsPath).blocked, true);
+  assert.equal(detectEffortDowngrade('PowerShell', { command: '$s.effortLevel = "medium"; $s | Set-Content settings.json' }, settingsPath).blocked, true);
+});
+
+test('シェルでの設定変更と、別ファイルへの出力や表示を区別する', () => {
+  const text = '"effortLevel": "medium"';
+  for (const command of [
+    `sed -i 's/"effortLevel": "high"/${text}/' fixture.json`,
+    `echo '{${text}}' > fixture.json`,
+    `node -e 'console.log({${text}})'`,
+  ]) {
+    assert.equal(detectEffortDowngrade('Bash', { command }, settingsPath).blocked, false, command);
+  }
+  assert.equal(detectEffortDowngrade('Bash', { command: `echo '{${text}}' > "$file"` }, settingsPath).blocked, true);
+  assert.equal(detectEffortDowngrade('Bash', { command: `echo '{"effortLevel":"low"}' > "$file"` }, settingsPath).blocked, true);
+});
+
 test('Bash による settings.json の low 化を block する', () => {
   const command = `sed -i 's/"effortLevel": "high"/"effortLevel": "low"/' settings.json`;
   assert.equal(detectEffortDowngrade('Bash', { command }, settingsPath).blocked, true);
@@ -60,19 +83,22 @@ test('ORGIAST_ALLOW_EFFORT_DOWNGRADE=1 なら CLI は block しない', () => {
   assert.equal(result.stdout, '');
 });
 
-test('restoreEffortLevel は low を退避して high に復元する', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-guard-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const file = path.join(root, 'settings.json');
-  const backups = path.join(root, 'backups');
-  fs.writeFileSync(file, '{"effortLevel":"low","other":true}\n');
-  const result = restoreEffortLevel(file, { now: 0, backupDir: backups });
-  assert.deepEqual(result, { changed: true, from: 'low' });
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).effortLevel, 'high');
-  const backupFiles = fs.readdirSync(backups);
-  assert.equal(backupFiles.length, 1);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(backups, backupFiles[0]), 'utf8')).effortLevel, 'low');
-});
+for (const level of ['low', 'medium']) {
+  test(`restoreEffortLevel は ${level} を退避して high に復元する`, (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-guard-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const file = path.join(root, 'settings.json');
+    const backups = path.join(root, 'backups');
+    const original = { effortLevel: level, other: true };
+    fs.writeFileSync(file, JSON.stringify(original));
+    const result = restoreEffortLevel(file, { now: 0, backupDir: backups });
+    assert.deepEqual(result, { changed: true, from: level });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { ...original, effortLevel: 'high' });
+    const backupFiles = fs.readdirSync(backups);
+    assert.equal(backupFiles.length, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(backups, backupFiles[0]), 'utf8')), original);
+  });
+}
 
 test('restoreEffortLevel は high を変更しない', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-guard-'));
@@ -99,7 +125,7 @@ for (const value of [undefined, null]) {
 
 for (const [label, model, allow, expected] of [
   ['fable', 'FaBlE-5', '', 'opus'], ['1m', 'opus[1m]', '', 'opus[1m]'],
-  ['unset', undefined, '', 'opus'], ['opus', 'opus', '', 'opus'], ['sonnet', 'sonnet', '', 'opus'],
+  ['unset', undefined, '', 'opus'], ['opus', 'opus', '', 'opus'], ['sonnet', 'sonnet', '', 'sonnet'],
   ['haiku', 'haiku', '', 'haiku'],
   ['allow', 'fable', '1', 'fable'], ['allow unset', undefined, '1', undefined],
 ]) {

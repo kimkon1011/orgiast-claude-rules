@@ -329,11 +329,13 @@ test('self-update replaces the installed script through a same-directory tempora
 test('hidden runner derives its log name from the target script, not the bootstrap wrapper', () => {
   const source = readFileSync(hiddenRunner, 'utf8');
   assert.match(source, /For i = 1 To args\.Count - 1/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"ps1"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"mjs"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"js"/);
-  assert.match(source, /GetFileName\(args\(i\)\)\) <> "nightly-bootstrap\.ps1"/);
-  assert.match(source, /baseName = fso\.GetBaseName\(args\(i\)\)/);
+  const helper = source.match(/Function ScriptBaseName\(fsoRef, token\)[\s\S]*?End Function/)?.[0];
+  assert.match(helper, /ext = LCase\(fsoRef\.GetExtensionName\(token\)\)/);
+  assert.match(helper, /If ext = "ps1" Or ext = "mjs" Or ext = "js" Then/);
+  assert.match(helper, /If LCase\(fsoRef\.GetFileName\(token\)\) <> "nightly-bootstrap\.ps1" Then\s+ScriptBaseName = fsoRef\.GetBaseName\(token\)/);
+  assert.match(source, /found = ScriptBaseName\(fso, args\(i\)\)\s+If found <> "" Then Exit For/);
+  assert.match(source, /If found = "" Then\s+For i = 1 To args\.Count - 1\s+tokens = Split\([^\r\n]+args\(i\)[^\r\n]+\s+For j = 0 To UBound\(tokens\)\s+found = ScriptBaseName\(fso, tokens\(j\)\)/);
+  assert.match(source, /If found <> "" Then baseName = found/);
   assert.match(source, /baseName = fso\.GetBaseName\(exePath\)/);
   assert.doesNotMatch(source, /baseName = fso\.GetBaseName\(args\(1\)\)/);
 });
@@ -519,7 +521,7 @@ test('mutex timeout logs a warning and continues with the existing target', { sk
 
 test('stale index.lock cleanup runs after fetch and before checkout with a strict ten-minute threshold', () => {
   const source = readFileSync(script, 'utf8');
-  const fetch = source.indexOf('& $git.Source -C $repo fetch origin main');
+  const fetch = source.indexOf('& $git.Source @gitAuth -C $repo fetch origin main');
   const cleanup = source.indexOf("$indexLock = Join-Path $gitDir 'index.lock'", fetch);
   const checkout = source.indexOf('& $git.Source -C $repo checkout --detach origin/main', fetch);
   assert.ok(fetch >= 0 && cleanup > fetch && checkout > cleanup);
@@ -591,26 +593,27 @@ for (const dirty of [true, false]) test(`real git bootstrap preserves dirty tree
   skip: !hasPowerShell || !existsSync(windowsGit),
 }, () => {
   const fix = fixture(`real-git-${dirty}`);
+  const gitRun = (dir, args) => execFileSync(windowsGit, ['-C', toWindowsPath(dir), ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const git = (dir, args) => execFileSync(windowsGit, ['-C', toWindowsPath(dir), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const remote = join(fix.dir, 'remote.git');
-  git(fix.dir, ['init', '--bare', toWindowsPath(remote)]);
-  git(fix.repo, ['init', '-b', 'main']);
-  git(fix.repo, ['config', 'user.name', 'Test']);
-  git(fix.repo, ['config', 'user.email', 'test@example.invalid']);
+  gitRun(fix.dir, ['init', '--bare', toWindowsPath(remote)]);
+  gitRun(fix.repo, ['init', '-b', 'main']);
+  gitRun(fix.repo, ['config', 'user.name', 'Test']);
+  gitRun(fix.repo, ['config', 'user.email', 'test@example.invalid']);
   const target = join(fix.repo, 'target.ps1');
   writeFileSync(target, 'exit 0\r\n');
   writeFileSync(join(fix.repo, 'tracked'), 'original');
-  git(fix.repo, ['add', 'tracked', 'target.ps1']);
-  git(fix.repo, ['commit', '-m', 'initial']);
-  git(fix.repo, ['remote', 'add', 'origin', toWindowsPath(remote)]);
-  git(fix.repo, ['push', '-u', 'origin', 'main']);
+  gitRun(fix.repo, ['add', 'tracked', 'target.ps1']);
+  gitRun(fix.repo, ['commit', '-m', 'initial']);
+  gitRun(fix.repo, ['remote', 'add', 'origin', toWindowsPath(remote)]);
+  gitRun(fix.repo, ['push', '-u', '--quiet', 'origin', 'main']);
   if (dirty) {
     writeFileSync(join(fix.repo, 'tracked'), 'changed');
     writeFileSync(join(fix.repo, 'untracked'), 'precious');
   } else {
-    git(fix.repo, ['commit', '--allow-empty', '-m', 'upstream']);
-    git(fix.repo, ['push', 'origin', 'main']);
-    git(fix.repo, ['checkout', '--detach', 'HEAD~1']);
+    gitRun(fix.repo, ['commit', '--allow-empty', '-m', 'upstream']);
+    gitRun(fix.repo, ['push', '--quiet', 'origin', 'main']);
+    gitRun(fix.repo, ['checkout', '--detach', 'HEAD~1']);
   }
   const shim = join(fix.dir, 'real-shim');
   mkdirSync(shim);
@@ -629,11 +632,10 @@ for (const dirty of [true, false]) test(`real git bootstrap preserves dirty tree
     assert.match(logText(fix), /skip:dirty worktree preserved/);
     assert.doesNotMatch(logText(fix), /ok:origin\/main/);
     assert.equal(readFileSync(join(fix.repo, 'untracked'), 'utf8'), 'precious');
-    const branch = git(fix.repo, ['branch', '--show-current']).trim();
-    assert.match(branch, /^rescue\/auto-session-/);
-    assert.equal(git(remote, ['show', `${branch}:tracked`]), 'changed');
-    assert.equal(git(remote, ['show', `${branch}:untracked`]), 'precious');
-    assert.match(readFileSync(join(fix.home, '.claude', 'next-session.md'), 'utf8'), /レビューが必要/);
+    assert.equal(readFileSync(join(fix.repo, 'tracked'), 'utf8'), 'changed');
+    // An older checkout without the recovery helper must never publish dirty work.
+    assert.equal(git(fix.repo, ['branch', '--show-current']).trim(), 'main');
+    assert.equal(git(remote, ['for-each-ref', '--format=%(refname)', 'refs/heads/rescue/']).trim(), '');
   } else {
     assert.match(commands, /reset --hard/);
     assert.match(commands, /clean -qfd/);

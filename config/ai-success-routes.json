@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "note": "実際に成功した経路。『できない』と言う前に必ずここを引く。値（ID・パスワード・口座番号）は書かない。",
+  "routes": [
+    {
+      "id": "SR-001",
+      "boardRef": "作戦ボード ログイン・アクセスノウハウ LA-051",
+      "service": "PayPay銀行（振込）",
+      "match": ["振込", "振り込", "送金", "PayPay銀行"],
+      "kinds": ["transfer"],
+      "route": "ブラウザ担当がPayPay銀行の振込画面を開き、振込先と金額を入力する → ユーザー本人はトークンの6桁だけを入力して確定する",
+      "aiCanDo": "振込先と金額の入力、確認画面まで",
+      "humanOnly": "ワンタイムトークン6桁の入力",
+      "observedAt": "2026-12-18",
+      "result": "成功（ラハイナ給与振込4件が完了）",
+      "tryFirst": true
+    },
+    {
+      "id": "SR-002",
+      "boardRef": "決まり運用ナレッジ カシカシの節",
+      "service": "カシカシ（kashispace.com・貸しスペース予約の管理）",
+      "match": ["カシカシ", "kashispace", "kashikashi"],
+      "kinds": ["login"],
+      "route": "カフェマニュアル（Googleサイト）の貸しスペース→カシカシの欄のログイン情報を読み、メールアドレスとパスワードの欄からログインする。『Googleでログイン』は使わない。予約一覧から予約IDで開く",
+      "alternates": ["グロボのブラウザで同じ手順（2026-12-27 06:48 に送信まで成功）"],
+      "humanOnly": "なし",
+      "observedAt": "2026-12-27",
+      "result": "グロボがログインと送信まで成功。12/15 はふわが同じ情報で成功"
+    },
+    {
+      "id": "SR-003",
+      "service": "seisaku-team@ のメール",
+      "match": ["seisaku-team@", "制作チームのメール"],
+      "kinds": ["mail"],
+      "route": "DWD で tools/gmail-search.mjs を使って検索し、tools/gmail-draft.mjs で下書きを作る",
+      "humanOnly": "なし",
+      "observedAt": "2026-12-14",
+      "boardRef": "config/route-registry.json の mail-seisaku",
+      "source": "config/route-registry.json の mail-seisaku"
+    },
+    {
+      "id": "SR-004",
+      "service": "社内イベント百貨店 event-shop.jp の本番反映",
+      "match": ["event-shop", "イベント百貨店"],
+      "kinds": ["deploy"],
+      "route": "公開の承認を得て vercel --scope kimkon-s-projects で本番反映する",
+      "humanOnly": "公開の承認",
+      "observedAt": "2026-12-11",
+      "boardRef": "019 の login-routes",
+      "source": "019 の login-routes"
+    }
+  ]
+}

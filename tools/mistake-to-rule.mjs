@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export function parseArgs(argv) {
   const args = {};
@@ -45,4 +45,4 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ generated: outputs.length, files: outputs }, null, 2)}\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (isEntry(import.meta.url)) main().catch(error => { console.error(error.message); process.exitCode = 1; });

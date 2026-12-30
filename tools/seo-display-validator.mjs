@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export function parseArgs(argv) {
   const args = {};
@@ -61,4 +62,4 @@ async function main() {
   process.stdout.write(`${JSON.stringify(await validate({ file: args.file, registryFile: args.registry }), null, 2)}\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch(error => { console.error(JSON.stringify({ pass: false, error: error.message })); process.exitCode = 1; });
+if (isEntry(import.meta.url)) main().catch(error => { console.error(JSON.stringify({ pass: false, error: error.message })); process.exitCode = 1; });

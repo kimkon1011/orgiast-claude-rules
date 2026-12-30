@@ -9,7 +9,7 @@ import { addItem, readInboxItem, updateInboxItem } from './kim-inbox.mjs';
 import { escalationDedupeKey, parseEscalation, parseLedgerRef, syncEscalationAnswer } from './lib/escalation-answer-sync.mjs';
 const H = 3600000;
 const now = Date.parse('2026-11-04T10:00:00Z');
-const row = (hours, extra = {}) => ({ ts: new Date(now - hours * H).toISOString(), sessionId: `session-${hours}`, status: 'waiting_user', nextKim: 'kim の承認が必要です', promise: '返信を確認して報告', pc: 'test-PC', ...extra });
+const row = (hours, extra = {}) => ({ ts: new Date(now - hours * H).toISOString(), sessionId: `session-${hours}`, status: 'waiting_user', nextKim: '倉庫の再公開にkim の承認が必要です', promise: '返信を確認して報告', pc: 'test-PC', ...extra });
 function setup(t, rows) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'escalate-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -82,7 +82,7 @@ test('isNoKimAction: なしで始まっても文意が続くのは偽', () => {
 test('escalateKimDecisions: 補足付き「なし（…）」行はエスカレーション対象外', async t => {
   const opts = setup(t, [
     { ...row(60), nextKim: 'なし（kim-PC の電源を入れたままにしておけば自動で進む）' },
-    { ...row(61), nextKim: 'kim の承認が必要' },
+    { ...row(61), nextKim: '倉庫の再公開にkim の承認が必要' },
   ]);
   const result = await escalateKimDecisions({ ...opts, dryRun: true });
   assert.equal(result.targets.length, 1);
@@ -103,7 +103,7 @@ test('nextKim が空または なし の行は owner が kim でも escalate 対
     { ...row(60), owner: 'kim-PC', nextKim: '' },
     { ...row(61), owner: 'kim-PC', nextKim: 'なし' },
     { ...row(62), owner: 'kim-PC', nextKim: '　なし　' },
-    { ...row(63), owner: 'kim-PC', nextKim: 'kim の承認が必要' },
+    { ...row(63), owner: 'kim-PC', nextKim: '倉庫の再公開にkim の承認が必要' },
   ]);
   const result = await escalateKimDecisions({ ...opts, dryRun: true });
   assert.equal(result.targets.length, 1);
@@ -344,4 +344,48 @@ test('短い判断文は先頭一致に切り替えず、判断文なしでは30
     opts.io.listInbox = () => [{ kind: 'ask', status: 'open', text: ask.replace('末尾', '違い') }];
     assert.equal((await escalateKimDecisions({ ...opts, dryRun: true })).suppressed.length, Number(suppress));
   }
+});
+
+const reminders = [
+  '次の3件に、はい・いいえで答えてください。推奨はどれも「はい」です。送信文の全文は受信箱（kim-inbox）のカードにあります。',
+  '受信箱のカード3枚に「はい／いいえ」で答えてください。推奨はどれも「はい」です。',
+  'kim-inbox の3件に「はい／いいえ」で返事をお願いします。どれも推奨は「はい」で、文面は各カードに全文あります。',
+  '1〜3に「はい／いいえ」で返事をお願いします（3件とも未回答です）。詳細と送信文の全文は kim-inbox にあります。',
+  '次の2件に返事をください。1件目を優先してください。',
+];
+
+test('本文のない催促は長文でも送らず、本文を書き足した行は次回送れる', async t => {
+  const padding = 'ご対応をお願いします。'.repeat(8);
+  const rows = [...reminders, ...['別紙に回答してください。', 'この３点に答えてください。',
+    '（１）～（３）に返事をお願いします。', '各カードを確認してください。'].map(s => s + padding),
+    '**次の2件に返事をください。**', 'あ'.repeat(79), 'kim の承認が必要です'].map((nextKim, i) => row(60 + i, { owner: 'kim-PC', nextKim }));
+  const opts = setup(t, rows);
+  const result = await escalateKimDecisions(opts);
+  assert.deepEqual(result.suppressed, rows.map(r => ({ rowKey: escalationRowKey(r), reason: 'no-substance' })));
+  assert.deepEqual(result.targets, []);
+  assert.equal(fs.existsSync(statePath(opts.home)), false);
+  rows[0].ask = '1. 例示さんへ（Discord）\n見積書を明日送ってもよいですか？';
+  assert.equal((await escalateKimDecisions(opts)).sent, 1);
+});
+
+test('80字の境界、短い可否の問い、同じ文中に項目がある依頼は通す', async t => {
+  const rows = ['あ'.repeat(80), '見積書を送ってもよいですか？', '入館カードを更新しますか？',
+    'この2件の見積書をまとめて送ってよいですか？',
+    reminders[4] + '\n1. 例示さんへ（Discord）\n見積書を送ります。\n2. 案内状を郵送します。']
+    .map((nextKim, i) => row(60 + i, { owner: 'kim-PC', nextKim }));
+  const result = await escalateKimDecisions(setup(t, rows));
+  assert.deepEqual(result.targets.map(target => target.rowKey), rows.map(escalationRowKey));
+});
+
+test('継続中の古い催促は dry-run でだけ数え、本文付きは除外する', async t => {
+  const r = row(144, { nextKim: reminders[0] });
+  const items = ['', '1. 例示さんへ（Discord）\n見積書を送ります。'].map((body, i) => ({
+    id: String(i), kind: 'ask', source: 'auto-progress-escalate', status: 'open',
+    createdAt: r.ts, text: escalationText(r, now, body),
+  }));
+  const opts = setup(t, [r]);
+  opts.io.listInboxMatches = (_, filter) => items.filter(filter);
+  opts.io.dropItem = () => assert.fail('継続中の行は取り下げない');
+  assert.deepEqual(sweepStaleEscalations({ ...opts, dryRun: true }), { dropped: [], pointerIds: ['0'] });
+  assert.deepEqual(sweepStaleEscalations(opts), { dropped: [] });
 });

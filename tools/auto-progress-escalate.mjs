@@ -26,6 +26,31 @@ export function isReferenceOnly(text) {
   return /^(?:答え(?:る|てください)|(?:回答|返答|返信|返事|承認|判断|確認)(?:する|してください|をお願いします|待ち)?|待ち|お願いします)?$/.test(action);
 }
 
+// 参照先を示す前置きでも、同じカードに実際の項目が続けば回答できる。
+function hasInlineItems(text) {
+  return /\n\s*(?:\d+[.、)]|\(\d+\)|[-・*])\s*[^\s。〜~–-]/u.test(text);
+}
+
+function pointsElsewhere(text) {
+  if (isReferenceOnly(text)) return true;
+  if (hasInlineItems(text)) return false;
+  const compact = text.replace(/\s+/g, '');
+  // 件数やカードが操作の対象として明記された可否の問いは、参照指示と区別する。
+  if (/[^。!?、]+を[^。!?、]+(?:て(?:も)?(?:よい|いい|良い|よろしい)|ますか|するか)(?:ですか)?[?。]?$/.test(compact)
+      && !/答え|回答|返事|返信|返答|参照|確認/.test(compact)) return false;
+  if (/(?:次の|この)\d+(?:件|枚|点|つ)|\(?1\)?[〜~–-]\(?\d+\)?(?:に|の|を|まで|[、:])/.test(compact)) return true;
+  return /受信箱|kim-inbox|カード|別紙/i.test(compact)
+    && /答え|回答|返事|返信|返答|はい.{0,6}いいえ|全文|詳細|参照|ご覧|確認して|にあります/.test(compact);
+}
+
+function lacksSubstance(value) {
+  const text = value.normalize('NFKC');
+  if (pointsElsewhere(text)) return true;
+  if ([...value].length >= 80 || hasInlineItems(text)) return false;
+  // 短くても対象と具体的な操作が揃った可否の問い・承認依頼は通す。
+  return !/[^\s。!?、]+(?:を|に|で|へ|は|が)[^。!?\n]*(?:て(?:も)?(?:よい|いい|良い|よろしい)|ますか|よいか|いいですか|する[か?]|(?:承認|許可|決裁)(?:する|してください|をお願いします|が必要)|の承認が必要)/.test(text);
+}
+
 // 同じ巡回でプロジェクト一覧を何度も読まない。本文は必要になった行だけ末尾から読む。
 function sessionReader(home) {
   const root = path.join(home, '.claude', 'projects');
@@ -77,13 +102,15 @@ const terminalStatuses = new Set(['done', 'expired', 'superseded', 'skipped']);
 /** 終了・削除された台帳行の、作成から5日以上経った open ask を取り下げる。 */
 export function sweepStaleEscalations({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), dryRun = false, io = {} } = {}) {
   const dropped = [];
+  const pointerIds = [];
+  const result = dryRun ? { dropped, pointerIds } : { dropped };
   const file = escalationStateFile(home);
   const oldOpenAsk = item => item.kind === 'ask' && item.source === 'auto-progress-escalate'
     && item.status === 'open' && now - Date.parse(item.createdAt) >= 5 * DAY_MS;
   const items = (io.listInboxMatches ?? listInboxMatches)(home, oldOpenAsk);
-  if (!items.length) return { dropped };
+  if (!items.length) return result;
   const release = dryRun ? () => {} : acquireLock(`${file}.lock`);
-  if (!release) return { dropped };
+  if (!release) return result;
   try {
     const rows = (io.readLedger ?? readLedger)(ledgerFile(home));
     const state = dryRun ? {} : readEscalationState(file);
@@ -95,7 +122,15 @@ export function sweepStaleEscalations({ home = process.env.ORGIAST_HOME || os.ho
       const exact = matches.find(row => inboxDedupeKey(escalationDedupeKey(escalationRowKey(row))) === item.dedupeKey
         || (item.sessionId && row.sessionId === item.sessionId));
       const candidates = exact ? [exact] : matches;
-      if (candidates.some(row => !terminalStatuses.has(row.status))) continue;
+      if (candidates.some(row => !terminalStatuses.has(row.status))) {
+        // 継続中の行は候補の表示だけ。補完本文のある旧カードを巻き込まない。
+        if (dryRun && candidates.length === 1) {
+          const next = String(candidates[0].nextKim ?? '').trim();
+          const message = item.text.match(/^【要対応・kim の判断待ち \d+日】([\s\S]*?)\r?\n（元の約束:/)?.[1].trim();
+          if (message === next && pointsElsewhere(next.normalize('NFKC'))) pointerIds.push(item.id);
+        }
+        continue;
+      }
       const rowStatus = candidates[0]?.status ?? 'missing';
       const reason = `元の台帳行が ${rowStatus} のため自動取り下げ（ask 作成から5日以上）`;
       if (!dryRun) {
@@ -112,7 +147,7 @@ export function sweepStaleEscalations({ home = process.env.ORGIAST_HOME || os.ho
       }
       dropped.push({ id: item.id, rowStatus, reason });
     }
-    return { dropped };
+    return result;
   } finally { release(); }
 }
 
@@ -214,7 +249,7 @@ export async function escalateKimDecisions({ home = process.env.ORGIAST_HOME || 
       if (!body && String(row.pc || '').toLowerCase() === hostname) {
         body = extractKimConfirmation(readSessionText(row.sessionId)).slice(0, 1500);
       }
-      if (!body && isReferenceOnly(escalatedNextKim)) {
+      if (!body && lacksSubstance(escalatedNextKim)) {
         suppressed.push({ rowKey: key, reason: 'no-substance' });
         continue;
       }
@@ -252,9 +287,24 @@ export async function escalateKimDecisions({ home = process.env.ORGIAST_HOME || 
 
 if (isEntry(import.meta.url)) {
   try {
-    const result = process.argv.includes('--sweep-duplicates')
-      ? sweepDuplicateEscalations({ dryRun: !process.argv.includes('--apply') })
-      : await escalateKimDecisions({ dryRun: process.argv.includes('--dry-run') });
+    let result;
+    if (process.argv.includes('--sweep-duplicates')) {
+      result = sweepDuplicateEscalations({ dryRun: !process.argv.includes('--apply') });
+    } else if (process.argv.includes('--dry-run')) {
+      // 同じ台帳・受信箱で判定し、数千件のファイルを二度読みしない。
+      const home = process.env.ORGIAST_HOME || os.homedir();
+      const rows = readLedger(ledgerFile(home));
+      const inbox = listInboxMatches(home, item => item.kind === 'ask');
+      const opts = { home, now: Date.now(), dryRun: true, io: {
+        readLedger: () => rows, listInbox: () => inbox,
+        listInboxMatches: (_, matches) => inbox.filter(matches),
+      } };
+      result = await escalateKimDecisions(opts);
+      const { pointerIds } = sweepStaleEscalations(opts);
+      result.stalePointers = { count: pointerIds.length, ids: pointerIds };
+    } else {
+      result = await escalateKimDecisions();
+    }
     console.log(JSON.stringify(result, null, 2));
   }
   catch (error) { console.error(error?.message || error); process.exitCode = 1; }

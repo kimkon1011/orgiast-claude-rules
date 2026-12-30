@@ -2043,12 +2043,13 @@ if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CO
     syncWslCodexAuth({ clearCooldown: () => fs.rmSync(claudeFile(home, 'codex-cooldown.json'), { force: true }), log: m => console.error(m) });
   } catch (e) { console.error(`[codex-do] WSL の Codex ログイン照合に失敗（続行）: ${e.message}`); }
 }
+const codexPinned = useCodex && isCodexPinned(instruction);
 let cooldownRecheck = false;
 if (useCodex) {
   const gate = decideCodexGate({ home });
   cooldownRecheck = gate.recheck === true;
   // 先頭行で Codex を指定した依頼は、利用再開まで同じレーンで保留する。
-  if (gate.deferred && isCodexPinned(instruction)) {
+  if (gate.deferred && codexPinned) {
     const pinnedReason = `lane-codex-pinned:${gate.reason}`;
     const pinnedGate = { ...gate, reason: pinnedReason };
     recordDeferred(pinnedGate);
@@ -2831,7 +2832,8 @@ function checkShrinkGuard() {
 
 // Codex 本体が縮小した直後に失敗・上限扱いになった場合も、フォールバックへ渡す前に復元する。
 // 最終検査まで待つと安いレーンが壊れた内容を引き継いで再編集してしまう。
-if (checkShrinkGuard()) {
+const initialRestoreReason = checkShrinkGuard();
+if (initialRestoreReason) {
   result.status = 1;
   noFallback = true;
 }
@@ -2844,9 +2846,9 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
     quotaResetUntil = parseCodexResetUntil(`${result?.output || ''}\n${result?.stderr || ''}`);
     try { writeCodexCooldown(quotaResetUntil); } catch {}
   }
-  if (noFallback) {
+  if (noFallback || codexPinned) {
     if (quotaCheck.matched) console.error(`[codex-do] Codex usage limit detected: ${quotaCheck.pattern} at index ${quotaCheck.index}. Context: "${quotaCheck.snippet}"`);
-    console.error(`[codex-do] --no-fallback is specified. Fallback skipped.`);
+    console.error(codexPinned ? '[codex-do] lane: codex 固定のため代替へ渡しません' : '[codex-do] --no-fallback is specified. Fallback skipped.');
     if (result.status === 0 || result.status === null) {
       result.status = 1;
     }
@@ -3232,5 +3234,11 @@ if (!review && !dryRun && taskKind !== 'investigate' && isInsideGitRepo(cwd) && 
   }
 }
 console.log(`[codex-do] executor=${executorName}${executorName === 'fallback' ? `:${reportedFallbackBackend?.name ?? 'unknown'} (理由: ${fallbackReason})` : ''}`);
+// 起動済みの試行は recordUsage で記録済み。安全検査の失敗や不可逆操作は再実行させない。
+if (codexPinned && quotaCheck.matched && !irreversible && !gateBlocked && !initialRestoreReason && !restoreReason) {
+  const gate = { reason: 'lane-codex-pinned:usage_limit', retryAt: quotaResetUntil };
+  console.log(JSON.stringify(deferredPayload(gate, { origin, kind: taskKind })));
+  process.exit(EX_TEMPFAIL);
+}
 process.exit(gateBlocked ? (result?.status === EX_TEMPFAIL ? EX_TEMPFAIL : 3) : (result?.status ?? 1));
 }

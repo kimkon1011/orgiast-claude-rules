@@ -12,6 +12,14 @@ import { chainUnitExcess } from './timeout-waste-judge.mjs';
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
 const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, isCodexPinned, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
+const lastJson = (stdout) => JSON.parse(stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop());
+const tmpHome = (t, name) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  return home;
+};
+
 const runDirs = [];
 function workDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-run-'));
@@ -1887,6 +1895,25 @@ test('lane: codex 固定でも旧無人枠の8件に達しただけなら Codex 
   assert.doesNotMatch(result.stdout, /executor=fallback:/);
 });
 
+test('lane: codex 固定で起動後に利用上限が判明しても代替へ渡さず保留する', () => {
+  const home = workDir();
+  const result = run(['--force-native', '--cwd', home, '--lane', 'sol', 'lane: codex\n原因を調査して'], {
+    home, env: {
+      OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([
+        { status: 1, output: "You've hit your usage limit. Please try again later." },
+        { status: 0, output: 'unexpected fallback' },
+      ]),
+    },
+  });
+  assert.equal(result.status, 75, result.stderr);
+  const payload = lastJson(result.stdout);
+  assert.equal(payload.status, 'deferred');
+  assert.equal(payload.reason, 'lane-codex-pinned:usage_limit');
+  assert.ok(payload.retryAt > Date.now());
+  assert.doesNotMatch(result.stdout, /executor=fallback|unexpected fallback/);
+});
+
 test('lane: codex 固定は cooldown 中だけ保留し、固定なしの無人実行は代替へ回す', (t) => {
   const home = tmpHome(t, 'codex-pinned');
   const until = Date.now() + 60000;
@@ -3128,13 +3155,6 @@ function futureLimitText(daysAhead = 2) {
   return `ERROR: You've hit your usage limit. Upgrade to Pro, or try again at ${MONTHS_EN[d.getMonth()]} ${d.getDate()}th, ${d.getFullYear()} 3:12 AM.`;
 }
 const readLedger = (home) => fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-const lastJson = (stdout) => JSON.parse(stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop());
-const tmpHome = (t, name) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
-  return home;
-};
 const unattendedRow = (extra = {}) => JSON.stringify({ t: new Date().toISOString(), provider: 'codex', origin: 'unattended', status: 'ok', ...extra });
 
 test('A: 上限メッセージの stderr で codex-cooldown.json が書かれ、次回起動は Codex を呼ばず deferred(75) になる', (t) => {

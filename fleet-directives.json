@@ -72,6 +72,16 @@
       "expiresAt": "2026-12-29T02:45:00.659Z"
     },
     {
+      "id": "run-20261228-222330-2877",
+      "kind": "run",
+      "targets": "HP",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "user",
+      "createdAt": "2026-12-28T22:23:30.794Z",
+      "expiresAt": "2026-12-30T22:23:30.794Z"
+    },
+    {
       "id": "run-20261228-223907-1063",
       "kind": "run",
       "targets": "HP",

@@ -38,8 +38,18 @@ function fixture(t) {
   };
   const lines = () => fs.readdirSync(logs).filter(n => n.endsWith('.log'))
     .flatMap(n => fs.readFileSync(path.join(logs, n), 'utf8').split(/\r?\n/));
-  return { logs, run, lines };
+  return { home, logs, run, lines };
 }
+
+test('folded -Command uses the first script after the bootstrap wrapper', { skip: !windows }, async t => {
+  const { home, logs } = fixture(t);
+  const command = "Write-Output 'nightly-bootstrap.ps1' 'watch.mjs' 'later.js'";
+  await exec(path.join(process.env.SystemRoot, 'System32', 'wscript.exe'),
+    ['//nologo', runner, 'powershell.exe', '-NoProfile', '-Command', command],
+    { env: { ...process.env, USERPROFILE: home }, windowsHide: true, timeout: 15000 });
+  assert.match(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), /later\.js/);
+  assert.deepEqual(fs.readdirSync(logs), ['watch.log']);
+});
 
 test('simultaneous wrappers each run once and retain stdout/stderr', { skip: !windows }, async t => {
   const { logs, run, lines } = fixture(t);

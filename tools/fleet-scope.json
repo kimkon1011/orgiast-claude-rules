@@ -3101,6 +3101,12 @@
       "reason": "期限付きの約束の照合 Watch は二重通知を避けるため 011 の1台だけ、Peer（心拍の見張り）は 018 の1台だけに明示登録する"
     },
     {
+      "path": "tools/register-recurring-delivery-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "定期配送の網羅性の見張りは二重通知を避けるため台帳の担当席1台だけに登録する（K-083）"
+    },
+    {
       "path": "tools/register-order-backlog-watch.ps1",
       "scope": "kim-only",
       "step": null,

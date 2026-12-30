@@ -2,6 +2,73 @@
   "version": 1,
   "items": [
     {
+      "id": "settings:goal-pace-gate",
+      "type": "json-valid",
+      "severity": "required",
+      "spec": {
+        "path": ".claude/settings.json",
+        "hookEvent": "Stop",
+        "hookScript": "goal-pace-gate.mjs",
+        "hookRunner": "gate-hook-runner.mjs",
+        "hookArgs": "",
+        "async": false,
+        "timeout": 15
+      },
+      "description": "全PC・全アカウント: GOAL-PACE 目標進捗と遅れの打ち手を必須化",
+      "repair": [
+        "register-hooks.mjs",
+        "--hooks-only"
+      ]
+    },
+    {
+      "id": "hook:goal-pace-gate",
+      "type": "file-nonempty",
+      "severity": "required",
+      "spec": {
+        "paths": [
+          ".claude/nightly-repo/tools/goal-pace-gate.mjs",
+          "orgiast-claude-rules/tools/goal-pace-gate.mjs",
+          "Downloads/orgiast-claude-rules/tools/goal-pace-gate.mjs"
+        ]
+      },
+      "description": "目標ペース Stop hook 実体",
+      "repair": [
+        "onboarding-sync.mjs",
+        "--force"
+      ]
+    },
+    {
+      "id": "tool:case-goals",
+      "type": "file-nonempty",
+      "severity": "required",
+      "spec": {
+        "paths": [
+          ".claude/nightly-repo/tools/case-goals.mjs",
+          "orgiast-claude-rules/tools/case-goals.mjs",
+          "Downloads/orgiast-claude-rules/tools/case-goals.mjs"
+        ]
+      },
+      "description": "案件目標台帳 CLI とDrive同期",
+      "repair": [
+        "onboarding-sync.mjs",
+        "--force"
+      ]
+    },
+    {
+      "id": "rules:goal-pace",
+      "type": "file-contains",
+      "severity": "required",
+      "spec": {
+        "path": ".claude/CLAUDE.md",
+        "contains": "RULES-MASTER"
+      },
+      "description": "案件目標・必要ペースの規定はRULES-MASTERへ案内",
+      "repair": [
+        "onboarding-sync.mjs",
+        "--force"
+      ]
+    },
+    {
       "id": "task:kimari-reader-sync",
       "type": "scheduled-task",
       "severity": "optional",

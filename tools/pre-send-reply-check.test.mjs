@@ -6,6 +6,8 @@ import os from 'node:os';
 import { checkPreSendReply, collectBeeperContext, splitInstructions } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass, assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { sendMessage } from './beeper-api.mjs';
+import { readLedger } from './recurring-delivery-coverage.mjs';
+import { runGate } from './recurring-delivery-gate.mjs';
 import { main as cli } from './pre-send-reply-check.mjs';
 import { main as contextMain } from './send-context-check.mjs';
 import { sendDiscordDm } from './discord-dm.mjs';
@@ -436,4 +438,51 @@ test('完了時刻の検査は直接呼び出しを除き、AI宛ては警告に
   assert.equal(ship.ok, true);
   assert.deepEqual(ship.findings, []);
   assert.equal(ship.warnings[0].code, 'EVIDENCE_TIME_MISSING');
+});
+
+test('定期配送は全チャネルで未登録を保留し、--delivery で網羅を確認できれば通す', async t => {
+  const home = temp(t), file = path.join(home, 'body.txt');
+  const draft = '10月分から対象です。今後は毎月前月分を入れます。';
+  fs.writeFileSync(file, draft);
+  const entry = readLedger().entries.find(e => e.id === 'yahoo-kantan-monthly-statement');
+  const ledger = { entries: [entry, { ...entry, id: 'second' }] };
+  let output;
+  const seen = [];
+  const deps = { home, now: Date.parse('2027-01-10'), stdout: s => { output = JSON.parse(s); },
+    collectBeeperContext: async () => [], fetchHistory: async () => ({ target: 'target', messages: [] }),
+    recurringGate: (text, options) => runGate(text, { ...options, ledger, listNames: async row => {
+      seen.push(row.id);
+      return ['2026-10', '2026-11', '2026-12'];
+    } }) };
+  assert.equal(await cli(['--channel', 'line', '--chat', 'target', '--text-file', file, '--json'],
+    { ...deps, recurringGate: undefined }), 2);
+  blocked(output, 'RECURRING_DELIVERY_SCOPE');
+  assert.match(output.findings[0].sentence, /届け先/);
+  for (const channel of ['beeper', 'line', 'discord', 'gmail']) {
+    const args = ['--channel', channel, '--chat', 'target', '--text-file', file, '--json'];
+    assert.equal(await cli([...args, '--delivery', 'unknown'], deps), 2);
+    blocked(output, 'RECURRING_DELIVERY_SCOPE');
+    assert.match(output.findings[0].sentence, /未登録/);
+    assert.match(output.findings[0].fix, /--delivery/);
+    assert.equal(await cli([...args, '--delivery', entry.id, '--delivery', 'second'], deps), 0);
+    assert.deepEqual(seen.splice(0), [entry.id, 'second']);
+  }
+});
+
+test('定期配送の宣言なしでは実測せず、台帳読込の例外はAI宛てでも保留する', async t => {
+  const home = temp(t), file = path.join(home, 'body.txt');
+  const args = ['--channel', 'beeper', '--chat', aiRoom, '--text-file', file, '--json', '--write-pass'];
+  let output, calls = 0;
+  const deps = { home, now, routesConfig: aiRoutes, collectBeeperContext: async () => [],
+    stdout: s => { output = JSON.parse(s); }, recurringGate: async () => { calls++; throw Error('台帳読込失敗'); } };
+  fs.writeFileSync(file, '毎月5日が支払日です。');
+  assert.equal(await cli(args, deps), 0);
+  assert.equal(calls, 0);
+  const draft = 'これからは毎週月曜にレポートをお届けします。';
+  fs.writeFileSync(file, draft);
+  assert.equal(await cli(args, deps), 2);
+  assert.equal(calls, 1);
+  blocked(output, 'RECURRING_DELIVERY_SCOPE');
+  assert.match(output.findings[0].sentence, /台帳読込失敗/);
+  assert.throws(() => assertPreSendPass({ home, chatID: aiRoom, text: draft, now }));
 });

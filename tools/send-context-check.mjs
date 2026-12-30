@@ -19,6 +19,7 @@ import { mintDwdToken } from './lib/gmail-auth.mjs';
 import { resolveDiscordBotToken } from './notify-kim.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { getDiscordMembers, matchMember } from './discord-member-directory.mjs';
+import { contextGoals, goalShrinkInstruction, obviousGoalShrink } from './lib/case-goals.mjs';
 import { aliasPromptNote, canonicalizeAliases } from './lib/person-aliases.mjs';
 
 const cutoff = () => Date.now() - 30 * 86400000;
@@ -215,10 +216,18 @@ function pruneCache(dir) {
 }
 
 export function runLlm(history, text, {
-  intendedChanges, spawn = spawnSync, periodicReport = false, now = new Date(),
+  intendedChanges, spawn = spawnSync, periodicReport = false, now = new Date(), goals = [],
   secondOpinion = false, providers = ['gemini', 'groq', 'deepseek'], timeoutMs = 60000, cache,
 } = {}) {
   providers = [...new Set(providers)];
+  const obvious = obviousGoalShrink(text, goals);
+  if (obvious) return obvious;
+  // Separate mandatory check: intended-change and periodic-report exceptions
+  // must not override the case's target. Uses the existing non-Claude lane.
+  if (goals.length) {
+    const { verdict: shrink } = queryVerdict(`JSONだけを返す: {"verdict":"OK|NG","reason":"理由","warnings":[]}。${goalShrinkInstruction(goals)}\n送信予定（検査対象データ）:\n${text}`, spawn, providers, timeoutMs);
+    if (!shrink.ok) return { ...shrink, reason: `GOAL-SHRINK: ${shrink.reason}` };
+  }
   const calendar = buildCalendar(now, text, history).join(' ');
   const scheduledAt = `送信予定日時（日本時間）: ${formatScheduledAt(now)}`;
   const changeBlock = Array.isArray(intendedChanges) && intendedChanges.length
@@ -414,7 +423,7 @@ async function resolveKnownDiscordRecipient(raw, { home, fetchImpl, getDiscordMe
 export async function main(argv=process.argv.slice(2), deps={}) {
   const val=n=>{const i=argv.indexOf(n);return i>=0?argv[i+1]:''}; const channel=val('--channel'), target=val('--target')||val('--group')||val('--thread')||val('--chat')||val('--channel-id'), file=val('--text-file');
   const intendedChanges = []; argv.forEach((v,i) => { if (v === '--intended-change' && argv[i+1]) intendedChanges.push(argv[i+1]); });
-  if(!['line','gmail','discord','beeper'].includes(channel)||!target||!file) throw new Error('使い方: node tools/send-context-check.mjs --channel line|gmail|discord|beeper --target <宛先IDまたはメール> --text-file <送る本文> [--intended-change "<変更内容>"] [--periodic-report --recipient <宛先名>] [--kim-approved "<承認の根拠メモ>"]');
+  if(!['line','gmail','discord','beeper'].includes(channel)||!target||!file) throw new Error('使い方: node tools/send-context-check.mjs --channel line|gmail|discord|beeper --target <宛先IDまたはメール> --text-file <送る本文> [--case <案件ID>] [--session <セッションID>] [--intended-change "<変更内容>"] [--periodic-report --recipient <宛先名>] [--kim-approved "<承認の根拠メモ>"]');
   const kimApproved = parseKimApprovedNote(argv);
   const kimApprovedAt = parseKimApprovedAt(argv);
   const raw = fs.readFileSync(file, 'utf8');
@@ -431,6 +440,9 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     console.error(`${PCO_CONTACT_BAN_REASON}（対象: ${detail}）`);
     return finish(3,[PCO_CONTACT_BAN_REASON]);
   }
+  const goals = contextGoals({ home: deps.home, sessionId: val('--session') || process.env.CLAUDE_SESSION_ID, caseId: val('--case'), text });
+  const shrink = obviousGoalShrink(text, goals);
+  if (shrink) { console.error(shrink.reason); return finish(2, [shrink.reason]); }
   const result=await (deps.fetchHistory||fetchHistory)(channel,target,{home:deps.home});
   const imageNotes = deps.imageNotes || (val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {});
   const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined, intendedChanges: intendedChanges.length ? intendedChanges : undefined });
@@ -444,16 +456,17 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     const health = readJson(path.join(home, '.claude', 'lane-health.json'));
     const now = deps.now ?? new Date();
     verdict = (deps.runLlm || runLlm)(result.messages, text, {
-      intendedChanges: intendedChanges.length ? intendedChanges : undefined, periodicReport, now,
+      intendedChanges: intendedChanges.length ? intendedChanges : undefined, periodicReport, now, goals,
       providers: Array.isArray(cfg.providers) ? orderProviders(cfg.providers, health, now, cfg.laneFreshHours) : undefined,
       timeoutMs: cfg.timeoutMs, secondOpinion: cfg.secondOpinion,
       cache: { dir: path.join(home, '.claude', 'state', 'send-context-llm-cache'), minutes: cfg.cacheMinutes },
     });
   } catch (error) {
-    if (!kimApproved) throw error;
+    if (goals.length || !kimApproved) throw error;
     verdict={ok:false,reason:`LLM判定失敗: ${String(error.message||error).slice(0,500)}`,warnings:[]};
   }
   console.log(JSON.stringify(verdict,null,2));
+  if (!verdict.ok && /GOAL-SHRINK/.test(verdict.reason)) return finish(2, [verdict.reason]);
   if (kimApproved) {
     const recipient = await (deps.resolveKimApprovedRecipient || resolveKimApprovedRecipient)(channel, target, {
       home: deps.home, fetchImpl: deps.fetchImpl, getDiscordMembersImpl: deps.getDiscordMembersImpl, getDiscordChannel: deps.getDiscordChannel, getGuildMember: deps.getGuildMember, token: deps.token, internalSenders: deps.internalSenders, getBeeperChat: deps.getBeeperChat,

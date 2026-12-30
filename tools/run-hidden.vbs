@@ -24,6 +24,7 @@
 Option Explicit
 
 Dim args, i, inner, exePath, baseName, logDir, logPath, shell, fso, rc, full
+Dim j, tokens, found
 Dim lockedLog, ts, primaryLock, primaryReserved, staleRecovered, t, myPid
 
 ' Reserve the primary log before testing it: two simultaneous task names can
@@ -162,6 +163,19 @@ Function Timestamp()
       Right("00" & Minute(n), 2) & Right("00" & Second(n), 2)
 End Function
 
+' Returns the base name when the token looks like a runnable script, else "".
+Function ScriptBaseName(fsoRef, token)
+  Dim ext
+  ScriptBaseName = ""
+  If Len(token) = 0 Then Exit Function
+  ext = LCase(fsoRef.GetExtensionName(token))
+  If ext = "ps1" Or ext = "mjs" Or ext = "js" Then
+    If LCase(fsoRef.GetFileName(token)) <> "nightly-bootstrap.ps1" Then
+      ScriptBaseName = fsoRef.GetBaseName(token)
+    End If
+  End If
+End Function
+
 Set args = WScript.Arguments
 If args.Count < 1 Then
   WScript.Quit 2
@@ -174,16 +188,26 @@ exePath = args(0)
 baseName = fso.GetBaseName(exePath)
 
 ' Prefer the target script name over the interpreter or bootstrap wrapper.
+' Pass 1: the argument itself is the script path.
 For i = 1 To args.Count - 1
-  If LCase(fso.GetExtensionName(args(i))) = "ps1" Or _
-      LCase(fso.GetExtensionName(args(i))) = "mjs" Or _
-      LCase(fso.GetExtensionName(args(i))) = "js" Then
-    If LCase(fso.GetFileName(args(i))) <> "nightly-bootstrap.ps1" Then
-      baseName = fso.GetBaseName(args(i))
-      Exit For
-    End If
-  End If
+  found = ScriptBaseName(fso, args(i))
+  If found <> "" Then Exit For
 Next
+
+' Pass 2: the script path is embedded inside a folded argument such as
+' -Command "& 'node.exe' 'C:\path\bot.mjs' --once". Split on whitespace and
+' quotes, then look for a script token.
+If found = "" Then
+  For i = 1 To args.Count - 1
+    tokens = Split(Replace(Replace(Replace(args(i), Chr(34), " "), "'", " "), vbTab, " "), " ")
+    For j = 0 To UBound(tokens)
+      found = ScriptBaseName(fso, tokens(j))
+      If found <> "" Then Exit For
+    Next
+    If found <> "" Then Exit For
+  Next
+End If
+If found <> "" Then baseName = found
 
 logDir = shell.ExpandEnvironmentStrings("%USERPROFILE%") & "\.claude\logs"
 If Not fso.FolderExists(logDir) Then

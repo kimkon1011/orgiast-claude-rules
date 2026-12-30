@@ -29,6 +29,41 @@ const EXPLICIT_PROVIDERS = ['grok'];
 const isLane = p => PROVIDERS.includes(p) || OPTIONAL_PROVIDERS.includes(p) || EXPLICIT_PROVIDERS.includes(p);
 export const laneHome = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || process.cwd().match(/^(\/mnt\/[a-z]\/Users\/[^/]+)/i)?.[1] || os.homedir();
 const repo = fileURLToPath(new URL('../', import.meta.url));
+function billingPolicy() {
+  try { return readJson(path.join(repo, 'tools/cheap-ai-routing.json'))?.billingProbeStop ?? null; }
+  catch { return null; }
+}
+function billingInterval(provider, policy) {
+  const hours = policy?.recheckHours;
+  return Array.isArray(policy?.providers) && policy.providers.includes(provider)
+    && Number.isFinite(hours) && hours > 0 && Number.isFinite(hours * 3600_000) ? hours * 3600_000 : 0;
+}
+function billingTime(state) {
+  const times = [state?.probedAt, state?.real24h?.lastBillingAt].map(time);
+  return Math.max(0, ...times.filter(t => Number.isFinite(t) && t <= 8.64e15));
+}
+// 24時間集計の更新で確定済みの停止を失ったり、直接成功より古い402で再停止したりしない。
+function applyLaneHistory(health, home, now, policy, classified) {
+  const tracked = Object.entries(health.lanes).filter(([p]) => billingInterval(p, policy))
+    .map(([p, state]) => [p, { ...state }]);
+  applyRealLaneHealth(health, home, now, classified);
+  for (const [p, prior] of tracked) {
+    const state = health.lanes[p];
+    const last = billingTime(prior);
+    if (prior.reason === 'billing' && !(state.real24h?.lastOkAt > last)) {
+      state.reason = 'billing';
+      state.alive = false;
+      if (last > billingTime(state)) state.probedAt = new Date(last).toISOString();
+    } else if (prior.alive && state.reason === 'billing' && state.real24h?.lastBillingAt > 0
+        && time(prior.lastProbeOkAt) > state.real24h.lastBillingAt) {
+      Object.assign(state, { alive: true, reason: prior.reason });
+    }
+  }
+}
+export function billingProbeStopped(provider, state, policy, now = Date.now()) {
+  const last = billingTime(state);
+  return state?.reason === 'billing' && last > 0 && last <= now && now - last < billingInterval(provider, policy);
+}
 export function readJson(file, fallback = {}) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
   catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
@@ -40,6 +75,8 @@ export function atomicJson(file, value) {
   finally { try { fs.unlinkSync(tmp); } catch {} }
 }
 const MAX_HISTORY_RESET_MS = 7 * 86400_000;
+export const WSL_STATUS_TIMEOUT_MS = 20_000;
+const WSL_STATUS_CHECK = 'wsl --status で WSL サービスの生存確認';
 const time = v => typeof v === 'number' ? v : Date.parse(v);
 export const freshProbe = (v, now = Date.now()) => Number.isFinite(time(v)) && now - time(v) >= 0 && now - time(v) < 30 * 60_000;
 // Migrate successful probes written before lastProbeOkAt was introduced.
@@ -124,7 +161,7 @@ function orders(health, home = laneHome()) {
 function persist(file, value, health) {
   try { atomicJson(file, value); return true; } catch (e) { health.errors.push(`${path.basename(file)}: ${e.code || 'write_failed'}`); return false; }
 }
-export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = true, platform = process.platform, spawnImpl = spawnSync } = {}) {
+export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = true, billingStopPolicy = billingPolicy(), platform = process.platform, spawnImpl = spawnSync } = {}) {
   const dir = path.join(home, '.claude');
   const old = readJson(path.join(dir, 'lane-health.json'));
   const health = { ts: new Date(now).toISOString(), probedAt: old.probedAt || null, lanes: {}, implementOrder: [], askOrder: [], repairs: (old.repairs || []).filter(r => typeof r === 'string' && old.lanes?.codex?.alive), deadNeedsUser: [], errors: [], ignored: [] };
@@ -178,7 +215,7 @@ const paymentFresh = old.lanes?.[p]?.reason === 'dead:payment_required' && Numbe
       health.lanes[p].probeModel ??= state.model || llmProbeCandidate(p).model;
     }
   }
-  applyRealLaneHealth(health, home, now);
+  applyLaneHistory(health, home, now, billingStopPolicy);
   // API key の生存と CLI の有無は別条件。CLI が無い場合は実装候補にしない。
   health.lanes['gemini-cli'] = directGeminiCliState(health.lanes.gemini, executable('gemini'));
   applyDisabledLanes(health, home, now);
@@ -302,12 +339,19 @@ export function runProbe(provider, { home, timeoutMs, dryRun = false, probeAutoD
   const env = { ...baseEnv, ORGIAST_HOME: home, ...(process.env.ORGIAST_LANE_WATCH === '1' && !process.env.ORGIAST_JOB ? { ORGIAST_JOB: 'bg:lane-watch' } : {}), ORGIAST_LLM_CATEGORY: provider === 'grok' ? 'x_research' : 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', ORGIAST_HEALTH_PROBE_CYCLE: '1', CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
   return new Promise(resolve => execFileImpl(process.execPath, args, { cwd: repo, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, windowsHide: true }, (e, stdout, stderr) => resolve({ code: e ? e.code || 1 : 0, text: redactAll(`${stdout}\n${stderr}`) })));
 }
+export function checkWslStatus({ timeoutMs = WSL_STATUS_TIMEOUT_MS, execFileImpl = execFile } = {}) {
+  return new Promise(resolve => execFileImpl('wsl', ['--status'], { timeout: timeoutMs, killSignal: 'SIGKILL', windowsHide: true, maxBuffer: 64 * 1024 }, e => {
+    const timedOut = e?.code === 'ETIMEDOUT' || (e?.killed === true && e.signal === 'SIGKILL');
+    resolve({ responsive: !timedOut, timedOut });
+  }));
+}
 export function notificationText(item, home) {
   if (item.reason === 'keyserve_unenrolled') {
     const hostname = os.hostname(), pc = validKeyservePcId(hostname) ? hostname : 'PC名要指定', user = os.userInfo().username;
     return `${hostname}（OSユーザー: ${user}）は keyserve 未登録のため安価AIレーンの鍵を取得できません。Claude が kim-PC 側で登録コマンドを発行します。対象PCでその1行を貼り付けて承認すると、Claude が復旧確認まで行います。`;
   }
   if (item.reason === 'billing' && item.provider !== 'gemini') return `${os.hostname()} の ${item.provider} が残高不足(402)。まず無料枠・既存契約内の他AIレーンを実測し、使える経路へ切り替えます。追加費用案は代替不可の証拠と比較表がある場合だけ最後に提示します`;
+  if (item.tried === WSL_STATUS_CHECK) return `${item.provider} が停止しています（原因: WSL が無応答）。確認内容: ${item.tried}。残る操作: ${item.fix}`;
   if (item.tried) return `${item.provider} が停止しています（原因: WSL ディストリ不在・ネイティブ書き込み probe 失敗）。試した修復: ${item.tried}。残る操作: ${item.fix}`;
   if (item.provider === 'gemini') {
     let owner = '';
@@ -350,25 +394,29 @@ export function shouldSkipLiveProbe(state = {}, now = Date.now()) {
   const cooldownMs = reason === 'quota_wait' ? 6 * 60 * 60 * 1000 : 60 * 60 * 1000;
   return Number.isFinite(last) && last > 0 && now - last < cooldownMs;
 }
-export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1 } = {}) {
+export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, wslStatusCheck = checkWslStatus, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1, probeRecheck = false, billingStopPolicy = billingPolicy() } = {}) {
   const started = Date.now(), dir = path.join(home, '.claude');
-  const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl });
+  const health = laneDoctorQuick({ home, now, save: false, billingStopPolicy, platform, spawnImpl });
   const previous = readJson(path.join(dir, 'lane-health.json'));
   const probeBudget = Math.max(1, budgetMs - 5000);
   // 各 provider を並行実測し、一つの停止レーンで90秒枠を使い切らない。
   const probeProviders = providers.length ? providers : [...PROVIDERS, ...OPTIONAL_PROVIDERS.filter(o => health.lanes[o])];
   const disabled = readDisabledEntries(home);
   const autoProbes = new Set(probeProviders.filter(p => isAutoDisabled(disabled[p])));
+  const billingChecks = new Set(Object.keys(health.lanes).filter(p =>
+    health.lanes[p].reason === 'billing' && billingInterval(p, billingStopPolicy)));
   const results = await Promise.all(probeProviders.map(async p => {
     const state = health.lanes[p];
+    const stopped = billingProbeStopped(p, state, billingStopPolicy, now);
+    if (stopped && !probeRecheck) return [p, null];
     const candidate = llmProbeCandidate(p);
     const suspended = modelLaneBlock(dir, candidate, now) === 'suspended';
     // OrgiastLaneWatch runs every five minutes and may request an API
     // probe after ten. Pace repeated failures too, without caching them as OK.
-    if (process.env.ORGIAST_LANE_WATCH === '1' && !autoProbes.has(p)
+    if (!stopped && process.env.ORGIAST_LANE_WATCH === '1' && !autoProbes.has(p)
       && freshProbe(previous.lanes?.[p]?.probedAt, now) && !previous.lanes[p].alive) return [p, null];
     const bypassDisabled = autoProbes.has(p) && state?.reason === 'disabled';
-    if (!state || (!suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
+    if (!state || (!stopped && !suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
     if (p === 'codex') {
       const wslDistros = platform === 'win32' ? await listWsl() : undefined;
       if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) {
@@ -492,6 +540,13 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
       });
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';
+      if (p === 'codex' && platform === 'win32' && !result.nativeRepair && health.lanes[p].reason === 'probe_failed') {
+        const wsl = await wslStatusCheck({ timeoutMs: WSL_STATUS_TIMEOUT_MS });
+        if (wsl.timedOut || !wsl.responsive) {
+          const message = `WSL が ${Math.ceil(WSL_STATUS_TIMEOUT_MS / 1000)} 秒間無応答です。PC 再起動または WslService 再起動が必要です。`;
+          Object.assign(health.lanes[p], { reason: 'dead:physical_operation', error: message, probeEvidence: message, tried: WSL_STATUS_CHECK, userFix: 'PC を再起動するか、管理者権限で WslService を再起動する。' });
+        }
+      }
       if (deferred && cooldown[p]?.until) health.lanes[p].until = cooldown[p].until;
       if (limited && !payment) { const daily = isDailyQuotaResponse(429, text); const until = daily ? nextUtcMidnight(new Date(now)) : providerResetUntil(text, now); cooldown[p] = { until, at: now, reason: daily ? 'daily_limit' : 'lane_doctor_usage_limit' }; cooldownChanged = true; health.lanes[p].until = until; }
       if (autoProbes.has(p) && (payment || limited)) {
@@ -504,7 +559,11 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   if (routingChanged && !persist(path.join(dir, 'routing-overrides.json'), routing, health)) health.repairs = health.repairs.filter(r => r.action !== 'demote_removed' || r.detail !== '実測成功');
   if (cooldownChanged && !persist(path.join(dir, 'provider-cooldown.json'), cooldown, health)) health.repairs = health.repairs.filter(r => r.action !== 'cooldown_removed' || r.detail !== '実測成功');
   health.probedAt = new Date(now).toISOString();
-  applyRealLaneHealth(health, home, now + (Date.now() - started), classifiedAutoProbes);
+  // 再確認の失敗や代替経路の成功では元の課金停止を解除しない。
+  for (const p of billingChecks) {
+    if (!recovered.has(p)) Object.assign(health.lanes[p], { alive: false, reason: 'billing' });
+  }
+  applyLaneHistory(health, home, now + (Date.now() - started), billingStopPolicy, classifiedAutoProbes);
   for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   health.lanes['gemini-cli'] = directGeminiCliState(health.lanes.gemini, executable('gemini'));
   // billing は既存の OpenRouter 代替経路を使う。設定済みだけの状態では解除しない。
@@ -587,7 +646,7 @@ export async function main(args = process.argv.slice(2)) {
   const p = args.indexOf('--provider'), providers = p >= 0 ? [args[p + 1]] : [];
   if (!home) throw new Error('--home requires a directory');
 if (p >= 0 && !isLane(args[p + 1])) throw new Error('--provider requires a known provider');
-  const result = args.includes('--probe') ? await laneDoctorProbe({ home, providers }) : laneDoctorQuick({ home, save: !args.includes('--read-only') });
+  const result = args.includes('--probe') ? await laneDoctorProbe({ home, providers, probeRecheck: args.includes('--recheck') }) : laneDoctorQuick({ home, save: !args.includes('--read-only') });
   if (!args.includes('--probe') && !args.includes('--read-only')) await notifyLaneStops(result, { home });
   if (args.includes('--json')) console.log(JSON.stringify(result));
   else { console.log(summarize(result)); console.log(JSON.stringify(result)); }

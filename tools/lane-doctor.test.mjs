@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runProbe, laneDoctorQuick, laneDoctorProbe, atomicJson, notificationText, freshProbe, summarize, needsNativeCodexProbe, nativeWriteProbeArgs, nativeWriteProbeResult, directGeminiCliState , shouldSkipLiveProbe } from './lane-doctor.mjs';
+import { checkWslStatus, runProbe, laneDoctorQuick, laneDoctorProbe, atomicJson, notificationText, freshProbe, summarize, needsNativeCodexProbe, nativeWriteProbeArgs, nativeWriteProbeResult, directGeminiCliState, shouldSkipLiveProbe, billingProbeStopped } from './lane-doctor.mjs';
 import { pendingRepairs } from './lib/lane-repair-state.mjs';
 import { restoreExpiredDisabledLanes } from './lib/lane-disabled.mjs';
 import { classifyTaskKind } from './lib/task-kind.mjs';
@@ -147,6 +147,37 @@ test('a fresh failed Codex probe is re-measured instead of being reused',async t
   const probe=async()=>({code:0,text:'PONG'});
   const r=await laneDoctorProbe({home:h,now,probe,notify:async()=>({delivered:'dm'}),listWsl:async()=>'Ubuntu'});
   assert.equal(r.lanes.codex.alive,true);
+});
+test('wsl --status はタイムアウトと即時エラーを区別する', async () => {
+  for (const [error, timedOut] of [[null, false], [{ code: 'ENOENT' }, false], [{ signal: 'SIGTERM' }, false], [{ killed: true, signal: 'SIGKILL' }, true], [{ code: 'ETIMEDOUT' }, true]]) {
+    const result = await checkWslStatus({ execFileImpl(command, args, options, done) {
+      assert.equal(command, 'wsl');
+      assert.deepEqual(args, ['--status']);
+      assert.equal(options.timeout, 20_000);
+      assert.equal(options.killSignal, 'SIGKILL');
+      done(error);
+    } });
+    assert.equal(result.timedOut, timedOut);
+  }
+});
+test('Codex probe 失敗時に WSL が無応答なら physical_operation に分類する', async t => {
+  const h = fixture(t); let checks = 0;
+  const r = await laneDoctorProbe({ home: h, now, platform: 'win32', providers: ['codex'], listWsl: () => 'Ubuntu',
+    probe: async () => ({ code: 1, text: '' }), runWsl: () => ({ status: 0 }), wslStatusCheck: async () => { checks++; return { responsive: false, timedOut: true }; }, notify: async () => ({ delivered: 'test' }) });
+  assert.equal(checks, 1);
+  assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
+  assert.match(r.lanes.codex.error, /WSL.*無応答.*PC 再起動.*WslService 再起動/);
+  assert.equal(r.lanes.codex.probeEvidence, r.lanes.codex.error);
+  assert.ok(r.deadNeedsUser.some(item => item.provider === 'codex' && item.reason === 'dead:physical_operation'));
+  assert.match(notificationText(r.deadNeedsUser.find(item => item.provider === 'codex'), h), /原因: WSL が無応答/);
+});
+test('Codex probe 失敗時に WSL が応答すれば probe_failed のままにする', async t => {
+  const h = fixture(t); let checks = 0;
+  const r = await laneDoctorProbe({ home: h, now, platform: 'win32', providers: ['codex'], listWsl: () => 'Ubuntu',
+    probe: async () => ({ code: 1, text: 'codex failed' }), wslStatusCheck: async () => { checks++; return { responsive: true, timedOut: false }; }, notify: async () => ({ delivered: 'test' }) });
+  assert.equal(checks, 1);
+  assert.equal(r.lanes.codex.reason, 'probe_failed');
+  assert.equal(r.lanes.codex.probeEvidence, 'exit 1');
 });
 test('notification reports key owner only from comments',t=>{const h=fixture(t);fs.appendFileSync(path.join(h,'.claude/gemini.env'),'# owner: owner@example.com\n');const text=notificationText({provider:'gemini',reason:'dead:payment_required'},h);assert.match(text,/owner@example.com/);assert.ok(!text.includes('test-fixture'));});
 test('successful probe supersedes older limit history; expired cooldown becomes recheckable',t=>{
@@ -333,7 +364,7 @@ test('WSL 列挙成功でも空の Codex probe と verbose 列挙タイムアウ
 test('空の Codex probe でも verbose 列挙成功なら probe_failed のまま', async t => {
   const h = fixture(t); let calls = 0;
   const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
-    probe:async()=>({code:1,text:''}), runWsl:async()=>{ calls++; return {status:0,stdout:'Ubuntu'}; },
+    probe:async()=>({code:1,text:''}), runWsl:async()=>{ calls++; return {status:0,stdout:'Ubuntu'}; }, wslStatusCheck:async()=>({responsive:true,timedOut:false}),
     notify:async()=>({delivered:'dm'}) });
   assert.equal(calls, 1);
   assert.equal(r.lanes.codex.reason, 'probe_failed');
@@ -808,4 +839,131 @@ test('Windows native probe budget/shared failures are not retried or rewritten a
     assert.deepEqual(result.lanes.codex, before);
     assert.equal(result.probeResults.codex.skipped, skipped);
   }
+});
+
+// ---- billingProbeStop tests ----
+
+const hour = 3600_000;
+function billingFixture(t, age = 2) {
+  const home = fixture(t), calls = [];
+  const probedAt = new Date(now - age * hour).toISOString();
+  const lane = { alive: false, reason: 'billing', probedAt, error: 'HTTP 402', billingProbeStreak: 70 };
+  write(home, 'lane-health.json', { lanes: { gemini: lane, openrouter: lane } });
+  write(home, 'lane-suspend.json', { 'gemini/gemini-3.6-flash': { status: 'suspended' } });
+  write(home, 'routing-overrides.json', { demote: { gemini: new Date(now + hour).toISOString() } });
+  write(home, 'provider-cooldown.json', { gemini: { until: now + hour, reason: 'billing' } });
+  const run = (options = {}, result = { code: 0, text: 'PONG' }) => laneDoctorProbe({
+    home, now, providers: ['gemini'], platform: 'linux',
+    probe: async p => { calls.push(p); return result; },
+    notify: async () => ({ delivered: 'test' }), ...options,
+  });
+  return { home, calls, run };
+}
+
+function assertBilling(home, at) {
+  const state = read(home, 'lane-health.json').lanes.gemini;
+  assert.equal(state.reason, 'billing');
+  assert.equal(state.alive, false);
+  assert.ok(Date.parse(read(home, 'routing-overrides.json').demote.gemini) > at);
+  const cooldown = read(home, 'provider-cooldown.json').gemini;
+  assert.equal(cooldown.reason, 'billing');
+  assert.ok(cooldown.until > at);
+}
+
+test('billingProbeStopped: suspended の自動点検・provider 指定を止め、openrouter は通常通り', async t => {
+  const { home, calls, run } = billingFixture(t);
+  await run();
+  assert.deepEqual(calls, []);
+  await run({ providers: [] });
+  assert.ok(!calls.includes('gemini'));
+  assert.ok(calls.includes('openrouter'));
+  assertBilling(home, now);
+});
+
+test('billingProbeStopped: recheck の直接成功でのみ退避解除', async t => {
+  const { home, calls, run } = billingFixture(t, 0.1);
+  write(home, 'lane-suspend.json', { 'gemini/gemini-3.6-flash': { status: 'active' } });
+  fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'),
+    JSON.stringify({ provider: 'gemini', t: now - 1000, status: 'error', reason: 'HTTP 402' }));
+  const r = await run({ probeRecheck: true });
+  assert.deepEqual(calls, ['gemini']);
+  assert.equal(r.lanes.gemini.alive, true);
+  assert.match(r.lanes.gemini.reason, /probe_ok/);
+  assert.equal(read(home, 'routing-overrides.json').demote?.gemini, undefined);
+  assert.equal(read(home, 'provider-cooldown.json').gemini, undefined);
+  assert.equal(laneDoctorQuick({ home, now: now + 1 }).lanes.gemini.alive, true);
+});
+
+test('billingProbeStopped: 402・通信失敗・代替成功は停止継続', async t => {
+  for (const result of [{ code: 1, text: 'HTTP 402' }, { code: 1, text: 'timeout' }, { code: 0, viaChain: true }]) {
+    const { home, calls, run } = billingFixture(t);
+    await run({ probeRecheck: true }, result);
+    assert.deepEqual(calls, ['gemini']);
+    assertBilling(home, now);
+  }
+});
+
+test('billingProbeStopped: 台帳が空でも48時間後は退避継続、168時間で1回再確認', async t => {
+  const { home, calls, run } = billingFixture(t, 0);
+  const at = now + 48 * hour;
+  const r = await run({ now: at });
+  assert.deepEqual(calls, []);
+  assertBilling(home, at);
+  assert.match(r.lanes.gemini.error, /402/);
+  assert.ok(!r.askOrder.includes('gemini'));
+  assert.ok(r.substituted.some(s => s.provider === 'gemini'));
+  await run({ now: now + 168 * hour }, { code: 1, text: 'HTTP 402' });
+  await run({ now: now + 169 * hour });
+  assert.deepEqual(calls, ['gemini']);
+  assertBilling(home, now + 169 * hour);
+});
+
+test('billingProbeStopped: 直近の402が集計から消えても古いprobeを起点に再開しない', async t => {
+  const { home, calls, run } = billingFixture(t, 180);
+  const lane = read(home, 'lane-health.json').lanes.gemini;
+  lane.real24h = { lastBillingAt: now - 48 * hour };
+  write(home, 'lane-health.json', { lanes: { gemini: lane } });
+  fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'),
+    JSON.stringify({ provider: 'gemini', t: now - hour, status: 'cooldown' }));
+  await run();
+  await run({ now: now + hour });
+  assert.deepEqual(calls, []);
+  assertBilling(home, now + hour);
+});
+
+test('billingProbeStopped: 課金以外の障害は確認する', async t => {
+  const { home, calls, run } = billingFixture(t);
+  write(home, 'lane-health.json', { lanes: { gemini: { alive: false, reason: 'probe_failed', probedAt: now - hour } } });
+  write(home, 'provider-cooldown.json', {});
+  write(home, 'routing-overrides.json', {});
+  await run();
+  assert.deepEqual(calls, ['gemini']);
+});
+
+test('billingProbeStopped: 設定なしは従来通り', async t => {
+  const { calls, run } = billingFixture(t);
+  await run({ billingStopPolicy: null });
+  assert.deepEqual(calls, ['gemini']);
+});
+
+test('billingProbeStopped: unit test — 条件による true/false', () => {
+  const now = 1_700_000_000_000;
+  const policy = { providers: ['gemini'], recheckHours: 168 };
+  const state = { reason: 'billing', probedAt: now - 169 * hour, real24h: { lastBillingAt: now - hour } };
+  assert.equal(billingProbeStopped('gemini', state, policy, now), true);
+  for (const bad of [{ providers: 'gemini', recheckHours: 168 }, { providers: ['gemini'] }, { ...policy, recheckHours: '168' }])
+    assert.equal(billingProbeStopped('gemini', state, bad, now), false);
+  assert.equal(billingProbeStopped('gemini', { reason: 'billing', probedAt: now - 1000 }, policy, now), true);
+  // not in providers → false
+  assert.equal(billingProbeStopped('openrouter', { reason: 'billing', probedAt: now - 1000 }, policy, now), false);
+  // not billing reason → false
+  assert.equal(billingProbeStopped('gemini', { reason: 'probe_failed', probedAt: now - 1000 }, policy, now), false);
+  // beyond recheckHours → false
+  assert.equal(billingProbeStopped('gemini', { reason: 'billing', probedAt: now - 169 * 3600_000 }, policy, now), false);
+  // no probedAt → false
+  assert.equal(billingProbeStopped('gemini', { reason: 'billing' }, policy, now), false);
+  // no policy → false
+  assert.equal(billingProbeStopped('gemini', { reason: 'billing', probedAt: now - 1000 }, undefined, now), false);
+  // empty providers → false
+  assert.equal(billingProbeStopped('gemini', { reason: 'billing', probedAt: now - 1000 }, { providers: [] }, now), false);
 });

@@ -329,11 +329,13 @@ test('self-update replaces the installed script through a same-directory tempora
 test('hidden runner derives its log name from the target script, not the bootstrap wrapper', () => {
   const source = readFileSync(hiddenRunner, 'utf8');
   assert.match(source, /For i = 1 To args\.Count - 1/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"ps1"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"mjs"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"js"/);
-  assert.match(source, /GetFileName\(args\(i\)\)\) <> "nightly-bootstrap\.ps1"/);
-  assert.match(source, /baseName = fso\.GetBaseName\(args\(i\)\)/);
+  const helper = source.match(/Function ScriptBaseName\(fsoRef, token\)[\s\S]*?End Function/)?.[0];
+  assert.match(helper, /ext = LCase\(fsoRef\.GetExtensionName\(token\)\)/);
+  assert.match(helper, /If ext = "ps1" Or ext = "mjs" Or ext = "js" Then/);
+  assert.match(helper, /If LCase\(fsoRef\.GetFileName\(token\)\) <> "nightly-bootstrap\.ps1" Then\s+ScriptBaseName = fsoRef\.GetBaseName\(token\)/);
+  assert.match(source, /found = ScriptBaseName\(fso, args\(i\)\)\s+If found <> "" Then Exit For/);
+  assert.match(source, /If found = "" Then\s+For i = 1 To args\.Count - 1\s+tokens = Split\([^\r\n]+args\(i\)[^\r\n]+\s+For j = 0 To UBound\(tokens\)\s+found = ScriptBaseName\(fso, tokens\(j\)\)/);
+  assert.match(source, /If found <> "" Then baseName = found/);
   assert.match(source, /baseName = fso\.GetBaseName\(exePath\)/);
   assert.doesNotMatch(source, /baseName = fso\.GetBaseName\(args\(1\)\)/);
 });

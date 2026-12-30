@@ -78,6 +78,10 @@ test('既定の基準は孫プロセス対策の配備日以降で、配備前�
   // 基準を kill 順序修正の配備へ進めた。値そのものは配備のたびに動くので、下限だけを固定する。
   assert.ok(Date.parse(TIMEOUT_KILL_FIX_MERGED_AT) >= Date.parse('2026-10-28T19:08:39Z'));
   assert.ok(Date.parse(TIMEOUT_KILL_FIX_MERGED_AT) > Date.parse('2026-11-01T16:18:49.555Z'));
+  // 2026-12-23: forceTimer/timer を ref に修正（WSL codex timeout 超過防止）。
+  // 2026-12-15〜22 の7件（max 3606.4秒/予算3600秒）を除外するため基準を進めた。
+  assert.ok(Date.parse(TIMEOUT_KILL_FIX_MERGED_AT) > Date.parse('2026-12-22T15:29:17Z'),
+    'timer ref 修正前の timeout 超過（12/15〜22）を除外するため基準は12月22日以降');
   const report = judgeTimeoutRows([PRE_FIX_ROW]);
   assert.equal(report.verdict, 'unverified-no-recurrence');
   assert.equal(report.totalTimeoutRows, 1);

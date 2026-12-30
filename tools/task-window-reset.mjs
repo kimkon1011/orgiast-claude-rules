@@ -49,8 +49,8 @@ ConvertTo-Json -InputObject @{ tasks = $tasks; exclude = $exclude } -Depth 6 -Co
  * 窓表示タスクを検出する。
  * @returns {{ names: string[], tasks: object[] }} 窓が出るタスク名の配列と元データ
  */
-export function detectWindowTasks() {
-  const raw = getScheduledTasks();
+export function detectWindowTasks(spawnImpl = spawnSync) {
+  const raw = getScheduledTasks(spawnImpl);
   const tasks = Array.isArray(raw) ? raw : raw.tasks;
   const exclude = Array.isArray(raw) ? [] : (raw.exclude || []);
   const names = classifyTaskActions(tasks, { exclude });
@@ -80,17 +80,17 @@ export function applyWindowTaskFix(spawnImpl = spawnSync) {
 
 /**
  * 検出＋修復を1度に行う。
- * @param {{ dryRun?: boolean }} options
+ * @param {{ dryRun?: boolean, spawnImpl?: typeof spawnSync }} options
  * @returns {{ detected: string[], wrapped: number, skipped: number }}
  */
 export function resetWindowTasks(options = {}) {
-  const { dryRun = false } = options;
-  const { names, tasks } = detectWindowTasks();
+  const { dryRun = false, spawnImpl = spawnSync } = options;
+  const { names } = detectWindowTasks(spawnImpl);
   if (dryRun) return { detected: names, wrapped: 0, skipped: 0 };
   if (names.length === 0) return { detected: [], wrapped: 0, skipped: 0 };
-  const result = applyWindowTaskFix();
+  const result = applyWindowTaskFix(spawnImpl);
   // 修復後に再検出して、残存を確認
-  const { names: remaining } = detectWindowTasks();
+  const { names: remaining } = detectWindowTasks(spawnImpl);
   return { detected: names, wrapped: result.wrapped, skipped: result.skipped, remaining };
 }
 
@@ -145,17 +145,17 @@ Write-Output 'OK: OrgiastTaskWindowReset registered'
   return { registered: true, output: String(result.stdout).replace(/^﻿/, '').trim() };
 }
 
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = process.argv.slice(2), { spawnImpl = spawnSync, platform = process.platform } = {}) {
   const dryRun = argv.includes('--dry-run');
   const jsonOutput = argv.includes('--json');
   const register = argv.includes('--register');
   if (register) {
-    const result = registerAsScheduledTask({ dryRun });
+    const result = registerAsScheduledTask({ dryRun, platform, spawnImpl });
     if (jsonOutput) { console.log(JSON.stringify(result)); return 0; }
     console.log(dryRun ? JSON.stringify(result) : result.output || JSON.stringify(result));
     return 0;
   }
-  const { names } = detectWindowTasks();
+  const { names } = detectWindowTasks(spawnImpl);
   if (names.length === 0) {
     if (jsonOutput) { console.log(JSON.stringify({ detected: [], status: 'clean' })); return 0; }
     console.log('窓が出る起動の定期タスクはありません');
@@ -163,7 +163,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   if (jsonOutput) {
     if (dryRun) { console.log(JSON.stringify({ detected: names, status: 'dry-run' })); return 0; }
-    const result = resetWindowTasks();
+    const result = resetWindowTasks({ spawnImpl });
     console.log(JSON.stringify(result));
     return result.remaining?.length ? 1 : 0;
   }
@@ -173,9 +173,9 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
   console.log('task-hide-guard.ps1 で包み直しを実行します…');
-  const result = applyWindowTaskFix();
+  const result = applyWindowTaskFix(spawnImpl);
   console.log(`修復完了: wrapped=${result.wrapped} / skipped=${result.skipped}`);
-  const { names: remaining } = detectWindowTasks();
+  const { names: remaining } = detectWindowTasks(spawnImpl);
   if (remaining.length) {
     console.log(`⚠ 修復後も窓が出るタスクが残っています: ${remaining.join(', ')}`);
     return 1;

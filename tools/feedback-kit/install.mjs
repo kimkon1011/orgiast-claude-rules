@@ -44,11 +44,11 @@ function FeedbackKit_isHtmlOutput_(output) {
 }
 function doGet(e) {
   var params = (e && e.parameter) || {};
-  if (params.view === 'mine') return FeedbackRelay_serveHistory();
-  if (params.form === 'feedback') return FeedbackRelay_serveForm({app: ${JSON.stringify(appName)}, src: params.src || ''});
-  ${hasOriginal ? "var output = FeedbackKit_originalDoGet(e);\n  if (!FeedbackKit_isHtmlOutput_(output)) return output;" : `var output = FeedbackRelay_serveForm({app: ${JSON.stringify(appName)}});`}
+  if (params.view === 'mine') return FeedbackRelay_serveHistory_();
+  if (params.form === 'feedback') return FeedbackRelay_serveForm_({app: ${JSON.stringify(appName)}, src: params.src || ''});
+  ${hasOriginal ? "var output = FeedbackKit_originalDoGet_(e);\n  if (!FeedbackKit_isHtmlOutput_(output)) return output;" : `var output = FeedbackRelay_serveForm_({app: ${JSON.stringify(appName)}});`}
   var template = HtmlService.createTemplateFromFile('FeedbackKitLauncher');
-  template.feedbackHtml = FeedbackRelay_serveForm({app: ${JSON.stringify(appName)}}).getContent();
+  template.feedbackHtml = FeedbackRelay_serveForm_({app: ${JSON.stringify(appName)}}).getContent();
   output.append(template.evaluate().getContent());
   return output;
 }
@@ -89,11 +89,15 @@ export function installApp({ app, name, upgrade = false, dryRun = false, registr
     let original = false;
     for (const f of existing.filter(f => /\.(gs|js)$/.test(f) && path.basename(f) !== 'FeedbackKitIntegration.gs')) {
       let text = source(f);
-      if (/function\s+FeedbackKit_originalDoGet\s*\(/.test(text)) original = true;
+      if (/function\s+FeedbackKit_originalDoGet_?\s*\(/.test(text)) {
+        original = true;
+        text = text.replace(/\bFeedbackKit_originalDoGet\b/g, 'FeedbackKit_originalDoGet_');
+        writes.set(f, text);
+      }
       const matches = [...text.matchAll(/function\s+doGet\s*\(/g)];
       if (matches.length) {
         if (original || matches.length !== 1) throw new Error('doGet が複数あります。安全に統合できません');
-        original = true; text = text.replace(/function\s+doGet\s*\(/, 'function FeedbackKit_originalDoGet('); writes.set(f, text);
+        original = true; text = text.replace(/function\s+doGet\s*\(/, 'function FeedbackKit_originalDoGet_('); writes.set(f, text);
       }
     }
     for (const f of existing.filter(f => /\.html$/i.test(f) && !/Feedback(Form|KitLauncher)\.html$/i.test(f))) {

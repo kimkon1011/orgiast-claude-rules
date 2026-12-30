@@ -1,0 +1,77 @@
+{
+  "entries": [
+    {
+      "id": "yahoo-kantan-monthly-statement",
+      "what": "Yahoo!かんたん決済 月次明細PDF",
+      "purpose": "経理が取引ごとの回収・照合に使う。各取引の「明細」詳細画面が必要（一覧ページでは不足）",
+      "acceptance": {
+        "status": "pending",
+        "evidence": "2026-12-28 23:52 辻さんから、一覧ではなく詳細画面のPDFが必要と連絡",
+        "checkedAt": "2026-12-28"
+      },
+      "recipient": "辻有香（経理）",
+      "destination": { "kind": "drive-folder", "folderId": "1EhGbsPTL2IY-dB8tubNNzqJNGx57WGXM" },
+      "period": "monthly",
+      "coverageStart": "2026-10",
+      "startBasis": {
+        "kind": "recipient-confirmed",
+        "evidence": "2026-12-28 22:40 辻さんから10月分2件の回収依頼。10月分から必要",
+        "checkedAt": "2026-12-28"
+      },
+      "requiredPeriods": ["2026-10"],
+      "coverageEnd": "previous-month",
+      "periodPattern": "(\\d{4})[-年]?(\\d{1,2})",
+      "owner": "018",
+      "source": "指示 20261228-2328-000-kaizen-recurring-delivery-scope-gap",
+      "graceDays": 5
+    },
+    {
+      "id": "lahaina-weekly-report",
+      "what": "ラハイナ 週次レポート",
+      "purpose": "ラハイナの週ごとの状況を把握する",
+      "acceptance": {
+        "status": "pending",
+        "evidence": "受け手が使えたという記録は未確認（フォルダの有無だけ確認）",
+        "checkedAt": "2026-12-29"
+      },
+      "recipient": "金功勇",
+      "destination": { "kind": "drive-folder", "folderId": "1hHghdGRWIDXadzvrXkYA0WhM2x3UFYSW" },
+      "period": "weekly",
+      "coverageStart": "2026-W41",
+      "startBasis": {
+        "kind": "source-earliest",
+        "evidence": "フォルダの最初の週次レポートが2026-10-08（フォルダ作成日と同じ）",
+        "checkedAt": "2026-12-29"
+      },
+      "coverageEnd": "previous",
+      "periodPattern": "^週次レポート_(\\d{4})-(\\d{2})-(\\d{2})",
+      "owner": "000",
+      "source": "指示 20261228-2328-000-kaizen-recurring-delivery-scope-gap の類似ケース",
+      "graceDays": 2
+    },
+    {
+      "id": "lahaina-monthly-review",
+      "what": "ラハイナ 月次レビュー",
+      "purpose": "ラハイナの月ごとの状況を把握する",
+      "acceptance": {
+        "status": "pending",
+        "evidence": "受け手が使えたという記録は未確認（フォルダの有無だけ確認）",
+        "checkedAt": "2026-12-29"
+      },
+      "recipient": "金功勇",
+      "destination": { "kind": "drive-folder", "folderId": "1hHghdGRWIDXadzvrXkYA0WhM2x3UFYSW" },
+      "period": "monthly",
+      "coverageStart": "2026-10",
+      "startBasis": {
+        "kind": "source-earliest",
+        "evidence": "フォルダは2026-10-08作成。最初の月次レビューは2026-10",
+        "checkedAt": "2026-12-29"
+      },
+      "coverageEnd": "previous",
+      "periodPattern": "^月次レビュー_(\\d{4})-(\\d{2})",
+      "owner": "000",
+      "source": "指示 20261228-2328-000-kaizen-recurring-delivery-scope-gap の類似ケース",
+      "graceDays": 5
+    }
+  ]
+}

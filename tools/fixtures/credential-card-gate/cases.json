@@ -1,0 +1,418 @@
+{
+  "cases": [
+    {
+      "id": "C01",
+      "type": "preflight",
+      "input": {
+        "domain": "beds24.com",
+        "flow": "signin",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-12T09:11:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "AI_MAILBOX",
+          "HUMAN_UNKNOWN"
+        ]
+      },
+      "outcome": "事故20：アカウント情報はこちらにはない"
+    },
+    {
+      "id": "C02",
+      "type": "preflight",
+      "input": {
+        "domain": "login.account.rakuten.com",
+        "flow": "signup",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-12T21:35:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "rakuten.com",
+            "urls": [
+              "https://rakuten.com/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-12T21:30:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "事故30：入力できない"
+    },
+    {
+      "id": "C03",
+      "type": "preflight",
+      "input": {
+        "domain": "login.account.rakuten.com",
+        "flow": "signup",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-12T21:45:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "rakuten.com",
+            "urls": [
+              "https://rakuten.com/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-12T21:40:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "事故30：再発行も入力できない"
+    },
+    {
+      "id": "C04",
+      "type": "preflight",
+      "input": {
+        "domain": "kousokubus.net",
+        "flow": "signin",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-12T21:55:00Z",
+        "vault": [],
+        "vaultFetchedAt": "2026-12-12T21:50:00Z"
+      },
+      "expect": {
+        "verdict": "OK",
+        "codes": []
+      },
+      "outcome": "入力でき、予約続行"
+    },
+    {
+      "id": "C05",
+      "type": "preflight",
+      "input": {
+        "domain": "login.account.rakuten.com",
+        "flow": "signup",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-14T03:56:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "rakuten.com",
+            "urls": [
+              "https://rakuten.com/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T03:51:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "事故33の続き"
+    },
+    {
+      "id": "C06",
+      "type": "preflight",
+      "input": {
+        "domain": "login.account.rakuten.com",
+        "flow": "signup",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-14T06:41:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "rakuten.com",
+            "urls": [
+              "https://rakuten.com/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T06:36:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "再設定やり直し"
+    },
+    {
+      "id": "C07",
+      "type": "preflight",
+      "input": {
+        "domain": "www.marriott.com",
+        "flow": "signin",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T12:49:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "marriott.com",
+            "urls": [
+              "https://marriott.com/"
+            ],
+            "kind": "grant"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T12:44:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "事故36"
+    },
+    {
+      "id": "C08",
+      "type": "preflight",
+      "input": {
+        "domain": "www.united.com",
+        "flow": "signin",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T13:45:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "united.com",
+            "urls": [
+              "https://united.com/"
+            ],
+            "kind": "grant"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T13:40:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "事故40"
+    },
+    {
+      "id": "C09",
+      "type": "preflight",
+      "input": {
+        "domain": "imitsu.jp",
+        "flow": "signin",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T13:51:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "imitsu.jp",
+            "urls": [
+              "https://imitsu.jp/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T13:46:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "14:03 変更できないカード"
+    },
+    {
+      "id": "C10",
+      "type": "preflight",
+      "input": {
+        "domain": "login.account.rakuten.com",
+        "flow": "signup",
+        "account": "ai-mailbox",
+        "accountKind": "ai-mailbox",
+        "humanKnowsPassword": false,
+        "now": "2026-12-14T14:04:00Z",
+        "vault": [
+          {
+            "store": "secure-vault",
+            "title": "rakuten.com",
+            "urls": [
+              "https://rakuten.com/"
+            ],
+            "kind": "password"
+          }
+        ],
+        "vaultFetchedAt": "2026-12-14T13:59:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      },
+      "outcome": "14:34 AI受信箱から読むよう指示"
+    },
+    {
+      "id": "C11",
+      "type": "preflight",
+      "input": {
+        "domain": "jallogin.jal.co.jp",
+        "flow": "signin",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T12:31:00Z",
+        "vault": [],
+        "vaultFetchedAt": "2026-12-14T12:28:00Z"
+      },
+      "expect": {
+        "verdict": "OK",
+        "codes": []
+      },
+      "outcome": "JALサインイン成立"
+    },
+    {
+      "id": "N01",
+      "type": "preflight",
+      "input": {
+        "domain": "example-shop.jp",
+        "flow": "signup",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T15:00:00Z",
+        "vault": [],
+        "vaultFetchedAt": "2026-12-14T14:20:00Z"
+      },
+      "expect": {
+        "verdict": "HOLD",
+        "codes": [
+          "NO_FRESH_LISTING"
+        ]
+      }
+    },
+    {
+      "id": "N02",
+      "type": "preflight",
+      "input": {
+        "domain": "example-shop.jp",
+        "flow": "signup",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T15:00:00Z"
+      },
+      "expect": {
+        "verdict": "HOLD",
+        "codes": [
+          "NO_FRESH_LISTING"
+        ]
+      }
+    },
+    {
+      "id": "N03",
+      "type": "preflight",
+      "input": {
+        "domain": "www2.marriott.com",
+        "flow": "signup",
+        "account": "kim-personal",
+        "accountKind": "human",
+        "humanKnowsPassword": true,
+        "now": "2026-12-14T15:00:00Z",
+        "vault": [],
+        "vaultFetchedAt": "2026-12-14T15:00:00Z"
+      },
+      "expect": {
+        "verdict": "BLOCK",
+        "codes": [
+          "EXISTING_ENTRY"
+        ]
+      }
+    },
+    {
+      "id": "M07",
+      "type": "message",
+      "input": {
+        "text": "<p><a href=\"https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Fwww.marriott.com%2Fdefault.mi&password_label=%E3%83%91%E3%82%B9%E3%83%AF%E3%83%BC%E3%83%89\">入力カード</a></p>",
+        "at": "2026-12-14T14:00:00Z",
+        "chatID": "fixture-chat"
+      },
+      "expect": "CARD_BLOCKED"
+    },
+    {
+      "id": "M08",
+      "type": "message",
+      "input": {
+        "text": "<p><a href=\"https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Fwww.united.com%2Fdefault.mi&password_label=%E3%83%91%E3%82%B9%E3%83%AF%E3%83%BC%E3%83%89\">入力カード</a></p>",
+        "at": "2026-12-14T14:00:00Z",
+        "chatID": "fixture-chat"
+      },
+      "expect": "CARD_BLOCKED"
+    },
+    {
+      "id": "M04-ok",
+      "type": "message",
+      "input": {
+        "text": "<p><a href=\"https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Fkousokubus.net%2Fdefault.mi&password_label=%E3%83%91%E3%82%B9%E3%83%AF%E3%83%BC%E3%83%89\">入力カード</a></p>",
+        "at": "2026-12-14T14:00:00Z",
+        "chatID": "fixture-chat"
+      },
+      "records": [
+        {
+          "id": "ccg-20261214-225500-000001",
+          "at": "2026-12-14T13:55:00Z",
+          "domain": "kousokubus.net",
+          "verdict": "OK"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "M04-unchecked",
+      "type": "message",
+      "input": {
+        "text": "<p><a href=\"https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Fkousokubus.net%2Fdefault.mi&password_label=%E3%83%91%E3%82%B9%E3%83%AF%E3%83%BC%E3%83%89\">入力カード</a></p>",
+        "at": "2026-12-14T14:00:00Z",
+        "chatID": "fixture-chat"
+      },
+      "records": [],
+      "expect": "CARD_UNCHECKED"
+    },
+    {
+      "id": "M-normal",
+      "type": "message",
+      "input": {
+        "text": "明日の予定を整理しました。",
+        "at": "2026-12-14T14:00:00Z"
+      },
+      "expect": null
+    }
+  ]
+}

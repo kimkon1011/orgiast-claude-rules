@@ -39,10 +39,11 @@ test('参照なしは終了コード2', () => {
 
 test('テスト・資料・fixture だけの参照元を報告し、検査の数には含めない', () => {
   const refs = ['docs/example.md', 'tools/fixtures/demo.mjs', 'tools/lost-gate.test.mjs'];
+  const fixtureImport = path.posix.relative(path.posix.dirname(refs[1]), file);
   assert.deepEqual(check({
     [file]: '',
     [refs[0]]: file,
-    [refs[1]]: "import '../lib/lost-gate.mjs';",
+    [refs[1]]: `import '${fixtureImport}';`,
     [refs[2]]: "import './lib/lost-gate.mjs';",
     'tools/test-fake-check.mjs': '',
   }), { code: 2, total: 1, wired: 0, wiredDetails: [], orphan: [{ file, referencedOnlyBy: refs }] });

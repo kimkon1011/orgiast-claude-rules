@@ -820,6 +820,12 @@
       "reason": "kim-PCの打合せ準備と結果回収"
     },
     {
+      "path": "tools/register-knowhow-distill.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "読取位置と文書IDを保持する専用PCでのみ定期実行する"
+    },
+    {
       "path": "tools/register-comms-hub-sync.ps1",
       "scope": "kim-only",
       "step": "task:comms-hub-sync",

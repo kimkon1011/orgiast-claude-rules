@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { isEntry } from '../is-entry.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +12,7 @@ export function isFixedWorkspacePc(env = process.env) {
 }
 export function fixedWorkspace({ env = process.env, home = os.homedir(), fsImpl = fs } = {}) {
   if (!isFixedWorkspacePc(env)) return null;
-  const file = path.win32.join(env.USERPROFILE || home, 'Downloads', 'CLAUDE.md配布', 'orgiast.code-workspace');
+  const file = path.join(env.USERPROFILE || home, 'Downloads', 'CLAUDE.md配布', 'orgiast.code-workspace');
   if (!fsImpl.existsSync(file)) throw Error('000 の固定ワークスペースが見つかりません: ' + file);
   return file;
 }
@@ -93,9 +93,8 @@ export function openFixedWorkspace({env=process.env,home=os.homedir()}={}) {
       if(ls.length===2 && /\\Code\.exe$/i.test(ls[0]) && ls[1].replace(/^"|"$/g,'').toLowerCase()===workspace.toLowerCase()) target=shortcut;
     }catch{}
   }
-  const child=spawn('explorer.exe',['"'+target+'"'],{detached:true,stdio:'ignore',windowsVerbatimArguments:true});
-  child.on('error',()=>{});
-  child.unref();
+  const encoded=Buffer.from(target,'utf8').toString('base64');
+  runPs("$target=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+encoded+"')); $q=[char]34; Start-Process -FilePath 'explorer.exe' -ArgumentList ($q+$target+$q)");
   return target;
 }
 

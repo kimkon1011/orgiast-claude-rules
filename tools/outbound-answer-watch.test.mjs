@@ -304,8 +304,8 @@ test('判定プロセスの上限と終了理由を実プロセスなしで確�
     return child;
   };
   const s=await e.step();
-  assert.deepEqual(s.errors[0].reason,['exit','timeout']);
-  assert.equal(launches.length,4);
+  assert.deepEqual(s.errors[0].reason,['exit','timeout','exit','exit']);
+  assert.equal(launches.length,8);
   for (const {args,options} of launches) {
     assert.equal(args[args.indexOf('--max')+1],'8000');
     assert.equal(options.timeout,120000);
@@ -387,22 +387,22 @@ test('1スレッド1件。最古の送信と最早期限を採り、回収分・
 });
 test('片方が2回失敗して返信ありなら念のため確認だけ。返信なしなら確定',async()=>{
   for (const hasReply of [true,false]) {
-    const e=setup(); if (!hasReply) e.messages=[sent];
-    e.model=(_,p)=>p==='deepseek'?{results:[]}:{results:[pending]};
+    const e=setup(); e.messages=hasReply?[sent,reply(answer)]:[sent];
+    e.model=(_,p)=>p==='openrouter'?{results:[pending]}:{results:[]};
     const s=await e.step(); await e.step('2026-12-21T19:00+09:00');
-    assert.equal(s.stats.singleOpinion,1); assert.equal(s.stats.llmCalls,3);
+    assert.equal(s.stats.singleOpinion,1); assert.equal(s.stats.llmCalls,7);
     assert.equal(first(s).confidence,hasReply?'low':'confirmed');
     assert.equal(e.calls.adds.length,hasReply?0:1); assert.equal(e.calls.inbox.length,hasReply?0:1);
     if (hasReply) assert.match(e.calls.reports[0],/新しく知らせる分\nなし[\s\S]*念のため確認[\s\S]*完了時期/);
   }
 });
-test('不正JSON・空結果から各1回待って復帰。両方失敗なら前回を維持し次回再判定',async()=>{
+test('不正JSON・空結果から各1回待って復帰。全員失敗なら前回を維持し次回再判定',async()=>{
   const e=setup(); let waits=0;
   e.deps.sleep=async()=>{waits++;};
   e.model=(_,p)=>e.calls.providers.filter(x=>x===p).length===1?(p==='deepseek'?'broken':{results:[]}):JSON.stringify({results:[pending]});
   const prev=await e.step(); assert.equal(waits,2);
   e.messages.push(reply(answer,3)); e.historyId='2'; e.model=()=>{throw Error('exit');};
-  const s=await e.step(); assert.deepEqual(s.records,prev.records); assert.deepEqual(s.errors[0].reason,['exit','exit']);
+  const s=await e.step(); assert.deepEqual(s.records,prev.records); assert.deepEqual(s.errors[0].reason,['exit','exit','exit','exit']);
   e.model=null; e.items=[item({reply:3})]; assert.equal(first(await e.step()).state,'closed');
 });
 test('通知後は同履歴・件数不変で再判定せず、新しい回答なら台帳完了',async()=>{
@@ -440,17 +440,18 @@ test('対象外になった依頼は再通知・完了しない。新しい社�
 });
 
 const limit = n=>({config:{mailboxes:[box],maxLlmCalls:n}});
-test('新しい順に上限まで判定し、残りは次回に続ける',async()=>{
-  const e=setup();
+test('新着は新しい順、翌回は追加の新着より持ち越しを古い順に優先する',async()=>{
+  const e=setup(), ids=[1,3,2];
   e.deps.connect=async()=>async route=>{
-    if (route.startsWith('threads?')) return {threads:[1,3,2].map(id=>({id:String(id),historyId:'1'}))};
+    if (route.startsWith('threads?')) return {threads:ids.map(id=>({id:String(id),historyId:'1'}))};
     if (route.startsWith('messages?')) return {};
     return {historyId:'1',messages:[mail(Number(route[8]),request)]};
   };
-  for (const n of [3,2,1]) {
+  for (const [n,id] of [[3,3],[3,1],[2,2],[1,4]]) {
+    if (id===1) ids.push(4);
     const s=await e.step(late,limit(2));
     assert.equal(s.stats.deferred,n-1); assert.equal(s.stats.errors,0); assert.equal(s.stats.llmCalls,2);
-    assert.equal(s.partial,n>1); assert.ok(s.records[box+':'+n]);
+    assert.equal(s.partial,n>1); assert.ok(s.records[box+':'+id]);
     if (n>1) assert.ok(e.calls.reports.at(-1).includes('次回へ回した送信 '+(n-1)+'件'));
   }
 });
@@ -483,9 +484,9 @@ for (const [code,err] of [[75,''],[1,'[run-cap]'],[1,'[rate-cap]']]) {
 }
 test('上限1で最初の判定先が故障しても、再試行を1回で終えて次の判定先へ進む',async()=>{
   const e=setup(); e.model=(_,p)=>p==='openrouter'?{results:[]}:{results:[pending]};
-  for (let i=0;i<3;i++) await e.step(late,limit(1));
-  assert.deepEqual(e.calls.providers,['openrouter','openrouter','deepseek']);
-  assert.equal(first(e.state).confidence,'low');
+  for (let i=0;i<4;i++) await e.step(late,limit(1));
+  assert.deepEqual(e.calls.providers,['openrouter','openrouter','deepseek','groq']);
+  assert.equal(first(e.state).confidence,'confirmed');
 });
 test('長い通知でも30KB以内に収めてリンクと手動終了IDを残す',async()=>{
   const e=setup(); e.list=Array.from({length:40},(_,i)=>({id:'t'+i,historyId:'1'}));
@@ -558,4 +559,146 @@ test('学会・協賛は別節10件と残数にまとめ、通常の通知・台
   assert.deepEqual(subjectsIn(e.calls.inbox[0].text),['通常の照会']);
   assert.equal(e.calls.adds.length,1);
   assert.equal(e.state.records[box+':t0'].kimEscalatedAt,null);
+});
+
+test('状況確認の予告だけなら単独票・判定割れでも受領だけと確定する',async()=>{
+  for (const second of [null,none,item()]) {
+    const e=setup();
+    e.messages=[sent,reply('状況確認して、ご連絡させていただきます。')];
+    e.model=(_,p)=>({results:p==='openrouter'?[pending]:second?[second]:[]});
+    const r=first(await e.step());
+    assert.equal(r.confidence,'confirmed');
+    assert.equal(r.items[0].state,'ack_only');
+    assert.ok(!r.singleOpinion);
+    assert.equal((await e.step()).stats.llmCalls,0);
+  }
+});
+test('受領だけの判定は依頼後の相手本文に限定し、条件つきや具体回答を除く',()=>{
+  const ms=[incoming(answer),own(request),incoming(ack+'\n> '+answer.repeat(100)),{side:'不達通知'},incoming(ack)];
+  const check=(messages,conditional=false)=>vote(messages,[[{msg:2,state:'unanswered',conditional}],[{msg:2,state:'answered'}]]);
+  assert.equal(check(ms).confirmed[0].state,'ack_only');
+  assert.equal(check(ms,true).split.length,1);
+  for (const text of [answer,ack.padEnd(400,'あ')]) assert.equal(check([...ms,incoming(text)]).split.length,1);
+});
+test('省略された具体回答があれば受領だけにしない',async()=>{
+  const e=setup();
+  e.messages=[sent,reply(answer),...Array.from({length:15},(_,i)=>reply(ack,i+3))];
+  e.model=(_,p)=>({results:[p==='openrouter'?pending:none]});
+  const r=first(await e.step());
+  assert.equal(r.confidence,'low');
+  assert.ok(!r.singleOpinion);
+});
+test('控えで2票を集め、連続2スレッド失敗した判定先を実行中だけ飛ばす',async()=>{
+  const e=setup();
+  e.list=['a','b','c'].map(id=>({id,historyId:'1'}));
+  e.model=(_,p)=>p==='openrouter'?'broken':{results:[pending]};
+  const s=await e.step();
+  const fallback=['openrouter','openrouter','deepseek','groq'];
+  assert.deepEqual(e.calls.providers,[...fallback,...fallback,'deepseek','groq']);
+  assert.deepEqual(s.stats.skippedProviders,['openrouter']);
+  assert.equal(s.stats.llmCalls,10);
+  e.list.push({id:'d',historyId:'1'});
+  e.model=null;
+  assert.deepEqual((await e.step()).stats.skippedProviders,[]);
+  assert.deepEqual(e.calls.providers.slice(-2),['openrouter','deepseek']);
+});
+test('控えの再試行中でも上限1で再開し、禁止先を除いて最後の判定先まで進む',async()=>{
+  const e=setup();
+  const config={mailboxes:[box],providers:['claude','openrouter','Anthropic','deepseek','groq','mistral'],maxLlmCalls:1};
+  e.model=(_,p)=>{
+    if (p==='deepseek') throw Error('timeout');
+    return {results:p==='groq'?[]:[pending]};
+  };
+  for (let i=0;i<6;i++) assert.equal((await e.step(late,{config})).stats.llmCalls,1);
+  assert.deepEqual(e.calls.providers,['openrouter','deepseek','deepseek','groq','groq','mistral']);
+  assert.equal(first(e.state).confidence,'confirmed');
+});
+test('単独票の要確認は新規の後に同じ履歴で一度だけ再判定する',async()=>{
+  for (const recover of [true,false]) {
+    const e=setup();
+    e.messages=[sent,reply(answer)];
+    e.model=(_,p)=>({results:p==='openrouter'?[pending]:[]});
+    assert.equal(first(await e.step()).singleOpinion,true);
+    e.list=['t','u'].map(id=>({id,historyId:'1'}));
+    e.model=null;
+    const s=await e.step(late,limit(2));
+    assert.equal(s.records[box+':u'].state,'closed');
+    assert.equal(first(s).singleOpinion,true);
+    e.model=(_,p)=>({results:recover || p==='openrouter'?[pending]:[]});
+    assert.equal((await e.step(late,limit(1))).stats.llmCalls,1);
+    const r=first(await e.step());
+    assert.equal(r.singleOpinion,recover?undefined:true);
+    assert.equal(r.confidence,recover?'confirmed':'low');
+    assert.equal((await e.step()).stats.llmCalls,0);
+  }
+});
+test('有効な候補がない判定は控えに回し、途中の成功で連続失敗をリセットする',async()=>{
+  const e=setup();
+  e.list=['a','b','c','d'].map(id=>({id,historyId:'1'}));
+  let attempts=0;
+  e.model=(_,p)=>{
+    if (p==='openrouter' && [1,2,4,5].includes(++attempts)) return {results:[item({id:999})]};
+    return {results:[pending]};
+  };
+  const s=await e.step();
+  assert.equal(attempts,6);
+  assert.equal(e.calls.providers.filter(p=>p==='groq').length,2);
+  assert.deepEqual(s.stats.skippedProviders,[]);
+  assert.equal(s.stats.evaluated,4);
+});
+
+test('負担の通告を除き、同じメールの質問と回答依頼を残す',()=>{
+  const notice='やり直しの費用につきましては、貴社のご負担にてお願いいたします。';
+  const questions=['2,541円をご負担いただけますでしょうか。','ご負担いただけます？','ご負担いただけます?',
+    '負担額をご回答ください。','負担額をご返信ください。','費用負担の可否をお知らせください。'];
+  assert.deepEqual(requestCandidates([own(notice+questions.join(''))]).map(c=>c.text),questions);
+});
+
+function withFiles(text,parts) {
+  const m=reply(text);
+  m.payload={headers:m.payload.headers,mimeType:'multipart/mixed',parts:[m.payload,{mimeType:'multipart/related',parts}]};
+  return m;
+}
+const quoteFile={mimeType:'application/pdf',filename:'見積.pdf'};
+const signatureFiles=[
+  {mimeType:'image/png',filename:'logo.png',headers:[{name:'content-disposition',value:'Inline; filename=logo.png'}]},
+  {mimeType:'image/jpeg',filename:'image002.jpg'}
+];
+async function checkConversation(e,expected) {
+  let conversation;
+  e.model=input=>{
+    conversation=JSON.parse(input.match(/^会話: (.+)$/m)[1]);
+    return {results:[item({what:'見積書'})]};
+  };
+  const r=first(await e.step());
+  assert.equal('添付' in conversation[0],false);
+  assert.deepEqual(conversation[1].添付,expected);
+  return r;
+}
+
+test('見積の短い返信は添付名を判定に渡し、回答済みなら閉じる',async()=>{
+  const e=setup();
+  e.messages=[mail(1,'見積書をお送りください。'),withFiles('見積書をお送りします。よろしくお願いいたします。',[...signatureFiles,quoteFile])];
+  assert.equal((await checkConversation(e,['見積.pdf'])).state,'closed');
+});
+
+test('受領文に署名画像しかなければ受領だけ、実添付があれば回答済みや判定割れを維持する',async()=>{
+  const e=setup();
+  e.messages=[sent,withFiles(ack,signatureFiles)];
+  assert.equal((await checkConversation(e,undefined)).items[0].state,'ack_only');
+  const attached=setup();
+  attached.messages=[sent,withFiles(ack,[quoteFile])];
+  assert.equal((await checkConversation(attached,['見積.pdf'])).state,'closed');
+  const split=setup();
+  split.messages=attached.messages;
+  split.model=(_,p)=>({results:[p==='openrouter'?pending:item()]});
+  assert.equal(first(await split.step()).confidence,'low');
+});
+
+test('実画像と連番名のPDFを残し、署名を除いた先頭10件を各80字まで渡す',async()=>{
+  const e=setup();
+  const files=[...signatureFiles,{mimeType:'image/png',filename:'施工写真.png'},
+    {...quoteFile,filename:'image001.pdf'},...Array.from({length:10},(_,i)=>({...quoteFile,filename:i+'あ'.repeat(80)+'.pdf'}))];
+  e.messages=[sent,withFiles(ack,files)];
+  await checkConversation(e,['施工写真.png','image001.pdf',...Array.from({length:8},(_,i)=>i+'あ'.repeat(79))]);
 });

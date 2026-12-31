@@ -4,7 +4,7 @@
   "excludeSubject": "応募|面接|面談|採用|求人|履歴書|業務報告|商談報告",
   "lowPrioritySubject": "企業展示の出展|協賛趣意書|趣意書",
   "bulkThreshold": 8,
-  "providers": ["openrouter", "deepseek"],
+  "providers": ["openrouter", "deepseek", "groq", "mistral"],
   "defaultBusinessDays": 3,
   "repushBusinessDays": 2,
   "kimAfterBusinessDays": 1,

@@ -1,7 +1,7 @@
 // State transitions and decisions. All I/O is supplied by the caller.
 import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, extractShownBlocks, sameRecipient, normalizeRecipient, normalizeChannel } from './send-approval.mjs';
 import { hasAiSignature, matchesAiSend, readAiSendLogs } from './ai-send-evidence.mjs';
-import { normalizePeopleEmail } from './internal-people.mjs';
+import { singlePeopleMailbox } from './internal-people.mjs';
 
 const ORDER_FIELDS = { 送信台帳ID: 'id', 承認チャット: 'chatID', 全文提示: 'shownMessageID', 金さんの承認: 'approvalMessageID',
   経路: 'channel', 宛先: 'to', CC: 'cc', 件名: 'subject', 差出人: 'from', スレッド: 'threadId' };
@@ -111,11 +111,9 @@ export function isInternalRecipient(input, cfg) {
   if (!cfg.internalPeopleEmails?.size || (input.channel && normalizeChannel(input.channel) !== 'mail')) return false;
   // For the additional trust path, require every mailbox, including copies, to match.
   const recipients = [input.to, input.cc, input.bcc].flat().flatMap(value =>
-    String(value ?? '').normalize('NFKC').split(/[,;]/u)).map(value => value.trim()).filter(Boolean);
-  return recipients.length > 0 && recipients.every(value => {
-    const address = normalizePeopleEmail(value.match(/^[^<>@\r\n]*<([^<>]+)>$/u)?.[1] ?? value);
-    return Boolean(address) && (configured(address) || cfg.internalPeopleEmails.has(address));
-  });
+    String(value ?? '').normalize('NFKC').split(/[,;]/u)).filter(value => value.trim()).map(singlePeopleMailbox);
+  return recipients.some(address => cfg.internalPeopleEmails.has(address))
+    && recipients.every(address => address && (configured(address) || cfg.internalPeopleEmails.has(address)));
 }
 export function supersedeRelated(state, entry, now) {
   if (!['approved', 'sent_verified'].includes(entry.status)) return;

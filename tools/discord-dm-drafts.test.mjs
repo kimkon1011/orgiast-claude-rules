@@ -7,6 +7,35 @@ import path from 'node:path';
 import test from 'node:test';
 import { acquireLock, scan, readRows } from './discord-dm-drafts.mjs';
 
+test('exit 75 retains the input, continues other DMs, and retries even after unread clears', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'drafts.jsonl');
+  let unread = ['A', 'B'], ready = false, secondPass = false;
+  const seen = [];
+  const ui = { state: async () => ({ idleMs: 300001, unread }), idle: async () => 300001,
+    read: async chat => secondPass ? [] : [{ id: chat, chat, from: 'member', ts: '2026-12-14T09:00:00+09:00', question: '確認してください' }],
+    post: () => assert.fail('must not send') };
+  const generate = async (m, context) => {
+    if (m.id === 'A') {
+      seen.push(JSON.stringify({ m, context }));
+      if (!ready) throw Object.assign(Error('queued'), { status: 75 });
+    }
+    return '【確認】下書き本文';
+  };
+  assert.equal(await scan({ ui, file, generate }), '返信案 1件を保存');
+  assert.equal(readRows(file).find(r => r.id === 'A').status, 'fuwa_waiting');
+  assert.ok(!readRows(file).some(r => r.id === 'checkpoint:A'));
+  unread = []; secondPass = true;
+  assert.equal(await scan({ ui, file, generate }), '返信案 0件を保存');
+  ready = true;
+  assert.equal(await scan({ ui, file, generate }), '返信案 1件を保存');
+  assert.equal(new Set(seen).size, 1);
+  assert.equal(readRows(file).find(r => r.id === 'A').status, 'pending');
+  assert.equal(await scan({ ui, file, generate }), '返信案 0件を保存');
+  assert.equal(seen.length, 3);
+});
+
 test('生存中かつ14分以内のlockは奪わない', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-lock-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'lock'), now = Date.now();

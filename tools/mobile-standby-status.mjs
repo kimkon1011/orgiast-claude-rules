@@ -51,13 +51,28 @@ try {
 }
 
 function json(file, fallback = {}) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
-function localWaitingTabs(home = os.homedir(), now = Date.now()) {
-  const { waiting, updatedAt } = json(path.join(home, '.claude', 'mobile-sessions-state.json')) ?? {};
+async function localWaitingTabs(home = os.homedir(), clock, sleep) {
+  const file = path.join(home, '.claude', 'mobile-sessions-state.json');
+  let data;
+  for (let retries = 0; ; retries++) {
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      break;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      // 拡張の書き込み途中なら読み直し、読めないままなら直接開かない。
+      if (retries === 3) return 'unreadable';
+      await sleep(50);
+    }
+  }
+  const { waiting, updatedAt } = data ?? {};
+  // API 取得中や再読待ちにも拡張が更新するため、読み取り後の時刻で判定する。
+  const now = clock();
   return Number.isFinite(waiting) && waiting >= 0 && Number.isFinite(updatedAt)
     && updatedAt <= now && now - updatedAt <= 15 * 60_000 ? waiting : null;
 }
 function titleOf(session) { return String(session?.title ?? '').split('\n')[0]; }
-function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
+export function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
 
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true; }
@@ -87,10 +102,15 @@ export function isStandby(session, { localIds, freshHours = FRESH_HOURS, now = D
   const createdAt = typeof session?.created_at === 'string' ? Date.parse(session.created_at) : NaN;
   if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > freshHours * HOUR) return false;
   if (session?.status !== 'active' || session?.connection_status !== 'connected') return false;
+  if (!unusedStandby(session)) return false;
+  if (localIds && !localIds.has(stripId(session?.id))) return false;
+  return true;
+}
+
+export function unusedStandby(session) {
   const title = titleOf(session);
   if (!STANDBY_TITLE.test(title) && !AUTO_TITLE.test(title) && !PLACEHOLDER_TITLE.test(title)) return false;
   if (Number(session?.external_metadata?.context_usage?.used_tokens ?? 0) > 0) return false;
-  if (localIds && !localIds.has(stripId(session?.id))) return false;
   return true;
 }
 
@@ -117,7 +137,7 @@ export function remoteHeaders(home = os.homedir()) {
   };
 }
 
-export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
+export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000, strict = false } = {}) {
   if (!headers) return { sessions: [], error: 'no-credentials' };
   const sessions = [];
   let cursor = '';
@@ -129,6 +149,7 @@ export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs
     } catch (error) { return { sessions, error: `list failed: ${error.message}` }; }
     if (!response.ok) return { sessions, error: `list ${response.status}` };
     const body = await response.json();
+    if (strict && (!Array.isArray(body?.data) || (body.next_cursor && (!body.data.length || page === 29)))) throw Error('invalid page');
     const data = body.data ?? [];
     sessions.push(...data);
     if (!body.next_cursor || !data.length) break;
@@ -192,9 +213,15 @@ export async function replenishStandby({
   if (!before.shortfall) delete state.failedOpenAt;
   saveState();
   if (!before.shortfall) return { action: 'none', before };
-  const localWaiting = localWaitingTabs(home, startedAt);
-  const count = Math.max(0, goal - Math.max(before.standby, localWaiting ?? 0));
-  if (!count) {
+  const localWaiting = await localWaitingTabs(home, now, sleep);
+  if (localWaiting === 'unreadable') {
+    return { action: 'skipped', reason: 'local-state-unreadable', before };
+  }
+  if (localWaiting !== null) {
+    // 操作中のタブを奪わないよう、稼働中は元のタブに戻せる拡張に補充を任せる。
+    if (localWaiting < goal) {
+      return { action: 'skipped', reason: 'local-extension-managed', localWaiting, before };
+    }
     if (startedAt - (Number(state.notifiedAt) || 0) >= NOTIFY_COOLDOWN) {
       const message = `[mobile-standby] VS Code に待機タブが ${localWaiting} 本ありますが、スマホから見える待機セッションは ${before.standby} 本です（remote control 未接続）。新しいタブは開いていません。`;
       await notify(message).catch(() => {});
@@ -203,6 +230,7 @@ export async function replenishStandby({
     }
     return { action: 'skipped', reason: 'local-tabs-present', localWaiting, before };
   }
+  const count = before.shortfall;
   if (Number.isFinite(state.failedOpenAt) && startedAt - state.failedOpenAt < NOTIFY_COOLDOWN) {
     return { action: 'skipped', reason: 'backoff' };
   }

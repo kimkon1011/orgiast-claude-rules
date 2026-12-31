@@ -12,6 +12,7 @@ import { displayPcNames } from './lib/pc-display.mjs';
 import { mailboxDraftLabel } from './lib/drafts-auto-cleared.mjs';
 import { active, CATEGORY, DAY } from './lib/fleet-chase-policy.mjs';
 import { externalFile, readSkips, isSkipped, addSkip, saveAnswer } from './lib/external-waiting-state.mjs';
+import { hasDwdKey } from './lib/deadline-seat.mjs';
 
 export function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
@@ -51,14 +52,21 @@ export const EXTERNAL_STALE_MS = 3 * 3600_000;
 const jstHour = now => new Date(now + 9 * 3600_000).getUTCHours();
 export const ageLabel = item => item.ageHours != null && item.ageHours < 48 ? `${item.ageHours}時間待ち` : `${item.ageDays}日待ち`;
 // 社外の人を待たせている返信。状態ファイルを読むだけ（hook の予算を守るためネットワークには行かない）。
-export function collectExternal({ home, now }) {
+export function collectExternal({ home, now, hasKey = hasDwdKey() }) {
   const state = readJson(externalFile(home), null);
   if (!state) return [];
   const skips = readSkips(home), out = [];
-  const age = now - Date.parse(state.generatedAt), failed = Object.entries(state.sources || {}).filter(([, source]) => source.ok === false);
+  const age = now - Date.parse(state.generatedAt);
+  // 1回だけの一時失敗では警告しない。consecutiveFailures が無い旧 state は 1 扱い。
+  const failed = Object.entries(state.sources || {}).filter(([, source]) => {
+    if (source.partial || source.ok !== false) return false;
+    const n = Number.isFinite(source.consecutiveFailures) ? source.consecutiveFailures : 1;
+    return n >= 2;
+  });
   // 毎時 8〜21 時の巡回なので、夜間は古くて当然。日中は3時間、夜明け後は14時間を超えたら止まっているとみなす。
   const stale = !(age <= EXTERNAL_STALE_MS) && (jstHour(now) >= 9 || age > 14 * 3600_000) || Number.isNaN(age);
-  if (stale || failed.length) {
+  // DWD の鍵が無い席は external-waiting を走らせない設計なので、未走査を「止まった」と誤報しない。
+  if (hasKey && (stale || failed.length)) {
     const reason = failed.map(([mailbox, source]) => `${mailbox}: ${source.error || '取得失敗'}`).join(' / ') || 'なし';
     out.push({ id: 'ex:monitor', source: 'external', external: true, warning: true, title: `社外返信の監視が止まっています（最終更新 ${state.generatedAt || '不明'} / エラー ${reason}）`, ask: '監視を直す（Claude が対応）', waitingSince: state.generatedAt || new Date(now).toISOString(), ageDays: 0, route: {} });
   }
@@ -66,7 +74,7 @@ export function collectExternal({ home, now }) {
   for (const item of items) {
     const ms = Math.max(0, now - Date.parse(item.since));
     const title = item.kind === 'draft' ? `下書きのまま未送信: ${item.who}${mailboxDraftLabel(item.mailbox)}「${item.subject}」` : `${item.who}${item.assignee ? `（担当: ${item.assignee}）` : ''}「${item.subject}」`;
-    out.push({ id: item.id, source: 'external', external: true, title, ask: item.ask || '返信内容を決める', waitingSince: item.since, ageDays: Math.floor(ms / DAY), ageHours: Math.floor(ms / 3600_000), route: { threadId: item.threadId, mailbox: item.mailbox } });
+    out.push({ id: item.id, source: 'external', external: true, title: title + (state.partial ? '（途中まで）' : ''), ask: item.ask || '返信内容を決める', waitingSince: item.since, ageDays: Math.floor(ms / DAY), ageHours: Math.floor(ms / 3600_000), route: { threadId: item.threadId, mailbox: item.mailbox } });
   }
   return out;
 }
@@ -75,9 +83,9 @@ export function formatList(items) {
   const line = item => `・${item.title} ／ 答えてほしいこと: ${item.ask} ／ ${ageLabel(item)}${item.progress ? ` ／ ${item.progress}` : ''}`;
   return [...(external.length ? [`🔴 社外の人を待たせています ${external.filter(item => !item.warning).length} 件（古い順）`, ...external.map(line)] : []), `📌 kim の返事待ち ${internal.length} 件（古い順）`, ...internal.map(line)].join('\n');
 }
-export function collectAwaiting({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), budgetMs = Infinity, sessionId = '' } = {}) {
+export function collectAwaiting({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), budgetMs = Infinity, sessionId = '', hasKey = hasDwdKey() } = {}) {
   const started = performance.now();
-  const external = collectExternal({ home, now });
+  const external = collectExternal({ home, now, hasKey });
   const result = [];
   for (const row of latestOpenPromises(readLedger(ledgerFile(home)))) {
     const exhausted = row.status === 'stalled' && (row.resumeCount ?? 0) >= MAX_RESUMES;
@@ -165,9 +173,18 @@ export function respond(id, { home = process.env.ORGIAST_HOME || os.homedir(), b
 if (isEntry(import.meta.url)) {
   try {
     const args = process.argv.slice(2), value = flag => args[args.indexOf(flag) + 1];
-    if (args.includes('--list')) {
+    if (!args.includes('--answer') && !args.includes('--skip')) {
       const items = collectAwaiting();
       console.log(args.includes('--json') ? JSON.stringify(items, null, 2) : formatList(items));
-    } else process.exitCode = respond(value(args.includes('--skip') ? '--skip' : '--answer'), { skip: args.includes('--skip'), reason: value('--reason'), bodyFile: args.includes('--body-file') ? value('--body-file') : undefined });
+    } else {
+      const flag = args.includes('--skip') ? '--skip' : '--answer';
+      const nextArg = args[args.indexOf(flag) + 1];
+      if (nextArg === undefined || nextArg.startsWith('--')) {
+        console.error('usage: --list | --answer <id> --body-file <f> | --skip <id> --reason <r>');
+        process.exitCode = 1;
+      } else {
+        process.exitCode = respond(value(flag), { skip: args.includes('--skip'), reason: value('--reason'), bodyFile: args.includes('--body-file') ? value('--body-file') : undefined });
+      }
+    }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

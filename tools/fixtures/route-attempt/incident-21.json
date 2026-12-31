@@ -1,0 +1,1 @@
+{"id":"incident-21","goal":"初期パスワード確認","routes":[{"id":"gmail-connector","lane":"mail"},{"id":"cloud-browser","lane":"browser"},{"id":"pc-004","lane":"pc-order"}],"attempts":[{"id":"a1","route":"gmail-connector","startedAt":"2026-12-12T10:41:00Z","events":[{"at":"2026-12-12T10:41:00Z","kind":"waiting","waitingFor":{"kind":"scheduled-time"}}]}]}

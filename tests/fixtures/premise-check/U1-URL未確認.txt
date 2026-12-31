@@ -1,0 +1,5 @@
+【実行しようとしている行動】
+社長へ「看板の候補はこちらです https://example-sign.jp/products/a-200」とURLを渡す
+
+【最新の一次情報】
+直前の取得結果: GET https://example-sign.jp/products/a-200 → 404 Not Found（12:01）

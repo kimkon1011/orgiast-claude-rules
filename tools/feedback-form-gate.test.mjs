@@ -269,7 +269,7 @@ function makeOldGas({ stamp = false } = {}) {
   const dir = makeFixture();
   writeFile(path.join(dir, 'appsscript.json'), '{}');
   writeFile(path.join(dir, 'Code.gs'), 'function doGet(){}\n');
-  writeFile(path.join(dir, 'FeedbackRelay.gs'), 'function FeedbackRelay_submit(){}\n');
+  writeFile(path.join(dir, 'FeedbackRelay.gs'), 'function FeedbackRelay_submit_(){}\n');
   writeFile(path.join(dir, 'FeedbackForm.html'), '<select name="kind"><option>不具合</option><option>要望</option></select><input name="title"><textarea name="body"></textarea>');
   if (stamp) writeFile(path.join(dir, '.feedback-kit.json'), JSON.stringify({ kitVersion: '1.0.0', kind: 'gas', appName: 'old', installedAt: new Date().toISOString() }));
   return dir;

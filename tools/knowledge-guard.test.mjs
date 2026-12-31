@@ -186,14 +186,21 @@ test('保護パスでフック例外ならdeny、非保護パスならアカウ�
 
 test('verify-account の通信は4秒で中断し、安全側へ判定する', async t => {
   const f = fixture(t);
-  f.deps.fetch = async (_url, { signal }) => new Promise((resolve, reject) => {
+  const timeout = t.mock.method(AbortSignal, 'timeout');
+  let aborted = false;
+  f.deps.fetch = async (_url, { signal }) => new Promise((_resolve, reject) => {
     const keepAlive = setTimeout(() => reject(Error('timeout was not enforced')), 5500);
-    signal.addEventListener('abort', () => { clearTimeout(keepAlive); reject(signal.reason); }, { once: true });
+    signal.addEventListener('abort', () => {
+      clearTimeout(keepAlive);
+      aborted = true;
+      reject(signal.reason);
+    }, { once: true });
   });
-  const start = Date.now();
   const result = await f.hook();
+  assert.deepEqual(timeout.mock.calls.map(call => call.arguments), [[4000]]);
+  assert.equal(aborted, true);
   assert.equal(result.allow, false);
-  assert.ok(Date.now() - start < 5400);
+  assert.equal(result.reason, 'account-unavailable');
 });
 
 test('stdin不正/タイムアウト: 公開鍵とrawの保護キーワードが揃う場合のみ拒否', async t => {
@@ -221,4 +228,62 @@ test('account-unavailable/hook-errorは契約外と断定しない', async t => 
   fs.mkdirSync(path.join(f.home, 'knowledge-lock-pubkey.pem'));
   assert.equal((await f.hook()).reason, 'hook-error');
   assert.match(f.output, /アカウントを確認できないため/); assert.doesNotMatch(f.output, /契約外/);
+});
+test('~/.claude.json が5回とも読めなければ署名済みキャッシュがあっても拒否', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', '{"oauthAccount":{"emailAddress":"user@example.test"');
+  f.cache(signed());
+  const reads = [], sleeps = [];
+  f.deps.readJson = file => { reads.push(file); return null; };
+  f.deps.sleepSync = ms => sleeps.push(ms);
+  const { readEmail } = await import('./knowledge-guard.mjs');
+  assert.equal(readEmail(f.deps), '');
+  assert.deepEqual(reads, Array(5).fill(path.join(f.home, '.claude.json')));
+  assert.deepEqual(sleeps, [100, 100, 100, 100]);
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
+});
+test('~/.claude.json が1〜2回読めなくても再試行で正しく読める', async t => {
+  const f = fixture(t);
+  const { readEmail } = await import('./knowledge-guard.mjs');
+  for (const failures of [1, 2]) {
+    let callCount = 0;
+    const sleeps = [];
+    f.deps.readJson = file => {
+      assert.equal(file, path.join(f.home, '.claude.json'));
+      if (++callCount <= failures) return null;
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    };
+    f.deps.sleepSync = ms => sleeps.push(ms);
+    assert.equal(readEmail(f.deps), 'user@example.test');
+    assert.equal(callCount, failures + 1);
+    assert.deepEqual(sleeps, Array(failures).fill(100));
+  }
+});
+test('直接起動時のフック実行ブロックを維持する', () => {
+  const source = fs.readFileSync(new URL('./knowledge-guard.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('isEntry(import.meta.url)'));
+  assert.ok(source.includes('else await runRawHook(await readStdinWithTimeout(500));'));
+});
+test('~/.claude.json は正しいが oauthAccount が無い場合はキャッシュの email で補わない', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', {});
+  f.cache(signed());
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
+});
+test('~/.claude.json が壊れていてキャッシュの署名が不正なら拒否', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', '{"oauthAccount":{"emailAddress":"user@example.test"');
+  const bad = signed();
+  bad.sig = 'invalid-signature';
+  f.cache(bad);
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
 });

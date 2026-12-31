@@ -47,6 +47,36 @@ test('宛先自身に poll 実績があれば付け替えない', async () => {
   assert.equal(r.to, 'cr-PC');
 });
 
+const renamedMap = {
+  'user-PC': { hostname: 'user-PC' },
+  '008XPS8300': { hostname: '008XPS8300', aliases: ['008XPS8300', 'user-PC'] },
+};
+
+test('宛先自身の poll が24時間より古ければ新鮮な同一実機ラベルへ付け替える', async () => {
+  const old = new Date(NOW - 22 * 86400000).toISOString();
+  const fresh = new Date(NOW - 5 * 60000).toISOString();
+  const r = await resolveDeliverableTarget({ to: 'user-PC', now: () => NOW, pcMap: renamedMap, fetchBeacons: async () => ok([polled('user-PC', old), polled('008XPS8300', fresh)]) });
+  assert.equal(r.status, 'redirect');
+  assert.equal(r.to, '008XPS8300');
+  assert.equal(r.text, '宛先 user-PC → 008XPS8300 に解決（同一実機・user-PC は最終poll 22d前）');
+});
+
+test('宛先自身の poll が1時間前なら付け替えない', async () => {
+  const own = new Date(NOW - 60 * 60000).toISOString();
+  const fresh = new Date(NOW - 5 * 60000).toISOString();
+  const r = await resolveDeliverableTarget({ to: 'user-PC', now: () => NOW, pcMap: renamedMap, fetchBeacons: async () => ok([polled('user-PC', own), polled('008XPS8300', fresh)]) });
+  assert.equal(r.status, 'ok');
+  assert.equal(r.to, 'user-PC');
+});
+
+test('宛先自身と同一実機ラベルの poll がどちらも古ければ付け替えない', async () => {
+  const old = new Date(NOW - 22 * 86400000).toISOString();
+  const twinOld = new Date(NOW - 25 * 60 * 60000).toISOString();
+  const r = await resolveDeliverableTarget({ to: 'user-PC', now: () => NOW, pcMap: renamedMap, fetchBeacons: async () => ok([polled('user-PC', old), polled('008XPS8300', twinOld)]) });
+  assert.equal(r.status, 'ok');
+  assert.equal(r.to, 'user-PC');
+});
+
 test('どのラベルにも poll 実績が無ければ none（poll 実績のあるラベルを返す）', async () => {
   const r = await resolveDeliverableTarget({ to: 'ghost-PC', now: () => NOW, pcMap: splitMap, fetchBeacons: async () => ok([polled('kim-PC')]) });
   assert.equal(r.status, 'none');

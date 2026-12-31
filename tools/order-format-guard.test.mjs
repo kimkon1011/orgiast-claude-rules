@@ -30,11 +30,13 @@ test('見出し直後の指示ID欠けを行番号付きで返す', () => {
 test('直後または空行の後に指示IDがある', () => {
   for (const gap of ['', '\n  \n']) assert.deepEqual(missing(heading + '\n' + gap + canonical), []);
 });
-test('JSTで24時間以内に限定し、未来・不正日時も除外', () => {
-  for (const date of ['20261217-0959', '20261218-1001', '20261148-0900', '20261217-2500', '20261218-xx']) {
+test('JSTで前後24時間以内に限定し、不正日時も除外', () => {
+  for (const date of ['20261217-0959', '20261219-1001', '20261148-0900', '20261217-2500', '20261218-xx']) {
     assert.deepEqual(missing(heading.replace('20261218-0900', date)), []);
   }
-  assert.equal(missing(heading.replace('20261218-0900', '20261217-1000')).length, 1);
+  for (const date of ['20261217-1000', '20261218-1130', '20261219-1000']) {
+    assert.equal(missing(heading.replace('20261218-0900', date)).length, 1);
+  }
 });
 test('着手済みを除外', () => assert.deepEqual(missing(before, { pickedIds: new Set([id]) }), []));
 test('同一IDでも後ろの見出しに区切りがなければ補い、先頭で読める場合は除外', () => {

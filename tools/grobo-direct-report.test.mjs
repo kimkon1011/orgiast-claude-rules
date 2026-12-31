@@ -130,6 +130,31 @@ test('summarizeGroboDirect handles stale heartbeat', () => {
   const result = summarizeGroboDirect({ files, expected, date, nowMs });
   const host000 = result.hosts.find(h => h.host === '000');
   assert.ok(host000.stale);
+  const { section } = renderGroboDirect(result);
+  assert.ok(section.includes(`グロボ直接実行 000 ${date}: 未確認（検知停止中のため0件とは言えない）`));
+  assert.ok(!section.includes(`グロボ直接実行 000 ${date}: 0件`));
+});
+
+test('検知停止でも記録済みの違反と急ぎ例外を表示し、正常時の0件表示を保つ', () => {
+  const date = '2026-11-29';
+  const ts = '2026-11-29T01:00:00Z';
+  const direct = { ts, kind: 'direct', exempt: null, first: 'Get-Date' };
+  const urgent = { ...direct, exempt: 'urgent' };
+  const files = [[direct], [urgent], [direct, urgent], []].map((entries, i) => ({
+    host: String(i),
+    data: {
+      heartbeat: { ok: i === 3, lastRun: ts },
+      days: [{ date, entries, summary: { violations: Number(entries.includes(direct)), urgentExempt: Number(entries.includes(urgent)) } }]
+    }
+  }));
+  const result = summarizeGroboDirect({ files, expected: [], date, nowMs: Date.parse(ts) });
+  const { section } = renderGroboDirect(result);
+  assert.equal(result.totals.staleHosts, 3);
+  assert.ok(section.includes(`⚠️ グロボ直接実行 0 ${date}: 違反 1件（例外(急ぎ) 0件）`));
+  assert.ok(section.includes(`グロボ直接実行 1 ${date}: 違反 0件／例外(急ぎ) 1件`));
+  assert.ok(section.includes(`⚠️ グロボ直接実行 2 ${date}: 違反 1件（例外(急ぎ) 1件）`));
+  assert.ok(section.includes(`グロボ直接実行 3 ${date}: 0件\n`));
+  assert.ok(!section.includes('未確認'));
 });
 
 test('loadGroboDirect filters non-grobo files and handles errors', async () => {

@@ -238,3 +238,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2026-12-28、`tools/lib/grobo-route-check.mjs` は事故の文を合格にし、どの hook からも呼ばれていなかった。
 - 週次テスト：`node tools/orphan-gate-audit.mjs --json` が exit 0 になることを確かめる。
 - 効き目の数え方：毎週、許可済みを含む `orphan` の件数を記録し、推移を追う。
+
+## RT-42 グロボと bot は、Claude Code から依頼がない限り手を動かさない（必読22・R-102）
+- 発端：2026-12-30〜31、新しく作ったカフェbotが、018 の Claude Code で進める指示の仕事で、各PC・Drive・Gmail・1Password を自分で操作した。018 の検知は集計側で1か月止まっていたのに、朝報は「0件」と出していた。
+- 週次テスト：`node --test tools/grobo-direct-exec-audit.test.mjs tools/grobo-direct-report.test.mjs`。検知停止中のPCが「0件」ではなく「未確認」と出ることを確かめる。
+- 効き目の数え方：毎週、朝報の「グロボ直接実行（検知）」の違反件数をPC別に足し、検知停止の台数と並べて記録する。比べる元の値は 000 の 12/28 187件・12/29 104件・12/30 45件・12/31 101件（22:47時点）。停止中のPCは測定不能とし、0件に数えない。2027-01-31 に数え直す。

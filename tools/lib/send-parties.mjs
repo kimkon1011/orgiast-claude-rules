@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadInternalPeopleEmails, normalizePeopleEmail } from './internal-people.mjs';
+import { loadInternalPeopleEmails, singlePeopleMailbox } from './internal-people.mjs';
 
 const defaultInternalSendersFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'config', 'internal-senders.json');
 export const normalize = value => String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
@@ -20,9 +20,7 @@ function isConfiguredEmail(address, senders) {
 export function isInternalEmail(email, senders = loadInternalSenders()) {
   if (isConfiguredEmail(addressOf(email), senders)) return true;
   // Never extend snapshot trust to a recipient list by extracting its first address.
-  const raw = String(email ?? '').normalize('NFKC').trim();
-  const single = raw.match(/^[^<>@\r\n]*<([^<>]+)>$/u)?.[1] ?? raw;
-  const address = normalizePeopleEmail(single);
+  const address = singlePeopleMailbox(email);
   return Boolean(address) && senders.emailAddresses.has(address);
 }
 

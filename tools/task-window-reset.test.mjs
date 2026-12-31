@@ -78,6 +78,7 @@ test('registerAsScheduledTask: hidden action runs this module with Node', () => 
   const result = registerAsScheduledTask({ platform: 'win32', spawnImpl(exe, args) {
     assert.equal(exe, 'powershell.exe');
     const script = Buffer.from(args.at(-1), 'base64').toString('utf16le');
+    assert.match(script, /New-ScheduledTaskSettingsSet -Priority 4\b/);
     const modulePath = fileURLToPath(new URL('./task-window-reset.mjs', import.meta.url));
     assert.ok(script.includes(`New-HiddenScheduledTaskAction -Execute '${process.execPath.replaceAll("'", "''")}' -ChildArgument @('${modulePath.replaceAll("'", "''")}')`));
     return { status: 0, stdout: 'OK' };

@@ -111,7 +111,7 @@ $once = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionI
 $logon = try { New-ScheduledTaskTrigger -AtLogOn -User $user } catch { New-ScheduledTaskTrigger -AtLogOn }
 $logon.Delay = 'PT1M'
 $action = New-HiddenScheduledTaskAction -Execute ${quote(process.execPath)} -ChildArgument @(${quote(fileURLToPath(import.meta.url))})
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 if ($principal) {
   try { Register-ScheduledTask -TaskName 'OrgiastTaskWindowReset' -Action $action -Trigger @($logon, $once) -Settings $settings -Principal $principal -Force | Out-Null }
   catch { Register-ScheduledTask -TaskName 'OrgiastTaskWindowReset' -Action $action -Trigger @($logon, $once) -Settings $settings -Force | Out-Null }

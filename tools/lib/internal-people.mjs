@@ -11,8 +11,18 @@ export function normalizePeopleEmail(value) {
   return /^[^\s@<>,;]+@[^\s@<>,;]+$/u.test(address) ? address : '';
 }
 
+// Only recipient headers may have a display name. Never parse one from a sheet cell.
+export function singlePeopleMailbox(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.normalize('NFKC').trim();
+  return normalizePeopleEmail(raw.match(/^[^<>@\r\n]*<([^<>]+)>$/u)?.[1] ?? raw);
+}
+
 export function loadInternalPeopleEmails({ home = os.homedir(), now = new Date(), file } = {}) {
   try {
+    // Tests with no fixture must never consult the operator's actual address list.
+    if (process.env.NODE_TEST_CONTEXT && file == null && process.env.ORGIAST_INTERNAL_PEOPLE_FILE == null
+        && home === os.homedir()) return new Set();
     const source = file ?? process.env.ORGIAST_INTERNAL_PEOPLE_FILE ?? internalPeopleFile(home);
     const snapshot = JSON.parse(fs.readFileSync(source, 'utf8'));
     const { version, listUpdatedAt, emails } = snapshot;

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPool, createOwnershipLease, readConfig, readSnapshot, isWorktreeFolder, decideRefresh, decideWorktreeCleanup, REFRESH_MIN_AGE_MS, AUTO_TITLE_RE, isWaitingTab, decideTrimExcess } = require('./mobile-pool');
+const { createPool, createOwnershipLease, readConfig, readSnapshot, isWorktreeFolder, decideRefresh, decideWorktreeCleanup, REFRESH_MIN_AGE_MS, setAutoTitlePrefixes, isWaitingTab, decideTrimExcess, EMPTY_SPARE_KEEP, selectExcessEmptySpares, buildAutoTitleRe } = require('./mobile-pool');
 
 // git worktree を模した一時フォルダ（.git ファイルが gitdir: .../worktrees/... を指す）
 function makeWorktree(t) {
@@ -243,9 +243,10 @@ test('decideWorktreeCleanup は openedTabs 無指定なら閉鎖しない', () =
   assert.equal(result, null);
 });
 
-test('AUTO_TITLE_RE source is byte-identical in tools/sync-remote-titles.mjs and mobile-pool.js', async () => {
+test('AUTO_TITLE_RE の基本パターンは tools/sync-remote-titles.mjs と一致する（env var 有無にかかわらず base 部分を比較）', async () => {
   const toolsModule = await import('../../tools/sync-remote-titles.mjs');
-  assert.equal(toolsModule.AUTO_TITLE_RE.source, AUTO_TITLE_RE.source);
+  // buildAutoTitleRe('') は env var の有無に関係なく元の正規表現を返す
+  assert.equal(toolsModule.AUTO_TITLE_RE.source, buildAutoTitleRe('').source);
 });
 
 test('isWaitingTab recognizes Claude Code and auto title patterns', () => {
@@ -257,6 +258,71 @@ test('isWaitingTab recognizes Claude Code and auto title patterns', () => {
   assert.equal(isWaitingTab('remote-control-mossy-island'), true);
   assert.equal(isWaitingTab('2026年10月の重大脆弱性への対応'), false);
   assert.equal(isWaitingTab({ label: '018のバグ修正について' }), false);
+});
+
+test('buildAutoTitleRe は prefix 未設定で従来の正規表現を返す', () => {
+  const re = buildAutoTitleRe('');
+  assert.equal(re.source, /^(?:remote-control-|\d{3}[-｜|])+[a-z]+-[a-z]+$/i.source);
+});
+
+test('buildAutoTitleRe は prefix=KimPC で KimPC 接頭辞を認識する', () => {
+  const re = buildAutoTitleRe('KimPC');
+  assert.equal(re.test('KimPC｜gentle-otter'), true);
+  assert.equal(re.test('KimPC-gentle-otter'), true);
+  assert.equal(re.test('KimPC|gentle-otter'), true);
+  assert.equal(re.test('remote-control-KimPC｜gentle-otter'), true);
+  assert.equal(re.test('remote-control-KimPC|gentle-otter'), true);
+  // 既存の 3 桁パターンも引き続き認識
+  assert.equal(re.test('018｜resilient-steele'), true);
+  assert.equal(re.test('018-resilient-steele'), true);
+  assert.equal(re.test('remote-control-mossy-island'), true);
+  // 別ラベルは false
+  assert.equal(re.test('OtherPC｜a-b'), false);
+  // 日本語や会話タイトルは false
+  assert.equal(re.test('KimPC｜【閉じて可】セッション'), false);
+  assert.equal(re.test('2026年10月の重大脆弱性への対応'), false);
+});
+
+test('buildAutoTitleRe は正規表現特殊文字を含む接頭辞をエスケープする', () => {
+  const re = buildAutoTitleRe('A.B');
+  assert.equal(re.test('A.B-gentle-otter'), true);
+  // エスケープされていない '.' は任意の1文字にマッチするため 'AXB-gentle-otter' は false でなければならない
+  assert.equal(re.test('AXB-gentle-otter'), false);
+});
+
+test('buildAutoTitleRe は prefix に英数字以外を含むラベルでも正しく動作する', () => {
+  const re = buildAutoTitleRe('My-PC_2');
+  assert.equal(re.test('My-PC_2｜gentle-otter'), true);
+  assert.equal(re.test('My-PC_2-gentle-otter'), true);
+});
+
+test('isWaitingTab は既定でスマホ用セッションと待機の接頭辞を認識する', () => {
+  assert.equal(isWaitingTab('スマホ用セッション｜gentle-otter'), true);
+  assert.equal(isWaitingTab('待機-gentle-otter'), true);
+  assert.equal(isWaitingTab('remote-control-スマホ用セッション｜gentle-otter'), true);
+  assert.equal(isWaitingTab('KimPC｜gentle-otter'), false);
+});
+
+test('isWaitingTab は設定した接頭辞で待機タブだけを認識する', (t) => {
+  t.after(() => setAutoTitlePrefixes());
+  setAutoTitlePrefixes(['KimPC']);
+  assert.equal(isWaitingTab('Claude Code'), true);
+  assert.equal(isWaitingTab('018-resilient-steele'), true);
+  assert.equal(isWaitingTab('remote-control-mossy-island'), true);
+  assert.equal(isWaitingTab('KimPC｜gentle-otter'), true);
+  assert.equal(isWaitingTab('OtherPC｜a-b'), false);
+  assert.equal(isWaitingTab('KimPC｜【閉じて可】セッション'), false);
+  assert.equal(isWaitingTab('スマホ用セッションの不具合'), false);
+});
+
+test('buildAutoTitleRe は配列内の重複と空の接頭辞を無視する', () => {
+  const re = buildAutoTitleRe(['KimPC', '', 'A.B', 'KimPC', ' ']);
+  assert.equal(re.source, buildAutoTitleRe(['KimPC', 'A.B']).source);
+  assert.equal(re.test('KimPC｜gentle-otter'), true);
+  assert.equal(re.test('A.B｜gentle-otter'), true);
+  assert.equal(re.test('AXB｜gentle-otter'), false);
+  assert.equal(re.test('｜gentle-otter'), false);
+  assert.equal(buildAutoTitleRe(['', ' ']).source, buildAutoTitleRe('').source);
 });
 
 test('decideTrimExcess: 待機タブ数が target 超過の時、10分以上経った会話なし・非アクティブな待機タブを古い順に閉じる', () => {
@@ -290,7 +356,7 @@ test('decideTrimExcess: 待機タブ数が target 超過の時、10分以上経�
   assert.equal(trimSmall.length, 2);
   assert.deepEqual(trimSmall.map(t => t.id), ['t1', 't2']);
 
-  // 3. 除外条件: アクティブ、10分未満、会話あり(hasUserMessage=true/undefined) は閉じない
+  // 3. 除外条件: アクティブ、10分未満、会話あり(hasUserMessage=true) は閉じない
   const mixedTabs = [
     { id: 'active', label: '018-a-b', appearedAt: now - 30 * 60000, isActive: true, hasUserMessage: false },
     { id: 'young', label: 'Claude Code', appearedAt: now - 5 * 60000, isActive: false, hasUserMessage: false },
@@ -300,7 +366,68 @@ test('decideTrimExcess: 待機タブ数が target 超過の時、10分以上経�
     { id: 'ok2', label: '018-x-y', appearedAt: now - 20 * 60000, isActive: false, hasUserMessage: false },
   ];
   const trimMixed = decideTrimExcess({ tabs: mixedTabs, target: 3, now });
-  // 待機 6 本 > target 3 -> 超過 3 本だが条件を満たすのは ok1, ok2 の 2 本だけ
-  assert.equal(trimMixed.length, 2);
-  assert.deepEqual(trimMixed.map(t => t.id), ['ok1', 'ok2']);
+  // 発言なし確定の ok1, ok2 を優先し、不明の unknown を最後に閉じる
+  assert.equal(trimMixed.length, 3);
+  assert.deepEqual(trimMixed.map(t => t.id), ['ok1', 'ok2', 'unknown']);
+});
+
+test('decideTrimExcess: unknown waiting tabs respect age, activity and title', () => {
+  const now = 1000000000;
+  const base = { label: 'Claude Code', appearedAt: now - REFRESH_MIN_AGE_MS, hasUserMessage: undefined };
+  const eligible = { ...base, id: 'eligible' };
+  const tabs = [
+    eligible,
+    { ...base, isActive: true },
+    { ...base, appearedAt: base.appearedAt + 1 },
+    { ...base, label: 'ユーザーの作業' },
+    { ...base, hasUserMessage: true },
+  ];
+  assert.deepEqual(decideTrimExcess({ tabs, target: 0, now }), [eligible]);
+});
+
+test('decideTrimExcess: false precedes older unknown tabs and retains target', () => {
+  const now = 1000000000;
+  const tabs = [
+    { id: 'unknown-old', hasUserMessage: undefined, appearedAt: now - 30 * 60000 },
+    { id: 'empty-new', hasUserMessage: false, appearedAt: now - 15 * 60000 },
+    { id: 'unknown-new', hasUserMessage: undefined, appearedAt: now - 20 * 60000 },
+    { id: 'empty-old', hasUserMessage: false, appearedAt: now - 25 * 60000 },
+    { id: 'unknown-newest', hasUserMessage: undefined, appearedAt: now - 12 * 60000 },
+  ].map(tab => ({ ...tab, label: 'Claude Code' }));
+  assert.deepEqual(decideTrimExcess({ tabs, target: 3, now }).map(t => t.id), ['empty-old', 'empty-new']);
+  assert.deepEqual(decideTrimExcess({ tabs, target: 1, now }).map(t => t.id), ['empty-old', 'empty-new', 'unknown-old', 'unknown-new']);
+  const unknown = tabs.filter(tab => tab.hasUserMessage === undefined);
+  assert.equal(decideTrimExcess({ tabs: unknown, target: 2, now }).length, 1);
+  assert.deepEqual(decideTrimExcess({ tabs: unknown, target: 3, now }), []);
+  assert.deepEqual(decideTrimExcess({ tabs: unknown, target: 4, now }), []);
+  assert.equal(decideTrimExcess({ tabs: unknown, target: 0, now, maxClose: 1 }).length, 1);
+});
+
+test('selectExcessEmptySpares: 空の予備が 3 を超えたら古い順の余分だけ。空でない・返事待ち・アクティブは閉じない', () => {
+  assert.equal(EMPTY_SPARE_KEEP, 3);
+  const sessions = [
+    { id: 'old', appearedAt: 10, empty: true },
+    { id: 'mid', appearedAt: 20, empty: true },
+    { id: 'active', appearedAt: 5, empty: true, isActive: true },
+    { id: 'new', appearedAt: 30, empty: true },
+    { id: 'newest', appearedAt: 40, empty: true },
+    { id: 'busy', appearedAt: 1, empty: false },
+    { id: 'ask', appearedAt: 2, empty: true, awaitingOwner: true },
+    { id: 'unknown', appearedAt: 3 },
+    { appearedAt: 0, empty: true },
+  ];
+  // 空の予備は old/mid/active/new/newest の 5。アクティブは残し、古い非アクティブから 2 本。
+  assert.deepEqual(selectExcessEmptySpares(sessions).map((session) => session.id), ['old', 'mid']);
+  const kept = [
+    { id: 'a', appearedAt: 1, empty: true },
+    { id: 'b', appearedAt: 2, empty: true },
+    { id: 'c', appearedAt: 3, empty: true },
+    { id: 'busy', appearedAt: 0, empty: false },
+    { id: 'ask', appearedAt: 0, empty: true, awaitingOwner: true },
+  ];
+  assert.deepEqual(selectExcessEmptySpares(kept), []);
+  assert.deepEqual(selectExcessEmptySpares([
+    { id: 'only-busy', appearedAt: 0, empty: false },
+    { id: 'only-ask', appearedAt: 1, empty: true, awaitingOwner: true },
+  ]), []);
 });

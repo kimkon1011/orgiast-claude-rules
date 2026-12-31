@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 export const GATE_CONTRACT = {"name":"exec-tree-edit-guard","remedies":[{"kind":"command","ref":"node tools/onboarding-sync.mjs --force"}]};
+import { checkResultWrite } from './unread-shortcut-check.mjs';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,8 @@ function normalizedPath(value) {
 }
 
 export function evaluateExecTreeEditGuard(input, { home = os.homedir(), env = process.env, fs: fileSystem = fs } = {}) {
+  const unread = checkResultWrite(input);
+  if (unread) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: unread } };
   if (env.ORGIAST_ALLOW_EXEC_TREE_EDIT === '1') return null;
   if (!/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(input?.tool_name || '')) return null;
   const file = input.tool_input?.[input.tool_name === 'NotebookEdit' ? 'notebook_path' : 'file_path'];

@@ -1,0 +1,70 @@
+{
+  "executedAt": "2026-11-28T15:46:57.284Z",
+  "provider": "openrouter",
+  "totalQuestions": 8,
+  "foundCount": 3,
+  "missingCount": 5,
+  "companyName": "オージャスト",
+  "keywords": [
+    "展示会ブース 制作",
+    "イベント ブース デザイン"
+  ],
+  "details": [
+    {
+      "keyword": "展示会ブース 制作",
+      "type": "おすすめ",
+      "question": "展示会ブース 制作でおすすめの会社は？",
+      "found": false,
+      "excerpt": ""
+    },
+    {
+      "keyword": "展示会ブース 制作",
+      "type": "評判",
+      "question": "展示会ブース 制作の評判は？",
+      "found": false,
+      "excerpt": ""
+    },
+    {
+      "keyword": "展示会ブース 制作",
+      "type": "比較",
+      "question": "展示会ブース 制作 会社 比較",
+      "found": false,
+      "excerpt": ""
+    },
+    {
+      "keyword": "展示会ブース 制作",
+      "type": "競合比較",
+      "question": "オージャストと乃村工藝社の違いは？",
+      "found": true,
+      "excerpt": "**オージャスト（O‑JUST） と 乃村工藝社（Nomura Kogei‑sha）の主な違いは"
+    },
+    {
+      "keyword": "イベント ブース デザイン",
+      "type": "おすすめ",
+      "question": "イベント ブース デザインでおすすめの会社は？",
+      "found": false,
+      "excerpt": ""
+    },
+    {
+      "keyword": "イベント ブース デザイン",
+      "type": "評判",
+      "question": "イベント ブース デザインの評判は？",
+      "found": false,
+      "excerpt": ""
+    },
+    {
+      "keyword": "イベント ブース デザイン",
+      "type": "比較",
+      "question": "イベント ブース デザイン 会社 比較",
+      "found": true,
+      "excerpt": "------| | 1 | **株式会社オージャスト** | 東京・大阪・福岡（全国対応） | - コンセプト企画・デザイン<br>"
+    },
+    {
+      "keyword": "展示会ブース 制作",
+      "type": "競合比較",
+      "question": "オージャストと乃村工藝社の違いは？",
+      "found": true,
+      "excerpt": "**オージャスト（O‑Just） と 乃村工藝社（Nonomura Kogei‑sha）の主な違"
+    }
+  ]
+}

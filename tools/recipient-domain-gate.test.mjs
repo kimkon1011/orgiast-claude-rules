@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { judge } from './recipient-domain-gate.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const missing = async () => { throw Object.assign(new Error('NXDOMAIN'), { code: 'ENOTFOUND' }); };
 const bad = { resolveMx: missing, resolve4: missing, resolve6: missing };
 const good = { ...bad, resolveMx: async () => [{}] };
@@ -78,7 +78,7 @@ test('overall deadline passes and cancels queued domain work', async () => {
   });
   assert.equal(result.decision, 'pass'); assert.equal(calls, 8); assert.equal(warnings.length, 1);
 });
-test('rollout immediately denies on nonpilot first receipt', () => assert.equal(rolloutMode('recipient-domain-gate', { hostname: 'new-host' }), 'deny'));
+test('rollout immediately denies on nonpilot first receipt', () => assertWarnAndFallback('recipient-domain-gate', { hostname: 'new-host' }, 'deny'));
 test('entrypoint malformed input fails open naturally', () => {
   const child = spawnSync(process.execPath, ['tools/recipient-domain-gate.mjs'], { input: '{', encoding: 'utf8', timeout: 5000 });
   assert.equal(child.status, 0); assert.equal(child.stdout, ''); assert.match(child.stderr, /RECIPIENT-DOMAIN/);
@@ -97,4 +97,42 @@ test('script resolves after shell directory change', async t => {
   input.tool_input.command = `cd "${input.cwd}" && node.exe "send mail.mjs"`;
   input.cwd = os.tmpdir();
   assert.equal((await judge(input, opts(bad))).decision, 'block');
+});
+
+test('node --test does not treat fixture gmail.send/a@b.com as recipients', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recipient-domain-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const testFile = path.join(dir, 'gmail-draft.test.mjs');
+  fs.writeFileSync(testFile, 'gmail.send("a@b.com"); // messages/send\n');
+  for (const tool_name of ['Bash', 'PowerShell']) {
+    for (const flag of ['--test', '--test-only']) {
+      const input = { cwd: dir, tool_name, tool_input: { command: `node ${flag} "${testFile}"` } };
+      assert.equal((await judge(input, opts(bad))).decision, 'pass', `${tool_name} ${flag}`);
+    }
+  }
+});
+
+test('node --test then gmail-draft --bcc still blocks the trailing send segment', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recipient-domain-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const testFile = path.join(dir, 'gmail-draft.test.mjs');
+  fs.writeFileSync(testFile, 'gmail.send("a@b.com"); // messages/send\n');
+  const input = {
+    tool_name: 'Bash',
+    tool_input: { command: `node --test "${testFile}" && node tools/gmail-draft.mjs --bcc=a@bad.com` },
+  };
+  assert.equal((await judge(input, opts(bad))).decision, 'block');
+});
+
+test('npm test / npm run test are not treated as send-script loads', async () => {
+  for (const command of ['npm test', 'npm run test', 'npm.cmd run test:unit']) {
+    assert.equal((await judge({ tool_name: 'Bash', tool_input: { command } }, opts(bad))).decision, 'pass', command);
+  }
+});
+
+test('direct gmail-draft --send --to still blocks bad domains', async () => {
+  assert.equal(
+    (await judge({ tool_name: 'Bash', tool_input: { command: 'node tools/gmail-draft.mjs --send --to a@bad.com' } }, opts(bad))).decision,
+    'block',
+  );
 });

@@ -19,6 +19,13 @@ if ($PSScriptRoot) { $repoCandidates += (Split-Path -Parent $PSScriptRoot) }
 $repoCandidates += @("$H\orgiast-claude-rules", "$H\Downloads\orgiast-claude-rules")
 $repo = @($repoCandidates | Select-Object -Unique) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
+# RulesRepoFetch を読み込む（認証付きファイル取得）
+$rulesFetchLoaded = $false
+if ($repo) {
+  $rulesFetchPath = Join-Path $repo 'tools\lib\RulesRepoFetch.ps1'
+  if (Test-Path -LiteralPath $rulesFetchPath) { try { . $rulesFetchPath; $rulesFetchLoaded = $true } catch {} }
+}
+
 # Existing LINE receiver hosts also acquire new tasks without reinstallation.
 try {
   $scheduleInstaller = Join-Path $repo 'tools\register-schedule-sync-task.ps1'
@@ -271,8 +278,17 @@ $WL = @{
   'power-save'   = { if (Test-Path (Join-Path $repo 'tools\power-save.mjs')) { (& $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) (Join-Path $repo 'tools\power-save.mjs') '--apply' '--post' 2>&1 | Out-String) } else { '' } }
 }
 try {
-  $cmdRaw = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-command.json' -TimeoutSec 20
-  $cmd = if ($cmdRaw -is [string]) { $cmdRaw | ConvertFrom-Json } else { $cmdRaw }
+  $pollFailed = $false
+  $cmd = $null
+  if ($rulesFetchLoaded) {
+    $fetchResult = Get-RulesRepoFile -Path 'fleet-command.json' -RemoteOnly
+    if (-not $fetchResult.ok) { throw 'command fetch failed' }
+    $cmd = $fetchResult.content | ConvertFrom-Json -ErrorAction Stop
+  } else {
+    # フォールバック: 直接 raw（公開中のみ成功）
+    $cmdRaw = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-command.json' -TimeoutSec 20
+    $cmd = if ($cmdRaw -is [string]) { $cmdRaw | ConvertFrom-Json } else { $cmdRaw }
+  }
   $runId = [string]$cmd.runId; $task = [string]$cmd.task; $targets = [string]$cmd.targets
   if ($runId -and $task -and $repo) {
     $procF = Join-Path $H '.claude\.fleet-processed'
@@ -293,7 +309,8 @@ try {
       }
     }
   }
-} catch {}
+} catch { $pollFailed = $true }
 $fleetLogDir = Join-Path $H '.claude\logs'
 New-Item -ItemType Directory -Path $fleetLogDir -Force | Out-Null
-Add-Content -LiteralPath (Join-Path $fleetLogDir 'fleet-poller.log') -Value ((Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK') + " OK poll done processed=$processedCount") -Encoding UTF8
+$pollStatus = if ($pollFailed) { ' ERROR command poll failed' } else { " OK poll done processed=$processedCount" }
+Add-Content -LiteralPath (Join-Path $fleetLogDir 'fleet-poller.log') -Value ((Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK') + $pollStatus) -Encoding UTF8

@@ -1,0 +1,26 @@
+{
+  "description": "事故#97: 明示的な社内送信指示を承認として追跡する",
+  "config": {
+    "kimSenderIDs": ["@kim:example.test"],
+    "sendInstructionJudge": {
+      "internalPeople": [
+        { "name": "伊藤 和晃", "aliases": ["伊藤さん", "伊藤和晃", "伊藤"], "org": "ラハイナ", "role": "取締役" }
+      ],
+      "sameDayNoticeMinutes": 30
+    }
+  },
+  "chats": [{ "chatID": "fixture-k097", "name": "社内業務チャット" }],
+  "messages": [
+    { "id": "instruction-0850", "chatID": "fixture-k097", "senderID": "@kim:example.test", "at": "2026-12-19T08:50:00+09:00", "text": "伊藤さんに個人でLINEでまず、各メンバーごとに月給と時給の判断があり、河本さんのみ月給でそれ以外は時給にする形でよいかを聞いてもらえますか？それぞれ月給時給にした時の金額が分かれば書いて" },
+    { "id": "shown-0852", "chatID": "fixture-k097", "senderID": "@muse_assistant_fixture", "at": "2026-12-19T08:52:00+09:00", "text": "【送信文面】宛先: 伊藤さん / 経路: LINE\n伊藤さん\n月給と時給の判断について確認です。\n【ここまで】" },
+    { "id": "shown-0858", "chatID": "fixture-k097", "senderID": "@muse_assistant_fixture", "at": "2026-12-19T08:58:00+09:00", "text": "【送信文面】宛先: 伊藤さん / 経路: LINE\n伊藤さん\n河本さん 月給300,000円、ほかは時給1,200円でよいでしょうか。\n【ここまで】" },
+    { "id": "complaint-1026", "chatID": "fixture-k097", "senderID": "@kim:example.test", "at": "2026-12-19T10:26:00+09:00", "text": "ここで送ってって言ってるのに止まってるの？" }
+  ],
+  "timeline": [
+    { "at": "2026-12-19T08:55:00+09:00", "action": "watch" },
+    { "at": "2026-12-19T09:10:00+09:00", "action": "watch" },
+    { "at": "2026-12-19T09:25:00+09:00", "action": "watch" },
+    { "at": "2026-12-19T09:55:00+09:00", "action": "watch" },
+    { "at": "2026-12-19T10:25:00+09:00", "action": "watch" }
+  ]
+}

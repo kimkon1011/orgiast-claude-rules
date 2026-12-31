@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readCanonicalFile } from './rules-canon.mjs';
+import { automationModel } from './lib/automation-model.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,10 +11,11 @@ import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './
 import { autopilotPaths, runAutopilot, acquireLock } from './autopilot-tick.mjs';
 import { isEntry } from './is-entry.mjs';
 import { redactSecrets } from './webhook-health.mjs';
+import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip, syncGbOffloadFlags } from './lib/claude-seat-guard.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function buildPrompt(repo = REPO, { preFile, deadline } = {}) {
-  const skill = fs.readFileSync(path.join(repo, 'skills', 'autopilot', 'SKILL.md'), 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  const skill = readCanonicalFile(path.join(repo, 'skills', 'autopilot', 'SKILL.md'), 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   const preContext = preFile ? `手順1の pre は runner が実行済み。結果は ${preFile} にある。この JSON を読んで verdict 以降の手順に進む。pre を再実行しない（重く、二重実行になる）。\n` : '';
   const deadlineContext = deadline ? `この周は ${deadline}（UTC）に強制終了される。codex-do の --timeout は『期限までの残り秒数 − 480』以下にする（post と検証の時間を残す）。残りが 10 分を切ったら新しい委譲を始めず、ここまでの成果で post して終える。\n` : '';
   return `${skill}\n\n<実行コンテキスト>\nrepo: ${repo}\n/autopilot tick を1周だけ実行する。ヘッドレスモード。ScheduleWakeup と /loop は使用しない。Codex はフォアグラウンドで完了まで待ち、post と必要な handoff を書いて終了する。次の起床はタスクスケジューラが担う。pre が error なら実装せず終了する。\n${preContext}${deadlineContext}fleet-mail の受信メールに [判断依頼] を含む依頼へは返信も判断も行わない。kim の判断待ちとして放置すること（ヘッドレスでは未読注入からも除外される）。自分が送った判断依頼への回答（[回答・返信不要] 付き）は読んで作業に使ってよいが、返信はしない。\n</実行コンテキスト>\n`;
@@ -44,12 +47,12 @@ export async function sampleCpuBusy({ sampleMs = 5000, cpusImpl = os.cpus, sleep
 // 「オートパイロットをオーパスに変えて」。共有リポジトリの既定を変えると他 PC まで変わるため）。
 // claude- 以外や、planIncluded=false での Fable 指定は無視して既定に戻す。
 export function supervisorModel(objectiveFile, policy) {
-  const fallback = fableAllowedForSupervisor(policy) ? 'claude-fable-5-1' : 'claude-opus-5';
+  // 2026-11-17 kim 指示: 自動実行（autopilot）の既定は Opus。軽い作業だけ Sonnet。fable 指定は opus に倒す。
+  const fallback = automationModel();
   let pinned = '';
-  try { pinned = JSON.parse(fs.readFileSync(objectiveFile, 'utf8').match(/```json\s*\n([\s\S]*?)\n```/)[1]).model; } catch {}
+  try { pinned = JSON.parse(readCanonicalFile(objectiveFile, 'utf8').match(/```json\s*\n([\s\S]*?)\n```/)[1]).model; } catch {}
   if (typeof pinned !== 'string' || !/^claude-[a-z0-9-]+$/.test(pinned)) return fallback;
-  if (/fable/.test(pinned) && !fableAllowedForSupervisor(policy)) return fallback;
-  return pinned;
+  return automationModel(pinned);
 }
 export function buildWatchPrompt(watch, repo = REPO) {
   return `autopilot の「見張り」を1件だけ確かめる。実装・修正・外部への送信はしない（読む・数える・ログを見るだけ）。
@@ -125,6 +128,14 @@ export function invokeClaude({ executable, args, prompt, cwd, timeoutMs, env = p
   });
 }
 export async function runOnce(options = {}) {
+  const guardHome = options.home || process.env.ORGIAST_HOME || os.homedir();
+  const guardVerdict = options.guardVerdict ?? await (options.evaluateGuard ?? evaluateClaudeSeatGuard)({ home: guardHome, env: process.env, caller: 'autopilot-run' });
+  syncGbOffloadFlags({ home: guardHome, verdict: guardVerdict });
+  if (guardVerdict.blocked) {
+    const reason = formatClaudeSeatGuardSkip(guardVerdict);
+    (options.log ?? console.log)(reason);
+    return { skipped: true, reason };
+  }
   const paths = autopilotPaths(options);
   fs.mkdirSync(paths.dir, { recursive: true });
   const auth = resolveSupervisorAuth({ home: paths.home });
@@ -150,9 +161,13 @@ export async function runOnce(options = {}) {
         const model = auth.model || supervisorModel(paths.objective, policy);
         const repo = options.repo || REPO;
         const executable = options.executable || (await resolveClaudeExecutableFromDisk()).executable;
+        const watchRawStart = typeof options.now === 'function' ? options.now() : options.now;
+        const watchStartMs = watchRawStart ? new Date(watchRawStart).getTime() : Date.now();
         const checked = await (options.invokeImpl || invokeClaude)({ executable, args: ['-p', '--model', model, '--output-format', 'stream-json', '--verbose'], prompt: buildWatchPrompt(watch, repo), cwd: repo,
           timeoutMs: options.timeoutMs ?? 15 * 60_000, onProgress: progress => record({ watch: watch.id, progress }), env: { ...auth.env, AUTOPILOT_HOME: paths.dir, ORGIAST_HOME: paths.home } });
-        const result = { skipped: pre.reason || pre.verdict, watchChecked: watch.id, model, authLane: auth.lane, exitCode: checked.exitCode, timedOut: checked.timedOut, stdout: String(checked.stdout || '').slice(-2000) };
+        const watchRawEnd = typeof options.now === 'function' ? options.now() : options.now;
+        const watchEndMs = watchRawEnd ? new Date(watchRawEnd).getTime() : Date.now();
+        const result = { skipped: pre.reason || pre.verdict, watchChecked: watch.id, model, authLane: auth.lane, exitCode: checked.exitCode, timedOut: checked.timedOut, runMs: Math.max(0, watchEndMs - watchStartMs), stdout: String(checked.stdout || '').slice(-2000) };
         record(result);
         await safeDigest();
         return result;
@@ -191,7 +206,9 @@ export async function runOnce(options = {}) {
     const deadline = new Date(startMs + timeoutMs).toISOString();
     const result = await (options.invokeImpl || invokeClaude)({ executable, args: ['-p', '--model', model, '--output-format', 'stream-json', '--verbose'], prompt: buildPrompt(repo, { preFile, deadline }) + (pre.jevDecision?.action === 'RETRY' ? '\n前回の Jev 判断: RETRY。直前の作業を検証し、必要な修正をやり直す。\n' : ''), cwd: repo, timeoutMs, onProgress: progress => record({ progress }),
       env: { ...auth.env, AUTOPILOT_HOME: paths.dir, ORGIAST_HOME: paths.home } });
-    record({ model, authLane: auth.lane, ...result, stdout: String(result.stdout || '').slice(-4000) });
+    const endRawNow = typeof options.now === 'function' ? options.now() : options.now;
+    const endMs = endRawNow ? new Date(endRawNow).getTime() : Date.now();
+    record({ model, authLane: auth.lane, ...result, runMs: Math.max(0, endMs - startMs), stdout: String(result.stdout || '').slice(-4000) });
     const after = await runAutopilot('status', {}, options);
     const postRecorded = after.state?.totalIterations > before.state?.totalIterations;
     // Failed/empty Claude turns still consume an iteration and trip the watchdog.

@@ -1,0 +1,11 @@
+{
+  "title": "検証済みシステムを営業見積ワークフローに適用",
+  "date": "2026-12-16",
+  "parts": [
+    "01-intro.md",
+    "02-problem.md",
+    "03-solution.md",
+    "04-case.md",
+    "05-action.md"
+  ]
+}

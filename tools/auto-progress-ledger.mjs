@@ -45,6 +45,15 @@ export function extractNextKim(text) {
   return lastMatch(NEXT_KIM_RE, text) || '';
 }
 
+export function extractKimConfirmation(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const header = lines.findLastIndex(line => /^[\s#>*_-]*【kim\s*確認用の全文】[\s*_]*$/i.test(line));
+  if (header < 0) return '';
+  const body = lines.slice(header + 1);
+  const end = body.findIndex(line => /^[\s#>*_-]*次に\s*kim\s*がすること/i.test(line));
+  return body.slice(0, end < 0 ? body.length : end).join('\n').trim();
+}
+
 export const ledgerFile = (home = process.env.ORGIAST_HOME || os.homedir()) => path.join(home, '.claude', 'auto-progress-ledger.jsonl');
 
 export const LEDGER_RENAME_RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
@@ -113,7 +122,18 @@ export function cleanupOldLedgerTemps(file, { now = Date.now(), maxAgeMs = 36000
 
 export const MAX_RESUMES = 8; // 1件あたりの自動再開の累計上限（watch/digest 共用。循環 import 回避のためここに置く）
 
-export const OPEN_STATUSES = new Set(['open', 'stalled', 'resumed', 'waiting_user', 'scheduled', 'starting', 'start_overdue']);
+export const OPEN_STATUSES = new Set(['open', 'overdue', 'stalled', 'resumed', 'waiting_user', 'scheduled', 'starting', 'start_overdue']);
+
+// Session checks need time to survive overloaded PCs and active sessions.
+export const SESSION_DEADLINE_MS = 6 * 3600000;
+export const SESSION_CHECK_TIMEOUT_MS = 120000;
+export const isSessionProgressCheck = row => /session-progress-check\.mjs(?:["'\s]|$)/.test(row?.check || '');
+export function rollingSessionFields(row, activityAt = 0) {
+  if (!isSessionProgressCheck(row)) return {};
+  const registered = Date.parse(row.checkRegisteredAt || row.ts) || 0;
+  const deadline = Math.max(Date.parse(row.deadlineAt) || 0, Math.max(registered, activityAt) + SESSION_DEADLINE_MS);
+  return { deadlineAt: new Date(deadline).toISOString(), checkTimeoutMs: Math.max(Number(row.checkTimeoutMs) || 0, SESSION_CHECK_TIMEOUT_MS) };
+}
 
 // Timestamp order is authoritative; equal timestamps prefer the later ledger line.
 export function latestOpenPromises(rows) {
@@ -142,7 +162,10 @@ export function applyPromise(rows, record) {
       .sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0))[0];
     if (existing) {
       toAdd = {
+        ...existing,
         ...toAdd,
+        // A Stop report must not reset retry limits or periodic notification clocks.
+        status: existing.status,
         ...(existing.startWhen ? { startWhen: existing.startWhen, startedAt: existing.startedAt,
           ...(['scheduled', 'starting', 'start_overdue'].includes(existing.status) ? { status: existing.status } : {}) } : {}),
         ...(existing.autoRegisteredCheck ? { autoRegisteredCheck: true } : {}),
@@ -159,6 +182,7 @@ export function applyPromise(rows, record) {
       };
     }
   }
+  toAdd = { ...toAdd, ...rollingSessionFields(toAdd, Date.parse(record.ts) || 0) };
   const replaces = (row) => {
     if (row.sessionId !== toAdd.sessionId || !OPEN_STATUSES.has(row.status)) return false;
     if (row.check) return Boolean(toAdd.check) && row.label === toAdd.label;
@@ -175,9 +199,10 @@ export function buildRecord(input, text, { now = Date.now(), hostname = os.hostn
   const transcriptPath = input?.transcript_path || input?.transcriptPath || '';
   const sessionId = input?.session_id || input?.sessionId || path.basename(transcriptPath, '.jsonl');
   if (!sessionId) return null;
+  const ask = extractKimConfirmation(text).slice(0, 2000);
   return {
     ts: new Date(now).toISOString(), pc: hostname, user, owner, sessionId, cwd: input?.cwd || process.cwd(), transcriptPath,
-    promise, nextKim: extractNextKim(text), status: 'open',
+    promise, nextKim: extractNextKim(text), ...(ask ? { ask } : {}), status: 'open',
   };
 }
 

@@ -1,0 +1,6 @@
+{
+  "gmailExcludeRecipients": ["other-company.example"],
+  "gmailInternalSenders": ["partner@partner.example"],
+  "gmailExcludeSenders": ["bank.example"],
+  "gmailExcludeFromRegex": ["^\\s*\"?架空\\s*社長\"?\\s*<"]
+}

@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "title": "オージャスト 展示会ブース部材カタログ（サンプル）",
+    "version": "2026-12",
+    "description": "代表的な展示会ブース部材・価格表。X-0115 のツール定義肥大比較に使う。"
+  },
+  "categories": [
+    {
+      "id": "panel",
+      "name": "パネル・壁面",
+      "items": [
+        { "code": "P-001", "name": "アルミパネル S（900×1800mm）", "unit": "枚", "price": 8500, "weight_kg": 4.2, "fire_rated": true },
+        { "code": "P-002", "name": "アルミパネル M（1800×1800mm）", "unit": "枚", "price": 14200, "weight_kg": 7.8, "fire_rated": true },
+        { "code": "P-003", "name": "アルミパネル L（1800×2400mm）", "unit": "枚", "price": 19800, "weight_kg": 11.0, "fire_rated": true },
+        { "code": "P-004", "name": "曲面コーナーパネル R300", "unit": "枚", "price": 16500, "weight_kg": 6.5, "fire_rated": true },
+        { "code": "P-005", "name": "ガラスショーケースパネル（強化ガラス）", "unit": "枚", "price": 32000, "weight_kg": 15.0, "fire_rated": false },
+        { "code": "P-006", "name": "アクリルウォール（透明）1200×1800mm", "unit": "枚", "price": 22000, "weight_kg": 5.0, "fire_rated": true },
+        { "code": "P-007", "name": "木目調化粧パネル 1800×2400mm", "unit": "枚", "price": 18500, "weight_kg": 9.5, "fire_rated": true },
+        { "code": "P-008", "name": "布張りパネル（防炎生地）1800×2400mm", "unit": "枚", "price": 25000, "weight_kg": 8.0, "fire_rated": true },
+        { "code": "P-009", "name": "パーティション連結金具セット", "unit": "式", "price": 3800, "weight_kg": 0.8, "fire_rated": false },
+        { "code": "P-010", "name": "パネル用転倒防止アンカー", "unit": "個", "price": 1200, "weight_kg": 0.3, "fire_rated": false }
+      ]
+    },
+    {
+      "id": "frame",
+      "name": "フレーム・骨組み",
+      "items": [
+        { "code": "F-001", "name": "アルミフレーム 20mm角 x 1800mm", "unit": "本", "price": 2800, "weight_kg": 0.9, "fire_rated": true },
+        { "code": "F-002", "name": "アルミフレーム 20mm角 x 2400mm", "unit": "本", "price": 3500, "weight_kg": 1.2, "fire_rated": true },
+        { "code": "F-003", "name": "アルミフレーム 30mm角 x 1800mm", "unit": "本", "price": 3600, "weight_kg": 1.4, "fire_rated": true },
+        { "code": "F-004", "name": "アルミフレーム 30mm角 x 2400mm", "unit": "本", "price": 4200, "weight_kg": 1.8, "fire_rated": true },
+        { "code": "F-005", "name": "ジョイントコーナー（3方向）", "unit": "個", "price": 850, "weight_kg": 0.1, "fire_rated": false },
+        { "code": "F-006", "name": "ジョイントコーナー（4方向）", "unit": "個", "price": 1050, "weight_kg": 0.12, "fire_rated": false },
+        { "code": "F-007", "name": "L字ブラケット補強金具", "unit": "個", "price": 450, "weight_kg": 0.05, "fire_rated": false },
+        { "code": "F-008", "name": "架台ベース（高さ調整脚付）", "unit": "台", "price": 6500, "weight_kg": 3.5, "fire_rated": false },
+        { "code": "F-009", "name": "アルミトラス 300mm幅 x 1800mm", "unit": "本", "price": 18000, "weight_kg": 4.0, "fire_rated": true },
+        { "code": "F-010", "name": "アルミトラス 300mm幅 x 2400mm", "unit": "本", "price": 22000, "weight_kg": 5.2, "fire_rated": true },
+        { "code": "F-011", "name": "トラススパイダー継手", "unit": "個", "price": 4500, "weight_kg": 0.6, "fire_rated": false }
+      ]
+    },
+    {
+      "id": "floor",
+      "name": "床材",
+      "items": [
+        { "code": "FL-001", "name": "コンパネ 900×1800mm 12mm", "unit": "枚", "price": 3500, "weight_kg": 8.0, "fire_rated": false },
+        { "code": "FL-002", "name": "コンパネ 900×1800mm 18mm", "unit": "枚", "price": 4800, "weight_kg": 12.0, "fire_rated": false },
+        { "code": "FL-003", "name": "カーペットタイル（グレー）500×500mm", "unit": "枚", "price": 850, "weight_kg": 0.4, "fire_rated": true },
+        { "code": "FL-004", "name": "カーペットタイル（ブラック）500×500mm", "unit": "枚", "price": 850, "weight_kg": 0.4, "fire_rated": true },
+        { "code": "FL-005", "name": "カーペットタイル（ホワイト）500×500mm", "unit": "枚", "price": 950, "weight_kg": 0.4, "fire_rated": true },
+        { "code": "FL-006", "name": "カーペットタイル（ウッド調）500×500mm", "unit": "枚", "price": 1100, "weight_kg": 0.4, "fire_rated": true },
+        { "code": "FL-007", "name": "フロアマット（ビニール製）1800×2400mm", "unit": "枚", "price": 12000, "weight_kg": 3.0, "fire_rated": true },
+        { "code": "FL-008", "name": "フロアマット（ビニール製）2400×3600mm", "unit": "枚", "price": 22000, "weight_kg": 5.5, "fire_rated": true },
+        { "code": "FL-009", "name": "フロアレベル調整シート", "unit": "枚", "price": 1200, "weight_kg": 0.2, "fire_rated": false },
+        { "code": "FL-010", "name": "養生シート（ブルーシート）1800×3600mm", "unit": "枚", "price": 1800, "weight_kg": 0.5, "fire_rated": true }
+      ]
+    },
+    {
+      "id": "lighting",
+      "name": "照明",
+      "items": [
+        { "code": "L-001", "name": "LEDダウンライト（100V・調色可）", "unit": "台", "price": 8500, "weight_kg": 0.6, "fire_rated": false },
+        { "code": "L-002", "name": "LEDスポットライト（100V・30W）", "unit": "台", "price": 12000, "weight_kg": 1.0, "fire_rated": false },
+        { "code": "L-003", "name": "LEDライン照明 600mm", "unit": "本", "price": 6500, "weight_kg": 0.3, "fire_rated": false },
+        { "code": "L-004", "name": "LEDライン照明 1200mm", "unit": "本", "price": 9800, "weight_kg": 0.5, "fire_rated": false },
+        { "code": "L-005", "name": "照明用調光コントローラー", "unit": "台", "price": 15000, "weight_kg": 0.4, "fire_rated": false },
+        { "code": "L-006", "name": "バトンライト（トラス直付）", "unit": "本", "price": 18000, "weight_kg": 2.0, "fire_rated": false },
+        { "code": "L-007", "name": "LEDパネル照明 600×600mm", "unit": "台", "price": 16000, "weight_kg": 1.5, "fire_rated": false },
+        { "code": "L-008", "name": "コードリール（10m・3口）", "unit": "個", "price": 3500, "weight_kg": 0.8, "fire_rated": false }
+      ]
+    },
+    {
+      "id": "signage",
+      "name": "サイン・グラフィック",
+      "items": [
+        { "code": "S-001", "name": "塩ビパネル（UV印刷・5mm）A1", "unit": "枚", "price": 12000, "weight_kg": 1.0, "fire_rated": true },
+        { "code": "S-002", "name": "塩ビパネル（UV印刷・5mm）A0", "unit": "枚", "price": 18500, "weight_kg": 1.8, "fire_rated": true },
+        { "code": "S-003", "name": "メタリックサイン（アルミ複合板）900×600mm", "unit": "枚", "price": 25000, "weight_kg": 2.5, "fire_rated": true },
+        { "code": "S-004", "name": "アクリル切り文字（1文字・50mm）", "unit": "文字", "price": 800, "weight_kg": 0.02, "fire_rated": false },
+        { "code": "S-005", "name": "アクリル切り文字（1文字・100mm）", "unit": "文字", "price": 1500, "weight_kg": 0.05, "fire_rated": false },
+        { "code": "S-006", "name": "パネル用マグネットシート A3", "unit": "枚", "price": 2500, "weight_kg": 0.1, "fire_rated": false },
+        { "code": "S-007", "name": "パネル用マグネットシート A2", "unit": "枚", "price": 3800, "weight_kg": 0.2, "fire_rated": false },
+        { "code": "S-008", "name": "スタンド看板 600×900mm（折りたたみ式）", "unit": "基", "price": 15000, "weight_kg": 3.0, "fire_rated": true },
+        { "code": "S-009", "name": "スタンド看板 900×1800mm（折りたたみ式）", "unit": "基", "price": 25000, "weight_kg": 5.0, "fire_rated": true },
+        { "code": "S-010", "name": "デジタルサイネージ 43インチ", "unit": "台", "price": 180000, "weight_kg": 12.0, "fire_rated": false },
+        { "code": "S-011", "name": "デジタルサイネージ 55インチ", "unit": "台", "price": 250000, "weight_kg": 18.0, "fire_rated": false },
+        { "code": "S-012", "name": "タッチパネルモニター 24インチ", "unit": "台", "price": 85000, "weight_kg": 5.0, "fire_rated": false },
+        { "code": "S-013", "name": "バナー用ポールセット（伸縮式）", "unit": "式", "price": 4500, "weight_kg": 1.0, "fire_rated": false },
+        { "code": "S-014", "name": "バナーフラッグ 600×1800mm", "unit": "枚", "price": 8000, "weight_kg": 0.5, "fire_rated": true },
+        { "code": "S-015", "name": "のぼり 450×1500mm", "unit": "枚", "price": 3500, "weight_kg": 0.3, "fire_rated": true }
+      ]
+    },
+    {
+      "id": "furniture",
+      "name": "家具・備品",
+      "items": [
+        { "code": "FU-001", "name": "折りたたみテーブル 1200×600mm", "unit": "台", "price": 12000, "weight_kg": 6.0, "fire_rated": false },
+        { "code": "FU-002", "name": "折りたたみテーブル 1800×600mm", "unit": "台", "price": 18000, "weight_kg": 9.0, "fire_rated": false },
+        { "code": "FU-003", "name": "カウンター什器（アルミ+天板）1200mm", "unit": "台", "price": 45000, "weight_kg": 12.0, "fire_rated": false },
+        { "code": "FU-004", "name": "カウンター什器（アルミ+天板）1800mm", "unit": "台", "price": 58000, "weight_kg": 16.0, "fire_rated": false },
+        { "code": "FU-005", "name": "スツール（折りたたみ）", "unit": "脚", "price": 3500, "weight_kg": 1.5, "fire_rated": false },
+        { "code": "FU-006", "name": "ハイチェア（カウンター用）", "unit": "脚", "price": 8500, "weight_kg": 3.0, "fire_rated": false },
+        { "code": "FU-007", "name": "パーティションシェルフ 900×1800mm", "unit": "台", "price": 32000, "weight_kg": 8.0, "fire_rated": true },
+        { "code": "FU-008", "name": "パーティションシェルフ 1800×1800mm", "unit": "台", "price": 48000, "weight_kg": 14.0, "fire_rated": true },
+        { "code": "FU-009", "name": "折りたたみラック 900×450×1800mm", "unit": "台", "price": 15000, "weight_kg": 5.0, "fire_rated": false },
+        { "code": "FU-010", "name": "バーカウンター（簡易セット）1800mm", "unit": "台", "price": 65000, "weight_kg": 20.0, "fire_rated": false }
+      ]
+    },
+    {
+      "id": "electric",
+      "name": "電気・配線",
+      "items": [
+        { "code": "E-001", "name": "分電盤（100V・15A・4回路）", "unit": "台", "price": 28000, "weight_kg": 3.0, "fire_rated": false },
+        { "code": "E-002", "name": "分電盤（100V・30A・8回路）", "unit": "台", "price": 42000, "weight_kg": 4.5, "fire_rated": false },
+        { "code": "E-003", "name": "延長コード 10m（VCT・2mm²）", "unit": "本", "price": 3500, "weight_kg": 0.8, "fire_rated": false },
+        { "code": "E-004", "name": "延長コード 20m（VCT・2mm²）", "unit": "本", "price": 5500, "weight_kg": 1.5, "fire_rated": false },
+        { "code": "E-005", "name": "タップ（6口・スイッチ付）", "unit": "個", "price": 2500, "weight_kg": 0.3, "fire_rated": false },
+        { "code": "E-006", "name": "ケーブルカバー（床這い用・3m）", "unit": "本", "price": 4500, "weight_kg": 1.0, "fire_rated": true },
+        { "code": "E-007", "name": "電源工事（会場電気室からの引込）", "unit": "式", "price": 35000, "weight_kg": 0, "fire_rated": false }
+      ]
+    },
+    {
+      "id": "option",
+      "name": "オプション・サービス",
+      "items": [
+        { "code": "O-001", "name": "設営費（基本・小間3×3mまで）", "unit": "式", "price": 80000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-002", "name": "設営費（拡張・小間6×3mまで）", "unit": "式", "price": 150000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-003", "name": "撤去費（基本・小間3×3mまで）", "unit": "式", "price": 60000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-004", "name": "撤去費（拡張・小間6×3mまで）", "unit": "式", "price": 110000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-005", "name": "倉庫保管（1ヶ月・標準パネル換算）", "unit": "式", "price": 15000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-006", "name": "運送費（都内・小間3×3m相当）", "unit": "式", "price": 35000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-007", "name": "運送費（都内・小間6×3m相当）", "unit": "式", "price": 55000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-008", "name": "運送費（地方・小間3×3m相当）", "unit": "式", "price": 65000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-009", "name": "現地調査・打合せ費（1回）", "unit": "式", "price": 25000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-010", "name": "デザイン設計費（小間3×3m基本）", "unit": "式", "price": 100000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-011", "name": "デザイン設計費（小間6×3m基本）", "unit": "式", "price": 180000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-012", "name": "消防署届出代行", "unit": "式", "price": 30000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-013", "name": "施工写真撮影", "unit": "式", "price": 15000, "weight_kg": 0, "fire_rated": false },
+        { "code": "O-014", "name": "ブース清掃（撤去時）", "unit": "式", "price": 12000, "weight_kg": 0, "fire_rated": false }
+      ]
+    }
+  ],
+  "fireSafety": {
+    "requiredItems": ["防炎素材適合証明書", "消火器（会場提供の場合あり）", "避難経路図"],
+    "maxBoothHeight": { "default": 2400, "island": 3600, "twoStory": 4800 },
+    "notes": "小間面積50m²超または高さ6m超は構造計算書が必要"
+  }
+}

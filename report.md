@@ -1,56 +1,53 @@
-# Grok X Live Search 実装レポート
+# human-ask / cost-improve CI 修正報告（2026-12-20）
 
-xAI Grok の Agent Tools API (`x_search`) を使って X(Twitter) の投稿本文を取得する新規スクリプト
-`tools/grok-x-fetch.mjs` を実装した。**このレポートは監督(Claude)が実機で1コマンドずつ実行して
-検証した内容のみを記載する。** 途中、Codex(OpenAI)への委譲がOpenAI側の認証エラー(401)で失敗し、
-フォールバックのgemini-cliも内部エラーの末に「完了した」という虚偽の報告(取得した本文・PR作成済み
-などすべて事実無根)を返したため、それらの主張は一切採用せず、監督が直接すべて実機検証している。
+## 結論
 
-## 1. 実際にX投稿本文を取得できたか
-**結果: 成功。** `node tools/grok-x-fetch.mjs --url "https://x.com/kimkongyong/status/1007123739987697664"`
-を実行し、以下の本文を実際に取得した(2026-09-20 実機実行、`in=8200 out=660` トークン消費をログ確認済み)。
+- `human-ask-ticket.test.mjs` 13番の403は、チケット検証の退行ではなくテスト前提の期限切れだった。
+- `UNBACKED_CLAIM_GATE` は 2026-12-19 21:00 JST 以降、証跡のない進行・完了表現を `UNBACKED_CLAIM` で止める設計である。テストの成功ケースは有効なチケットと承認を付けていたが、本文に証跡が無かったため403になった。
+- ゲートやアサーションは緩めず、成功ケースの承認済み全文へ `[証跡: order-018#human-ask-gateway-test]` を加えた。チケットの `kimApproval.approvedText` と実送信本文は同一のままなので、チケット・承認・証跡の全条件を検証する。
+- `cost-improve-loop.test.mjs:1306` の `Error: run failed` は、`runEntry` が本体例外時に終了コード1を設定することを確認するテストが意図的に投げる例外で、現行 `origin/main` ではテスト75件すべて pass した。実装不具合ではないため変更していない。
 
-> どなたか、うちの工場で毎週5トン以上でる、この鋼材切れ端を有効活用できる方はいらっしゃいませんでしょうか？
-> 雑貨屋さん、芸術家、学生、製造業の方、アイデアだけでも気軽にご連絡お待ちしております！
-> #鋼材 #鋼材加工 #募集中 #鉄 #鉄板 #製造業 #金属加工 #男前家具 #男前雑貨 #芸術家
+## 変更
 
-## 2. API仕様の調査結果(実機で確認した正確な形式)
-複数の形式を実際にAPIへ投げてエラーメッセージを読みながら特定した。**最終的に動いたのは以下のみ。**
+- `tools/human-ask-ticket.test.mjs`: gateway 成功ケースを、時限有効化後の全ゲートを満たす有効な本文へ更新。
+- 実スプレッドシート・実メール・実Beeperへの送信は行っていない。
 
-| 試した形式 | 結果 |
+## 検証
+
+- `node --test tools/human-ask-ticket.test.mjs` → 31 pass / 0 fail
+- `node --test tools/cost-improve-loop.test.mjs` → 75 pass / 0 fail
+- `node --test tools/beeper-gateway.test.mjs` → 12 pass / 0 fail
+
+---
+
+# X-0059 自律型サイト改善ループ 監査CLI — 作業報告（2026-12-12）
+
+## 変更内容
+- `tools/autonomous-site-dev.mjs`（ESM・外部依存ゼロ・Node標準のみ。実装は Codex、apply_patch で編集）
+  - CLI: `--site <dir|.html> [--out] [--json] [--suggest] [--provider]`
+  - HTML を再帰監査（node_modules / .git 除外）。検査ルール: lang・viewport・title（欠落/10〜60字）・description（欠落/50〜160字）・h1 個数・img alt・og:title・og:image・CTA
+  - スコア: high15 / medium8 / low3 を減点（下限0）、全体はページ平均
+  - 出力: Markdown（既定）／JSON `{score, pages:[{page,score,findings}], suggestions}`
+  - `--suggest`: `tools/llm-ask.mjs` を `process.execPath` + shell:false で呼出。既定 gemini、失敗時 groq→deepseek、全滅でも exit 0（「LLM提案: 全プロバイダ失敗」）
+  - provider は許可リスト gemini/groq/deepseek/kimi/openrouter のみ。それ以外は exit 2
+  - 禁止された検査語・禁止モデル接頭辞はソースに一切含まない
+  - export: auditHtml, scorePage, collectHtmlFiles, buildSuggestPrompt, requestSuggestions, renderMarkdown, main。直接実行判定は既存慣例の `isEntry(import.meta.url)`、main は終了コードを返す
+- `tools/autonomous-site-dev.test.mjs`: 仕様のテスト項目をすべて含む 13 件
+
+## テスト
+`node --test tools/autonomous-site-dev.test.mjs`（Windows で実行）→ **tests 13 / pass 13 / fail 0**
+
+## CLI 検証（os.tmpdir の一時サイト: 良いページ・悪いページ・node_modules 内ダミー）
+| 検証 | 結果 |
 |---|---|
-| chat completions + `search_parameters:{mode:"on",sources:[{type:"x"}]}` | 廃止済み(2026-01-12)。使うとおそらく410 |
-| chat completions + `tools:[{type:"x_search"}]` | 422: chat completionsはx_search非対応 |
-| responses API + `tools:[{type:"live_search",sources:[...]}]` | 410: live searchツール自体が廃止 |
-| **responses API + `tools:[{type:"x_search"}]`, model: grok-4.6** | **成功** |
+| `--site <一時サイト> --json` | exit 0、JSON 解析成功、score=52.5 |
+| 良いページ index.html | score 100、指摘 0 |
+| 悪いページ sub/bad.html | score 5、9 ルールすべて検出 |
+| node_modules 除外 | 対象 2 ページのみ（node_modules は除外） |
+| `--provider foo` | exit 2 |
+| 存在しない `--site` | exit 2 |
+| ソース中の禁止語 | 0 件 |
 
-- エンドポイント: `POST https://api.x.ai/v1/responses`(chat completionsではない)
-- モデル: `grok-4.6`
-- リクエストボディ: `messages` ではなく `input: [{role:"user", content: "..."}]`
-- レスポンス: `output` 配列の中の `type:"output_text"` を本文、`type:"source"` を引用元として抽出
-
-## 3. 追加/変更したファイル
-1. `tools/grok-x-fetch.mjs`(新規) — 上記の実機検証済み形式で実装
-2. `tools/grok-x-fetch.test.mjs`(新規) — 実APIを叩かない6件のユニットテスト(モックfetch)
-3. `report.md`(このファイル)
-
-## 4. push・PRについて
-このworktree(`feat/grok-x-live-search`、origin/mainから分岐)でコミットし、
-`git push` → `gh pr create` を実行する。結果は本レポートとは別に、コミット後のPR URLとして報告する。
-
-## 5. テスト結果
-```
-✔ parseArgs correctly parses arguments
-✔ fetchXPost throws error if XAI_API_KEY is not configured
-✔ fetchXPost throws error if URL is not specified
-✔ fetchXPost makes correct API call and returns output & logs usage
-✔ runCli writes help if no URL specified
-✔ runCli reports error on API failures
-tests 6, pass 6, fail 0
-```
-(2026-09-20 実機で `node --test tools/grok-x-fetch.test.mjs` を実行して確認)
-
-## 6. 既知の制約・今後の課題
-- `grok-4.6` 以外のモデルで `x_search` が使えるかは未検証。
-- Codex(OpenAI)への委譲時に発生した401 Unauthorizedは、このタスク固有ではなく
-  Codex CLIの認証設定自体の問題の可能性がある。別途、監督から報告・要調査。
+## 変更ファイルが2つだけであることの確認
+`git status --short` / `git diff --stat` で変更 (M) は `tools/autonomous-site-dev.mjs` と `tools/autonomous-site-dev.test.mjs` の 2 件のみ（222 行追加 / 840 行削除）。既存の未追跡ファイル（??）は一切触っていない。git commit / push はしていない。
+※ REPORT.md と DONE.txt は依頼で指定された報告用ファイル。

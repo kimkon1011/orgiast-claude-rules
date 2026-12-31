@@ -1,0 +1,100 @@
+{
+  "description": "browser-use × Langflow integration flow (X-0106). Import into Langflow, connect to Chat Output.",
+  "last_run": null,
+  "last_run_parameters": {},
+  "name": "Browser Use Agent Flow",
+  "data": {
+    "nodes": [
+      {
+        "id": "browser-use-agent-1",
+        "type": "custom_component",
+        "data": {
+          "node": {
+            "template": {
+              "task": {
+                "type": "str",
+                "value": "Open example.com and tell me the page title",
+                "required": true,
+                "placeholder": "Natural language instruction for the browser agent"
+              },
+              "model_name": {
+                "type": "str",
+                "value": "openai/deepseek-v4-flash",
+                "required": true
+              },
+              "api_key": {
+                "type": "password",
+                "value": "",
+                "required": false
+              },
+              "base_url": {
+                "type": "str",
+                "value": "https://openrouter.ai/api/v1",
+                "required": true
+              },
+              "headless": {
+                "type": "bool",
+                "value": true,
+                "required": false
+              },
+              "max_steps": {
+                "type": "int",
+                "value": 20,
+                "required": false
+              },
+              "use_vision": {
+                "type": "bool",
+                "value": false,
+                "required": false
+              }
+            },
+            "outputs": [
+              {
+                "name": "result",
+                "type": "data"
+              }
+            ],
+            "display_name": "Browser Use Agent",
+            "description": "Automate browser tasks via natural language instructions (browser-use)."
+          }
+        }
+      },
+      {
+        "id": "chat-output-1",
+        "type": "chat_output",
+        "data": {
+          "node": {
+            "template": {
+              "input_output": {
+                "type": "data",
+                "value": ""
+              }
+            },
+            "outputs": [
+              {
+                "name": "text",
+                "type": "text"
+              }
+            ],
+            "display_name": "Chat Output"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "browser-use-agent-1",
+        "target": "chat-output-1",
+        "source_handle": {
+          "name": "result",
+          "type": "data"
+        },
+        "target_handle": {
+          "name": "input_output",
+          "type": "data"
+        }
+      }
+    ]
+  },
+  "version": "1.0"
+}

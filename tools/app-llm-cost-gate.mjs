@@ -6,7 +6,17 @@ import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { readAssistantText } from './lib/assistant-text.mjs';
 import { isEntry } from './is-entry.mjs';
 
-const markers = ['@anthropic-ai/sdk', 'new Anthropic(', 'api.anthropic.com', 'anthropic.messages.create', 'web_search_20'];
+const markers = ['@anthropic-ai/sdk', 'new Anthropic(', 'anthropic.messages.create', 'web_search_20'];
+// api.anthropic.com は推論・検索の呼び出しだけを §2.8.0 の対象にする。/api/oauth/ 配下（usage・profile 等の
+// プラン状態の確認）は推論でもトークン消費でも課金でもないため対象外。パスの無い裸のホスト名は対象に残す。
+const anthropicHost = /api\.anthropic\.com[^\s"'`)\\,;]*/g;
+const anthropicStatusPath = /^api\.anthropic\.com\/api\/oauth\//;
+function addsInferenceHost(newText, oldText) {
+  const hosts = (text) => [...String(text || '').matchAll(anthropicHost)].map(m => m[0]);
+  const existing = new Set(hosts(oldText));
+  const added = hosts(newText).filter(host => !existing.has(host));
+  return added.length > 0 && !added.every(host => anthropicStatusPath.test(host));
+}
 const providerMessage = 'アプリの LLM/検索は他AIが既定（ONBOARDING §2.8.0）。Web検索付き収集=Gemini Flash グラウンディング、分類・抽出・要約=Groq/DeepSeek/Gemini Flash。Claude API を使うなら `// LLM-PROVIDER-REASON: <比較した他AI 3社以上の名前と実測値>` を書く（1社だけ試して Claude に戻すのは禁止）。Claude への自動フォールバックは禁止。落とす先は別の他AI、全滅なら止めて通知（§2.8.0 5）';
 const bulkMessage = '一括実行の前に、1〜10件で1件あたり実費を実測し、[COST-ESTIMATE: 1件 $X(n件実測)×N件=$Y / 上限$Z] を書く。自動リロードは予算上限ではない。予算上限はコード側で env (例 BULK_BUDGET_USD) により自動停止させる（§2.8.0）';
 
@@ -34,6 +44,7 @@ const contextualLiterals = (text, pattern, allowTernary = false) => {
 // scanDiffForClaudeApi は old 相当が無い（old=''＝追加行を全て新規）ため、同じ関数を共用できる。
 function newlyAddsProviderViolation(newText, oldText = '') {
   if (markers.some(word => String(newText || '').includes(word) && !String(oldText || '').includes(word))) return true;
+  if (addsInferenceHost(newText, oldText)) return true;
   const addedModel = contextualLiterals(newText, claudeModel);
   const oldModel = new Set(contextualLiterals(oldText, claudeModel));
   if (addedModel.some(value => !oldModel.has(value))) return true;

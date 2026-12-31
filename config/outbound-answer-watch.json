@@ -1,0 +1,15 @@
+{
+  "mailboxes": ["seisaku-team@orgiast.jp", "kim@orgiast.jp"],
+  "lookbackDays": 30,
+  "excludeSubject": "応募|面接|面談|採用|求人|履歴書|業務報告|商談報告",
+  "lowPrioritySubject": "企業展示の出展|協賛趣意書|趣意書",
+  "bulkThreshold": 8,
+  "providers": ["openrouter", "deepseek"],
+  "defaultBusinessDays": 3,
+  "repushBusinessDays": 2,
+  "kimAfterBusinessDays": 1,
+  "maxKimItems": 5,
+  "maxPushItems": 10,
+  "maxLlmCalls": 60,
+  "budgetMs": 600000
+}

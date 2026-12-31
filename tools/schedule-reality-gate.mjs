@@ -1,3 +1,4 @@
+export const GATE_CONTRACT = {"name":"schedule-reality-gate","remedies":[{"kind":"repo-file","ref":"tools/gate-remedies.md","section":"schedule-reality-gate"}]};
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';

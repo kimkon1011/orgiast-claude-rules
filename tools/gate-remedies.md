@@ -338,6 +338,10 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 - memory と ~/.claude/playbooks も参照し、成功した実測手順を優先する。
 - 該当なしの場合は検索語を明記し、検索しても意味が無い場合のみ `[PASTLOG-OK] <理由>` を書く。
 
+## schedule-reality-gate
+
+その場で作業して結果を書く。待つ場合は `待つ理由:` に続けて理由（相手の返事・定時タスク・上限の解除・営業日・承認）を書く。
+
 ## past-session-absence-gate
 
 - 過去の会話を尋ねられて「無い」と答える前に `node tools/past-session-search.mjs <語>` を実行する。

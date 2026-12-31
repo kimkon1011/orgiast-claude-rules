@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
-import { orderLines, hasOrderIdField, placedAtFromId, readOrders, findUnreadable } from './lib/order-parse.mjs';
+import { orderLines, hasOrderIdField, launchTimeFromId, placedAtFromId, readOrders, findUnreadable } from './lib/order-parse.mjs';
 import { resolvePcNumber } from './lib/pc-number.mjs';
 import { pickupEvidence } from './order-pickup-watch.mjs';
 import { findOrderDriveFile, getOrderDriveToken } from './lib/drive-order-append.mjs';
@@ -26,7 +26,7 @@ export function findMissingIdHeadings(text, { now = Date.now(), maxAgeHours = 24
   const targets = [];
   for (const { lineIndex, line: heading, previous, next, id, isHeading } of rows) {
     if (!isHeading || !id || excluded.has(id)) continue;
-    const age = now - placedAtFromId(id);
+    const age = now - launchTimeFromId(id);
     if (maxAgeHours !== null && !(Math.abs(age) <= maxAgeHours * 3600000)) continue;
     const hasId = hasOrderIdField(heading, id) || hasOrderIdField(next, id);
     const separator = previous && previous.trim() !== '---';

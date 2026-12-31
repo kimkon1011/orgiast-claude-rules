@@ -11,6 +11,8 @@
 - 完了条件: …
 ```
 
+IDには時刻（HHmm）を付ける。無い場合は起動・補修の判定でその日の23:59（JST）発行とみなす。
+
 読み手は `tools/lib/order-parse.mjs` の `readOrders(text)` だけを使う。自前の正規表現で読まず、読めない見出しは `findUnreadable(text)` で一覧に出す。
 `node tools/order-format-guard.mjs --list-file <path>` でID、旧式で読めないID、未解析の見出しを確認できる。
 

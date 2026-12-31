@@ -408,14 +408,16 @@ test('再発行指示: 再発行自身がexecutedに入っているときは元�
   assert.ok(xLine.includes('completed'), xLine);
 });
 
-test('新たに読めた古い指示と時刻不明だけを保留し、既知と直近は実行する', () => {
+test('新たに読めた古い指示だけを保留し、既知と直近は時刻なしでも実行する', () => {
   const dir = path.join(root, 'migration');
   const file = path.join(root, 'migration.md');
-  const stamp = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-  const ids = ['20200101-0900-019-known', '20200101-1000-019-old', '20200101-019-unknown', stamp + '-019-new'];
+  const jst = Date.now() + 9 * 3600000;
+  const fourDaysAgo = new Date(jst - 96 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
+  const stamp = new Date(jst).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  const ids = ['20200101-0900-019-known', '20200101-1000-019-old', fourDaysAgo + '-pace-008', stamp + '-019-new', stamp.slice(0, 8) + '-foo'];
   fs.writeFileSync(file, ids.map(id => '指示ID: ' + id).join('\n'));
   const output = runPoll({ file, dir });
   for (const id of ids.slice(1, 3)) assert.ok(output.includes(id + ': skip (旧書式・72時間超。起動せず一覧のみ)'));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'executed-order-ids-019.json'))), [ids[0], ids[3]]);
-  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'attempts-019.json')))), [ids[0], ids[3]]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'executed-order-ids-019.json'))), [ids[0], ids[3], ids[4]]);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'attempts-019.json')))), [ids[0], ids[3], ids[4]]);
 });

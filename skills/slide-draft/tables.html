@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>Reブース｜見積・スケジュール下書き</title>
+<style>
+:root {
+  --accent: #00A89D;
+  --navy: #112744;
+  --line: #CFE2F3;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: #eee; color: #111111; font: 12pt/1.5 HiraKakuPro-W3, "Hiragino Kaku Gothic Pro", Meiryo, sans-serif }
+section { margin: 24px auto; width: 10in; min-height: 5.625in; background: white; border-top: 7px solid var(--accent); padding: 30px 48px }
+header, footer { display: flex; justify-content: space-between; color: var(--navy); font-size: 10pt }
+h1 { color: var(--navy); font-size: 24pt; margin: 22px 0 4px }
+p { margin: 0 0 20px }
+table { width: 100%; border-collapse: collapse; table-layout: fixed }
+th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+thead { background: var(--navy); color: white }
+tbody tr:last-child { background: #edf6fb; font-weight: bold }
+.costs tr > :nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums }
+footer { margin-top: 22px }
+@page { size: 10in 5.625in; margin: 0 }
+@media print {
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  section { margin: 0; break-after: page }
+  section:last-child { break-after: auto }
+}
+</style>
+<section>
+<header><b>Reブース　／　出展計画</b><span>株式会社オージャスト</span></header>
+<h1>初回と再出展の見積比較</h1>
+<p>同じ小間サイズで再出展する場合の費用を比較します。金額は税別、単位は円です。</p>
+<table class="costs" aria-label="見積比較">
+<thead><tr><th>費目</th><th>算定条件</th><th>初回</th><th>再出展</th></tr></thead>
+<tbody>
+<tr><th>企画・設計</th><td>設計の変更範囲</td><td>未確定</td><td>未確定</td></tr>
+<tr><th>グラフィック</th><td>新規制作の面数</td><td>未確定</td><td>未確定</td></tr>
+<tr><th>什器・機材</th><td>台数と利用日数</td><td>未確定</td><td>未確定</td></tr>
+<tr><th>運搬・設営・撤去</th><td>車両と作業人数</td><td>未確定</td><td>未確定</td></tr>
+<tr><th>合計</th><td>税別</td><td>未確定</td><td>未確定</td></tr>
+</tbody></table>
+<footer><span>再利用する部材と保管・配送の条件は未確定です。</span><b>下書き　01 / 02</b></footer>
+</section>
+<section>
+<header><b>Reブース　／　出展計画</b><span>株式会社オージャスト</span></header>
+<h1>出展までのスケジュール</h1>
+<p>主催者の提出期限と会場の搬入時間をもとに、各工程の締切を決めます。</p>
+<table aria-label="工程表">
+<thead><tr><th>工程</th><th>担当</th><th>期限</th><th>完了条件</th></tr></thead>
+<tbody>
+<tr><th>要件整理</th><td>企画</td><td>未確定</td><td>小間と展示物が確定</td></tr>
+<tr><th>設計・申請</th><td>設計</td><td>未確定</td><td>主催者が図面を承認</td></tr>
+<tr><th>入稿・制作</th><td>制作</td><td>未確定</td><td>印刷物を検品</td></tr>
+<tr><th>搬入・設営</th><td>施工</td><td>未確定</td><td>会場で安全を確認</td></tr>
+<tr><th>会期終了・撤去</th><td>施工・物流</td><td>未確定</td><td>再利用部材を回収</td></tr>
+</tbody></table>
+<footer><span>会期・会場・担当者は未確定です。</span><b>下書き　02 / 02</b></footer>
+</section>
+</html>

@@ -19,6 +19,7 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 const conflict = error => error.status === 412 || /^412\b/.test(error.message);
 const heartbeat = pc => `order-format-guard-heartbeat-${pc}.json`;
 
+// 発行者がIDに少し先の時刻を付けることがあるため、未来側も同じ幅まで対象にする（2027-01-01 実測）。
 export function findMissingIdHeadings(text, { now = Date.now(), maxAgeHours = 24, pickedIds = [] } = {}) {
   const rows = orderLines(text);
   const excluded = new Set(pickedIds);
@@ -26,7 +27,7 @@ export function findMissingIdHeadings(text, { now = Date.now(), maxAgeHours = 24
   for (const { lineIndex, line: heading, previous, next, id, isHeading } of rows) {
     if (!isHeading || !id || excluded.has(id)) continue;
     const age = now - placedAtFromId(id);
-    if (maxAgeHours !== null && !(age >= 0 && age <= maxAgeHours * 3600000)) continue;
+    if (maxAgeHours !== null && !(Math.abs(age) <= maxAgeHours * 3600000)) continue;
     const hasId = hasOrderIdField(heading, id) || hasOrderIdField(next, id);
     const separator = previous && previous.trim() !== '---';
     if (hasId && !separator) excluded.add(id);

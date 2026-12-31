@@ -42,7 +42,7 @@ export function extractAddresses(toolInput) {
   const addresses = new Set();
   function visit(value, recipient = false) {
     if (typeof value === 'string') {
-      if (recipient) for (const match of value.matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) addresses.add(match[0].toLowerCase());
+      if (recipient) for (const match of value.normalize('NFKC').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) addresses.add(match[0].toLowerCase());
     } else if (Array.isArray(value)) {
       for (const item of value) visit(item, recipient);
     } else if (value && typeof value === 'object') {
@@ -203,7 +203,7 @@ export function isGmailRestWriteCommand(command) {
 
 export function extractCommandAddresses(command) {
   const addresses = new Set();
-  for (const match of String(command ?? '').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) {
+  for (const match of String(command ?? '').normalize('NFKC').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) {
     // form/query 風の `to=address@example.com` は、`=` が RFC 上ローカル部に使えるため
     // 素のメール正規表現では `to=address@example.com` 全体になる。宛先キーだけを除く。
     addresses.add(match[0].replace(/^(?:to|cc|bcc)=/i, '').toLowerCase());

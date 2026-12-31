@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-30",
-  "generatedAtJst": "2026-12-30T07:30:02.230+09:00",
-  "generatedAtIso": "2026-12-29T22:30:02.230Z",
+  "generatedAtJst": "2026-12-30T17:05:36.658+09:00",
+  "generatedAtIso": "2026-12-30T08:05:36.658Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
@@ -25,8 +25,8 @@
         "resetsAtIso": "2027-01-01T01:00:00.000Z"
       },
       "elapsedRatio": 0.6808573958333334,
-      "previousDayConsumedPt": 9,
-      "dailyTargetDeltaPt": -3.9000000000000004,
+      "previousDayConsumedPt": 6,
+      "dailyTargetDeltaPt": -6.9,
       "targetLinePct": 61.277165625,
       "deltaPt": -14.277165625000002,
       "effectiveTolerancePt": 10,
@@ -57,32 +57,32 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 6,
-        "resetsAtJst": "2026-12-30T07:00:00+09:00",
-        "resetsAtIso": "2026-12-29T22:00:00.000Z"
+        "usedPercent": 7,
+        "resetsAtJst": "2026-12-30T17:00:00+09:00",
+        "resetsAtIso": "2026-12-30T08:00:00.000Z"
       },
       "sevenDay": {
-        "usedPercent": 29,
+        "usedPercent": 31,
         "resetsAtJst": "2026-12-31T00:00:00+09:00",
         "resetsAtIso": "2026-12-30T15:00:00.000Z"
       },
-      "elapsedRatio": 0.895145367063492,
-      "previousDayConsumedPt": 3,
-      "dailyTargetDeltaPt": -9.9,
-      "targetLinePct": 80.56308303571429,
-      "deltaPt": -51.563083035714286,
+      "elapsedRatio": 0.9549931927910053,
+      "previousDayConsumedPt": 4,
+      "dailyTargetDeltaPt": -8.9,
+      "targetLinePct": 85.94938735119047,
+      "deltaPt": -54.94938735119047,
       "effectiveTolerancePt": 10,
       "status": "behind",
       "statusJa": "遅れ",
-      "projectedLandingPct": 32.396972678453295,
-      "unusedForecastPt": 67.6030273215467,
+      "projectedLandingPct": 32.4609643649933,
+      "unusedForecastPt": 67.5390356350067,
       "todayTargetPct": 12.9,
       "hold": false,
       "actionsTaken": [],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 5
+          "usedPercent": 6
         }
       ]
     },
@@ -96,25 +96,25 @@
         "015CAFE"
       ],
       "fiveHour": {
-        "usedPercent": 2,
-        "resetsAtJst": "2026-12-30T07:40:00+09:00",
-        "resetsAtIso": "2026-12-29T22:40:00.000Z"
+        "usedPercent": 9,
+        "resetsAtJst": "2026-12-30T13:10:00+09:00",
+        "resetsAtIso": "2026-12-30T04:10:00.000Z"
       },
       "sevenDay": {
-        "usedPercent": 2,
+        "usedPercent": 3,
         "resetsAtJst": "2027-01-05T18:00:00+09:00",
         "resetsAtIso": "2027-01-05T09:00:00.000Z"
       },
-      "elapsedRatio": 0.07966597387566138,
+      "elapsedRatio": 0.10942794973544974,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 7.169937648809524,
-      "deltaPt": -5.169937648809524,
-      "effectiveTolerancePt": 18.406680522486774,
+      "targetLinePct": 9.848515476190476,
+      "deltaPt": -6.848515476190476,
+      "effectiveTolerancePt": 17.811441005291005,
       "status": "onpace",
       "statusJa": "ちょうど",
-      "projectedLandingPct": 25.104820825030004,
-      "unusedForecastPt": 74.89517917497,
+      "projectedLandingPct": 27.415299356816284,
+      "unusedForecastPt": 72.58470064318371,
       "todayTargetPct": 12.9,
       "hold": false,
       "actionsTaken": [
@@ -134,8 +134,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-30T06:23:03.918+09:00",
-      "lastSnapshotAtIso": "2026-12-29T21:23:03.918Z",
+      "lastSnapshotAtJst": "2026-12-30T16:26:19.883+09:00",
+      "lastSnapshotAtIso": "2026-12-30T07:26:19.883Z",
       "registered": true
     },
     {
@@ -150,10 +150,10 @@
     {
       "host": "015",
       "account": "nishi@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-30T07:23:01.981+09:00",
-      "lastSnapshotAtIso": "2026-12-29T22:23:01.981Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-12-30T16:23:02.083+09:00",
+      "lastSnapshotAtIso": "2026-12-30T07:23:02.083Z",
       "registered": true
     },
     {
@@ -188,8 +188,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-30T07:23:03.197+09:00",
-      "lastSnapshotAtIso": "2026-12-29T22:23:03.197Z",
+      "lastSnapshotAtJst": "2026-12-30T16:23:04.168+09:00",
+      "lastSnapshotAtIso": "2026-12-30T07:23:04.168Z",
       "registered": true
     },
     {
@@ -256,6 +256,10 @@
   "unmeasured": [
     {
       "host": "004",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "015",
       "reason": "台帳に当日のスナップショットが無い"
     },
     {
@@ -329,7 +333,7 @@
             "first": "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $f='C:\\Users\\uers\\.claude\\tools\\order-poll-standard-000.mjs'; Select-String -Path $f -Pattern '指示ID|指示 |heading|見出し|match\\(|RegExp|split\\(' -Encoding U…"
           }
         ],
-        "heartbeatLastRun": "2026-12-29T21:47:06.061Z",
+        "heartbeatLastRun": "2026-12-30T07:47:09.271Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -373,7 +377,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-29T21:47:00.687Z",
+        "heartbeatLastRun": "2026-12-30T07:47:00.878Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -392,7 +396,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-29T21:47:01.802Z",
+        "heartbeatLastRun": "2026-12-30T07:47:02.199Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -431,7 +435,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-29T21:47:02.008Z",
+        "heartbeatLastRun": "2026-12-30T07:47:02.098Z",
         "stale": false,
         "reason": "",
         "lines": [

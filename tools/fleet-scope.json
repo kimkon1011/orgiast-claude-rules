@@ -3046,6 +3046,12 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/register-outbound-answer-watch.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "社外依頼の回答未回収の見張り。二重通知を避けるため000の1台だけに明示登録"
+    },
+    {
       "path": "tools/register-purchase-watch.ps1",
       "scope": "kim-only",
       "step": null,

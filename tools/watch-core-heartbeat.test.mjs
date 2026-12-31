@@ -79,14 +79,16 @@ test('対象なしと未記録を区別し、初回の記録で復旧する', ()
   assert.deepEqual(f.types(), []);
 });
 
-test('既定の監視対象に購入監視が含まれ、実行記録で未記録が消える', t => {
+test('購入・回答未回収の監視は初回記録前から監査対象になり、記録すると未記録が消える', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heartbeat-default-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let output;
   const opts = { dir, log: s => { output = JSON.parse(s); } };
   assert.equal(main(['audit','--json'], opts), 2);
   assert.ok(output.some(a => a.pc === '000' && a.job === 'purchase-watch' && a.type === 'never_recorded'));
+  assert.ok(output.some(a => a.pc === '000' && a.job === 'outbound-answer-watch' && a.type === 'never_recorded'));
+  main(['record','--job','outbound-answer-watch','--pc','000','--interval-min','60','--core','ran'], opts);
   main(['record','--job','purchase-watch','--pc','000','--interval-min','15','--core','ran'], opts);
-  main(['audit','--json'], opts);
-  assert.ok(!output.some(a => a.pc === '000' && a.job === 'purchase-watch'));
+  assert.equal(main(['audit','--json'], opts), 0);
+  assert.deepEqual(output, []);
 });

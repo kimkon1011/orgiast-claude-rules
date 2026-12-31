@@ -1,1 +1,2 @@
-[{ "pc": "000", "job": "purchase-watch", "intervalMin": 15 }]
+[{ "pc": "000", "job": "purchase-watch", "intervalMin": 15 },
+ { "pc": "000", "job": "outbound-answer-watch", "intervalMin": 60 }]

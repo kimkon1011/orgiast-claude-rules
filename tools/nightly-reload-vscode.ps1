@@ -7,7 +7,7 @@
 #       /reload URI を使う。20秒後も拡張ホスト PID が変わらなければ URI が旧コードに
 #       吸われたものとして、穏やかな再起動へフォールバックする。旧版の場合も SendKeys は
 #       使わず、可視 VSCode ウィンドウすべてへ WM_CLOSE を送り、全 Code プロセス終了後に
-#       code.cmd を引数なしで起動する。復元されなければ storage.json から記録したフォルダを
+#       VSCode を起動する。000 は常に固定ワークスペース。他の PC は storage.json から記録したフォルダを
 #       明示的に開く。強制終了はしない。
 #
 # 通常は日付をまたいだ Code を毎晩再起動。72時間以上経過時は busy を無視し理由を記録。
@@ -257,11 +257,52 @@ function Wait-Until($Condition, [int]$TimeoutSeconds) {
     return $false
 }
 
+function Get-FixedVSCodeWorkspace {
+    if ([string]$env:COMPUTERNAME -ine '000KIMPC') { return $null }
+    $fixed = [IO.Path]::Combine($env:USERPROFILE, 'Downloads', 'CLAUDE.md配布', 'orgiast.code-workspace')
+    if (-not (Test-Path -LiteralPath $fixed -PathType Leaf)) {
+        throw "000 の固定ワークスペースが見つかりません: $fixed"
+    }
+    return $fixed
+}
+
+function Start-FixedVSCodeWorkspace([string]$Workspace) {
+    $target = $Workspace
+    $shortcut = [IO.Path]::Combine($env:APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Orgiast VSCode Workspace.lnk')
+    if (Test-Path -LiteralPath $shortcut) {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+        $argument = ([string]$link.Arguments).Trim().Trim('"')
+        if ([IO.Path]::GetFileName([string]$link.TargetPath) -ieq 'Code.exe' -and $argument -ieq $Workspace) {
+            $target = $shortcut
+        }
+    }
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $target + '"') | Out-Null
+}
+
+function Test-FixedVSCodeWindow {
+    Initialize-WindowApi
+    foreach ($handle in @(Get-VSCodeWindowHandles)) {
+        $title = [Text.StringBuilder]::new(2048)
+        [void][NightlyReloadWin32]::GetWindowText($handle, $title, $title.Capacity)
+        if ($title.ToString() -match '(^| - )orgiast \(Workspace\)( \[[^\]]*\])? - Visual Studio Code$') { return $true }
+    }
+    return $false
+}
+
 function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
+    $fixedWorkspace = Get-FixedVSCodeWorkspace
     $handles = @(Get-VSCodeWindowHandles)
     foreach ($handle in $handles) { [void][NightlyReloadWin32]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
     if (-not (Wait-Until { @(Get-Process Code -ErrorAction SilentlyContinue).Count -eq 0 } 60)) {
         Write-Log 'SKIP: VSCode が終了しなかった' | Out-Host
+        return $false
+    }
+    if ($fixedWorkspace) {
+        Start-FixedVSCodeWorkspace $fixedWorkspace
+        if (Wait-Until { Test-FixedVSCodeWindow } 60) { return $true }
+        Start-FixedVSCodeWorkspace $fixedWorkspace
+        if (Wait-Until { Test-FixedVSCodeWindow } 60) { return $true }
+        Write-Log 'WARN: VSCode の固定ワークスペースを確認できなかった' | Out-Host
         return $false
     }
     Start-CodeCli $CodeCli

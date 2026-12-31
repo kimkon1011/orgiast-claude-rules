@@ -8,6 +8,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { fixedWorkspace, listWindows, isCorrectWindow } from './lib/vscode-fixed-workspace.mjs';
 import { agentsFromRegistry, hasConversation, resolveCodeCli } from './reopen-lost-sessions.mjs';
 import { liveSessions } from './lib/process-hygiene.mjs';
 import { recordClosed } from './closed-sessions-ledger.mjs';
@@ -89,7 +90,7 @@ export function saveSnapshot(file, { base = BASE, dryRun = false } = {}) {
 }
 
 // --- restore ---
-export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spawnSync, wait = sleep, now = Date.now } = {}) {
+export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spawnSync, wait = sleep, now = Date.now, fixedWorkspacePath = null, listWorkspaceWindows = listWindows } = {}) {
   const snapshot = readJson(file);
   if (snapshot.version !== 1 || !Array.isArray(snapshot.sessions)) throw Error('Invalid reload snapshot');
   const cli = codeCli || (snapshot.sessions.length ? resolveCodeCli() : null);
@@ -101,7 +102,9 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
     if (!id || !session.cwd) { failed.push({ id, error: 'missing id or cwd' }); continue; }
     try {
       // Open the folder window first
-      const psScript = `& '${cli.replace(/'/g, "''")}' --reuse-window '${session.cwd.replace(/'/g, "''")}'`;
+      const openTarget = fixedWorkspacePath || session.cwd;
+      const openMode = fixedWorkspacePath ? ' ' : ' --reuse-window ';
+      const psScript = `& '${cli.replace(/'/g, "''")}'${openMode}'${openTarget.replace(/'/g, "''")}'`;
       const r1 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
       if (r1.error) throw Error(`code --reuse-window failed: ${r1.error.message}`);
       await wait(2000);
@@ -163,6 +166,19 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
     }
   }
 
+  if (fixedWorkspacePath && snapshot.sessions.length) {
+    try {
+      const windows = listWorkspaceWindows();
+      if (!windows.length || !windows.every(isCorrectWindow)) {
+        const r = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+          "& '" + cli.replace(/'/g, "''") + "' '" + fixedWorkspacePath.replace(/'/g, "''") + "'"],
+          { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+        if (r.error) throw r.error;
+      }
+    } catch (e) {
+      console.error('fixed workspace verification failed: ' + e.message);
+    }
+  }
   const result = { connected, failed };
   console.log(JSON.stringify(result));
   return result;
@@ -204,7 +220,10 @@ async function main() {
   if (cmd === 'save' && file) {
     writeResult(saveSnapshot(file, { dryRun }));
   } else if (cmd === 'restore' && file) {
-    const result = await restoreSnapshot(file);
+    const initial = readJson(file);
+    const fixedWorkspacePath = initial.version === 1 && Array.isArray(initial.sessions) && initial.sessions.length === 0
+      ? null : fixedWorkspace();
+    const result = await restoreSnapshot(file, { fixedWorkspacePath });
     writeResult(result);
     if (result.failed.length > 0) process.exitCode = 2;
   } else {

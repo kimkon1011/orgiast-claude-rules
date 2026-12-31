@@ -11,6 +11,7 @@ import { hostExitArchive } from './lib/host-exit-archive.mjs';
 import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
+import { fixedWorkspace, isFixedWorkspacePc } from './lib/vscode-fixed-workspace.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
 import { addItem } from './kim-inbox.mjs';
 import { shouldSkipForPace } from './lib/pace-gate.mjs';
@@ -1263,12 +1264,23 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             // worktree のまま開く候補が無いときは開かずスキップ（新しい worktree ウィンドウは作らない）。
             if (!folder) { result.skipped.worktree++; continue; }
             // 開くべきターゲットを決定（ウィンドウ有無・storage.json の lastActiveWindow を考慮）
-            const launchInfo = resolveLaunchTarget({ cwd: folder, env, fsImpl, spawn });
+            const fixed = isFixedWorkspacePc(env) ? fixedWorkspace({ env, fsImpl }) : null;
+            let launchInfo;
+            if (fixed) {
+              // 既存のウィンドウ検出を行い、その間に開始されたプロセスの二重起動を防ぐ。
+              if (hasCodeWindow(spawn)) {
+                const currentBeforeFixed = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
+                if (blockedBeforeOpen(currentBeforeFixed)) continue;
+              }
+              launchInfo = { launch: 'opened-window', target: fixed, openedWith: 'workspace' };
+            } else {
+              launchInfo = resolveLaunchTarget({ cwd: folder, env, fsImpl, spawn });
+            }
             let launch = launchInfo.launch;
             let targetPath = launchInfo.target;
             let openedWith = launchInfo.openedWith;
             // 既にウィンドウを開いた後は、以降の候補は URI のみ
-            if (windowOpened && launch === 'opened-window') {
+            if (!fixed && windowOpened && launch === 'opened-window') {
               launch = 'uri-only';
               targetPath = null;
               openedWith = null;
@@ -1355,6 +1367,9 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               })) { result.skipped.processRunning++; continue; }
               const uri = `vscode://orgiast.next-session/reopen?session=${encodeURIComponent(id)}`;
               if (skipForPace(id)) continue;
+              if (isFixedWorkspacePc(env)) {
+                ps('& ' + quotePS(code) + ' ' + quotePS(fixedWorkspace({ env, fsImpl })), spawn);
+              }
               ps(`& ${quotePS(code)} --open-url ${quotePS(uri)}; exit $LASTEXITCODE`, spawn);
               result.retriedViaExtension.push(id);
             } catch (error) {

@@ -6,6 +6,8 @@ import { join, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { isEntry } from './is-entry.mjs';
+import { ensureFixedWorkspace } from './lib/vscode-fixed-workspace.mjs';
+import { spawnSync } from 'node:child_process';
 import { pcNumber } from './claude-code-recover.mjs';
 import { available, config, deliver, preflight, requestBody } from './desk-stall-relay.mjs';
 import { loadRoutes } from './lib/human-ask.mjs';
@@ -340,6 +342,32 @@ if (!isMainThread && isEntry(import.meta.url)) {
 } else if (isEntry(import.meta.url)) {
   const {values}=parseArgs({options:{'dry-run':{type:'boolean'},json:{type:'boolean'},
     'threshold-minutes':{type:'string',default:'10'}}});
+  // 既存の5分ごとの見張りで、000 の VS Code の開き先も確認・修正する。
+  try {
+    const workspaceResult=await ensureFixedWorkspace({
+      dryRun:values['dry-run'],
+      nightlyRunning:()=>{
+        const psQuery="@(@(Get-ScheduledTask -TaskName OrgiastNightlyReloadVSCode -ErrorAction SilentlyContinue | Where-Object State -eq 'Running').Count)";
+        const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',psQuery],
+          {encoding:'utf8',windowsHide:true,timeout:15000});
+        if(r.error || r.status!==0)return true;
+        return Number(String(r.stdout).trim())>0;
+      }
+    });
+    if(!values['dry-run'] && workspaceResult.status!=='other-pc'){
+      const h=homedir();
+      fs.mkdirSync(join(h,'.claude','logs'),{recursive:true});
+      fs.appendFileSync(join(h,'.claude','logs','vscode-fixed-workspace-'+jst(Date.now()).slice(0,10)+'.log'),
+        JSON.stringify({at:iso(Date.now()),...workspaceResult}) + String.fromCharCode(10));
+    }else if(values['dry-run']) console.error(JSON.stringify({workspace:workspaceResult}));
+  }catch(e){
+    try{
+      const h=homedir();
+      fs.mkdirSync(join(h,'.claude','logs'),{recursive:true});
+      fs.appendFileSync(join(h,'.claude','logs','vscode-fixed-workspace-'+jst(Date.now()).slice(0,10)+'.log'),
+        JSON.stringify({at:iso(Date.now()),status:'error',reason:String(e.message||e)}) + String.fromCharCode(10));
+    }catch{}
+  }
   const code=await run({dryRun:values['dry-run'],thresholdMinutes:Number(values['threshold-minutes'])});
   process.stdout.write('',()=>process.exit(code));
 }

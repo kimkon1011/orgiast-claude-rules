@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/lib/vscode-fixed-workspace.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の VS Code を固定ワークスペースに限定し、ずれを検出して戻す"
+    },
+    {
+      "path": "tools/vscode-fixed-workspace.test.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の固定ワークスペース修正のテスト"
+    },
+    {
       "path": "tools/rc-stall-relay.mjs",
       "scope": "kim-only",
       "reason": "000 の Remote Control 切断監視と再接続"

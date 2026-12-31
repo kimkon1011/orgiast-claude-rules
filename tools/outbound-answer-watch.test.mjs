@@ -510,7 +510,7 @@ async function notificationFixture(subjects) {
 }
 const subjectsIn = text=>Array.from(text.matchAll(/^- 「([^」]+)」/gm),m=>m[1]);
 
-test('金さんには受領優先・期限順で5件だけ載せ、省略分も成功後に通知済みにする',async()=>{
+test('金さんには受領優先・期限の新しい順で5件だけ載せ、省略分も成功後に通知済みにする',async()=>{
   const e=await notificationFixture(['無1','無2','受1','無3','受2','受3','無4']);
   for (const r of Object.values(e.state.records)) if (r.subject.startsWith('無')) r.lastReplyAt=null;
   await e.step();
@@ -520,7 +520,7 @@ test('金さんには受領優先・期限順で5件だけ載せ、省略分も�
   e.deps.addItem=(_,o)=>{e.calls.inbox.push(o);return {text:o.text};};
   await e.step('2026-12-21T11:00+09:00');
   const {text}=e.calls.inbox[0];
-  assert.deepEqual(subjectsIn(text),['受1','受2','受3','無1','無2']);
+  assert.deepEqual(subjectsIn(text),['受3','受2','受1','無4','無3']);
   assert.ok(text.includes('ほか 2 件は Drive の latest-outbound-answer-watch-000.md にあります。ふわが確認します'));
   assert.ok(Object.values(e.state.records).every(r=>r.kimEscalatedAt));
   await e.step('2026-12-22T11:00+09:00');
@@ -532,9 +532,9 @@ test('通知枠・24時間以内の再掲との混在・継続欄で同じ順序
   for (const r of Object.values(e.state.records)) if (r.subject.startsWith('無')) r.lastReplyAt=null;
   const options={config:{mailboxes:[box],maxPushItems:2}};
   await e.step(late,options);
-  assert.deepEqual(subjectsIn(e.calls.reports.at(-1)),['受1','受2']);
+  assert.deepEqual(subjectsIn(e.calls.reports.at(-1)),['受2','受1']);
   await e.step(late,options);
-  const order=['受1','受2','無1','無2'];
+  const order=['受2','受1','無2','無1'];
   assert.deepEqual(subjectsIn(e.calls.reports.at(-1)),order);
   await e.step('2026-12-19T19:00+09:00',options);
   assert.deepEqual(subjectsIn(e.calls.reports.at(-1).split('## 継続中の未回収')[1]),order);
@@ -701,4 +701,14 @@ test('実画像と連番名のPDFを残し、署名を除いた先頭10件を各
     {...quoteFile,filename:'image001.pdf'},...Array.from({length:10},(_,i)=>({...quoteFile,filename:i+'あ'.repeat(80)+'.pdf'}))];
   e.messages=[sent,withFiles(ack,files)];
   await checkConversation(e,['施工写真.png','image001.pdf',...Array.from({length:8},(_,i)=>i+'あ'.repeat(79))]);
+});
+
+test('受領だけで止まった依頼を先頭にし、通知待ちも一覧で隠さない',async()=>{
+  const e=await notificationFixture(['古','部分','受領だけ','新']);
+  for (const r of Object.values(e.state.records)) r.items.forEach(i=>{i.state=r.subject==='受領だけ'?'ack_only':'partial';});
+  await e.step(late,{config:{mailboxes:[box],maxPushItems:1}});
+  const [news,waiting]=e.calls.reports.at(-1).split('## 通知待ち（');
+  assert.deepEqual(subjectsIn(news),['受領だけ']);
+  assert.match(news,/ほか 3 件（下の「通知待ち」に一覧）/);
+  assert.deepEqual([...waiting.matchAll(/「([^」]+)」 oa-/g)].map(m=>m[1]),['新','部分','古']);
 });

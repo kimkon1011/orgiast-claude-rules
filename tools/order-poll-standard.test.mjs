@@ -44,7 +44,7 @@ esac
 // リポジトリ直下から node --test で回しても見つかるよう、テストファイル自身の場所を基準にする
 const poller = path.join(path.dirname(fileURLToPath(import.meta.url)), 'order-poll-standard.mjs');
 function runPoll({ file = orderFile, dir = state, auth = 'logged-in' } = {}) {
-  const r = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir], { encoding: 'utf8', env: { ...process.env, ORDER_POLL_LAUNCHER: `bash "${mock}"`, ORDER_POLL_AUTH_COMMAND: `bash "${authMock}"`, MOCK_AUTH: auth } });
+  const r = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir], { windowsHide: true, encoding: 'utf8', env: { ...process.env, ORDER_POLL_LAUNCHER: `bash "${mock}"`, ORDER_POLL_AUTH_COMMAND: `bash "${authMock}"`, MOCK_AUTH: auth } });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout || '';
 }
@@ -302,7 +302,7 @@ test('直接の指示が先で同じ回に受付を起動せず、次回は受�
   ));
   fs.writeFileSync(file, [...bundles, `## 相談 ${direct}（ふわ）`].join('\n---\n'));
   const poll = () => {
-    const result = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir, '--dry-run'], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir, '--dry-run'], { windowsHide: true, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.split('\n').filter(line => line.includes('dry-run launch'));
   };
@@ -321,7 +321,7 @@ test('事故71: 解除の重複6件は試行せず一度だけ記録し、offな
   const dir = path.join(root, 'repeat');
   function dry(mode) {
     const r = spawnSync(process.execPath, [poller, '--pc', '000', '--order-file', file, '--state-dir', dir, '--dry-run'],
-      { encoding: 'utf8', env: { ...process.env, REMEDY_REPEAT_STATE_DIR: dir, ORDER_POLL_REPEAT_GUARD: mode } });
+      { windowsHide: true, encoding: 'utf8', env: { ...process.env, REMEDY_REPEAT_STATE_DIR: dir, ORDER_POLL_REPEAT_GUARD: mode } });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   }
@@ -406,4 +406,16 @@ test('再発行指示: 再発行自身がexecutedに入っているときは元�
   const xLine = lines.find(l => l.startsWith(X + ':'));
   assert.ok(xLine, '元の指示の結果行が見つかりません');
   assert.ok(xLine.includes('completed'), xLine);
+});
+
+test('新たに読めた古い指示と時刻不明だけを保留し、既知と直近は実行する', () => {
+  const dir = path.join(root, 'migration');
+  const file = path.join(root, 'migration.md');
+  const stamp = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  const ids = ['20200101-0900-019-known', '20200101-1000-019-old', '20200101-019-unknown', stamp + '-019-new'];
+  fs.writeFileSync(file, ids.map(id => '指示ID: ' + id).join('\n'));
+  const output = runPoll({ file, dir });
+  for (const id of ids.slice(1, 3)) assert.ok(output.includes(id + ': skip (旧書式・72時間超。起動せず一覧のみ)'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'executed-order-ids-019.json'))), [ids[0], ids[3]]);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'attempts-019.json')))), [ids[0], ids[3]]);
 });

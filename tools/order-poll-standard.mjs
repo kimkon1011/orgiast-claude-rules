@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { checkNewOrder, isInboundOrder, placedAtFromId, readResolved } from './remedy-repeat-guard.mjs';
-import { parseOrders, headingOrderId, normalizeToStandardBlocks } from './lib/order-parse.mjs';
+import { parseOrders, readOrders, placedAtFromId as orderTime } from './lib/order-parse.mjs';
 import { settledSibling } from './lib/order-reissue.mjs';
 import { isEntry } from './is-entry.mjs';
 
@@ -77,7 +77,9 @@ function main() {
   if (!ORDER_FILE) { console.error('order-poll: --order-file が必要です'); process.exit(2); }
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const text = fs.readFileSync(ORDER_FILE, 'utf8');
-  const orders = parseOrders(text);
+  const previousIds = new Set(parseOrders(text).map(order => order.id));
+  const orders = readOrders(text);
+  const cutoff = Date.now() - 72 * 3600000;
   const executed = new Set(readJson(executedFile, []));
   const failed = new Set(readJson(failedFile, []));
   const attempts = readJson(attemptsFile, {});
@@ -94,6 +96,10 @@ function main() {
   let directPending = false;
   let inboundLaunched = false;
   for (const order of [...direct, ...inbound]) {
+    if (!previousIds.has(order.id) && !(orderTime(order.id) >= cutoff)) {
+      results.push(`${order.id}: skip (旧書式・72時間超。起動せず一覧のみ)`);
+      continue;
+    }
     const inboundOrder = isInboundOrder(order);
     // 実行済みやスキップ済みも、後続の指示にとっては過去の依頼。
     if (guard && !inboundOrder) history.push({ ...order, placedAt: placedAtFromId(order.id) });

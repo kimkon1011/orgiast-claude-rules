@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "X-0100 booth and event minimal agent policy",
+  "targets": [
+    { "pc": "008", "scope": "event planning and production" },
+    { "pc": "014", "scope": "exhibition booth planning and production" }
+  ],
+  "prompt": [
+    "Complete the stated goal using the available project evidence.",
+    "Do not change work unrelated to the goal.",
+    "Do not claim completion without checking the resulting artifact.",
+    "Do not perform a locked action without approval."
+  ],
+  "approvalLocks": [
+    "payment",
+    "external_publish",
+    "external_send",
+    "delete",
+    "contract"
+  ],
+  "delegation": {
+    "mode": "optional",
+    "requiredBots": []
+  },
+  "automation": {
+    "toolMonitor": false,
+    "idleHandoff": false
+  }
+}

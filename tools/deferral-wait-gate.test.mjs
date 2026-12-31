@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enabled, judge } from './deferral-wait-gate.mjs';
 
+test('予定欄の先延ばしを差し戻し、引用と確認日時を通す', () => {
+  assert.equal(judge('再開条件：帰国後').decision, 'block');
+  assert.equal(judge('次回確認：2026-12-03 15:00\n「帰国後に対応します」と以前は書いていた。').decision, 'pass');
+});
+
 // 陽性は 2026-10-18〜19 の実測（stop-gate-runner-ledger.jsonl）をそのまま使う。
 // 2026-11-13 再発（handoff-audit:aa6f123644833d7c / e50bea8a）: 「このセッション: まだ閉じません（kim の返信を待っています）」
 // 本番反映語も後続作業語も無い「閉じない」＋「返事待ち」の組み合わせを直接 block する。
@@ -14,6 +19,22 @@ const SESSION_CLOSE_WAIT = [
 // 引用内の「閉じない」＋「返事待ち」は pass（監査記録の引用）
 const SESSION_CLOSE_WAIT_QUOTE = [
   '[handoff-audit:aa6f123644833d7c] 恒久修正の先送り文を検出（2026-11-10T18:08:31.607Z / e50bea8a / W）「このセッション: まだ閉じません（kim の返信を待っています）」',
+];
+
+// 2026-11-29 再発（handoff-audit:ca9f6b03462f38a7 / 282a5e03、handoff-audit:471f238692da38c7 / 2aa0af6b）:
+// 「閉じない」＋期限なしの到着待ちを block、期限ありは pass
+const ARRIVAL_WAIT_BLOCK = [
+  'このセッション: まだ閉じない（作業中・申込書の到着を待っている）',
+  'このセッション: まだ閉じない（申込書の到着を待っています）',
+  'このセッション: まだ閉じない（作業中・申込書が届くのを待っています）',
+  'このセッション: まだ閉じません（申込書の返送を待っています）',
+];
+
+const ARRIVAL_WAIT_PASS = [
+  'このセッション: まだ閉じない（作業中・2026-11-30 18:00 まで待つ）',
+  'このセッション: まだ閉じない（作業中・18:00まで待つ）',
+  'このセッション: 【11/29/09:00まで】案件 C0039',
+  '1. [handoff-audit:ca9f6b03462f38a7] 恒久修正の先送り文を検出「このセッション: まだ閉じない（作業中・申込書の到着を待っている）」',
 ];
 
 const positives = [
@@ -74,6 +95,25 @@ for (const [index, text] of positives.entries()) {
     assert.doesNotMatch(result.reason, /次に kim がすること/);
   });
 }
+
+for (const [index, text] of ARRIVAL_WAIT_BLOCK.entries()) {
+  test(`期限なし到着待ち「閉じない＋待ち」を block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+  });
+}
+
+for (const [index, text] of ARRIVAL_WAIT_PASS.entries()) {
+  test(`期限あり到着待ち・引用は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
+}
+
+test('委譲の進捗だけなら通し、通知後に検証を先送りする場合は止める', () => {
+  for (const status of ['Codex の完了待ちです。', 'バックグラウンドで実行中です。完了を待っています。']) {
+    assert.equal(judge(status).decision, 'pass', status);
+    assert.equal(judge(status + '完了報告が届いたら検証します。').decision, 'block', status);
+  }
+});
 
 const negatives = [
   '完了を待たずに、当ターン内で実装・テスト・配備まで終えました。',
@@ -166,3 +206,93 @@ const mergeNonDeferrals = [
 for (const [index, text] of mergeNonDeferrals.entries()) {
   test(`マージ済み報告・否定・引用は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
 }
+
+const nextSessionDeferrals = [
+  'deepseek と qwen の2つがエラーで、まだ直っていません。次のセッションで最初に修理します。',
+  'この不具合は明日直します。',
+  '残りは後で対応します。',
+  '明日直します。kim に報告済みです。',
+  '修復を試した際にエラーが出たため、後日直します。',
+  `明日${'あ'.repeat(40)}修理します。`,
+];
+
+for (const [index, text] of nextSessionDeferrals.entries()) {
+  test(`次のセッション先送りを block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+    assert.match(result.reason, /先送り/);
+  });
+}
+
+const nextSessionNonDeferrals = [
+  'kim の返事が来たら次のセッションで対応します。',
+  '次のセッションは /session-start で始められます。',
+  '明日確認します。いま修理します。',
+  '明日直しますが、この環境で再試行を試した結果はエラー本文: Permission denied です。',
+  '[handoff-audit:d1237245b7711cd0] 原文「明日直します。」',
+  '> 明日直します。',
+  '例文は「明日直します。」です。',
+  '```text\n明日直します。\n```',
+  `明日${'あ'.repeat(41)}修理します。`,
+];
+
+for (const [index, text] of nextSessionNonDeferrals.entries()) {
+  test(`次のセッション先送りで例外は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
+}
+
+// 2026-11-16 実測（kim 指摘）: 承認不要の作業を「返信があれば進めます」で止めた実害1と、
+// 「このまま進めます」と宣言だけしてツール実行前に応答を終えた実害2。
+const replyIfDeferrals = [
+  'この後の自動進行: なし（次に kim から返信があれば、008・014 への Tailscale 導入と設定ファイルの配布に進みます）',
+  '返信は不要です。待つ必要のない作業だったので、このまま進めます。まず 008・014 に配布する経路を確認します。',
+  'OKがもらえれば本番に反映します。',
+  'ご指示をいただければ着手します。',
+  '返信があれば進めます。定期ジョブは完了済みです。',
+  'お客様への確認は完了しました。kim から返信があれば配布します。',
+  '【kim 確認用の全文】\n返信があれば配布します。',
+  '権限変更は金さんの承認待ちです。返信があれば配布します。',
+  'このまま進めます。',
+  'お客様から返信があれば対応します。このまま進めます。',
+];
+
+for (const [index, text] of replyIfDeferrals.entries()) {
+  test(`返信があれば型・宣言だけで止まる型を block する ${index + 1}`, () => {
+    const result = judge(text);
+    assert.equal(result.decision, 'block');
+    assert.equal(result.code, 'DEFERRAL-WAIT');
+    assert.match(result.reason, /返信があれば進めます」で止めず|宣言した作業を当ターン内で実行/);
+  });
+}
+
+const replyIfNonDeferrals = [
+  'お客様から返信があれば自動で kim-inbox に積む仕組みにしました。',
+  '社員から返信があれば台帳に記録します。回収ジョブは毎朝 8 時に動きます。',
+  '返信があれば教えてください、という一文は削除しました。',
+  '「返信があれば進めます」という記述を削除しました。',
+  '返信があれば記録してください。別件は自分で対応します。',
+  'お客様から返信があれば、次に対応します。',
+  '返信があれば自動で反映します。',
+  '【kim 確認用の全文】\n支払いは承認が必要です。OKがあれば、このまま実行します。',
+  '権限変更は金さんの承認待ちです。承認直前まで完了。OKがあれば実行します。',
+  '手順書の例です。\n> このまま進めます。',
+  // 【kim 確認用の全文】＋承認必須の語（社外送信）が近くにある本当の承認待ち。
+  '【kim 確認用の全文】\n以下の社外送信メールの本文です。この内容で送信してよければ、返信があれば送信します。',
+  // 「返信は不要」＋作業結果の表で終わる応答。
+  '返信は不要です。\n\n| 項目 | 結果 |\n|---|---|\n| テスト | 84/84 PASS |',
+  '返信は不要です。',
+  // コードブロック内の「返信があれば進めます」は例示なので pass。
+  '```\n返信があれば進めます\n```\n作業は完了しました。',
+  // 宣言ではなく結果の報告で終わる応答。
+  'このまま進めました。008・014 への配布は完了し、fleet-status で配布済みを確認しています。',
+];
+
+for (const [index, text] of replyIfNonDeferrals.entries()) {
+  test(`返信があれば型・宣言だけで止まる型の除外は pass する ${index + 1}`, () => assert.deepEqual(judge(text), { decision: 'pass' }));
+}
+
+test('返信待ちの例外があっても既存の日程の先送りを検出する', () => {
+  const result = judge('先方から返信があれば対応します。帰国後に確認します。');
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /今できる作業/);
+});

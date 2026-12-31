@@ -531,11 +531,14 @@ async function complete(r,fn,now=Date.now()) {
 }
 
 const reportPath = home => path.join(home,'gb-reports','latest-'+job+'.md');
+const ackOnly = r=>!!r.items?.length && r.items.every(i=>i.state==='ack_only');
+
 function lateRows(state,now,config=defaults) {
   const pattern = new RegExp(config.lowPrioritySubject,'i');
   const late = [], low = [], inquiries = [];
   const rows = Object.entries(state.records).filter(([,r])=>overdue(r,now))
-    .sort(([,a],[,b])=>Number(!!b.lastReplyAt)-Number(!!a.lastReplyAt) || Date.parse(a.dueAt)-Date.parse(b.dueAt));
+    // 受領だけで止まった相手を先頭、次に返信あり。同じ組では期限が新しい順（古い照会に埋もれさせない）。
+    .sort(([,a],[,b])=>Number(ackOnly(b))-Number(ackOnly(a)) || Number(!!b.lastReplyAt)-Number(!!a.lastReplyAt) || Date.parse(b.dueAt)-Date.parse(a.dueAt));
   for (const row of rows) {
     const r = row[1];
     if (pattern.test(normSubject(r.subject))) inquiries.push(row);
@@ -572,11 +575,11 @@ function monitorStatus(state) {
 function report(state,now,{late,low,inquiries},shown=[]) {
   const pushing = new Set(shown.map(([key])=>key));
   const fresh = [], ongoing = [];
-  let pending = 0;
+  const waitingPush = [];
   for (const row of late) {
     const [key,r] = row;
     if (pushing.has(key)) fresh.push(row);
-    else if (!r.lastPushedAt) pending++;
+    else if (!r.lastPushedAt) waitingPush.push(row);
     else if (now-Date.parse(r.lastPushedAt)<86400000) fresh.push(row);
     else ongoing.push(row);
   }
@@ -586,6 +589,11 @@ function report(state,now,{late,low,inquiries},shown=[]) {
   if (state.stats?.deferred) header.push('次回へ回した送信 '+state.stats.deferred+'件');
   const footer = ['## 期限前で回答待ち',waiting+' 件'];
   if (late.length) footer.push('','- 対応のお願い（ふわ）: LINE・電話・Beeper など別の経路で回答が来ていないかを確認し、来ていなければ金さんへ知らせ、催促文の案を添える。社外への催促は承認後に送る。回収済みなら node tools/outbound-answer-watch.mjs --close <ID> --reason "<根拠>"');
+  if (waitingPush.length) {
+    footer.push('','## 通知待ち（期限超過。詳しくは次回以降の「新しく知らせる分」に出す）',
+      ...waitingPush.slice(0,80).map(([key,r])=>`- ${jst(Date.parse(r.dueAt)).slice(5,10).replace('-','/')}期限 ${r.to} 「${normSubject(r.subject).slice(0,16)}」 ${shortId(key)}`));
+    if (waitingPush.length>80) footer.push(`ほか ${waitingPush.length-80} 件`);
+  }
   const unknown = (state.errors || []).filter(e=>e.stage==='unknown' && e.threadId);
   if (unknown.length) {
     footer.push('','## 判定できなかった送信（次回また試す）');
@@ -623,7 +631,7 @@ function report(state,now,{late,low,inquiries},shown=[]) {
     return lines;
   }
   const news = section('## 新しく知らせる分',fresh,count);
-  if (pending) news.push(`ほか ${pending} 件（通知待ち）`);
+  if (waitingPush.length) news.push(`ほか ${waitingPush.length} 件（下の「通知待ち」に一覧）`);
   return [...header,'',...news,'',...section('## 継続中の未回収',ongoing,30),
     '',...section('## 念のため確認（自動判定が割れたもの）',low,10),
     '',...section('## 学会・協賛の照会（担当: 018）',inquiries,10),
@@ -654,7 +662,11 @@ async function notify(ctx,late) {
       const add = deps.cmdAdd || ((f,o)=>cmdAdd(f,o,ctx.remaining));
       if (await add(flags(id,r),{onlyIfMissing:true})) throw new Error('add');
       r.ledgerId = id;
-    } catch { ctx.fail(null,'ledger-add'); }
+    } catch {
+      // 時間切れは失敗ではなく次回への持ち越し。
+      if (ctx.expired()) { state.partial=true; break; }
+      ctx.fail(null,'ledger-add');
+    }
   }
   for (const r of Object.values(state.records)) {
     if (r.state!=='closed' || !r.ledgerId || r.ledgerCompletedAt) continue;
@@ -677,7 +689,7 @@ export async function run(options={},deps={}) {
     partial:false,sources:{},stats,threads:replay || prev.version!==3 ? {} : prev.threads||{},records:replay?{}:prev.records||{},errors:[]};
   const clock = deps.clock || Date.now, end = clock()+config.budgetMs;
   // 巡回が毎回途中でも、通知・台帳処理の時間を残す。
-  const reserve = options.dryRun ? 0 : Math.min(60000,Math.floor(config.budgetMs/10));
+  const reserve = options.dryRun ? 0 : Math.min(120000,Math.floor(config.budgetMs/5));
   const signal = AbortSignal.timeout(config.budgetMs-reserve);
   delete state.lastAlertAt;
   const ctx = {now,home,config,state,stats,deps,signal,targeted,replay,lastFailure:new Map(),listSucceeded:false,

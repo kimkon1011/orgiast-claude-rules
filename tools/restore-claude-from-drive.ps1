@@ -102,9 +102,12 @@ function Restore-Repo([string]$BackupHome) {
   $source = Join-Path $BackupHome 'orgiast-claude-rules'; if (-not (Test-Path $source)) { Warn 'repo-backup=missing'; return }
   $destination = Join-Path $targetProfilePath 'orgiast-claude-rules'
   if (-not (Test-Path $destination)) {
-    $remote='https://github.com/kimkon1011/orgiast-claude-rules.git'; $info=Join-Path $BackupHome 'orgiast-claude-rules.git-info.txt'
-    if (Test-Path $info) { $match=[regex]::Match((Get-Content $info -Raw),'(?m)^origin\s+(\S+)\s+\(fetch\)'); if($match.Success){$remote=$match.Groups[1].Value} }
-    if (Get-Command git -ErrorAction SilentlyContinue) { try { & git clone $remote $destination; if($LASTEXITCODE -ne 0){throw 'git clone failed'} } catch { Warn $_.Exception.Message } }
+    $remote='https://github.com/kimkon1011/orgiast-claude-rules.git'
+    $gitAuth = @()
+    if (Get-Command gh -CommandType Application -ErrorAction SilentlyContinue) {
+        $gitAuth = @('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential')
+    }
+    if (Get-Command git -ErrorAction SilentlyContinue) { try { & git @gitAuth clone $remote $destination; if($LASTEXITCODE -ne 0){throw 'git clone failed'} } catch { Warn $_.Exception.Message } }
     if (-not (Test-Path $destination)) { New-Item -ItemType Directory -Path $destination -Force | Out-Null; Warn 'git が使えないため作業ツリーだけを復元します' }
   }
   & robocopy $source $destination /E /R:2 /W:2 /XJ /NP /NFL /NDL /NJH /NJS /XD .git node_modules

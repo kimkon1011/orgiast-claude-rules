@@ -1,0 +1,7 @@
+{
+  "pcs": ["000", "004", "008", "011", "014", "015", "018", "019"],
+  "maxAgeHours": 24,
+  "statusStaleMinutes": 45,
+  "peerStaleMinutes": 45,
+  "peers": ["011", "018"]
+}

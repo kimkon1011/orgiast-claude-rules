@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const EXCEPTIONS = {
+  'rules-propose.mjs': '2026-12-03 金さん指示: ルール提案は自動マージ禁止・automergeラベル禁止',
+  'rules-canon-apply.mjs': '2026-12-03 金さん指示: 各PCのアーカイブと正本収録を先にレビューする',
   'stall-sweeper.mjs': '停滞作業の退避 PR は人のレビュー前提（本文に明記）',
   'gas-master-sync.mjs': '別リポジトリ（BOOTH_REPO）宛てで auto-merge.yml が無い',
 };

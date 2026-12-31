@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findJargon, stripJargon, toPlainJa } from './lib/plain-ja.mjs';
+import { defaultAsk, findJargon, stripJargon, toPlainJa } from './lib/plain-ja.mjs';
 
 // 2026-10-13 に実際に kim へ届いた、意味が分からなかった通知の実例。
 const REAL_EXAMPLES = [
@@ -184,4 +184,14 @@ test('領収書の宛先アドレスは平易化で削除・書換されない',
   const result = await toPlainJa(text, { ask: async () => '[1] 受信できませんでした' });
   assert.match(result, /kim@orgiast\.jp/);
   assert.match(result, /seisaku-team@orgiast\.jp/);
+});
+
+test('既定の general は deepseek、openrouter、kimi の順で試す', async () => {
+  const calls = [];
+  const exec = (cmd, args, opts, callback) => {
+    calls.push(args[args.indexOf('--provider') + 1]);
+    callback(null, calls.length === 3 ? '成功' : '');
+  };
+  assert.equal(await defaultAsk('test', { exec }), '成功');
+  assert.deepEqual(calls, ['deepseek', 'openrouter', 'kimi']);
 });

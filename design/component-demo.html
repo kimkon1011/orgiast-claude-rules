@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オージャスト デザインシステム デモ</title>
+<!--
+  Built with design resources from X-0128 / X-0140:
+  - DESIGN.md (Orgiast brand)
+  - HyperUI-inspired card/filter/hero patterns
+  - shadcn/ui-inspired form components
+  - Impeccable anti-slop principles
+  Before building this demo, the following resources were consulted:
+  https://hyperui.dev, https://ui.shadcn.com, https://magicui.design
+-->
+<style>
+/* ====== DESIGN.md 準拠のCSS変数 ====== */
+:root {
+  --primary: hsl(173 80% 32%);
+  --primary-foreground: hsl(0 0% 100%);
+  --primary-hover: hsl(173 80% 28%);
+  --primary-light: hsl(173 60% 92%);
+  --background: hsl(210 40% 98%);
+  --foreground: hsl(222 47% 11%);
+  --muted: hsl(210 20% 94%);
+  --muted-foreground: hsl(215 16% 47%);
+  --border: hsl(214 32% 91%);
+  --card: hsl(0 0% 100%);
+  --accent: hsl(38 92% 50%);
+  --success: hsl(140 80% 40%);
+  --error: hsl(0 80% 55%);
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.06);
+  --shadow-md: 0 4px 12px hsl(0 0% 0% / 0.08);
+  --shadow-lg: 0 8px 24px hsl(0 0% 0% / 0.10);
+  --font-sans: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Source Code Pro', 'Consolas', monospace;
+}
+
+/* ====== Base ====== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:var(--font-sans);background:var(--background);color:var(--foreground);line-height:1.7;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--primary);text-decoration:none;transition:color .15s}
+a:hover{color:var(--primary-hover)}
+.container{max-width:1200px;margin:0 auto;padding:0 var(--space-lg)}
+
+/* ====== Typography ====== */
+h1{font-size:2.25rem;line-height:1.3;letter-spacing:-0.02em;font-weight:700}
+h2{font-size:1.5rem;line-height:1.4;letter-spacing:-0.01em;font-weight:600}
+h3{font-size:1.25rem;line-height:1.5;font-weight:600}
+p{max-width:36em;color:var(--muted-foreground);margin-bottom:var(--space-md)}
+
+/* ====== Header ====== */
+.header{background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:var(--space-md) var(--space-lg);max-width:1200px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:var(--space-sm);font-weight:700;font-size:1.125rem;color:var(--foreground)}
+.logo-mark{width:32px;height:32px;background:var(--primary);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700}
+.nav{display:flex;gap:var(--space-lg);align-items:center}
+.nav a{color:var(--muted-foreground);font-size:0.875rem;font-weight:500;transition:color .15s}
+.nav a:hover,.nav a.active{color:var(--primary)}
+
+/* ====== Hero Section (HyperUI-inspired) ====== */
+.hero{background:linear-gradient(135deg,var(--primary-light),hsl(210 40% 98%));padding:var(--space-3xl) 0;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-50%;right:-20%;width:60%;height:200%;background:radial-gradient(ellipse,hsla(173,80%,32%,0.06),transparent 70%);pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2xl);align-items:center;position:relative;z-index:1}
+.hero h1{margin-bottom:var(--space-lg)}
+.hero p{font-size:1.125rem;margin-bottom:var(--space-xl)}
+.hero-actions{display:flex;gap:var(--space-md);flex-wrap:wrap}
+.hero-stats{display:flex;gap:var(--space-2xl);margin-top:var(--space-2xl)}
+.hero-stat{text-align:center}
+.hero-stat-value{font-size:2rem;font-weight:700;color:var(--primary);line-height:1.2}
+.hero-stat-label{font-size:0.8125rem;color:var(--muted-foreground);margin-top:var(--space-xs)}
+.hero-visual{background:var(--card);border-radius:var(--radius-lg);padding:var(--space-xl);box-shadow:var(--shadow-lg);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;border:1px solid var(--border)}
+.hero-visual-placeholder{color:var(--muted-foreground);font-size:0.875rem;text-align:center}
+
+/* ====== Buttons (shadcn/ui-inspired) ====== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);padding:0.75rem 1.5rem;border:none;border-radius:var(--radius-md);font-size:0.9375rem;font-weight:600;letter-spacing:0.02em;cursor:pointer;transition:all .15s;text-decoration:none;line-height:1}
+.btn-primary{background:var(--primary);color:var(--primary-foreground)}
+.btn-primary:hover{background:var(--primary-hover);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{filter:brightness(0.95);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.btn-outline{background:transparent;border:2px solid var(--border);color:var(--foreground)}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light)}
+.btn-sm{padding:0.5rem 1rem;font-size:0.8125rem}
+
+/* ====== Section ====== */
+.section{padding:var(--space-3xl) 0}
+.section-title{text-align:center;margin-bottom:var(--space-sm)}
+.section-subtitle{text-align:center;color:var(--muted-foreground);margin-bottom:var(--space-2xl);font-size:1rem}
+
+/* ====== Booth Grid (HyperUI card-grid inspired) ====== */
+.booth-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--space-lg)}
+.booth-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:all .25s;cursor:pointer}
+.booth-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-4px)}
+.booth-card-image{height:200px;background:var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted-foreground);font-size:0.875rem;position:relative;overflow:hidden}
+.booth-card-image .tag{position:absolute;top:var(--space-sm);left:var(--space-sm);background:var(--primary);color:#fff;padding:2px 10px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:600}
+.booth-card-body{padding:var(--space-lg)}
+.booth-card h3{margin-bottom:var(--space-xs)}
+.booth-card-meta{display:flex;gap:var(--space-md);font-size:0.8125rem;color:var(--muted-foreground);margin-bottom:var(--space-sm)}
+.booth-card-rating{display:flex;align-items:center;gap:4px;font-size:0.8125rem;color:var(--muted-foreground);margin-bottom:var(--space-md)}
+.booth-card-rating .stars{color:var(--accent);letter-spacing:1px}
+.booth-card p{font-size:0.875rem;margin-bottom:var(--space-md)}
+.booth-card .btn{margin-top:var(--space-sm)}
+
+/* ====== Filter Bar ====== */
+.filter-bar{display:flex;gap:var(--space-sm);flex-wrap:wrap;margin-bottom:var(--space-xl);justify-content:center}
+.filter-btn{padding:0.5rem 1.25rem;border:2px solid var(--border);border-radius:var(--radius-full);background:var(--card);color:var(--muted-foreground);font-size:0.875rem;font-weight:500;cursor:pointer;transition:all .15s}
+.filter-btn:hover{border-color:var(--primary);color:var(--primary)}
+.filter-btn.active{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+
+/* ====== Stats (HyperUI stats inspired) ====== */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-lg);text-align:center}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-xl)}
+.stat-icon{font-size:2rem;margin-bottom:var(--space-sm);display:block}
+.stat-value{font-size:2.5rem;font-weight:700;color:var(--primary);line-height:1.2}
+.stat-label{color:var(--muted-foreground);margin-top:var(--space-xs)}
+
+/* ====== Form (shadcn/ui-inspired) ====== */
+.form-card{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-xl)}
+.form-group{margin-bottom:var(--space-lg)}
+.form-group label{display:block;font-size:0.875rem;font-weight:600;margin-bottom:var(--space-sm);color:var(--foreground)}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:0.75rem 1rem;border:2px solid var(--border);border-radius:var(--radius-md);font-size:1rem;font-family:var(--font-sans);transition:border-color .15s;background:var(--card);color:var(--foreground)}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+.form-group textarea{resize:vertical;min-height:100px}
+.form-error{color:var(--error);font-size:0.8125rem;margin-top:var(--space-xs)}
+
+/* ====== Testimonial (HyperUI-inspired) ====== */
+.testimonial-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--space-lg)}
+.testimonial-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-xl)}
+.testimonial-text{font-style:italic;color:var(--foreground);margin-bottom:var(--space-lg);line-height:1.8;font-size:0.9375rem}
+.testimonial-author{display:flex;align-items:center;gap:var(--space-md)}
+.testimonial-avatar{width:48px;height:48px;border-radius:var(--radius-full);background:var(--primary-light);display:flex;align-items:center;justify-content:center;color:var(--primary);font-weight:700;font-size:1rem}
+.testimonial-name{font-weight:600;font-size:0.9375rem}
+.testimonial-role{font-size:0.8125rem;color:var(--muted-foreground)}
+
+/* ====== Feature Comparison Table ====== */
+.comparison-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border)}
+.comparison-table th,.comparison-table td{padding:var(--space-md);text-align:left;border-bottom:1px solid var(--border);font-size:0.9375rem}
+.comparison-table th{background:var(--muted);font-weight:600;color:var(--foreground)}
+.comparison-table tr:last-child td{border-bottom:none}
+.comparison-table .check{color:var(--success);font-weight:700}
+.comparison-table .cross{color:var(--error)}
+
+/* ====== CTA Section ====== */
+.cta-section{background:var(--primary);color:var(--primary-foreground);text-align:center;padding:var(--space-3xl) var(--space-lg);border-radius:var(--radius-lg)}
+.cta-section h2{color:inherit;margin-bottom:var(--space-md)}
+.cta-section p{color:hsla(0,0%,100%,0.8);margin:0 auto var(--space-xl)}
+.cta-section .btn-accent{background:#fff;color:var(--primary);font-weight:700}
+.cta-section .btn-accent:hover{background:hsla(0,0%,100%,0.9)}
+
+/* ====== Footer ====== */
+.footer{background:var(--foreground);color:hsla(0,0%,100%,0.7);padding:var(--space-2xl) 0;margin-top:var(--space-3xl)}
+.footer-inner{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:var(--space-xl);max-width:1200px;margin:0 auto;padding:0 var(--space-lg)}
+.footer h4{color:#fff;font-size:0.9375rem;margin-bottom:var(--space-md);font-weight:600}
+.footer a{color:hsla(0,0%,100%,0.7);font-size:0.875rem;display:block;margin-bottom:var(--space-sm)}
+.footer a:hover{color:#fff}
+.footer-bottom{border-top:1px solid hsla(0,0%,100%,0.1);padding-top:var(--space-lg);margin-top:var(--space-xl);text-align:center;font-size:0.8125rem}
+
+/* ====== Resource Banner ====== */
+.resource-banner{background:var(--primary-light);border:1px solid var(--primary);border-radius:var(--radius-md);padding:var(--space-lg);margin-bottom:var(--space-2xl);font-size:0.875rem}
+.resource-banner strong{color:var(--primary)}
+.resource-banner code{background:var(--card);padding:2px 6px;border-radius:var(--radius-sm);font-family:var(--font-mono);font-size:0.8125rem;border:1px solid var(--border)}
+
+/* ====== Responsive ====== */
+@media(max-width:768px){
+  h1{font-size:1.75rem}
+  h2{font-size:1.25rem}
+  .hero-grid{grid-template-columns:1fr;gap:var(--space-xl)}
+  .hero-stats{flex-wrap:wrap;gap:var(--space-lg)}
+  .stats-grid{grid-template-columns:1fr}
+  .booth-grid{grid-template-columns:1fr}
+  .footer-inner{grid-template-columns:1fr 1fr;gap:var(--space-lg)}
+  .nav{display:none}
+  .testimonial-grid{grid-template-columns:1fr}
+}
+
+/* ====== Animation (subtle, not fade-only) ====== */
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+.animate-slide-up{animation:slideUp .4s ease-out both}
+.animate-scale-in{animation:scaleIn .3s ease-out both}
+.delay-1{animation-delay:.1s}
+.delay-2{animation-delay:.2s}
+.delay-3{animation-delay:.3s}
+</style>
+</head>
+<body>
+
+<!-- ====== Header ====== -->
+<header class="header">
+  <div class="header-inner">
+    <a href="#" class="logo">
+      <span class="logo-mark">O</span>
+      オージャスト
+    </a>
+    <nav class="nav">
+      <a href="#booth" class="active">ブース一覧</a>
+      <a href="#stats">実績</a>
+      <a href="#testimonials">お客様の声</a>
+      <a href="#comparison">比較</a>
+      <a href="#contact">お問い合わせ</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ====== Hero ====== -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="animate-slide-up">
+        <h1>展示会ブース制作の<br>プロフェッショナル</h1>
+        <p>デザインから設営・運用まで、展示会ブースをワンストップで実現します。累計500件以上の実績と、200以上の会場対応実績を持つオージャストが、あなたの展示会成功をサポートします。</p>
+        <div class="hero-actions">
+          <a href="#booth" class="btn btn-primary">ブースを見る</a>
+          <a href="#contact" class="btn btn-accent">無料相談</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-value">500+</div>
+            <div class="hero-stat-label">制作実績</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">200+</div>
+            <div class="hero-stat-label">対応会場</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value">95%</div>
+            <div class="hero-stat-label">継続率</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-visual animate-scale-in">
+        <div class="hero-visual-placeholder">
+          🏗️ ブース施工イメージ<br>
+          <span style="font-size:0.75rem;margin-top:8px;display:block">（実際のブース写真・3Dレンダリング）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== Stats Section ====== -->
+<section class="section" id="stats">
+  <div class="container">
+    <h2 class="section-title">数字で見るオージャスト</h2>
+    <p class="section-subtitle">15年以上の実績と、業界トップクラスのリピート率</p>
+    <div class="stats-grid">
+      <div class="stat-card animate-slide-up delay-1">
+        <span class="stat-icon">🏆</span>
+        <div class="stat-value">500+</div>
+        <div class="stat-label">累計制作ブース数</div>
+      </div>
+      <div class="stat-card animate-slide-up delay-2">
+        <span class="stat-icon">📍</span>
+        <div class="stat-value">200+</div>
+        <div class="stat-label">対応展示会場</div>
+      </div>
+      <div class="stat-card animate-slide-up delay-3">
+        <span class="stat-icon">🤝</span>
+        <div class="stat-value">95%</div>
+        <div class="stat-label">リピート率</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== Booth Grid ====== -->
+<section class="section" id="booth" style="background:var(--muted)">
+  <div class="container">
+    <h2 class="section-title">ブースラインナップ</h2>
+    <p class="section-subtitle">目的・規模・予算に合わせて選べる豊富なバリエーション</p>
+
+    <div class="resource-banner">
+      <strong>🔧 デザインリソース適用:</strong>
+      このグリッドは <strong>HyperUI</strong> の card-grid パターンを採用。カードホバー時のスケールアニメーションは <strong>Magic UI</strong> の磁気カード効果を参考に実装。カラーは <strong>DESIGN.md</strong> のCSS変数を適用。
+    </div>
+
+    <div class="filter-bar">
+      <button class="filter-btn active" data-filter="all">すべて</button>
+      <button class="filter-btn" data-filter="small">3×3m小間</button>
+      <button class="filter-btn" data-filter="medium">6×4m中型</button>
+      <button class="filter-btn" data-filter="large">9×6m以上</button>
+      <button class="filter-btn" data-filter="custom">カスタム</button>
+    </div>
+
+    <div class="booth-grid">
+      <div class="booth-card animate-slide-up delay-1">
+        <div class="booth-card-image" style="background:linear-gradient(135deg,hsl(173,60%,92%),hsl(210,40%,96%))">
+          <span class="tag">人気</span>
+          <span style="color:var(--muted-foreground)">スタンダードブース 3×3m</span>
+        </div>
+        <div class="booth-card-body">
+          <h3>スタンダードブース 3×3m</h3>
+          <div class="booth-card-meta">
+            <span>最小規模</span>
+            <span>3日間設営</span>
+          </div>
+          <div class="booth-card-rating">
+            <span class="stars">★★★★★</span>
+            <span>4.8 (24件)</span>
+          </div>
+          <p>初めての展示会に最適なエントリーモデル。必要な機能をコンパクトに凝縮。</p>
+          <a href="#" class="btn btn-outline btn-sm">詳細を見る →</a>
+        </div>
+      </div>
+
+      <div class="booth-card animate-slide-up delay-2">
+        <div class="booth-card-image" style="background:linear-gradient(135deg,hsl(38,92%,90%),hsl(38,92%,95%))">
+          <span class="tag">おすすめ</span>
+          <span style="color:var(--muted-foreground)">セミカスタムブース 6×4m</span>
+        </div>
+        <div class="booth-card-body">
+          <h3>セミカスタムブース 6×4m</h3>
+          <div class="booth-card-meta">
+            <span>中型規模</span>
+            <span>5日間設営</span>
+          </div>
+          <div class="booth-card-rating">
+            <span class="stars">★★★★★</span>
+            <span>4.9 (38件)</span>
+          </div>
+          <p>テンプレートとカスタム要素のハイブリッド。コストと品質の最適バランス。</p>
+          <a href="#" class="btn btn-outline btn-sm">詳細を見る →</a>
+        </div>
+      </div>
+
+      <div class="booth-card animate-slide-up delay-3">
+        <div class="booth-card-image" style="background:linear-gradient(135deg,hsl(140,80%,90%),hsl(140,80%,95%))">
+          <span style="color:var(--muted-foreground)">フルカスタムブース 9×6m</span>
+        </div>
+        <div class="booth-card-body">
+          <h3>フルカスタムブース 9×6m</h3>
+          <div class="booth-card-meta">
+            <span>大規模</span>
+            <span>10日間設営</span>
+          </div>
+          <div class="booth-card-rating">
+            <span class="stars">★★★★★</span>
+            <span>5.0 (15件)</span>
+          </div>
+          <p>完全オーダーメイドのプレミアムブース。ブランド世界観を最大限に表現。</p>
+          <a href="#" class="btn btn-outline btn-sm">詳細を見る →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== Comparison Table ====== -->
+<section class="section" id="comparison">
+  <div class="container">
+    <h2 class="section-title">ブースタイプ比較</h2>
+    <p class="section-subtitle">目的と予算に合わせて最適なブースタイプをお選びください</p>
+
+    <div class="resource-banner">
+      <strong>🔧 デザインリソース適用:</strong>
+      比較表は <strong>HyperUI</strong> の table パターンを参考に実装。デザイントークンは <strong>DESIGN.md</strong> から適用。Impeccable の <code>polish</code> コマンドで余白・整列を調整。
+    </div>
+
+    <table class="comparison-table">
+      <thead>
+        <tr>
+          <th>項目</th>
+          <th>スタンダード 3×3m</th>
+          <th>セミカスタム 6×4m</th>
+          <th>フルカスタム 9×6m</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>規模</strong></td>
+          <td>最小（1小間）</td>
+          <td>中型（2〜4小間）</td>
+          <td>大規模（6小間〜）</td>
+        </tr>
+        <tr>
+          <td><strong>デザイン</strong></td>
+          <td>テンプレート</td>
+          <td>ハイブリッド</td>
+          <td>完全オーダーメイド</td>
+        </tr>
+        <tr>
+          <td><strong>設営期間</strong></td>
+          <td>2〜3日</td>
+          <td>4〜6日</td>
+          <td>7〜14日</td>
+        </tr>
+        <tr>
+          <td><strong>予算目安</strong></td>
+          <td>50〜150万円</td>
+          <td>200〜500万円</td>
+          <td>600万円〜</td>
+        </tr>
+        <tr>
+          <td><strong>カスタマイズ性</strong></td>
+          <td><span class="check">★</span>☆☆☆</td>
+          <td><span class="check">★★★</span>☆</td>
+          <td><span class="check">★★★★</span></td>
+        </tr>
+        <tr>
+          <td><strong>最短見積もり</strong></td>
+          <td><span class="check">✓</span> 即日</td>
+          <td><span class="check">✓</span> 2日</td>
+          <td><span class="check">✓</span> 1週間</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====== Testimonials ====== -->
+<section class="section" id="testimonials" style="background:var(--muted)">
+  <div class="container">
+    <h2 class="section-title">お客様の声</h2>
+    <p class="section-subtitle">実際にご利用いただいたお客様からの評価</p>
+
+    <div class="resource-banner">
+      <strong>🔧 デザインリソース適用:</strong>
+       testimonial カードは <strong>HyperUI</strong> の testimonial パターンを採用。カラーとスペーシングは <strong>DESIGN.md</strong> に準拠。アニメーションは <strong>Magic UI</strong> のスタガー効果を参考に実装。
+    </div>
+
+    <div class="testimonial-grid">
+      <div class="testimonial-card animate-slide-up delay-1">
+        <div class="testimonial-text">「初めての展示会出展で不安でしたが、オージャストの提案から設営まで全てスムーズに進みました。当日のブース品質も想像以上で、来場者からの反響も上々でした。」</div>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">A</div>
+          <div>
+            <div class="testimonial-name">青山 様</div>
+            <div class="testimonial-role">製造業・マーケティング部</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="testimonial-card animate-slide-up delay-2">
+        <div class="testimonial-text">「毎回異なる会場での出展が多いのですが、オージャストは各会場の特性をよく理解しており、スピーディーに対応してくれます。リピートして本当に良かったです。」</div>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">S</div>
+          <div>
+            <div class="testimonial-name">佐藤 様</div>
+            <div class="testimonial-role">IT企業・広報部</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="testimonial-card animate-slide-up delay-3">
+        <div class="testimonial-text">「限られた予算の中で最大の効果を出したいと相談したところ、予算内で最もインパクトのあるデザインを提案していただきました。コストパフォーマンスに大満足です。」</div>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">T</div>
+          <div>
+            <div class="testimonial-name">高橋 様</div>
+            <div class="testimonial-role">医療機器メーカー・事業開発</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====== Contact Form ====== -->
+<section class="section" id="contact">
+  <div class="container">
+    <h2 class="section-title">お見積もり・お問い合わせ</h2>
+    <p class="section-subtitle">ブース制作に関するご相談はお気軽に</p>
+
+    <div class="resource-banner">
+      <strong>🔧 デザインリソース適用:</strong>
+      フォームは <strong>shadcn/ui</strong> の form/input/button コンポーネントを参考に実装。フォーカスリング・エラー状態・ラベル配置を再現。カラーは <strong>DESIGN.md</strong> の primary/muted/error 変数を適用。
+    </div>
+
+    <div class="form-card">
+      <form onsubmit="event.preventDefault();alert('フォーム送信デモ（実際の送信は行われません）')">
+        <div class="form-group">
+          <label for="company">会社名 <span style="color:var(--error)">*</span></label>
+          <input type="text" id="company" placeholder="株式会社オージャスト" required>
+        </div>
+        <div class="form-group">
+          <label for="name">お名前 <span style="color:var(--error)">*</span></label>
+          <input type="text" id="name" placeholder="山田 太郎" required>
+        </div>
+        <div class="form-group">
+          <label for="email">メールアドレス <span style="color:var(--error)">*</span></label>
+          <input type="email" id="email" placeholder="info@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="phone">電話番号</label>
+          <input type="tel" id="phone" placeholder="03-XXXX-XXXX">
+        </div>
+        <div class="form-group">
+          <label for="booth-size">ご希望のブースサイズ</label>
+          <select id="booth-size">
+            <option value="">選択してください</option>
+            <option value="3x3">3×3m（1小間）</option>
+            <option value="6x4">6×4m（2小間）</option>
+            <option value="9x6">9×6m（4小間）</option>
+            <option value="custom">カスタムサイズ</option>
+            <option value="unknown">未定・相談したい</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="message">メッセージ</label>
+          <textarea id="message" placeholder="ご質問・ご要望があればお書きください"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%">送信する</button>
+        <p style="font-size:0.75rem;text-align:center;margin-top:var(--space-md);color:var(--muted-foreground)">
+          送信ボタンを押すことで、<a href="#">プライバシーポリシー</a>に同意したものとみなします。
+        </p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ====== CTA ====== -->
+<section class="section">
+  <div class="container">
+    <div class="cta-section">
+      <h2>まずは無料相談から</h2>
+      <p>展示会ブース制作に関するお悩み、予算感のご相談、<br>過去の実績のご紹介まで、お気軽にお問い合わせください。</p>
+      <a href="#contact" class="btn btn-accent">無料相談を予約する</a>
+    </div>
+  </div>
+</section>
+
+<!-- ====== Footer ====== -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <div style="font-size:1.125rem;font-weight:700;color:#fff;margin-bottom:var(--space-md)">株式会社オージャスト</div>
+      <p style="color:hsla(0,0%,100%,0.6);font-size:0.875rem;max-width:none">
+        展示会ブースのデザイン・制作・設営・運営をワンストップで提供。<br>
+        東京・大阪・名古屋対応。
+      </p>
+    </div>
+    <div>
+      <h4>サービス</h4>
+      <a href="#">ブース一覧</a>
+      <a href="#">実績紹介</a>
+      <a href="#">無料相談</a>
+      <a href="#">資料請求</a>
+    </div>
+    <div>
+      <h4>会社情報</h4>
+      <a href="#">会社概要</a>
+      <a href="#">スタッフ紹介</a>
+      <a href="#">採用情報</a>
+      <a href="#">お知らせ</a>
+    </div>
+    <div>
+      <h4>サポート</h4>
+      <a href="#">よくある質問</a>
+      <a href="#">プライバシーポリシー</a>
+      <a href="#">特定商取引法</a>
+      <a href="#">お問い合わせ</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="container">© 2026 株式会社オージャスト</div>
+  </div>
+</footer>
+
+<!-- ====== Filter script ====== -->
+<script>
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    // Demo: filter animation (no actual filtering in static demo)
+    const cards = document.querySelectorAll('.booth-card');
+    cards.forEach((card, i) => {
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(10px)';
+      setTimeout(() => {
+        card.style.opacity = '1';
+        card.style.transform = 'translateY(0)';
+        card.style.transition = 'all .3s ease';
+      }, i * 80);
+    });
+  });
+});
+</script>
+</body>
+</html>

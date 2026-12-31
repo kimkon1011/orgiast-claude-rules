@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
-import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
+import { loadConfig as loadLedgerConfig, reserveApprovals } from './lib/send-ledger-reserve.mjs';
 import { nextStepsOutput } from './lib/send-unblock.mjs';
 import { judgeInstruction, classifyRecipient, decideMode } from './lib/send-instruction-judge.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
@@ -20,11 +20,8 @@ const approvalReadOptions = (cfg, deps, now) => ({ listMessages: deps.listMessag
   maxPages: cfg.scan.maxPagesForApproval ?? 200, limit: cfg.scan.pageSize,
   notBefore: new Date(Date.parse(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString() });
 export function loadConfig() {
-  const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
-  return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
-    internalRecipients: readJson(new URL('../config/internal-senders.json', import.meta.url)),
-    sendInstructionJudge: readJson(new URL('../config/send-instruction-judge.json', import.meta.url)),
-    staffAddresses: optional(new URL('../config/staff-addresses.json', import.meta.url)) };
+  return { ...loadLedgerConfig(),
+    sendInstructionJudge: readJson(new URL('../config/send-instruction-judge.json', import.meta.url)) };
 }
 export function ledgerDirectory({ home = process.env.ORGIAST_HOME || os.homedir(), env = process.env } = {}) {
   return env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger');

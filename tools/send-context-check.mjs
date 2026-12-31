@@ -29,7 +29,7 @@ const responseError = async (label, response) => {
   const body = await response.text().catch(() => '');
   return new Error(`${label} HTTP ${response.status}${body ? `: ${body}` : ''}`);
 };
-import { normalize, addressOf, loadInternalSenders, matchBeeperInternalChat, classifyMessage } from './lib/send-parties.mjs';
+import { normalize, addressOf, configuredEmails, isInternalEmail, loadInternalSenders, matchBeeperInternalChat, classifyMessage } from './lib/send-parties.mjs';
 export { loadInternalSenders, matchBeeperInternalChat, classifyMessage };
 export function labelHistory(messages) {
   return messages.map(message => `${message.at || ''} [${message.party === 'internal' ? '自社' : '相手'}] ${message.sender || ''}: ${String(message.text || '').replace(/\s+/g, ' ').slice(0, 2000)}`);
@@ -347,8 +347,8 @@ export async function resolveKimApprovedRecipient(channel, target, {
   const senders = internalSenders || loadInternalSenders();
   const raw = String(target ?? '').trim();
   if (channel === 'gmail') {
-    const address = addressOf(raw);
-    const allowed = Boolean(address) && (senders.emailAddresses.has(address) || senders.emailDomains.has(address.split('@')[1] || ''));
+    const address = addressOf(raw.normalize('NFKC')) || addressOf(raw);
+    const allowed = isInternalEmail(raw, senders);
     return { allowed, resolvedId: address || raw, source: allowed ? 'internal-senders' : null };
   }
   if (channel === 'beeper' || channel === 'line') {
@@ -363,7 +363,7 @@ export async function resolveKimApprovedRecipient(channel, target, {
     }
     const allowed = senders.lineDisplayNames.has(normalize(raw))
       || senders.discordUserIds.has(raw)
-      || senders.emailAddresses.has(addressOf(raw));
+      || configuredEmails(senders).has(addressOf(raw));
     return { allowed, resolvedId: raw, source: allowed ? 'internal-senders' : null };
   }
   if (channel !== 'discord') return { allowed: false, resolvedId: raw, source: null };

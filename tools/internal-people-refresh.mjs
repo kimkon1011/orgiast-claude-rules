@@ -2,6 +2,7 @@
 // REQUESTED-BY: 金さん 2026-12-31（毎月更新）
 import { parseArgs } from 'node:util';
 import { writeJsonDurableSync } from './lib/durable-write.mjs';
+import { internalPeopleFile, normalizePeopleEmail } from './lib/internal-people.mjs';
 // 社内の相手一覧を毎月作り直し、非公開 Google シートへ書く。
 // 氏名・メールをコード・テスト・ログ・標準出力に絶対に書かない（件数だけ出力）。
 import { createSheetsClient } from './lib/sheets-dwd.mjs';
@@ -256,6 +257,27 @@ async function publish(client, sheetId, result, previousLength, timestamp) {
     counts.assistantCount, counts.emailUnregisteredCount, '成功']]);
 }
 
+function snapshotFromRows(rows, now) {
+  const [type, address, updated] = columns(rows, ['区分', 'メール', '更新日'], OUTPUT_TAB);
+  const emails = new Set();
+  let listUpdatedAt = '';
+  for (const row of rows.slice(1)) {
+    const day = parseDate(row[updated]);
+    if (day && day > listUpdatedAt) listUpdatedAt = day;
+    if (!['社員・アルバイト', 'アシスタント'].includes(text(row[type]))) continue;
+    const value = normalizePeopleEmail(row[address]);
+    if (value) emails.add(value);
+  }
+  requireData(listUpdatedAt, '一覧の更新日が不正');
+  return { version: 1, listUpdatedAt, fetchedAt: now.toISOString(), emails: [...emails] };
+}
+
+function saveSnapshot(home, snapshot) {
+  const file = internalPeopleFile(home);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  writeJsonDurableSync(file, snapshot, { mode: 0o600 });
+}
+
 function notifyFailure(home, message, day) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-people-'));
   try {
@@ -298,15 +320,17 @@ export async function main(args = process.argv.slice(2), {
     const { values } = parseArgs({ args, options: {
       sheet: { type: 'string' }, today: { type: 'string' }, monthly: { type: 'boolean' },
       force: { type: 'boolean' }, 'dry-run': { type: 'boolean' },
+      'snapshot-only': { type: 'boolean' },
     } });
     if (values.today !== undefined) {
       requireData(/^\d{4}-\d\d-\d\d$/.test(values.today) && parseDate(values.today), '基準日が不正');
       today = values.today;
     }
+    const snapshotOnly = values['snapshot-only'];
     const month = jstDay.slice(0, 7);
-    if (values.monthly && +jstDay.slice(8) < 6) return 0;
+    if (!snapshotOnly && values.monthly && +jstDay.slice(8) < 6) return 0;
     stage = '月次状態の読み込み';
-    if (!dryRun) {
+    if (!snapshotOnly && !dryRun) {
       loadState();
       if (values.monthly && state.lastSuccessMonth === month) return 0;
     }
@@ -314,8 +338,15 @@ export async function main(args = process.argv.slice(2), {
     const id = text(values.sheet ?? process.env.INTERNAL_PEOPLE_SHEET_ID ?? DEFAULT_SHEET_ID);
     requireData(/^[\w-]+$/.test(id), '出力先の --sheet または INTERNAL_PEOPLE_SHEET_ID を確認してください');
     requireData(!SOURCE_IDS.has(id), '元シートへの書き込みは禁止');
-    stage = '元データの読み取り';
+    stage = snapshotOnly ? '一覧の読み取り' : '元データの読み取り';
     client ??= createSheetsClient({ totalTimeoutMs: 100000 });
+    if (snapshotOnly) {
+      const snapshot = snapshotFromRows(await client.get(id, OUTPUT_RANGE), now);
+      stage = '写しの保存';
+      if (!dryRun) saveSnapshot(home, snapshot);
+      stdout(JSON.stringify({ emailCount: snapshot.emails.length }));
+      return 0;
+    }
     const result = buildInternalPeople({ ...await readSources(client), today });
     stage = '前回一覧の読み取り';
     const meta = await client.metadata(id);
@@ -339,6 +370,8 @@ export async function main(args = process.argv.slice(2), {
     if (!dryRun) {
       stage = '一覧の更新・照合または更新記録の追記';
       await publish(client, id, result, previous.length, timestamp);
+      stage = '写しの保存';
+      saveSnapshot(home, snapshotFromRows(result.rows, now));
       stage = '月次状態の保存';
       save({ lastSuccessMonth: month });
     }

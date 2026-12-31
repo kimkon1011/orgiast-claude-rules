@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildInternalPeople, main, normalizeName, parseDate } from './internal-people-refresh.mjs';
+import { internalPeopleFile } from './lib/internal-people.mjs';
 
 const salary = (name, amount = 1000, stop = '') => [name, '', '', '', amount, '', '', stop];
 const tab = (title, date, ...data) => ({ title, rows: [[], ['', date], [], ['氏名'], ...data] });
@@ -114,6 +115,54 @@ function fixture(t, oldCount = 0) {
   });
   return { run, clock, previous, client, src, writes, messages, notices, output, reads, data, home };
 }
+
+test('月次の公開と照合が成功したときだけ、氏名のない写しを保存する', async t => {
+  const f = fixture(t);
+  const file = internalPeopleFile(f.home);
+  f.src.assistants.push(registration(46027, '架空0', ' Assistant1@EXAMPLE.NET '));
+  const append = f.client.append;
+  f.client.append = async () => { throw new Error('private@example.net'); };
+  assert.equal(await f.run('--monthly'), 1);
+  assert.equal(fs.existsSync(file), false);
+  f.client.append = append;
+  assert.equal(await f.run('--monthly'), 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
+    version: 1, fetchedAt: f.clock.now.toISOString(), listUpdatedAt: '2026-01-06',
+    emails: ['c@example.com', 'assistant1@example.net'],
+  });
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.doesNotMatch(JSON.stringify([f.output, f.messages, f.notices]), /@|架空/);
+});
+
+test('snapshot-only は一覧だけを読み、最新日と対象区分の一意なメールだけを保存する', async t => {
+  const f = fixture(t);
+  const file = internalPeopleFile(f.home);
+  f.client.metadata = async () => { throw new Error('unexpected metadata'); };
+  f.client.written = [
+    ['区分', '氏名', 'メール', '最終支払日', '備考', '根拠', '更新日'],
+    ['社員・アルバイト', '架空A', ' staff@example.net ', '', '', '', '2026-01-02'],
+    ['アシスタント', '架空B', 'Ａ@example.net', '', '', '', '2026-01-05'],
+    ['アシスタント', '架空C', 'a@EXAMPLE.NET', '', '', '', '2026-01-01'],
+    ['アシスタント', '架空D', ''],
+    ['その他', '架空E', 'other@example.net'],
+    ['会社ドメイン', '', '@example.net', '', '', '', '2026-01-03'],
+  ];
+  assert.equal(await f.run('--snapshot-only', '--dry-run'), 0);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(await f.run('--snapshot-only'), 0);
+  assert.deepEqual(f.reads, ["'一覧'!A:G", "'一覧'!A:G"]);
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['internal-people.json']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {
+    version: 1, fetchedAt: f.clock.now.toISOString(), listUpdatedAt: '2026-01-05',
+    emails: ['staff@example.net', 'a@example.net'],
+  });
+  assert.deepEqual(f.output.map(v => JSON.parse(v)), [{ emailCount: 2 }, { emailCount: 2 }]);
+  f.client.written = [['区分', 'メール', '更新日'], ['アシスタント', 'other@example.net', 'invalid']];
+  assert.equal(await f.run('--snapshot-only'), 1);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).listUpdatedAt, '2026-01-05');
+  assert.doesNotMatch(JSON.stringify([f.output, f.messages, f.notices]), /@|架空/);
+});
 
 test('当月なし・前回のちょうど半数は通り、旧行を一括で空にし、件数だけ出力', async t => {
   const f = fixture(t, 62);

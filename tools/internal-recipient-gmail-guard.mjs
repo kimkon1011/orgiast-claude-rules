@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { readStdin } from './transcript-tail.mjs';
+import { loadInternalPeopleEmails, normalizePeopleEmail } from './lib/internal-people.mjs';
 
 export const GMAIL_WRITE_ACTIONS = ['create_draft', 'send_message', 'update_draft', 'reply', 'forward'];
 export const TARGET = new RegExp(`^mcp__claude_ai_Gmail(?:_\\d+)?__(${GMAIL_WRITE_ACTIONS.join('|')})$`);
@@ -41,7 +42,7 @@ export function extractAddresses(toolInput) {
   const addresses = new Set();
   function visit(value, recipient = false) {
     if (typeof value === 'string') {
-      if (recipient) for (const match of value.matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) addresses.add(match[0].toLowerCase());
+      if (recipient) for (const match of value.normalize('NFKC').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) addresses.add(match[0].toLowerCase());
     } else if (Array.isArray(value)) {
       for (const item of value) visit(item, recipient);
     } else if (value && typeof value === 'object') {
@@ -56,7 +57,13 @@ export function isInternal(addr, ledger) {
   const normalized = String(addr).trim().toLowerCase();
   const domain = normalized.slice(normalized.lastIndexOf('@') + 1);
   return ledger.addresses.some((item) => item.trim().toLowerCase() === normalized)
+    || ledger.peopleEmails?.has(normalizePeopleEmail(addr))
     || (normalized.includes('@') && ledger.domains.some((item) => item.trim().toLowerCase() === domain));
+}
+
+function internalLabel(internal, ledger) {
+  return internal.some(addr => ledger.peopleEmails?.has(normalizePeopleEmail(addr)))
+    ? '該当するメールアドレス' + internal.length + '件' : internal.join(', ');
 }
 
 function recipientAddresses(value) {
@@ -101,7 +108,7 @@ export function judge(hookInput, ledger) {
   const addresses = extractAddresses({ to, cc, bcc });
   const internal = addresses.filter((addr) => isInternal(addr, ledger));
   if (!shouldBlockInternal({ to, cc, bcc }, ledger)) return { decision: 'pass', addresses, internal };
-  const reason = `[INTERNAL-RECIPIENT] ${internal.join(', ')} は内部（社内・グループ会社・スタッフ）宛です。Claude が Discord の DM で送り、Gmail の下書き・送信は作らないでください。既存メールの転送は node tools/gmail-draft.mjs --forward <messageId> --to <宛先> で可能です。Discord で送れない時だけ、チャット本文に「宛先／用件／本文」をコピペできる完成形で表示してください。Gmail 下書きは顧客・取引先・外部の人宛だけ有効です。台帳: ~/.claude/internal-recipients.json`;
+  const reason = `[INTERNAL-RECIPIENT] ${internalLabel(internal, ledger)} は内部（社内・グループ会社・スタッフ）宛です。Claude が Discord の DM で送り、Gmail の下書き・送信は作らないでください。既存メールの転送は node tools/gmail-draft.mjs --forward <messageId> --to <宛先> で可能です。Discord で送れない時だけ、チャット本文に「宛先／用件／本文」をコピペできる完成形で表示してください。Gmail 下書きは顧客・取引先・外部の人宛だけ有効です。台帳: ~/.claude/internal-recipients.json`;
   return { decision: 'block', addresses, internal, reason };
 }
 
@@ -196,7 +203,7 @@ export function isGmailRestWriteCommand(command) {
 
 export function extractCommandAddresses(command) {
   const addresses = new Set();
-  for (const match of String(command ?? '').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) {
+  for (const match of String(command ?? '').normalize('NFKC').matchAll(new RegExp(EMAIL_ADDRESS.source, EMAIL_ADDRESS.flags))) {
     // form/query 風の `to=address@example.com` は、`=` が RFC 上ローカル部に使えるため
     // 素のメール正規表現では `to=address@example.com` 全体になる。宛先キーだけを除く。
     addresses.add(match[0].replace(/^(?:to|cc|bcc)=/i, '').toLowerCase());
@@ -211,7 +218,7 @@ export function judgeBash(hookInput, ledger) {
     const addresses = extractCommandAddresses(command);
     const internal = addresses.filter((addr) => isInternal(addr, ledger));
     if (addresses.length && internal.length === addresses.length) {
-      const reason = `[INTERNAL-RECIPIENT] ${internal.join(', ')} は内部（社内・グループ会社・スタッフ）宛です。Gmail REST API を使った下書き・送信は行わず、Claude が Discord の DM で送ってください。Discord で送れない時だけ、チャット本文に「宛先／用件／本文」をコピペできる完成形で表示してください。台帳: ~/.claude/internal-recipients.json`;
+      const reason = `[INTERNAL-RECIPIENT] ${internalLabel(internal, ledger)} は内部（社内・グループ会社・スタッフ）宛です。Gmail REST API を使った下書き・送信は行わず、Claude が Discord の DM で送ってください。Discord で送れない時だけ、チャット本文に「宛先／用件／本文」をコピペできる完成形で表示してください。台帳: ~/.claude/internal-recipients.json`;
       return { decision: 'block', addresses, internal, reason };
     }
   }
@@ -230,6 +237,8 @@ export function loadLedger({ home = process.env.ORGIAST_HOME || os.homedir() } =
     // githubHandles は任意項目。既に ~/.claude/internal-recipients.json を持つ他PCを壊さないため
     // 未定義を許容する（欠けていてもキーを足さず、参照側で [] に倒す）。
     if (ledger.githubHandles !== undefined && (!Array.isArray(ledger.githubHandles) || !ledger.githubHandles.every((item) => typeof item === 'string'))) throw new Error('台帳の形式が不正です (githubHandles)');
+    const peopleEmails = loadInternalPeopleEmails({ home });
+    if (peopleEmails.size) ledger.peopleEmails = peopleEmails;
     return ledger;
   };
   try {

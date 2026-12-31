@@ -14,13 +14,12 @@
  * P-0014: 残存タスクによる業務遅延防止策 — タスク検出後に自動リセット処理を追加し、
  * 窓表示を防止するスクリプトを組み込む。
  */
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
-import { classifyTaskActions, inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
+import { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 
 const __dirname = import.meta.dirname;
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -49,8 +48,8 @@ ConvertTo-Json -InputObject @{ tasks = $tasks; exclude = $exclude } -Depth 6 -Co
  * 窓表示タスクを検出する。
  * @returns {{ names: string[], tasks: object[] }} 窓が出るタスク名の配列と元データ
  */
-export function detectWindowTasks() {
-  const raw = getScheduledTasks();
+export function detectWindowTasks(spawnImpl = spawnSync) {
+  const raw = getScheduledTasks(spawnImpl);
   const tasks = Array.isArray(raw) ? raw : raw.tasks;
   const exclude = Array.isArray(raw) ? [] : (raw.exclude || []);
   const names = classifyTaskActions(tasks, { exclude });
@@ -80,17 +79,17 @@ export function applyWindowTaskFix(spawnImpl = spawnSync) {
 
 /**
  * 検出＋修復を1度に行う。
- * @param {{ dryRun?: boolean }} options
+ * @param {{ dryRun?: boolean, spawnImpl?: typeof spawnSync }} options
  * @returns {{ detected: string[], wrapped: number, skipped: number }}
  */
 export function resetWindowTasks(options = {}) {
-  const { dryRun = false } = options;
-  const { names, tasks } = detectWindowTasks();
+  const { dryRun = false, spawnImpl = spawnSync } = options;
+  const { names } = detectWindowTasks(spawnImpl);
   if (dryRun) return { detected: names, wrapped: 0, skipped: 0 };
   if (names.length === 0) return { detected: [], wrapped: 0, skipped: 0 };
-  const result = applyWindowTaskFix();
+  const result = applyWindowTaskFix(spawnImpl);
   // 修復後に再検出して、残存を確認
-  const { names: remaining } = detectWindowTasks();
+  const { names: remaining } = detectWindowTasks(spawnImpl);
   return { detected: names, wrapped: result.wrapped, skipped: result.skipped, remaining };
 }
 
@@ -100,32 +99,18 @@ export function resetWindowTasks(options = {}) {
 export function registerAsScheduledTask(options = {}) {
   const { dryRun = false, platform = process.platform, spawnImpl = spawnSync } = options;
   if (platform !== 'win32') return { skipped: 'Windows 以外はスキップ' };
-  const home = process.env.USERPROFILE || os.homedir();
-  const toolsDir = path.join(home, '.claude', 'tools');
-  const vbs = path.join(toolsDir, 'run-hidden.vbs');
-  const sourceVbs = path.join(REPO_ROOT, 'tools', 'run-hidden.vbs');
-  const ensureRunHidden = path.join(REPO_ROOT, 'tools', 'ensure-run-hidden.ps1');
-  if (!dryRun) {
-    // run-hidden.vbs のコピーを確保
-    fs.mkdirSync(toolsDir, { recursive: true });
-    if (fs.existsSync(sourceVbs)) {
-      const dest = path.join(toolsDir, 'run-hidden.vbs');
-      if (!fs.existsSync(dest) || fs.readFileSync(sourceVbs, 'utf8') !== fs.readFileSync(dest, 'utf8')) {
-        fs.copyFileSync(sourceVbs, dest);
-      }
-    }
-  }
+  // New-HiddenScheduledTaskAction が Ensure-RunHidden で VBS を配置する。
+  const quote = value => "'" + value.replaceAll("'", "''") + "'";
+  const ensureRunHidden = path.join(__dirname, 'ensure-run-hidden.ps1');
   const script = `
 $ErrorActionPreference = 'Stop'
-. '${ensureRunHidden.replace(/\\/g, '\\\\')}'
+. ${quote(ensureRunHidden)}
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = try { New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited } catch { $null }
 $once = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $logon = try { New-ScheduledTaskTrigger -AtLogOn -User $user } catch { New-ScheduledTaskTrigger -AtLogOn }
 $logon.Delay = 'PT1M'
-$action = New-HiddenScheduledTaskAction -Execute 'powershell.exe' -ChildArgument @(
-  '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '${path.join(REPO_ROOT, 'tools', 'task-window-reset.mjs').replace(/\\/g, '\\\\')}'
-)
+$action = New-HiddenScheduledTaskAction -Execute ${quote(process.execPath)} -ChildArgument @(${quote(fileURLToPath(import.meta.url))})
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 if ($principal) {
   try { Register-ScheduledTask -TaskName 'OrgiastTaskWindowReset' -Action $action -Trigger @($logon, $once) -Settings $settings -Principal $principal -Force | Out-Null }
@@ -145,17 +130,17 @@ Write-Output 'OK: OrgiastTaskWindowReset registered'
   return { registered: true, output: String(result.stdout).replace(/^﻿/, '').trim() };
 }
 
-export function main(argv = process.argv.slice(2)) {
+export function main(argv = process.argv.slice(2), { platform = process.platform, spawnImpl = spawnSync } = {}) {
   const dryRun = argv.includes('--dry-run');
   const jsonOutput = argv.includes('--json');
   const register = argv.includes('--register');
   if (register) {
-    const result = registerAsScheduledTask({ dryRun });
+    const result = registerAsScheduledTask({ dryRun, platform, spawnImpl });
     if (jsonOutput) { console.log(JSON.stringify(result)); return 0; }
     console.log(dryRun ? JSON.stringify(result) : result.output || JSON.stringify(result));
     return 0;
   }
-  const { names } = detectWindowTasks();
+  const { names } = detectWindowTasks(spawnImpl);
   if (names.length === 0) {
     if (jsonOutput) { console.log(JSON.stringify({ detected: [], status: 'clean' })); return 0; }
     console.log('窓が出る起動の定期タスクはありません');
@@ -163,7 +148,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   if (jsonOutput) {
     if (dryRun) { console.log(JSON.stringify({ detected: names, status: 'dry-run' })); return 0; }
-    const result = resetWindowTasks();
+    const result = resetWindowTasks({ spawnImpl });
     console.log(JSON.stringify(result));
     return result.remaining?.length ? 1 : 0;
   }
@@ -173,9 +158,9 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
   console.log('task-hide-guard.ps1 で包み直しを実行します…');
-  const result = applyWindowTaskFix();
+  const result = applyWindowTaskFix(spawnImpl);
   console.log(`修復完了: wrapped=${result.wrapped} / skipped=${result.skipped}`);
-  const { names: remaining } = detectWindowTasks();
+  const { names: remaining } = detectWindowTasks(spawnImpl);
   if (remaining.length) {
     console.log(`⚠ 修復後も窓が出るタスクが残っています: ${remaining.join(', ')}`);
     return 1;

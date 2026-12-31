@@ -1131,6 +1131,11 @@
       "reason": "全PCの非表示タスク実行・窓出現記録を converge で登録する"
     },
     {
+      "path": "tools/task-window-reset.mjs",
+      "scope": "kim-only",
+      "reason": "明示的に登録する補助ツール。全PCでは既存の task-hide-guard が動作するため二重登録しない"
+    },
+    {
       "path": "tools/task-hide-guard.ps1",
       "scope": "fleet",
       "step": "task:task-hide-guard",

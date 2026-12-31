@@ -214,7 +214,7 @@ test('CLIはoutbox失敗後も他の指示を実行し、JSONと終了コード2
   fs.appendFileSync(path.join(dir, 'order-004.md'), `\n## 指示ID: ${laterId}\n後続\n`, 'utf8');
   fs.appendFileSync(path.join(dir, 'summary-004.md'), `\n${laterId} 着手済み\n`, 'utf8');
   fs.writeFileSync(path.join(dir, 'push-outbox'), 'ディレクトリを作れない状態', 'utf8');
-  const child = spawnSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', dir, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00', '--act'], { encoding: 'utf8' });
+  const child = spawnSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', dir, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00', '--act'], { windowsHide: true, encoding: 'utf8' });
   assert.equal(child.status, 2, child.stderr);
   const result = JSON.parse(child.stdout);
   assert.equal(result.ok, false);
@@ -374,7 +374,7 @@ test('元本文の全見出しレベル・字下げ・全角コロン・行内�
 });
 
 test('fixture CLIはネットワークなしでJSONを返す', () => {
-  const output = execFileSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', FIXTURE, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00'], { encoding: 'utf8' });
+  const output = execFileSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', FIXTURE, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00'], { windowsHide: true, encoding: 'utf8' });
   const result = JSON.parse(output);
   assert.equal(result.counts.unpicked, 1);
   assert.equal(result.counts.picked, 1);
@@ -836,4 +836,22 @@ test('Drive分割読み込みは20個目で終端を確認できた場合だけ�
     else await assert.rejects(result, /20 chunks/);
     assert.equal(calls, 20);
   }
+});
+
+test('999は受領ファイル両方が未設置なら一覧のみ、summaryがあれば受領済み、設置後は振り替える', async t => {
+  const f = deadlineFixture(t);
+  const id = '20261217-0826-999-alpha';
+  f.write('order-999.md', `## 指示 ${id}\n期限: 2026-12-17 12:00\n`);
+  const run = () => runCli([...f.args.slice(0, -1), '999,011']);
+  const result = await run();
+  assert.deepEqual(result.actions.map(a => a.type), ['list-only']);
+  assert.match(f.read('order-pickup-status.md'), /受領の記録が未設置（自動振り替え対象外）/);
+  assert.equal(fs.existsSync(path.join(f.dir, 'summary-000-append.md')), false);
+  assert.equal(fs.existsSync(path.join(f.dir, 'order-011.md')), false);
+  f.write('summary-999.md', id);
+  assert.equal((await run()).counts.picked, 1);
+  f.write('summary-999.md', '');
+  f.write('order-pickup-ack-999.json', '{}');
+  assert.equal((await run()).actions[0].type, 'reassign');
+  assert.match(f.read('order-011.md'), /999-alpha/);
 });

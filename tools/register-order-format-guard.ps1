@@ -1,7 +1,7 @@
 ﻿param(
   [string]$RepoDir,
   [Parameter(Mandatory = $true)]
-  [ValidateSet('011', '018')]
+  [ValidateSet('000', '018')]
   [string]$Pc,
   [switch]$WhatIf
 )

@@ -76,8 +76,27 @@ test('見出しにしか指示IDがない新指示はCLIがexit 1で拒否する
   fs.writeFileSync(file, BEFORE);
   fs.writeFileSync(body, '## 相談 指示ID: 20261212-1655-014-fuwa-routing-design（ふわ）\n内容');
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./order-append.mjs', import.meta.url)),
-    '--file', file, '--body-file', body], { encoding: 'utf8' });
+    '--file', file, '--body-file', body], { windowsHide: true, encoding: 'utf8' });
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /指示ID: 行が必要/);
   assert.equal(fs.readFileSync(file, 'utf8'), BEFORE);
+});
+
+test('標準化後に1件であることと既存の見出しだけのIDも照合する', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-local-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'order.md');
+  const heading = '## 指示 20261218-0900-999-alpha';
+  fs.writeFileSync(file, heading);
+  assert.throws(() => appendOrder(file, heading), /既に存在/);
+  assert.throws(() => appendOrder(file, '指示ID: A\n## 指示 20261218-0910-999-beta'), /ちょうど1つ/);
+  assert.equal(fs.readFileSync(file, 'utf8'), heading);
+  assert.deepEqual(appendOrder(file, '## 指示 20261218-0910-999-beta').problems, []);
+});
+
+test('読み戻しでID行が失われ見出しだけ残っても検出する', () => {
+  const id = '20261218-0900-999-alpha';
+  const heading = '## 指示 ' + id;
+  assert.equal(verifyAppend('', heading, id).length, 1);
+  assert.deepEqual(verifyAppend('', heading + '\n指示ID: ' + id, id), []);
 });

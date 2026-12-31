@@ -126,7 +126,7 @@ $logon.Delay = 'PT1M'
 $action = New-HiddenScheduledTaskAction -Execute 'powershell.exe' -ChildArgument @(
   '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '${path.join(REPO_ROOT, 'tools', 'task-window-reset.mjs').replace(/\\/g, '\\\\')}'
 )
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 if ($principal) {
   try { Register-ScheduledTask -TaskName 'OrgiastTaskWindowReset' -Action $action -Trigger @($logon, $once) -Settings $settings -Principal $principal -Force | Out-Null }
   catch { Register-ScheduledTask -TaskName 'OrgiastTaskWindowReset' -Action $action -Trigger @($logon, $once) -Settings $settings -Force | Out-Null }

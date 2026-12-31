@@ -42,6 +42,13 @@ test('写しの個人宛は件数だけで止め、外部To・転送・別人は
   const result = judge(hook({ to }), local);
   assert.equal(result.decision, 'block');
   assert.doesNotMatch(result.reason, /assistant1|example\.net/);
+  assert.equal(judge(hook({ to: 'Ａssistant1＠example.net' }), local).decision, 'block');
+  assert.equal(judge(hook({ to: 'Ｘ' + to }), local).decision, 'pass');
+  const shell = address => judgeBash({ tool_name: 'PowerShell',
+    tool_input: { command: 'curl -X POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send -d to=' + address } }, local);
+  assert.equal(shell(to).decision, 'block');
+  assert.doesNotMatch(shell(to).reason, /assistant1|example\.net/);
+  assert.equal(shell('customer@example.net').decision, 'pass');
   assert.equal(judge(hook({ to }, 'forward'), local).decision, 'pass');
   assert.equal(judge(hook({ to: 'assistant2@example.net' }), local).decision, 'pass');
   assert.equal(judge(hook({ to: 'customer@example.net', cc: to }), local).decision, 'pass');

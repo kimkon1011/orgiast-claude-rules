@@ -11,6 +11,7 @@ import { extractAddresses, extractMentions, GMAIL_WRITE_ACTIONS, githubHandles, 
 const ledger = JSON.parse(fs.readFileSync(new URL('./internal-recipients.default.json', import.meta.url), 'utf8'));
 const hook = (tool_input, action = 'create_draft', account = '') => ({ tool_name: `mcp__claude_ai_Gmail${account}__${action}`, tool_input });
 const script = fileURLToPath(new URL('./internal-recipient-gmail-guard.mjs', import.meta.url));
+process.env.ORGIAST_INTERNAL_PEOPLE_FILE = path.join(os.tmpdir(), 'no-guard-snapshot-' + process.pid, 'missing.json');
 function homeFor(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-recipient-'));
   fs.mkdirSync(path.join(home, '.claude'));
@@ -29,6 +30,24 @@ test('社内スタッフへの下書きを拒否し、理由にアドレスを�
 test('表示名付きの社内ドメインへの送信を拒否', () => {
   assert.equal(judge(hook({ to: '金功勇 <nishi@orgiast.jp>' }, 'send_message'), ledger).decision, 'block');
 });
+test('写しの個人宛は件数だけで止め、外部To・転送・別人は従来どおり通す', t => {
+  const home = homeFor(t);
+  const original = process.env.ORGIAST_INTERNAL_PEOPLE_FILE;
+  t.after(() => { process.env.ORGIAST_INTERNAL_PEOPLE_FILE = original; });
+  const file = path.join(home, 'people.json');
+  process.env.ORGIAST_INTERNAL_PEOPLE_FILE = file;
+  const to = 'assistant1@example.net';
+  fs.writeFileSync(file, JSON.stringify({ version: 1, listUpdatedAt: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), emails: [to] }));
+  const local = loadLedger({ home });
+  const result = judge(hook({ to }), local);
+  assert.equal(result.decision, 'block');
+  assert.doesNotMatch(result.reason, /assistant1|example\.net/);
+  assert.equal(judge(hook({ to }, 'forward'), local).decision, 'pass');
+  assert.equal(judge(hook({ to: 'assistant2@example.net' }), local).decision, 'pass');
+  assert.equal(judge(hook({ to: 'customer@example.net', cc: to }), local).decision, 'pass');
+  assert.equal(judge(hook({ to: [to, 'customer@example.net'] }), local).decision, 'pass');
+});
+
 test('外部顧客への下書きは通す', () => {
   assert.deepEqual(judge(hook({ to: 'customer@example.co.jp' }), ledger), { decision: 'pass', addresses: ['customer@example.co.jp'], internal: [] });
 });

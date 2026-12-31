@@ -704,7 +704,18 @@
       }
     ],
     "Stop": [
-      { "matcher": "*", "type": "command", "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"", "timeout": 15 },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/schedule-reality-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"",
+        "timeout": 15
+      },
       {
         "matcher": "*",
         "type": "command",

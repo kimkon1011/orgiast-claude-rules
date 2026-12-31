@@ -115,3 +115,5 @@
 - 型: 1つの経路（API・トークン・コネクタ）で確かめられないだけで「確かめられない」として人に状態を聞く。グロボのブラウザや間接的な確認を試さない。検査はあったが質問の形を拾えず、どの hook からも呼ばれていなかった（2026-12-28 GitHub Pro の確認）→ tools/lib/grobo-route-check.mjs に cannot-verify-ask を足し、tools/stop-gate-runner.mjs から自動で動かす（ポリシー名 grobo-route-stop）。決まりは R-006 の9。ゲート: tools/grobo-route-check.test.mjs・RT-40。
 - 型: 定期的に届ける物の範囲と中身を、受け手の用途からではなく、依頼が来た月と手元で取りやすい物から決める。完了を「今回置いた物がある」で判定し、欠けは受け手の指摘で分かる（2026-12-28 辻さんへの明細。12月分だけ→10・11月分の欠け→一覧でなく詳細画面が必要。最初の対策 #4689 も検査がどこからも呼ばれず、起点を誤登録すると期待0件で合格していた）→ 台帳 config/recurring-delivery.json に起点の根拠・用途・受け手が使えたかを必須にし、tools/pre-send-reply-check.mjs から recurring-delivery-gate を自動で呼ぶ。見張りは recurring-delivery-watch。横展開: 週次・日次・年次・メール。試験は正しい設定だけでなく、誤った設定と実際の送信文でも行う。
 - 型: 検査道具を作っただけで hook・Stop・定期実行につながず、事故の文が素通りする → orphan-gate-audit で週次に検出
+
+自分でできる作業を予定にする（2026-12-30）｜型: 待つ理由のない予定｜ゲート: schedule-reality-gate

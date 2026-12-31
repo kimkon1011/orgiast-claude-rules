@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-31 17:05 JST
+# session-status  PC=018  host=018  updated 2026-12-31 20:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 450
@@ -22,7 +22,7 @@
 - 018・board-cache・停止・最終更新 12/29 07:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・booth-pipeline・停止・最終更新 12/25 11:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・018 C ドライブ逼迫と ENOSPC（2026-11-29）・金さん待ち・C の空きを 40GB 以上にするには 48GB zip の削除が要り、削除は kim 承認必須（ki-20261128011329-8fd0 が 11/28 作成済み・shownCount=0 で未提示）。恒久対策の PR #2984 は衝突解消まで終わり CI 待ち。・期限なし（ただしバックアップの余裕は 5GB しかなく、再逼迫で ENOSPC 再発）・次:①承認が出たら C:\Users\kimko\Downloads\260224_view.zip を削除して `df -h /c` を読み戻す ②PR #2984 の CI 合格と auto-merge 着地を確認 ③codex-do の冷却リストが lane-doctor の実測生存を上書きする不具合を直す
-- 018・STATUS・金さん待ち・金さんの判断4点（PC事務が半分以上・学歴不問・ジモティーは追記・Indeed対象外）はすべて反映し、drafts・Googleドキュメント・報告の更新を完了。残るのは辻有香さんへのDM送信の承認だけ。DMは下書き（DM-tsuji.md）のみで、送信していない。・期限なし（金さんの承認待ち）・次:金さんの「送ってよい」を受けて `node C:\Users\kimko\orgiast-claude-rules\tools\discord-dm.mjs "辻" --body-file C:\Users\kimko\gb-reports\cafe-weekend-kyujin-20261230\DM-tsuji-body.txt` を実行し、送達を確認す
+- 018・STATUS・金さん待ち・018のChromeが Airワーク・求人ボックス・ジモティー・engage の4媒体すべて未ログイン。保存ログイン0件・パスワードマネージャ拡張なしで、AI側ではログインできない（パスワード入力は安全ルール上できない）。・期限なし（常時募集のため）・次:金さんが018のChromeで4媒体にログインする（下記4URL）。ログインが済んだら、このセッションを再開してAIが複製作成→無料掲載→公開URL確認と、ジモティー189lbkの2点編集→保存→確認まで全部実行する。
 - 018・STATUS・停止・原因の特定は完了。対処（配布指示の再送）を codex-do へ委譲したが**実装レーンが全滅**（変更ファイル0件・終了コード3）。codex の復帰予定は 2026-11-30 02:13 JST、groq は 09:00 JST・期限2026-12-07（再送する directive の expiresAt に合わせる）・次:レーン復帰後に `node tools/codex-do.mjs --prompt-file C:/Users/kimko/gb-reports/cc-pace-1127/codex-resend-directive.md --cwd <worktree> --kind implement --allow-fallback` を再実行し、PR を着地させる。
 - 018・STATUS・金さん待ち・依頼1〜3（判定の修正を main へ着地・018 のタスク登録・今日分の報告を正本へ配信）と 014 への復旧依頼は完了。依頼4 の見張りも実装・テスト9件 pass・本物の GitHub での動作確認・push まで終わっているが、PR を作る `gh pr create` がこのセッションの lane-guard（ツール実行回数上限）に拒否され、委譲側・期限なし（明日 7:30 の日次報告は修正済みコードで動く。見張りが入るまでは、報告が出ないことに気付くのが遅れるリスクだけが残る）・次:kim がプロンプトに `[CLAUDE-IMPL-OK]` と書けば lane-guard が外れるので、この席で PR 作成 → CI → マージ → nightly-repo 更新 → `register-claude-pace-report-watch.ps1` で 018 に登録、まで続けて終える。手でやる場合のコマンドは REPORT.md の「
 - 018・cc-pace-1128-watch・停止・最終更新 11/28 15:38、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -38,7 +38,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/31 16:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/31 19:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-lane・停止・最終更新 12/26 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-ai-review-20261225・金さん待ち・最終更新 12/26 06:13、STATUS.mdあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・gakkai-shubo-tabs-call-check・停止・最終更新 12/17 20:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -441,7 +441,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 12/31 17:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 12/31 20:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS（倉庫アプリ 全体見直し・実装）・金さん待ち（実装は本番へ反映済み。消耗品の毎朝処理は 12/27 朝に5品目の記録を確認済み）・本番は @114（commit 19ab840、2026-12-27 05:24 公開）。48件のうち40件が本番、5件が案内・切り替え待ち、3件が一部のみ。対応表は設計書の8章。・期限2026-12-28 09:00（次の現場の勤務は 12/28 10:00 から）・次:1) （確認済み）消耗品の毎朝処理。リピートタイ黒・白は 11/6 の購買依頼が未完了のため発注待ち 2) 現場への案内文の承認をもらい、送信と同時に新パスコードへ切り替え、`operatorAuthSetMode ["observe"]` を実行 3) 給与のスイッチは締めと振込の後。
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

@@ -299,6 +299,25 @@ const TYPE_WORDS = { '送信': 'send', '配信': 'send', '送付': 'send', '承�
 export function isAttendanceTask(title) {
   return /出欠|参加可否|出席可否|出欠確認|出欠連絡|ご出席の可否|参加の可否/.test(String(title || ''));
 }
+export function lintScheduleLines(text) {
+  const violations = [];
+  let section = false;
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const value = line.trim().normalize('NFKC');
+    if (value === '【予定】') { section = true; continue; }
+    const direct = value.startsWith('【予定】');
+    if (!value || /^【/.test(value)) section = false;
+    if (!direct && !(section && /^(?:[-・]|\d+\.)\s*/.test(value))) continue;
+    const assignee = value.match(/担当\s*[:：]\s*([^｜|]+)/)?.[1].trim();
+    const ai = assignee ? /^(?:(?:PC\s*)?\d+|Claude\s*Code|ふわ|グロボ|Codex|AI)$/i.test(assignee) : !direct;
+    // 行全体を見るので、種別欄の送信・承認・納期も理由に含む。
+    if (ai && !/待つ理由|返事|承認|定時|上限|解除|営業日|受付時間|受付開始|受付締切|窓口|回から|実行時刻|送信|送付|配信|提出|納期|期限|電話|支払/.test(value)) {
+      violations.push({ line, reason: '待つ理由のない予定' });
+    }
+  }
+  return { ok: violations.length === 0, violations };
+}
+
 export function parseScheduleLines(text) {
   const out = [];
   for (const raw of String(text || '').split(/\r?\n/)) {
@@ -319,7 +338,13 @@ export async function captureHook({ raw, home = defaultHome(), deps } = {}) {
   if (!raw?.trim()) return { captured: 0 };
   const input = JSON.parse(raw);
   const text = input.last_assistant_message ?? input.assistant_text ?? (input.transcript_path && fs.existsSync(input.transcript_path) ? latestAssistantText(input.transcript_path) : '');
-  const entries = parseScheduleLines(text);
+  const { violations } = lintScheduleLines(text);
+  if (violations.length) {
+    fs.mkdirSync(dataDir(home), { recursive: true });
+    fs.appendFileSync(path.join(dataDir(home), 'autopilot-rejected.jsonl'), violations.map(v => JSON.stringify({ timestamp: new Date().toISOString(), ...v })).join('\n') + '\n');
+  }
+  const rejected = new Set(violations.map(v => v.line));
+  const entries = parseScheduleLines(String(text).split(/\r?\n/).filter(line => !rejected.has(line)).join('\n'));
   if (!entries.length) return { captured: 0 };
   const result = await addEntries(home, entries, { deps, sessionId: input.session_id || '' });
   return { captured: result.rows?.length ?? 0, ...result };

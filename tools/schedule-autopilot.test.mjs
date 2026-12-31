@@ -4,7 +4,36 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { jpHolidays, isBusinessDay, closedStreakAfter, lastBusinessDayOnOrBefore, addBusinessDays } from './lib/jp-business-days.mjs';
-import { planItem, stageOf, buildMorningDigest, parseScheduleLines, buildRow, upsertRows, run, withMeta, parseMeta, askText, extractSourceRows, captureHook, addEntries, isAttendanceTask } from './schedule-autopilot.mjs';
+import { planItem, stageOf, buildMorningDigest, parseScheduleLines, buildRow, upsertRows, run, withMeta, parseMeta, askText, extractSourceRows, captureHook, addEntries, isAttendanceTask, lintScheduleLines } from './schedule-autopilot.mjs';
+
+test('担当なしの直接形は通し、見出し下の担当なしの箇条書きは検査する', () => {
+  assert.equal(lintScheduleLines('【予定】2026-11-25｜請求書の送付').ok, true);
+  assert.equal(lintScheduleLines('【予定】2026-12-31｜全件の判定を終えます').ok, true);
+  assert.equal(lintScheduleLines('【予定】\n- 12/31：全件の判定を終えます').ok, false);
+});
+
+test('受付だけでは待つ理由にせず、受付時間・受付開始・受付締切・窓口は通す', () => {
+  assert.equal(lintScheduleLines('【予定】\n- 1/2：受付の振り分け表と、ふわ・グロボへ渡す道を作ります').ok, false);
+  assert.equal(lintScheduleLines('【予定】\n- 1/2：受付ボットを作ります').ok, false);
+  assert.equal(lintScheduleLines('【予定】\n- 1/5 9:00 窓口の受付開始を待って提出します').ok, true);
+  for (const reason of ['受付時間', '受付開始', '受付締切', '窓口']) {
+    assert.equal(lintScheduleLines('【予定】\n- 1/5 9:00 ' + reason + 'に合わせて対応します').ok, true, reason);
+  }
+});
+
+test('直接形はAI担当が明示された場合だけ待つ理由を求める', () => {
+  const line = '【予定】2026-12-31｜重複統合案を作る｜担当:';
+  for (const name of ['000', 'PC 001', 'Claude Code', 'ふわ', 'グロボ', 'Codex', 'AI']) {
+    assert.equal(lintScheduleLines(line + name).ok, false, name);
+  }
+  assert.equal(lintScheduleLines(line + 'Mai').ok, true);
+});
+
+test('AI担当でも外部の締切を示す語や種別があれば通す', () => {
+  for (const reason of ['送信', '送付', '配信', '提出', '納期', '期限', '電話', '支払', '種別:送信', '種別:承認', '種別:納期']) {
+    assert.equal(lintScheduleLines('【予定】2026-12-31｜資料の確認｜担当:000｜' + reason).ok, true, reason);
+  }
+});
 
 const at = s => new Date(`${s}:00+09:00`);
 const row = (over = {}) => ({ id: 'S-1', title: '課題提供企業 第4便の送信', kind: '提出', due: '2026-11-23', status: '未着手', assignee: '008', action: '122社へ送る', notes: '', ...over });

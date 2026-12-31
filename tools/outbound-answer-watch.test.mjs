@@ -304,8 +304,8 @@ test('判定プロセスの上限と終了理由を実プロセスなしで確�
     return child;
   };
   const s=await e.step();
-  assert.deepEqual(s.errors[0].reason,['exit','timeout','exit','exit']);
-  assert.equal(launches.length,8);
+  assert.deepEqual(s.errors[0].reason,['exit','timeout','exit']);
+  assert.equal(launches.length,6);
   for (const {args,options} of launches) {
     assert.equal(args[args.indexOf('--max')+1],'8000');
     assert.equal(options.timeout,120000);
@@ -390,7 +390,7 @@ test('片方が2回失敗して返信ありなら念のため確認だけ。返�
     const e=setup(); e.messages=hasReply?[sent,reply(answer)]:[sent];
     e.model=(_,p)=>p==='openrouter'?{results:[pending]}:{results:[]};
     const s=await e.step(); await e.step('2026-12-21T19:00+09:00');
-    assert.equal(s.stats.singleOpinion,1); assert.equal(s.stats.llmCalls,7);
+    assert.equal(s.stats.singleOpinion,1); assert.equal(s.stats.llmCalls,5);
     assert.equal(first(s).confidence,hasReply?'low':'confirmed');
     assert.equal(e.calls.adds.length,hasReply?0:1); assert.equal(e.calls.inbox.length,hasReply?0:1);
     if (hasReply) assert.match(e.calls.reports[0],/新しく知らせる分\nなし[\s\S]*念のため確認[\s\S]*完了時期/);
@@ -402,7 +402,7 @@ test('不正JSON・空結果から各1回待って復帰。全員失敗なら前
   e.model=(_,p)=>e.calls.providers.filter(x=>x===p).length===1?(p==='deepseek'?'broken':{results:[]}):JSON.stringify({results:[pending]});
   const prev=await e.step(); assert.equal(waits,2);
   e.messages.push(reply(answer,3)); e.historyId='2'; e.model=()=>{throw Error('exit');};
-  const s=await e.step(); assert.deepEqual(s.records,prev.records); assert.deepEqual(s.errors[0].reason,['exit','exit','exit','exit']);
+  const s=await e.step(); assert.deepEqual(s.records,prev.records); assert.deepEqual(s.errors[0].reason,['exit','exit','exit']);
   e.model=null; e.items=[item({reply:3})]; assert.equal(first(await e.step()).state,'closed');
 });
 test('通知後は同履歴・件数不変で再判定せず、新しい回答なら台帳完了',async()=>{

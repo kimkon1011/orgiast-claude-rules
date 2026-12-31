@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { checkNewOrder, isInboundOrder, placedAtFromId, readResolved } from './remedy-repeat-guard.mjs';
-import { parseOrders, readOrders, placedAtFromId as orderTime } from './lib/order-parse.mjs';
+import { parseOrders, readOrders, launchTimeFromId } from './lib/order-parse.mjs';
 import { settledSibling } from './lib/order-reissue.mjs';
 import { isEntry } from './is-entry.mjs';
 
@@ -96,7 +96,7 @@ function main() {
   let directPending = false;
   let inboundLaunched = false;
   for (const order of [...direct, ...inbound]) {
-    if (!previousIds.has(order.id) && !(orderTime(order.id) >= cutoff)) {
+    if (!previousIds.has(order.id) && !(launchTimeFromId(order.id) >= cutoff)) {
       results.push(`${order.id}: skip (旧書式・72時間超。起動せず一覧のみ)`);
       continue;
     }

@@ -113,6 +113,12 @@ export function placedAtFromId(id) {
   return ms - 9 * 3600000;
 }
 
+// 起動・補修の期限判定では、時刻のない指示を当日23:59 JST発行とみなす。
+export function launchTimeFromId(id) {
+  const dateOnly = /^(20\d{6})-(?!\d{4}(?:-|$))[A-Za-z0-9._-]+$/.exec(id);
+  return placedAtFromId(dateOnly ? `${dateOnly[1]}-2359` : id);
+}
+
 // orderファイルを --- または日付付きIDを含む見出しで分割する
 export function parseOrders(text, { normalized = false } = {}) {
   // 正規化済みなら境界を再推測しない。旧判定は移行時の起動制限にも使う。

@@ -11,7 +11,7 @@ import {
   statusStale, runCli, fixtureDeps, driveDeps,
 } from './order-format-guard.mjs';
 
-import { readOrders, normalizeToStandardBlocks, findUnreadable } from './lib/order-parse.mjs';
+import { launchTimeFromId, readOrders, normalizeToStandardBlocks, findUnreadable } from './lib/order-parse.mjs';
 import { parseOrderEntries } from './order-pickup-watch.mjs';
 
 const now = Date.parse('2026-12-18T10:00:00+09:00');
@@ -30,8 +30,17 @@ test('見出し直後の指示ID欠けを行番号付きで返す', () => {
 test('直後または空行の後に指示IDがある', () => {
   for (const gap of ['', '\n  \n']) assert.deepEqual(missing(heading + '\n' + gap + canonical), []);
 });
+test('launchTimeFromId は時刻なしだけをJSTの23:59で補い、不正な日時は除外する', () => {
+  assert.equal(launchTimeFromId(id), Date.parse('2026-12-18T09:00:00+09:00'));
+  assert.equal(launchTimeFromId('20261210-pace-008'), Date.parse('2026-12-10T23:59:00+09:00'));
+  assert.ok(Number.isNaN(launchTimeFromId('20260229-foo')));
+  assert.ok(Number.isNaN(launchTimeFromId('20270101-9999-x')));
+});
+test('当日の時刻なしIDも補修する', () => {
+  assert.equal(insert('## 指示 20261218-xx\n本文'), '## 指示 20261218-xx\n指示ID: 20261218-xx\n本文');
+});
 test('JSTで前後24時間以内に限定し、不正日時も除外', () => {
-  for (const date of ['20261217-0959', '20261219-1001', '20261148-0900', '20261217-2500', '20261218-xx']) {
+  for (const date of ['20261217-0959', '20261219-1001', '20261148-0900', '20261217-2500', '20261218-0960']) {
     assert.deepEqual(missing(heading.replace('20261218-0900', date)), []);
   }
   for (const date of ['20261217-1000', '20261218-1130', '20261219-1000']) {

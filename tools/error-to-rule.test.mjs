@@ -60,6 +60,22 @@ test('--validate が正常ルールに対して status: valid を返す', () => 
   assert.equal(out.rulesFile, 'rules/error-lint-rules.md');
 });
 
+test('CRLF のルールでも検証・一覧・JSON出力で見出しを読み取れる', (t) => {
+  const fixture = createFixtureDir();
+  t.after(() => cleanupDir(fixture));
+  const file = path.join(fixture, 'rules', 'error-lint-rules.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'));
+
+  const validation = runTool(['--validate', '--cwd', fixture]);
+  assert.equal(JSON.parse(validation.stdout).status, 'valid');
+  for (const option of ['--list', '--export-json']) {
+    const result = runTool([option, '--cwd', fixture]);
+    const [rule] = JSON.parse(result.stdout);
+    assert.equal(rule.id, 'R001');
+    assert.equal(rule.title, 'テストルール1');
+  }
+});
+
 test('--list がルール一覧を出力する', () => {
   const result = runTool(['--list']);
   const out = JSON.parse(result.stdout);

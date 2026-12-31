@@ -81,7 +81,7 @@ function readRulesFile(cwd) {
 }
 
 function parseRuleBlock(block) {
-  const lines = block.split('\n');
+  const lines = block.split(/\r?\n/);
   const rule = { id: '', title: '', trigger: '', fix: '', test: '', firstSeen: '', reference: '' };
   const headerRe = /^###\s+(R\d{3}):\s+(.+)$/;
   const match = headerRe.exec(lines[0]);
@@ -165,7 +165,7 @@ function validateRules(cwd) {
   }
 
   // frontmatter チェック
-  if (!raw.startsWith('---\n')) {
+  if (!/^---\r?\n/.test(raw)) {
     issues.push({ type: 'missing_frontmatter', severity: 'error', message: 'YAML frontmatter (---) が見つかりません' });
   }
 
@@ -190,7 +190,7 @@ function searchRuleViolations(cwd, ruleId) {
     return [];
   }
 
-  const result = spawnSync('git', ['-C', cwd, 'grep', '-n', '--', pattern], { timeout: 30000, encoding: 'utf8' });
+  const result = spawnSync('git', ['-C', cwd, 'grep', '-n', '--', pattern], { windowsHide: true, timeout: 30000, encoding: 'utf8' });
   if (result.status !== 0) {
     console.log(JSON.stringify({ ruleId, pattern, matches: 0 }));
     return [];

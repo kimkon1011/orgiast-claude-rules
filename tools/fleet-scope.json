@@ -3254,6 +3254,11 @@
       "scope": "kim-only",
       "step": null,
       "reason": "kimari/ と INDEX.md に名前・番号が入っていないかを CI で検査する"
+    },
+    {
+      "path": "tools/register-internal-people-refresh.ps1",
+      "scope": "kim-only",
+      "reason": "社内の相手一覧を000だけで毎月作り直す予約"
     }
   ]
 }

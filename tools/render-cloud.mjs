@@ -50,7 +50,7 @@ function ensureBlender() {
   if (existsSync(candidate)) return candidate;
   // 標準PATH探索
   try {
-    const r = execSync('where blender 2>nul || which blender 2>/dev/null', { encoding: 'utf8', timeout: 5000 });
+    const r = execSync('where blender 2>nul || which blender 2>/dev/null', { encoding: 'utf8', timeout: 5000, windowsHide: true });
     const p = r.split(/\r?\n/).filter(Boolean)[0];
     if (p) return p;
   } catch { /* not found */ }

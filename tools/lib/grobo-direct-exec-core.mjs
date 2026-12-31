@@ -50,16 +50,24 @@ export function mask(s) {
   return masked;
 }
 
+// 引用符内の ; は文の区切りにせず、パイプやコメントを含む行は残す。
+const setupStatement = /^(?:\[Console\]\s*::\s*OutputEncoding|\$(?:OutputEncoding|ErrorActionPreference|ProgressPreference))\s*=(?:[^;'"|#`]|'[^']*'|"(?:[^`"]|`.)*"|`.)+(?:;\s*|$)/i;
+
 export function firstLine(cmd) {
-  const lines = cmd.split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed) {
-      const masked = mask(trimmed);
-      return masked.length > 200 ? masked.slice(0, 200) + '…' : masked;
+  let fallback = '';
+  let first = '';
+  for (const line of cmd.split(/\r?\n/)) {
+    first = line.trim();
+    if (!first) continue;
+    fallback ||= first;
+    let setup;
+    while ((setup = setupStatement.exec(first))) {
+      first = first.slice(setup[0].length);
     }
+    if (first) break;
   }
-  return '';
+  const masked = mask(first || fallback);
+  return masked.length > 200 ? masked.slice(0, 200) + '…' : masked;
 }
 
 export function classify(cmd) {
@@ -225,7 +233,8 @@ export function morningLines({ date, pc, items, heartbeat, taskState, nowMs }) {
       lines.push(`  - 例外(急ぎ) ${jstHm(u.ts)} ${u.first}`);
     }
   } else if (allZero) {
-    lines.push(`グロボ直接実行 ${pc} ${date}: 0件`);
+    const status = hs.stale ? '未確認（検知停止中のため0件とは言えない）' : '0件';
+    lines.push(`グロボ直接実行 ${pc} ${date}: ${status}`);
   }
 
   return lines;

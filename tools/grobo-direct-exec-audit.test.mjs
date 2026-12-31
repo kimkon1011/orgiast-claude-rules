@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from './grobo-direct-exec-audit.mjs';
+import { firstLine } from './lib/grobo-direct-exec-core.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,6 +33,35 @@ function makeEvents(list) {
     text: makeScript(event.cmd, {grok: event.grok !== false})
   }));
 }
+
+test('firstLine は空行と4種類の準備文を飛ばす', () => {
+  const cmd = [
+    '', '  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 ; ',
+    '$OutputEncoding=[Console]::OutputEncoding',
+    " $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ",
+    '', '  Get-Content notes.txt  ', 'Get-Date'
+  ].join('\r\n');
+  assert.equal(firstLine(cmd), 'Get-Content notes.txt');
+  assert.equal(firstLine('  \n '), '');
+});
+
+test('firstLine は同じ行の先頭の準備文だけを除く', () => {
+  const body = "Write-Output 'a;b'; $OutputEncoding = $enc; Get-Date";
+  assert.equal(firstLine('$OutputEncoding = $enc; $ErrorActionPreference="Stop";  ' + body), body);
+  for (const line of ['$OtherPreference = 1', '$OutputEncodingExtra = 1', '$OutputEncoding = $enc | Out-File log']) {
+    assert.equal(firstLine(line + '\nGet-Date'), line);
+  }
+});
+
+test('firstLine は準備だけなら最初の非空行を返し、どちらの経路でもマスク後に200字で切る', () => {
+  const setup = "$ErrorActionPreference = 'Stop';";
+  assert.equal(firstLine(' \n  ' + setup + '  \n$OutputEncoding=$enc'), setup);
+  for (const prefix of ['Write-Output ', '$OutputEncoding = ']) {
+    const line = prefix + 'token=abc123 ' + 'あ'.repeat(210);
+    const expected = prefix + 'token=[MASK] ' + 'あ'.repeat(210);
+    assert.equal(firstLine(line), expected.slice(0, 200) + '…');
+  }
+});
 
 test('(1) 読み取りだけ', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'grobo-direct-'));
@@ -308,6 +338,10 @@ test('(10) 検知停止', async () => {
     await main(['morning-line', '--date', '2026-11-29', '--home', tempDir, '--now', '2026-11-30T00:00:00Z'], {stdout: (line)=>morningLinesC.push(line)});
     const hasStoppedC = morningLinesC.some(line => line.includes('検知が止まっています'));
     assert.ok(hasStoppedC);
+    for (const lines of [morningLinesA, morningLinesB, morningLinesC]) {
+      assert.ok(lines.some(line => line.endsWith(': 未確認（検知停止中のため0件とは言えない）')));
+      assert.ok(!lines.some(line => line.endsWith(': 0件')));
+    }
     const heartbeatState = (await import('./lib/grobo-direct-exec-core.mjs')).heartbeatState;
     const state = heartbeatState({heartbeat: null, taskState: null, nowMs: Date.now()});
     assert.ok(state.stale);

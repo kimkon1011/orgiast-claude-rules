@@ -10,6 +10,7 @@ test('inbox date is encoded; only GET and no redirects carrying auth', async () 
   assert.deepEqual(result.body, []);
   assert.equal(result.exitCode, 0);
   assert.match(request.url, /since=2026-06-01T00%3A00%3A00Z/);
+  assert.equal(request.init.headers.Authorization, 'Bearer test-key');
   assert.equal(request.init.method, undefined);
   assert.equal(request.init.redirect, 'error');
 });
@@ -44,12 +45,23 @@ test('partial messages survive with failing exit code', async () => {
   assert.equal(result.exitCode, 2);
   assert.equal(result.body.threads[0].messages[0].text, 'saved');
 });
+test('status reads webhook diagnostics', async () => {
+  const result = await run(['--status'], {
+    key: 'test-key', fetchImpl: async (url) => {
+      assert.equal(url.pathname, '/api/admin/line/webhook-status');
+      return Response.json({ ok: true });
+    },
+  });
+  assert.deepEqual(result.body, { ok: true });
+  assert.equal(result.exitCode, 0);
+});
 test('status with Discord failure is degraded', async () => {
   const result = await run(['--status'], { key: 'key', fetchImpl: async () => Response.json({ discord: { channel: { ok: false } } }) });
   assert.equal(result.exitCode, 2);
 });
 test('reject malformed args and customer send', () => {
-  for (const args of [['--push'], ['--inbox', '--since'], ['--status', '--inbox'], ['--inbox', '--since', 'bad']]) {
+  assert.throws(() => parseArgs(['--push']), /unknown argument/);
+  for (const args of [['--inbox', '--since'], ['--status', '--inbox'], ['--inbox', '--since', 'bad']]) {
     assert.throws(() => parseArgs(args));
   }
 });

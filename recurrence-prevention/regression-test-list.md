@@ -233,3 +233,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2026-12-28、トークンが契約情報を返さないという理由で、GitHub Pro への切り替えが済んだかを代表に聞いた。グロボのブラウザで読む経路も、間接的な確認も試していなかった。検査 `grobo-route-check` はこの文を合格にし、どの hook からも呼ばれていなかった。
 - 週次テスト：`node --test tools/grobo-route-check.test.mjs tools/grobo-route-check-k098.test.mjs tools/grobo-route-check-review.test.mjs`。事故の実文（`tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md`）が reject、【グロボ経路】行つき・レビュー質問・解決済みの文が合格になることを確かめる。CLI `node tools/grobo-route-check.mjs --file tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md` が exit 2。
 - 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `grobo-route-stop` がある行を数える。あわせて、代表の「グロボを使えばできたのでは」型の指摘をカイゼンの記録で日付つきで数える。記録がなければ測定不能とする。
+
+## RT-41 検査道具の未接続を検出する
+- 発端：2026-12-28、`tools/lib/grobo-route-check.mjs` は事故の文を合格にし、どの hook からも呼ばれていなかった。
+- 週次テスト：`node tools/orphan-gate-audit.mjs --json` が exit 0 になることを確かめる。
+- 効き目の数え方：毎週、許可済みを含む `orphan` の件数を記録し、推移を追う。

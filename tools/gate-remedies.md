@@ -29,23 +29,23 @@ PreToolUse gate: 人へ自動で届く通知と定期実行を同時に新設す
 
 ## external-channel-unmonitored-gate
 
-Stop gate: 外部チャネル（LINE/Discord/Beeper）の返信待ち promise を検出し、auto-progress の監視が未登録の場合に block する。
+LINE・Discord・Beeper などで返信を待つ約束を応答文から検出する。ゲート自体は監視の登録状況を照合しない。
 
-- block されたら、返信待ちの外部チャネルに対して `auto-progress-external-check.mjs` を使った監視を事前に登録する。
-- 既に監視済みで block が誤検出の場合は、応答にその説明を加えて再送する。
+- 対象チャネルとスレッドの監視を確認し、未登録なら `tools/auto-progress-external-check.mjs` を check に指定して auto-progress に登録する。
+- 登録済みなら重複登録せず、確認した監視対象と登録結果を報告する。
 - 詳細: `docs/x-0045-missing-gates.md` 優先3「外部チャネル未監視型」
 
 ## silent-check-failure-gate
 
 Stop gate: auto-progress check の応答に障害信号（exit code 1以上／MODULE_NOT_FOUND）が含まれているのに成功を主張している場合に warn する。
 
-- warn されたら、当該 check の実ログ（Vercel/gh run view）を直接照会し、沈黙故障か否かを確認す��。
+- 対象の check の実行ログで終了コードとエラー内容を確認する。実行に失敗していたら原因を修正し、再実行の結果を確認してから報告する。
 - 本当に成功している場合は、障害信号が誤検出である根拠を応答に含める。
 - 詳細: `docs/x-0045-missing-gates.md` 優先1「見張りの沈黙故障型」
 
 ## stale-worktree-gate
 
-PreToolUse gate: 実行元の cwd が nightly-repo 以外の古い worktree/別クローンで、かつ定期ジョブ系コマンドを実行しようとしている場合に block する。
+実行元のパスが `auto-session-repo`、`wt-*`、`orgiast-main`、`Downloads/orgiast-claude-rules` に該当すると、定期ジョブ以外のコマンドも制限される。
 
 - block されたら、cwd を nightly-repo に変更して再実行する。
 - 意図的に別ツリーで実行する必要がある場合は、読み取り専用コマンド／管理操作／dry-run に限定する。
@@ -287,7 +287,7 @@ node tools/lane-doctor.mjs --probe で状態更新し、node tools/codex-do.mjs 
 
 ## settings-quality-guard
 
-effortLevel を medium/high、model を既定監督モデルに戻す。
+effortLevel を high、model を既定監督モデルに戻す。
 
 ## stop-gate
 

@@ -40,6 +40,7 @@
     "INDEX.md"
   ],
   "notDistributed": {
+    "booth-machine-info.html": { "reason": "X-0080 の Web 掲載用静的ページ。配布先PCの実行時参照なし" },
     "samples": { "reason": "このリポジトリの PostToolUse と単体テスト用の匿名レポート例。各PCには配布しない", "runtimeRefOk": true },
     "ledgers": { "reason": "停止条件の台帳は正本リポジトリで参照し、端末へ配布しない", "docRefOk": true },
     ".presend-verification": {
@@ -282,7 +283,7 @@
       "reason": "PR #2492 のボディファイル（X-0059 9ルールでAIコスト90%削減）。配布先PCの実行時参照なし"
     },
     ".pr-body-x0062.md": {
-      "reason": "PR #2290 のボディファイル（X-0062 ④プロセス手順書）。配布先PCの実行時参照なし"
+      "reason": "PR #2185 のボディファイル（X-0062 複雑度別モデルルーティング）。配布先PCの実行時参照なし"
     },
     ".pr-body-x0079.md": {
       "reason": "PR #2280 のボディファイル（X-0079 EDD設計書）。配布先PCの実行時参照なし"

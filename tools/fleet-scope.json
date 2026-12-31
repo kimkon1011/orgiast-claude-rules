@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/lib/vscode-fixed-workspace.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の VS Code を固定ワークスペースに限定し、ずれを検出して戻す"
+    },
+    {
+      "path": "tools/vscode-fixed-workspace.test.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の固定ワークスペース修正のテスト"
+    },
+    {
       "path": "tools/rc-stall-relay.mjs",
       "scope": "kim-only",
       "reason": "000 の Remote Control 切断監視と再接続"
@@ -820,6 +832,12 @@
       "reason": "kim-PCの打合せ準備と結果回収"
     },
     {
+      "path": "tools/register-knowhow-distill.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "読取位置と文書IDを保持する専用PCでのみ定期実行する"
+    },
+    {
       "path": "tools/register-comms-hub-sync.ps1",
       "scope": "kim-only",
       "step": "task:comms-hub-sync",
@@ -1129,6 +1147,11 @@
       "scope": "fleet",
       "step": "task:task-hide-guard",
       "reason": "全PCの非表示タスク実行・窓出現記録を converge で登録する"
+    },
+    {
+      "path": "tools/task-window-reset.mjs",
+      "scope": "kim-only",
+      "reason": "個別に --register する補助タスク。全PCでは既存の task:task-hide-guard を使い、重複登録しない"
     },
     {
       "path": "tools/window-spawn-watch.ps1",

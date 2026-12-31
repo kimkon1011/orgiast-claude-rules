@@ -20,6 +20,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { chainUnitExcess } from './timeout-waste-judge.mjs';
 import { executorExitStatus } from './executor-status.mjs';
 import { verifyExternalWork } from './codex-work-evidence.mjs';
 import { parseCodexResetUntil, providerCooldownMs, writeCodexCooldown } from './codex-cooldown.mjs';
@@ -2369,6 +2370,7 @@ async function tryCheapFirstFallback() {
   const chainResult = [];
   let lastBackend = null, lastResult = null, cheapSucceeded = false;
   const chainStarted = Date.now();
+  let chainExcessPenalty = 0; // 予算超過した試行の過剰秒を累積し、後続の予算を削る
   for (const [bi, backend] of backends.entries()) {
     if (shouldSkipFallbackBackendAfterTimeout(backend.name, chainResult)) {
       console.error(`[codex-do] cheap-first: ${backend.name} は同じ upstream の timeout 済み候補があるためスキップします`);
@@ -2376,7 +2378,7 @@ async function tryCheapFirstFallback() {
     }
     const isLast = bi === backends.length - 1;
     const bt = effectiveBackendTimeoutSecs(backend.name, {
-      chainBudget: chainBackendBudgetSecs(timeoutSeconds, (Date.now() - chainStarted) / 1000, process.env, { backendName: backend.name, kind: taskKind }),
+      chainBudget: chainBackendBudgetSecs(timeoutSeconds, (Date.now() - chainStarted) / 1000 + chainExcessPenalty, process.env, { backendName: backend.name, kind: taskKind }),
       cooling: cooling.has(backend.name), isLastBackend: isLast, kind: taskKind,
     });
     if (bt <= 0) break;
@@ -2425,6 +2427,20 @@ async function tryCheapFirstFallback() {
       if (quality) recordFallbackBackendOutcome(home, { backend: backend.name, outcome: 'quality_fail' });
     }
     chainResult.push({ backend: backend.name, model: backend.model, status: res.status ?? null, timedOut: res.timedOut === true, out: Math.ceil((res.outputChars || 0) / 4), outChars: res.outputChars || 0, secs: Number(((Date.now() - as) / 1000).toFixed(3)), budgetSecs: bt, stderrTail: String(res.stderr || '').replace(/\s+/g, ' ').trim().slice(-200), outcome });
+    // 予算超過試行の過剰秒を累積し、後続の chain 予算を削る（delegation-health:timeout_waste_exceeds_cap）。
+    // probe_timeout（冷却中の短縮予算での timeout）は excess と数えない（設計上短い探り予算が timeout するのは予定どおり）。
+    if (outcome === 'timeout' || chainResult.at(-1).outcome === 'timeout') {
+      const cx = chainUnitExcess(chainResult.at(-1));
+      if (cx.exceeds) {
+        const excessMsg = cx.excessSecs > 60
+          ? `%（${Math.round(cx.excessSecs)}秒超過）`.replace('）', '） — chainExcessPenalty=' + chainExcessPenalty + '+' + Math.round(cx.excessSecs))
+          : '';
+        if (cx.excessSecs > 0) {
+          chainExcessPenalty += cx.excessSecs;
+          console.error(`[codex-do] cheap-first: ${backend.name} は予算 ${bt}秒 を超えて ${Math.round(cx.excessSecs)}秒 超過したため、後続の予算を ${chainExcessPenalty.toFixed(1)}秒 削ります${excessMsg}`);
+        }
+      }
+    }
     const toRecord = fallbackOutcomeToRecord(outcome, { cooling: cooling.has(backend.name), budgetSecs: bt, normalSecs: backendSpecificTimeoutSecs(backend.name, process.env, { kind: taskKind }) });
     if (outcome === 'timeout' && !toRecord) { chainResult.at(-1).outcome = 'probe_timeout'; console.error(`[codex-do] cheap-first: ${backend.name} は冷却中の短縮予算(${bt}秒)で timeout。本番失敗としては記録しません`); }
     if (dec.advance) { if (toRecord) recordFallbackBackendOutcome(home, { backend: backend.name, outcome: toRecord }); continue; }
@@ -2901,6 +2917,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
       }
       const chainStarted = Date.now();
       fallbackChain = [];
+      let chainExcessPenalty = 0; // 予算超過試行の過剰秒を累積
       for (const [backendIndex, backend] of backends.entries()) {
         if (shouldSkipFallbackBackendAfterTimeout(backend.name, fallbackChain)) {
           console.error(`[codex-do] backend=${backend.name} は同じ upstream の timeout 済み候補があるためスキップします`);
@@ -2940,7 +2957,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         }
         // 全冷却で戻されたチェーンも末尾には通常予算を残す（1件だけの場合も同じ）。
         const backendTimeout = effectiveBackendTimeoutSecs(backend.name, {
-          chainBudget: chainBackendBudgetSecs(timeoutSeconds, (Date.now() - chainStarted) / 1000, process.env, { backendName: backend.name, kind: taskKind }),
+          chainBudget: chainBackendBudgetSecs(timeoutSeconds, (Date.now() - chainStarted) / 1000 + chainExcessPenalty, process.env, { backendName: backend.name, kind: taskKind }),
           cooling: effectiveCooling,
           isLastBackend: isLast,
           kind: taskKind
@@ -3007,6 +3024,14 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
           stderrTail: String(result.stderr || '').replace(/\s+/g, ' ').trim().slice(-200),
           outcome
         });
+        // 予算超過試行の過剰秒を累積し、後続の予算を削る
+        if (outcome === 'timeout') {
+          const cx = chainUnitExcess(fallbackChain.at(-1));
+          if (cx.exceeds && cx.excessSecs > 0) {
+            chainExcessPenalty += cx.excessSecs;
+            console.error(`[codex-do] backend=${backend.name} は予算 ${backendTimeout}秒 を超えて ${Math.round(cx.excessSecs)}秒 超過したため、後続の予算を ${chainExcessPenalty.toFixed(1)}秒 削ります`);
+          }
+        }
 
         // ok も記録する。以前は失敗だけを追記していたため、timeout のあとに成功しても
         // 「最後の outcome」が timeout のままで6時間冷却が解けず、全 backend が冷却中になって

@@ -457,28 +457,30 @@ async function readDriveFileChunked(baseUrl, file, { api, token }) {
   const CHUNK_SIZE = 2_000_000; // 2MB per chunk (under 2.8MB proxy limit)
   const chunks = [];
   let offset = 0;
-  for (let attempt = 0; attempt < 20; attempt++) { // Max 20 chunks = 40MB
+  let total;
+  for (let attempt = 0; ; attempt++) {
+    if (attempt === 20) throw new Error('Chunked read exceeded 20 chunks');
     const end = offset + CHUNK_SIZE - 1;
     const range = `bytes=${offset}-${end}`;
-    let res;
-    try {
-      res = await api(token, baseUrl, { headers: { Range: range } });
-    } catch (error) {
-      if (offset === 0) throw error;
-      break; // Partial data is better than nothing
+    const res = await api(token, baseUrl, { headers: { Range: range } });
+    if (res.status !== 416 && (!res.ok || (offset > 0 && res.status === 200))) {
+      throw new Error(`Chunked read failed at byte ${offset}: HTTP ${res.status}`);
     }
-    if (!res.ok) {
-      if (res.status === 416) break; // Range not satisfiable = EOF
-      if (offset === 0) throw new Error(`Chunked read failed: HTTP ${res.status}`);
-      break;
+    const size = res.headers?.get?.('content-range')?.match(/\/(\d+)$/);
+    if (size) {
+      if (total !== undefined && total !== Number(size[1])) throw new Error('Content-Range total changed');
+      total = Number(size[1]);
     }
-    const text = await res.text();
-    chunks.push(text);
-    // 200 = full content (file fits in one chunk), 206 = partial content
-    if (text.length === 0 || res.status !== 206) break;
-    offset += CHUNK_SIZE;
+    if (res.status === 416) break;
+    const chunk = Buffer.from(await res.arrayBuffer());
+    chunks.push(chunk);
+    offset += chunk.length;
+    if (res.status === 200 || chunk.length < CHUNK_SIZE || (total !== undefined && offset >= total)) break;
   }
-  return { text: chunks.join(''), modifiedMs: Date.parse(file.modifiedTime) };
+  if (total !== undefined && offset !== total) {
+    throw new Error(`Content-Range mismatch: expected ${total} bytes, received ${offset}`);
+  }
+  return { text: Buffer.concat(chunks).toString('utf8'), modifiedMs: Date.parse(file.modifiedTime) };
 }
 
 function nextId(entry, pc, actions, reassign) {

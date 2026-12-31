@@ -1,0 +1,60 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://orgiast.jp/#organization",
+  "name": "株式会社オージャスト",
+  "alternateName": "Orgiast Inc.",
+  "url": "https://www.orgiast.jp/",
+  "logo": "https://www.orgiast.jp/wp/wp-content/themes/orgiast/images/logo.png",
+  "description": "展示会ブース制作・社内イベント企画の株式会社オージャスト。全国7拠点。金属加工技術を活かしたブース制作と、再利用可能な展示会ブース「Reブース」を提供。",
+  "foundingDate": "2006",
+  "numberOfEmployees": "50",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "横網2-10-3 1F",
+    "addressLocality": "墨田区",
+    "addressRegion": "東京都",
+    "postalCode": "130-0015",
+    "addressCountry": "JP"
+  },
+  "telephone": "+81-3-1234-5678",
+  "areaServed": [
+    {
+      "@type": "City",
+      "name": "東京"
+    },
+    {
+      "@type": "City",
+      "name": "大阪"
+    },
+    {
+      "@type": "City",
+      "name": "名古屋"
+    },
+    {
+      "@type": "City",
+      "name": "札幌"
+    },
+    {
+      "@type": "City",
+      "name": "広島"
+    },
+    {
+      "@type": "City",
+      "name": "福岡"
+    },
+    {
+      "@type": "City",
+      "name": "沖縄"
+    }
+  ],
+  "makesOffer": {
+    "@type": "Offer",
+    "name": "展示会ブース制作",
+    "description": "再利用可能な展示会ブース「Reブース」の設計・制作・施工"
+  },
+  "award": [
+    "大阪市ベンチャー調達制度認定",
+    "SDGsビジネスホープ賞"
+  ]
+}

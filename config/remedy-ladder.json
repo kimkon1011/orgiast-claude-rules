@@ -1,0 +1,21 @@
+{
+  "order": ["unlock-request", "reprioritize", "kill-session", "restart-poller", "grobo-direct", "reassign", "reissue"],
+  "keywords": {
+    "unlock-request": ["実行中セッションを終了(?=[^。\\n]*実行中ロックを解除)", "ロックを?解除", "実行中ロック", "unblock", "unlock", "解除を今すぐ"],
+    "reprioritize": ["後回し", "先頭に", "skip-"],
+    "kill-session": ["セッションを終了", "処理の終了"],
+    "restart-poller": ["ポーラーを?再起動", "再起動"],
+    "grobo-direct": ["グロボ", "直接介入"],
+    "reassign": ["振り替え", "別PCで代行"],
+    "reissue": ["再発行指示"]
+  },
+  "describe": {
+    "unlock-request": "対象PCの担当者に実行中ロックの解除を依頼する",
+    "reprioritize": "担当者が詰まった指示を後回しにして急ぎの指示を先頭に移す",
+    "kill-session": "対象PCの担当者が停止を確認したセッションを終了する",
+    "restart-poller": "対象PCの担当者がポーラーを再起動する",
+    "grobo-direct": "グロボに対象PCで止まった処理の終了とポーラー再起動を直接してもらう",
+    "reassign": "ふわが作業を別PCに振り替える",
+    "reissue": "ふわが元の指示の停止を確認して指示を再発行する"
+  }
+}

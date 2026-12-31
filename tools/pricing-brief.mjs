@@ -124,7 +124,7 @@ export async function runPricingBrief(options = {}) {
   const searchImpl = options.searchImpl ?? webSearch;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const questions = options.questions ?? JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf8'));
-  const provider = options.provider ?? 'gemini';
+  const provider = options.provider ?? 'auto';
   const limit = options.limit ?? 8;
   const only = options.only instanceof Set ? options.only : new Set(options.only ?? []);
   const outputFile = options.outputFile ?? path.join(home, '.claude', 'pricing-brief.md');
@@ -159,7 +159,7 @@ export async function runPricingBrief(options = {}) {
   }
 
   const allFailed = selected.length > 0 && updated === 0;
-  if (allFailed) return { code: 0, updated, failed, failures, provider, allFailed, body: previousContent, wrote: false, outputFile };
+  if (allFailed) return { code: 1, updated, failed, failures, provider, allFailed, body: previousContent, wrote: false, outputFile };
 
   const rows = [];
   for (const question of questions) {
@@ -178,7 +178,7 @@ export async function runPricingBrief(options = {}) {
 }
 
 export function parseArgs(argv) {
-  const options = { provider: 'gemini', limit: 8, dryRun: false, json: false, only: [] };
+  const options = { provider: 'auto', limit: 8, dryRun: false, json: false, only: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--dry-run') options.dryRun = true;
@@ -187,7 +187,7 @@ export function parseArgs(argv) {
       const value = argv[++i];
       if (!value) throw new Error(`${arg} の値がありません`);
       if (arg === '--provider') {
-        if (!['gemini', 'groq'].includes(value)) throw new Error('--provider は gemini|groq で指定してください');
+        if (!['auto', 'gemini', 'groq', 'openrouter', 'deepseek', 'gsk'].includes(value)) throw new Error('--provider は auto|gemini|groq|openrouter|deepseek|gsk で指定してください');
         options.provider = value;
       } else if (arg === '--limit') {
         options.limit = Number(value);
@@ -206,10 +206,14 @@ export async function runCli(argv, dependencies = {}) {
   try {
     const result = await runPricingBrief({ ...options, ...dependencies });
     for (const failure of result.failures) stderr.write(`${failure.id}: ${failure.message}\n`);
-    if (result.allFailed) stderr.write('全項目の検索に失敗したため、既存ファイルを更新しませんでした。\n');
+    if (result.allFailed) {
+      stderr.write(`全項目の検索に失敗したため、既存ファイルを更新しませんでした。\n`);
+      stderr.write(`失敗${result.failed}件 / 試行プロバイダ: ${result.provider}\n`);
+    }
     if (options.json) stdout.write(`${JSON.stringify({ updated: result.updated, failed: result.failed, provider: result.provider, rows: result.rows ?? [] })}\n`);
     else if (options.dryRun) stdout.write(`${result.body}${result.body.endsWith('\n') ? '' : '\n'}`);
-    stdout.write(`ok:更新${result.updated}件/失敗${result.failed}件 provider=${result.provider}\n`);
+    const prefix = result.allFailed ? 'ng' : 'ok';
+    stdout.write(`${prefix}:更新${result.updated}件/失敗${result.failed}件 provider=${result.provider}\n`);
     return result.code;
   } catch (error) {
     stderr.write(`${error.message}\n`);

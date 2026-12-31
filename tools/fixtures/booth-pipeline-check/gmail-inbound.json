@@ -1,0 +1,6 @@
+[
+  {"threadId":"t1","internalDate":"1798000000000","from":"client@example.com","to":"seisaku-team@orgiast.jp","subject":"要返信"},
+  {"threadId":"t2","internalDate":"1798000100000","from":"done@example.com","to":"seisaku-team@orgiast.jp","subject":"返信済み"},
+  {"threadId":"t3","internalDate":"1798000200000","from":"personal@example.com","to":"satou@orgiast.jp","subject":"個人宛"},
+  {"threadId":"t4","internalDate":"1798000300000","from":"newsletter@example.com","to":"seisaku-team@orgiast.jp","subject":"除外"}
+]

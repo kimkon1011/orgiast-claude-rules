@@ -150,3 +150,28 @@ test('re-archives a closed session whose jsonl reappears after the first archive
   const archived2 = JSON.parse(fs.readFileSync(path.join(claude, 'closed-sessions-archived.json'), 'utf8'));
   assert.equal(archived2.entries[sid].count, 2, 'count が 2 になる');
 });
+
+test('固定は closed・hidden・空の再退避を防ぎ、設定不正なら全件保護', t => {
+  const python = resolvePython();
+  if (!python) return t.skip('Python interpreter is not available');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pinned-hidden-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const base = path.join(home, '.claude'), project = path.join(base, 'projects', 'testproj');
+  fs.mkdirSync(project, { recursive: true });
+  const ids = ['closed', 'hidden', 'empty', 'reclosed'];
+  for (const id of [...ids, 'ordinary']) {
+    const file = path.join(project, id + '.jsonl');
+    fs.writeFileSync(file, EMPTY_JSONL);
+    fs.utimesSync(file, 1, 1);
+  }
+  fs.writeFileSync(path.join(base, 'closed-sessions.json'), '{"ids":["closed","ordinary"]}');
+  fs.writeFileSync(path.join(base, 'hidden-sessions-ledger.json'), '{"ids":["hidden"]}');
+  fs.writeFileSync(path.join(base, 'closed-sessions-archived.json'), '{"entries":{"reclosed":{"count":1}}}');
+  for (const raw of ['{', '\uFEFF' + JSON.stringify({ version: 1, sessions: ids.map(sessionId => ({ sessionId, cwd: project, title: '固定' })) })]) {
+    fs.writeFileSync(path.join(base, 'pinned-sessions.json'), raw);
+    const result = spawnSync(python, [purgeScript], { windowsHide: true, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } });
+    assert.equal(result.status, 0, result.stderr);
+    for (const id of ids) assert.ok(fs.existsSync(path.join(project, id + '.jsonl')));
+    assert.equal(fs.existsSync(path.join(project, 'ordinary.jsonl')), raw === '{');
+  }
+});

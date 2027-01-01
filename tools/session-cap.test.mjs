@@ -290,3 +290,16 @@ test('recent unreadable workspace and failed process inventory fail closed', asy
   fs.writeFileSync(f.processes, 'broken');
   r = await sessionCap(f.options); assert.equal(r.archived.length, 0); assert.ok(exists(f, id));
 });
+
+test('固定は読まずに数え、設定破損中は通常の退避も保留する', async t => {
+  const f = fixture(t), id = f.session({ entrypoint: 'sdk' }), other = f.session();
+  const file = path.join(f.home, '.claude/pinned-sessions.json');
+  fs.writeFileSync(file, '{"version":1,"sessions":[{}]}');
+  assert.equal((await sessionCap(f.options)).skipped, 'pinned-unreadable');
+  assert.ok(exists(f, other));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, sessions: [{ sessionId: id, cwd: f.root, title: '固定' }] }));
+  const result = await sessionCap(f.options);
+  assert.equal(result.before, 2);
+  assert.deepEqual(result.kept.map(r => [r.id, r.reasons]), [[id, ['pinned']]]);
+  assert.ok(exists(f, id) && !exists(f, other));
+});

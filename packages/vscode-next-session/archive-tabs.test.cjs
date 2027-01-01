@@ -56,6 +56,13 @@ test('audit uses remote rows with archivedAt, honors kept and rejects incomplete
     { sessionId: 'restored', reason: 'remote-archived' }, { sessionId: 'closed', reason: 'closed' },
   ].map(JSON.stringify).join('\n') + '\n');
   assert.deepEqual(readRows(base).map(row => row.sessionId), ['queued', 'moved']);
+  const config = path.join(base, 'pinned-sessions.json');
+  fs.writeFileSync(config, '{');
+  assert.throws(() => readRows(base));
+  fs.writeFileSync(config, JSON.stringify({ version: 1, sessions: [
+    { sessionId: 'moved', cwd: base, title: '固定' },
+  ] }));
+  assert.deepEqual(readRows(base).map(row => row.sessionId), ['queued']);
   fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), '{');
   assert.throws(() => readRows(base));
 });

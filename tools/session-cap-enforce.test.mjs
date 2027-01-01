@@ -48,6 +48,21 @@ function fixture(t) {
   const ledger = () => fs.readFileSync(path.join(base, 'archived-sessions.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   return { home, base, user, root, project, projectId, arch, stateFile, options, session, proc, killed, commands, exists, ledger };
 }
+test('閉じてよい固定は kill も退避もせず件数に含める。設定破損なら全件保護', async t => {
+  const f = fixture(t), row = { assistant: 'このセッション: 閉じてよい' };
+  const id = f.session(row), other = f.session(row);
+  f.proc(id, 4321, 'idle', 8);
+  const file = path.join(f.base, 'pinned-sessions.json');
+  fs.writeFileSync(file, '{');
+  assert.equal(await main(f.options), 1);
+  assert.ok(f.exists(other));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, sessions: [{ sessionId: id, cwd: f.root, title: '固定' }] }));
+  assert.equal(await main(f.options), 0);
+  assert.deepEqual(f.killed, []);
+  assert.ok(f.exists(id) && !f.exists(other));
+  assert.match(fs.readFileSync(path.join(f.base, 'logs/session-cap-enforce-history.log'), 'utf8'), /files 2 -> 1 moved=1 killedIdle=0/);
+});
+
 test('closable, login-expired, empty and sdk-done move with sidecar and ledger', async t => {
   const f = fixture(t), expected = new Map([
     [f.session({ assistant: 'このセッション: 閉じてよい' }), 'closable'],

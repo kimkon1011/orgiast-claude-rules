@@ -165,7 +165,7 @@ function selectTabsToClose({ tabs, hiddenIds, closedIds, activeKeys, keepEmpty =
  * @param {number}  [options.keepEmpty=3]      Max empty Claude tabs to keep
  * @returns {{ toClose: object[], hidden: number, closed: number, emptyExtra: number, skipped: number, reason?: string }}
  */
-function planClose({ mementoTabs, liveTabsByGroup, hiddenIds, closedIds, keepEmpty = 3, openedTabs }) {
+function planClose({ mementoTabs, liveTabsByGroup, hiddenIds, closedIds, pinnedIds = [], keepEmpty = 3, openedTabs }) {
   const result = { toClose: [], hidden: 0, closed: 0, emptyExtra: 0, skipped: 0 };
   if (!Array.isArray(mementoTabs) || mementoTabs.length === 0) return result;
   if (!Array.isArray(liveTabsByGroup) || liveTabsByGroup.length === 0) return result;
@@ -202,7 +202,8 @@ function planClose({ mementoTabs, liveTabsByGroup, hiddenIds, closedIds, keepEmp
   }
 
   // Step 3: collect archive decisions for eligible groups
-  const eligibleTabs = mementoTabs.filter(t => !skippedGroups.has(t.group));
+  const pinned = new Set(pinnedIds);
+  const eligibleTabs = mementoTabs.filter(t => !skippedGroups.has(t.group) && !pinned.has(t.sessionId));
   const decisions = selectTabsToClose({ tabs: eligibleTabs, hiddenIds, closedIds, keepEmpty });
 
   // Step 4: map to live Tab references, re-checking active/pinned/dirty

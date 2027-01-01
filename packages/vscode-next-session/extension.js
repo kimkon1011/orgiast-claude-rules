@@ -11,6 +11,7 @@ const {
 const { resolveClaudeShellPath } = require('./shell-path');
 const { decideAction, orderMobileOpenMethods } = require('./route');
 const { reopenSession } = require('./reopen-tabs.cjs');
+const { readPinnedSessions, pinnedIds, inWorkspace, restorePinned } = require('./pinned.cjs');
 
 const { readRows, createToolRunner, createArchiveWatcher } = require('./archive-tabs');
 const { parseEditorMemento, selectTabsToClose, planClose } = require('./tab-sessions.cjs');
@@ -85,6 +86,7 @@ async function waitForCommand(command, timeoutMs = 60000, intervalMs = 1000) {
 }
 
 const mobileHome = process.env.ORGIAST_HOME || os.homedir();
+const claudeBase = path.join(mobileHome, '.claude');
 const mobileLease = createOwnershipLease();
 let mobileTarget = 1;
 let mobileEnabled = false;
@@ -143,6 +145,7 @@ async function closeArchivedTabs(context) {
     liveTabsByGroup,
     hiddenIds: hiddenSessionIds,
     closedIds: closedSessionIds,
+    pinnedIds: pinnedIds(claudeBase),
     keepEmpty,
     openedTabs,
   });
@@ -174,14 +177,16 @@ function syncTabTimes(now = Date.now()) {
   for (const tab of [...tabAppearedAt.keys()]) if (!current.includes(tab)) tabAppearedAt.delete(tab);
   return current;
 }
-function hasUserMessageInProjects(home, sessionId) {
+function hasUserMessageInProjects(home, sessionId, pinned = pinnedIds(path.join(home, '.claude'))) {
   if (!sessionId) return undefined;
+  if (pinned.has(sessionId)) return true;
   const projectsDir = path.join(home, '.claude', 'projects');
   try {
     const dirs = fs.readdirSync(projectsDir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('_'));
     for (const d of dirs) {
       const file = path.join(projectsDir, d.name, `${sessionId}.jsonl`);
       if (fs.existsSync(file)) {
+        if (fs.statSync(file).size > 1024 * 1024) return true;
         const text = fs.readFileSync(file, 'utf8');
         return text.includes('"type":"user"');
       }
@@ -256,9 +261,10 @@ async function closeExcessEmptySpares() {
   if (!await mobileLease.acquire()) return [];
   const awaiting = readAwaitingOwnerIds(mobileHome);
   const sessionIds = await mapTabSessionIds(extensionContext, current);
+  const pinned = pinnedIds(claudeBase);
   const sessions = current.map((tab) => {
     const sessionId = sessionIds.get(tab) || null;
-    const hasUserMessage = sessionId ? hasUserMessageInProjects(mobileHome, sessionId) : undefined;
+    const hasUserMessage = sessionId ? hasUserMessageInProjects(mobileHome, sessionId, pinned) : undefined;
     return {
       id: sessionId,
       appearedAt: tabAppearedAt.get(tab),
@@ -268,7 +274,9 @@ async function closeExcessEmptySpares() {
     };
   });
   const extras = selectExcessEmptySpares(sessions);
-  for (const extra of extras) await runCloseSession(extra.id);
+  for (const extra of extras) {
+    if (!pinnedIds(claudeBase).has(extra.id)) await runCloseSession(extra.id);
+  }
   return extras;
 }
 async function maintainSpares(count = mobileTarget) {
@@ -290,29 +298,14 @@ async function trimWaitingExcess(context) {
 
   trimRunning = true;
   try {
-    const apData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    const globalStorageDir = path.join(apData, 'Code', 'User', 'globalStorage');
-    let workspaceStorageDir = null;
-    if (context?.storageUri) {
-      workspaceStorageDir = path.dirname(context.storageUri.fsPath);
-    }
-    const state = workspaceStorageDir ? await runReadTabState(workspaceStorageDir, globalStorageDir, mobileHome) : null;
-    const mementoTabs = state?.tabs || [];
-
-    const tabMap = new Map();
-    const liveGroups = vscode.window.tabGroups.all;
-    for (let g = 0; g < liveGroups.length; g++) {
-      const gTabs = liveGroups[g].tabs || [];
-      for (let i = 0; i < gTabs.length; i++) {
-        const liveTab = gTabs[i];
-        const m = mementoTabs.find(t => t.group === g && t.index === i);
-        tabMap.set(liveTab, m?.sessionId ?? null);
-      }
-    }
-
-    const candidateItems = current.map((tab) => {
+    const tabMap = await mapTabSessionIds(context, current);
+    const pinned = pinnedIds(claudeBase);
+    // 固定タブを待機数に含めると、必要な通常の待機タブまで閉じてしまう。
+    const candidateItems = current.filter(tab => !pinned.has(tabMap.get(tab))).map((tab) => {
       const sessionId = tabMap.get(tab);
-      const hasUserMessage = sessionId ? hasUserMessageInProjects(mobileHome, sessionId) : undefined;
+      // 固定がある間は、保存状態から識別できないタブも残す。
+      const hasUserMessage = sessionId ? hasUserMessageInProjects(mobileHome, sessionId, pinned)
+        : pinned.size ? true : undefined;
       return {
         label: String(tab.label),
         appearedAt: tabAppearedAt.get(tab),
@@ -328,6 +321,8 @@ async function trimWaitingExcess(context) {
     let closedAny = false;
     for (const item of toClose) {
       if (mobileAborted || item.tab.isActive) continue;
+      const protectedIds = pinnedIds(claudeBase);
+      if (protectedIds.size && (!tabMap.has(item.tab) || protectedIds.has(tabMap.get(item.tab)))) continue;
       const ageMinutes = Math.floor((now - (item.appearedAt ?? now)) / 60000);
       log(`mobile trim closed=${item.label} age=${ageMinutes} waitingBefore=${waiting.length}`);
       const closed = await vscode.window.tabGroups.close(item.tab);
@@ -377,6 +372,11 @@ async function performRefresh({ force = false } = {}) {
   });
   if (!decision.refresh) return false;
   const target = decision.tab;
+  const pinned = pinnedIds(claudeBase);
+  if (pinned.size) {
+    const id = (await mapTabSessionIds(extensionContext, current)).get(target.tab);
+    if (!id || pinned.has(id)) return false;
+  }
   if (mobileAborted || !openedTabs.has(target.tab) || !isWaitingTab(target.tab) || target.tab.isActive) return false; // 閉じる直前に再確認（kim が触っている可能性）
   log(`mobile refresh closed=${target.label} age=${decision.ageMinutes} waitingBefore=${decision.waiting}`);
   lastRefreshAt = now;
@@ -490,7 +490,7 @@ function activate(context) {
               path.join(appData, 'Code', 'User', 'globalStorage'), mobileHome);
           }
           const result = await reopenSession({
-            sessionId, tabs: claudeTabs, mementoTabs: state?.tabs || [],
+            sessionId, tabs: pinnedIds(claudeBase).has(sessionId) ? () => [] : claudeTabs, mementoTabs: state?.tabs || [],
             close: targets => vscode.window.tabGroups.close(targets),
             open: uri => vscode.env.openExternal(vscode.Uri.parse(uri)),
           });
@@ -582,15 +582,31 @@ function activate(context) {
   context.subscriptions.push({ dispose() { clearInterval(timer); clearInterval(refreshTimer); mobileLease.release(); } });
   const configuredTabs = vscode.workspace.getConfiguration('orgiast.nextSession').get('mobileTabs');
   const mobileTabs = configuredTabs === 0 ? 0 : readConfig(mobileHome, process.env, vscodeMobileTabs());
-  if (mobileTabs > 0) {
+  let sessions = [];
+  try {
+    const roots = folders.map(folder => folder.uri?.fsPath);
+    sessions = readPinnedSessions(claudeBase).filter(row => inWorkspace(row.cwd, roots));
+  } catch (error) { log('pinned-sessions.json: ' + error.message); }
+  if (mobileTabs > 0 || sessions.length) {
     const name = vscode.workspace.getConfiguration('orgiast.nextSession').get('mobileTabName', 'スマホ用セッション');
     const claudeExtension = vscode.extensions.getExtension('Anthropic.claude-code');
     if (!claudeExtension) {
       getOutputChannel().appendLine(`${new Date().toISOString()} mobile tabs: Anthropic.claude-code が未導入のため補充しません`);
     } else {
+      const controller = sessions.length ? new AbortController() : null;
+      if (controller) context.subscriptions.push({ dispose() { controller.abort(); } });
       claudeExtension.activate()
         .then(async () => {
-          await ensureMobileTabs({ count: mobileTabs, name, attempts: 12 });
+          if (controller?.signal.aborted) return;
+          if (mobileTabs > 0) {
+            try { await ensureMobileTabs({ count: mobileTabs, name, attempts: 12 }); }
+            catch (error) { log('mobile tabs: ' + error.message); }
+          }
+          for (const { sessionId } of sessions) {
+            if (controller.signal.aborted) return;
+            void restorePinned({ base: claudeBase, sessionId, log, signal: controller.signal,
+              open: uri => vscode.env.openExternal(vscode.Uri.parse(uri)) });
+          }
         })
         .catch((error) => getOutputChannel().appendLine(`${new Date().toISOString()} mobile tabs activation failed: ${error instanceof Error ? error.message : String(error)}`));
     }

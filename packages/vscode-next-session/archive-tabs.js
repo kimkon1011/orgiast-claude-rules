@@ -2,13 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { WINDOW_MS, matchArchive } = require('./archive-tab-match');
+const { pinnedIds } = require('./pinned.cjs');
 function readRows(base) {
   const read = name => {
     try { return fs.readFileSync(path.join(base, name), 'utf8'); }
     catch (error) { if (error.code === 'ENOENT') return ''; throw error; }
   };
   const ledger = JSON.parse(read('remote-archived-sessions.json') || '{}');
-  const kept = new Set(ledger.kept || []);
+  const kept = new Set([...(ledger.kept || []), ...pinnedIds(base)]);
   const rows = [...(ledger.ids || [])];
   for (const line of read('archived-sessions.jsonl').split('\n')) {
     if (!line.trim()) continue;

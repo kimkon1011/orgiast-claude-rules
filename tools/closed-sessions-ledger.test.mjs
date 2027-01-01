@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { recordClosed } from "./closed-sessions-ledger.mjs";
+import { readPinnedSessions, pinnedIds, isPinned } from "./lib/pinned-sessions.mjs";
 
 function ledgerPath() {
   return join(mkdtempSync(join(tmpdir(), "closed-ledger-")), "closed-sessions.json");
@@ -78,4 +81,29 @@ test("上限を超えたら古い ID から捨てる", () => {
   assert.equal(after.length, 500);
   assert.equal(after.at(-1), "newest");
   assert.equal(after.includes("id0"), false);
+});
+
+test("固定設定の欠落・BOM・破損と close-session の早期終了", t => {
+  const home = mkdtempSync(join(tmpdir(), 'pinned-close-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const base = join(home, '.claude'), file = join(base, 'pinned-sessions.json'), ledger = join(base, 'closed-sessions.json');
+  mkdirSync(base);
+  assert.deepEqual(readPinnedSessions(base), []);
+  for (const raw of ['{', 'null', '{"version":2,"sessions":[]}', '{"version":1,"sessions":[{}]}']) {
+    writeFileSync(file, raw);
+    assert.throws(() => pinnedIds(base));
+    assert.equal(recordClosed('ordinary', ledger), false);
+  }
+  const row = { sessionId: 'pin', cwd: home, title: '固定' };
+  writeFileSync(file, '\uFEFF' + JSON.stringify({ version: 1, sessions: [row, row] }));
+  assert.deepEqual(readPinnedSessions(base), [row]);
+  assert.equal(isPinned('pin', base), true);
+  assert.equal(recordClosed('pin', ledger), false);
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./close-session.mjs', import.meta.url)), '--session', 'pin', '--no-launch', '--ack-dependent'],
+    { windowsHide: true, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /固定セッションなので閉じません。外すには pinned-sessions.json から消す/);
+  assert.equal(existsSync(ledger), false);
+  assert.equal(recordClosed('ordinary', ledger), true);
+  assert.deepEqual(ids(ledger), ['ordinary']);
 });

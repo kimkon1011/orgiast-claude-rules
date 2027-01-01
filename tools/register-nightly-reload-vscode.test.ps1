@@ -50,3 +50,12 @@ Assert ($result.changed -and $script:disabled -eq 1) 'legacy task disabled'
 $result = Register-NightlyReloadTask -GetTask $get -RegisterTask $register -DisableTask $disable
 Assert (-not $result.changed -and $script:disabled -eq 1) 'legacy disable is idempotent'
 Write-Output 'PASS: legacy task disabled, never deleted'
+
+$script:storedTask.Settings.ExecutionTimeLimit = 'PT19M'
+$result = Invoke-Register
+Assert ($result.changed -and $script:registrations -eq 5) '19-minute limit alone triggers update'
+Assert ($script:storedTask.Settings.ExecutionTimeLimit -eq 'PT55M') '55-minute limit'
+Assert ([string]$script:storedTask.Settings.MultipleInstances -eq 'IgnoreNew') 'no concurrent runs'
+$result = Invoke-Register
+Assert (-not $result.changed -and $script:registrations -eq 5) '55-minute limit is stable'
+Write-Output 'PASS: 19 to 55 minutes, IgnoreNew preserved'

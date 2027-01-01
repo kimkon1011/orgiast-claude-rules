@@ -74,7 +74,7 @@ test('nightly restore maps every saved cwd to fixed workspace on 000 and preserv
  const snap=path.join(f.home,'snap.json');
  const ids=['one','two'];
  fs.writeFileSync(snap,JSON.stringify({version:1,sessions:ids.map((id,i)=>({sessionId:id,cwd:i?'C:\\Users\\uers\\.claude\\telegram-desk\\rc-watch':'C:\\Users\\uers\\.claude\\projects\\records'}))}));
- for(const id of ids)fs.writeFileSync(path.join(base,'sessions',id+'.json'),JSON.stringify({sessionId:id,bridgeSessionId:'bridge'}));
+ for(const id of ids)fs.writeFileSync(path.join(base,'sessions',id+'.json'),JSON.stringify({pid:process.pid,sessionId:id,bridgeSessionId:'bridge'}));
  for(const fixed of [f.ws,null]){
   const calls=[];
   const result=await restoreSnapshot(snap,{base,codeCli:'C:\\Code\\bin\\code.cmd',

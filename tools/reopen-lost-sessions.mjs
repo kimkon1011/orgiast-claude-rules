@@ -11,6 +11,7 @@ import { hostExitArchive } from './lib/host-exit-archive.mjs';
 import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds } from './lib/pinned-sessions.mjs';
 import { fixedWorkspace, isFixedWorkspacePc } from './lib/vscode-fixed-workspace.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
 import { addItem } from './kim-inbox.mjs';
@@ -349,10 +350,12 @@ export function hasHostExit(events, since, until) {
   return events.some(e => e.event_type === 'system' && e.payload?.reason === 'host_exit'
     && Date.parse(e.created_at) >= Date.parse(since) && Date.parse(e.created_at) <= Date.parse(until));
 }
-export function exclusion(local, closed, alive, hidden) {
+export function exclusion(local, closed, alive, hidden, pinned) {
   if (!local || !local.cwd) return 'noLocal';
-  if (closed.has(local.id)) return 'closed';
-  if (hidden && (hidden.has(local.id) || (local.bridgeSessionId && hidden.has(local.bridgeSessionId)))) return 'archivedByUser';
+  if (!pinned?.has(local.id)) {
+    if (closed.has(local.id)) return 'closed';
+    if (hidden && (hidden.has(local.id) || (local.bridgeSessionId && hidden.has(local.bridgeSessionId)))) return 'archivedByUser';
+  }
   if (!local.hasConversation) return 'empty';
   if (alive.has(local.id)) return 'alive';
   return null;
@@ -958,6 +961,9 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
     if (paceGate.skip) result.skipped.pace = (result.skipped.pace ?? 0) + 1;
     return paceGate.skip;
   };
+  let pinned;
+  try { pinned = pinnedIds(base); }
+  catch (error) { result.pinnedError = error.message; }
   const initialHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
   const hiddenSessionIds = initialHidden.ids;
   if (initialHidden.error) {
@@ -1126,7 +1132,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             if (session.connection_status === 'connected') continue;
             const lastEvent = Date.parse(session.last_event_at);
             if (!Number.isFinite(lastEvent) || lastEvent < Date.parse(stateSince)) continue;
-            const reason = exclusion(local, closed, living, hiddenSessionIds);
+            const reason = exclusion(local, closed, living, hiddenSessionIds, pinned);
             if (reason) { result.skipped[reason]++; continue; }
             // 待機中の空き枠（タイトル「011｜待機中」など）は開き直さない
             const title = (session.title ?? '').trim();
@@ -1166,7 +1172,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             if (!hasHostExit(events, since, until)) continue;
             if ((session.title ?? '').includes('【閉じて可】')) { result.skipped.closable++; continue; }
             const local = locals.get(session.id);
-            const reason = exclusion(local, closed, living, hiddenSessionIds);
+            const reason = exclusion(local, closed, living, hiddenSessionIds, pinned);
             if (reason) { result.skipped[reason]++; continue; }
             // Skip user-archived sessions (closed via mobile etc.)
             if (session.status === 'archived' && !hostExitArchive(events)) { result.skipped.archivedByUser++; continue; }
@@ -1247,7 +1253,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
           const refreshed = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
           const recheckHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
           const currentHidden = recheckHidden.error ? hiddenSessionIds : recheckHidden.ids;
-          const reason = exclusion(refreshed, closedIds(base), alive(), currentHidden);
+          const reason = exclusion(refreshed, closedIds(base), alive(), currentHidden, pinned);
           if (reason) { result.skipped[reason]++; continue; }
           if (reopenCounts[candidate.id] >= 3) { result.skipped.reopenLoop++; continue; }
           if (repeatCounts[candidate.id] >= 3) { result.skipped.reopenRepeat++; continue; }
@@ -1312,7 +1318,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               const current = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
               const lateHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
               const currentLateHidden = lateHidden.error ? hiddenSessionIds : lateHidden.ids;
-              const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden);
+              const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden, pinned);
               if (lateReason) { result.skipped[lateReason]++; continue; }
               if (blockedBeforeOpen(current)) continue;
               // A hold may have appeared while waiting for the window.
@@ -1360,7 +1366,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               if (retryLoad.triggered) continue;
               const current = [...localIndex(base, id).values()].find(local => local.id === id);
               const hidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
-              const reason = exclusion(current, closedIds(base), alive(), hidden.error ? hiddenSessionIds : hidden.ids);
+              const reason = exclusion(current, closedIds(base), alive(), hidden.error ? hiddenSessionIds : hidden.ids, pinned);
               if (reason) { result.skipped[reason]++; continue; }
               if (isSessionProcessRunning({ ...candidate, bridgeSessionId: current.bridgeSessionId || candidate.bridgeSessionId }, {
                 sessionsDir: path.join(base, 'sessions'), spawn, fsImpl,

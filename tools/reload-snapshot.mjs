@@ -10,8 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { fixedWorkspace, listWindows, isCorrectWindow } from './lib/vscode-fixed-workspace.mjs';
 import { agentsFromRegistry, hasConversation, resolveCodeCli } from './reopen-lost-sessions.mjs';
-import { liveSessions } from './lib/process-hygiene.mjs';
-import { recordClosed } from './closed-sessions-ledger.mjs';
+import { liveSessions, pidAlive as isAlive, pidIsSessionProcess as checkProcess } from './lib/process-hygiene.mjs';
+import { recordClosed, recordReopened } from './closed-sessions-ledger.mjs';
+import { readPinnedSessions } from './lib/pinned-sessions.mjs';
+import { purge } from './purge-sessions.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const BASE = path.join(os.homedir(), '.claude');
@@ -49,6 +51,8 @@ function transcriptInfo(base, id) {
 
 // --- save ---
 export function saveSnapshot(file, { base = BASE, dryRun = false } = {}) {
+  const pinned = readPinnedSessions(base);
+  const fixed = new Set(pinned.map(row => row.sessionId));
   const pidAlive = liveSessions(base);
   let aliveIds;
   if (pidAlive.size > 0) {
@@ -68,15 +72,16 @@ export function saveSnapshot(file, { base = BASE, dryRun = false } = {}) {
   const closed = closedIds(base);
   const sessions = [];
   for (const id of aliveIds) {
-    if (closed.has(id)) continue;
+    if (fixed.has(id) || closed.has(id)) continue;
     const info = transcriptInfo(base, id);
     if (!info) continue;
     if (!info.hasConversation) continue;
     if (!info.cwd) continue;
     sessions.push({ sessionId: id, cwd: info.cwd });
   }
+  for (const { sessionId, cwd } of pinned) sessions.push({ sessionId, cwd, pinned: true });
   if (dryRun) {
-    const result = { count: sessions.length, sessions: sessions.map(s => ({ sessionId: s.sessionId, cwd: s.cwd })) };
+    const result = { count: sessions.length, sessions };
     console.log(JSON.stringify(result));
     return result;
   }
@@ -90,15 +95,40 @@ export function saveSnapshot(file, { base = BASE, dryRun = false } = {}) {
 }
 
 // --- restore ---
-export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spawnSync, wait = sleep, now = Date.now, fixedWorkspacePath = null, listWorkspaceWindows = listWindows } = {}) {
-  const snapshot = readJson(file);
+export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spawnSync, wait = sleep, now = Date.now,
+  bootTime = Date.now() - os.uptime() * 1000, pidIsSessionProcess = checkProcess,
+  pidAlive = isAlive, fixedWorkspacePath = null, listWorkspaceWindows = listWindows, dryRun = false, ensureOnly = false } = {}) {
+  const snapshot = ensureOnly ? { version: 1, sessions: [] } : readJson(file);
   if (snapshot.version !== 1 || !Array.isArray(snapshot.sessions)) throw Error('Invalid reload snapshot');
-  const cli = codeCli || (snapshot.sessions.length ? resolveCodeCli() : null);
+  const pinned = readPinnedSessions(base);
+  const fixed = new Set(pinned.map(row => row.sessionId));
+  const regular = snapshot.sessions.filter(row => !fixed.has(row.sessionId || row.id));
   const connected = [];
   const failed = [];
+  if (dryRun) {
+    const result = { connected, failed, planned: [...regular.map(row => row.sessionId || row.id), ...fixed] };
+    console.log(JSON.stringify(result));
+    return result;
+  }
+  // 生存は毎回確認し、重い開始時刻の照合だけを今回の復元内で共有する。
+  const verified = new Map();
+  const find = (id, requiredPid) => findLiveSession(base, id, pidAlive, requiredPid, bootTime, (pid, startedAt) => {
+    const key = pid + ':' + startedAt;
+    if (!verified.has(key)) verified.set(key, pidIsSessionProcess(pid, startedAt));
+    return verified.get(key);
+  });
+  let cli = codeCli;
+  if (regular.length && !cli) {
+    try { cli = resolveCodeCli(); }
+    catch (error) {
+      if (!pinned.length) throw error;
+      for (const row of regular) failed.push({ id: row.sessionId || row.id, error: error.message });
+    }
+  }
 
-  for (const session of snapshot.sessions) {
+  for (const session of cli ? regular : []) {
     const id = session.sessionId || session.id;
+    const start = now();
     if (!id || !session.cwd) { failed.push({ id, error: 'missing id or cwd' }); continue; }
     try {
       // Open the folder window first
@@ -118,12 +148,12 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
       await wait(1000);
 
       // Wait for bridge session to appear in sessions dir (max 90s)
-      let found = false;
+      let found;
       const deadline = now() + 90_000;
       for (let elapsed = 0; elapsed <= 90; elapsed += 3) {
         if (now() >= deadline) break;
-        const meta = findBridgeSession(base, id);
-        if (meta) { found = true; break; }
+        const meta = find(id);
+        if (meta?.bridgeSessionId) { found = meta; break; }
         await wait(3000);
       }
 
@@ -138,14 +168,14 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
         const deadline2 = now() + 90_000;
         for (let elapsed = 0; elapsed <= 90; elapsed += 3) {
           if (now() >= deadline2) break;
-          const meta = findBridgeSession(base, id);
-          if (meta) { found = true; break; }
+          const meta = find(id);
+          if (meta?.bridgeSessionId) { found = meta; break; }
           await wait(3000);
         }
       }
 
       if (found) {
-        connected.push({ id });
+        connected.push({ id, pid: found.pid, bridgeSessionId: found.bridgeSessionId, pinned: false, seconds: Math.floor((now() - start) / 1000) });
       } else {
         failed.push({ id, error: 'bridge session not found after 2 attempts' });
         // 復元できないセッションは closed-sessions.json に追加し、
@@ -166,7 +196,7 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
     }
   }
 
-  if (fixedWorkspacePath && snapshot.sessions.length) {
+  if (fixedWorkspacePath && regular.length && cli) {
     try {
       const windows = listWorkspaceWindows();
       if (!windows.length || !windows.every(isCorrectWindow)) {
@@ -179,23 +209,116 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
       console.error('fixed workspace verification failed: ' + e.message);
     }
   }
+  for (const row of pinned) {
+    const outcome = await restorePinned(row, { base, spawn, wait, now, find, ensureOnly });
+    (outcome.error ? failed : connected).push(outcome);
+  }
   const result = { connected, failed };
   console.log(JSON.stringify(result));
   return result;
 }
 
-function findBridgeSession(base, sessionId) {
+export function ensurePinned(options = {}) {
+  return restoreSnapshot(null, { ...options, ensureOnly: true });
+}
+
+function findLiveSession(base, sessionId, pidAlive, requiredPid, bootTime, verify) {
   const sessionsDir = path.join(base, 'sessions');
+  let pending = null;
   let entries;
   try { entries = fs.readdirSync(sessionsDir); } catch { return null; }
   for (const entry of entries) {
     if (!entry.endsWith('.json')) continue;
     try {
-      const data = JSON.parse(fs.readFileSync(path.join(sessionsDir, entry), 'utf8'));
-      if (data.sessionId === sessionId && data.bridgeSessionId) return data;
+      const data = readJson(path.join(sessionsDir, entry));
+      if (data.sessionId !== sessionId || !Number.isInteger(data.pid) || data.pid <= 0 ||
+          (requiredPid && data.pid !== requiredPid) || !pidAlive(data.pid)) continue;
+      if (data.startedAt != null && (data.startedAt < bootTime - 60_000 || !verify(data.pid, data.startedAt))) continue;
+      if (data.bridgeSessionId) return data;
+      pending = data;
     } catch { continue; }
   }
-  return null;
+  return pending;
+}
+
+function hasTranscript(base, id) {
+  const dir = path.join(base, 'projects');
+  if (!fs.existsSync(dir)) return false;
+  return fs.readdirSync(dir, { withFileTypes: true }).some(entry =>
+    entry.isDirectory() && entry.name !== '_deleted-backup' &&
+    fs.statSync(path.join(dir, entry.name, id + '.jsonl'), { throwIfNoEntry: false })?.isFile());
+}
+
+function writePinnedAlert(base, failure, at) {
+  const date = new Date(at);
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = date.getFullYear() + pad(date.getMonth() + 1) + pad(date.getDate()) + '-' +
+    pad(date.getHours()) + pad(date.getMinutes()) + pad(date.getSeconds());
+  const dir = path.join(path.dirname(base), 'gb-reports');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.appendFileSync(path.join(dir, `ALERT-pinned-session-${stamp}.md`),
+    `# 固定セッションの復元失敗\n\n- ID　${failure.id}\n- タイトル　${failure.title}\n- 段階　${failure.stage}\n` +
+    `- 経過　${failure.seconds}秒\n- 確認した PID　${failure.pids.join(', ') || 'なし'}\n- 詳細　${failure.error}\n\n`);
+}
+
+async function restorePinned({ sessionId: id, title }, { base, spawn, wait, now, find, ensureOnly }) {
+  const start = now(), deadline = start + 900_000;
+  const seconds = () => Math.floor((now() - start) / 1000);
+  const pids = new Set();
+  const details = { pinned: true };
+  let stage = '記録なし', nextOpen = start + 90_000, openError;
+  const open = () => {
+    const uri = 'vscode://anthropic.claude-code/open?session=' + encodeURIComponent(id);
+    const result = spawn('explorer.exe', [uri], { windowsHide: true, timeout: Math.max(1, Math.min(30_000, deadline - now())) });
+    // explorer は URI の受け渡しに成功しても 1 を返す。
+    if (result?.error) throw result.error;
+  };
+  try {
+    if (!hasTranscript(base, id)) {
+      let restored = purge({ base, restore: id });
+      while (restored.skipped === 'locked' && now() < deadline && !hasTranscript(base, id)) {
+        await wait(Math.min(3000, deadline - now()));
+        if (hasTranscript(base, id)) break;
+        restored = purge({ base, restore: id });
+      }
+      if (!hasTranscript(base, id)) throw Error(restored.skipped || stage);
+    }
+    if (!recordReopened(id, path.join(base, 'closed-sessions.json'))) details.warning = 'closed 台帳の解除に失敗';
+    stage = 'プロセスなし';
+    let initial = true;
+    while (now() < deadline) {
+      let meta = find(id);
+      if (!meta) stage = 'プロセスなし';
+      if (meta) {
+        pids.add(meta.pid);
+        stage = 'bridge なし';
+        if (meta.bridgeSessionId) {
+          if (!(ensureOnly && initial)) {
+            stage = '前面化後に消えた';
+            open();
+            if (now() + 10_000 > deadline) throw Error('前面化の確認期限を超過');
+            await wait(10_000);
+            meta = find(id, meta.pid);
+            if (!meta?.bridgeSessionId) throw Error(stage);
+          }
+          return { id, pid: meta.pid, bridgeSessionId: meta.bridgeSessionId, ...details, seconds: seconds() };
+        }
+      } else if (now() >= nextOpen) {
+        nextOpen = now() + 150_000;
+        try { open(); openError = null; }
+        catch (error) { openError = error.message; }
+      }
+      initial = false;
+      const nextCheck = meta ? deadline : Math.min(deadline, nextOpen);
+      await wait(Math.max(0, Math.min(3000, nextCheck - now())));
+    }
+    throw Error(stage === 'プロセスなし' && openError ? stage + '（' + openError + '）' : stage);
+  } catch (error) {
+    const failure = { id, title, ...details, error: error.message, stage, seconds: seconds(), pids: [...pids] };
+    try { writePinnedAlert(base, failure, now()); }
+    catch (e) { failure.alertError = e.message; }
+    return failure;
+  }
 }
 
 // --- CLI ---
@@ -221,14 +344,19 @@ async function main() {
     writeResult(saveSnapshot(file, { dryRun }));
   } else if (cmd === 'restore' && file) {
     const initial = readJson(file);
-    const fixedWorkspacePath = initial.version === 1 && Array.isArray(initial.sessions) && initial.sessions.length === 0
+    const fixedWorkspacePath = dryRun || (initial.version === 1 && Array.isArray(initial.sessions) && initial.sessions.length === 0)
       ? null : fixedWorkspace();
-    const result = await restoreSnapshot(file, { fixedWorkspacePath });
+    const result = await restoreSnapshot(file, { fixedWorkspacePath, dryRun });
+    writeResult(result);
+    if (result.failed.length > 0) process.exitCode = 2;
+  } else if (cmd === 'ensure-pinned') {
+    const result = await ensurePinned({ dryRun });
     writeResult(result);
     if (result.failed.length > 0) process.exitCode = 2;
   } else {
     console.error('Usage: reload-snapshot.mjs save <file> [--dry-run] [--out <file>]');
-    console.error('       reload-snapshot.mjs restore <file> [--out <file>]');
+    console.error('       reload-snapshot.mjs restore <file> [--dry-run] [--out <file>]');
+    console.error('       reload-snapshot.mjs ensure-pinned [--dry-run] [--out <file>]');
     process.exitCode = 1;
   }
 }

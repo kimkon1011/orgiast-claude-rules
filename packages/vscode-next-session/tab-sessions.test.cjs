@@ -476,3 +476,42 @@ test('planClose: unowned Claude Code tabs are never trimmed; at most one owned t
   mementoTabs[1].title = '作業中';
   assert.deepEqual(planClose({ ...options, openedTabs }).toClose, [live[0][2]]);
 });
+test('planClose: hidden・closed に残る固定IDは保護し、通常の対象だけ閉じる', () => {
+  const mementoTabs = ['pin1', 'pin2', 'normal'].map((sessionId, index) =>
+    ({ sessionId, index, group: 0, title: 'Claude Code', isClaude: true }));
+  const live = mementoTabs.map(m => ({ label: m.title, input: { viewType: 'claudeVSCode' } }));
+  const plan = planClose({ mementoTabs, liveTabsByGroup: [live], hiddenIds: ['pin1', 'normal'],
+    closedIds: ['pin2'], pinnedIds: new Set(['pin1', 'pin2']) });
+  assert.deepEqual(plan.toClose, [live[2]]);
+  assert.equal(plan.hidden, 1);
+  assert.equal(plan.closed, 0);
+});
+
+test('read-tab-state: 保存DBの非表示一覧と終了台帳の両方で固定IDだけを除く', async t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const home = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pinned-tab-db-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const base = path.join(home, '.claude');
+  fs.mkdirSync(base);
+  fs.writeFileSync(path.join(base, 'pinned-sessions.json'), JSON.stringify({
+    version: 1, sessions: [{ sessionId: 'pin', cwd: home, title: '固定' }],
+  }));
+  fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['pin', 'closed'] }));
+  const db = new DatabaseSync(path.join(home, 'state.vscdb'));
+  try {
+    db.exec('CREATE TABLE ItemTable (key TEXT, value TEXT)');
+    db.prepare('INSERT INTO ItemTable VALUES (?, ?)').run('Anthropic.claude-code',
+      JSON.stringify({ hiddenSessionIds: ['hidden', 'pin'] }));
+  } finally { db.close(); }
+  const original = process.argv;
+  const lines = [];
+  const stdout = t.mock.method(process.stdout, 'write', line => { lines.push(line); return true; });
+  try {
+    process.argv = [process.execPath, 'read-tab-state.mjs', home, home, home];
+    await import('./read-tab-state.mjs');
+  } finally {
+    process.argv = original;
+    stdout.mock.restore();
+  }
+  assert.deepEqual(JSON.parse(lines.join('')), { tabs: [], hiddenSessionIds: ['hidden'], closedSessionIds: ['closed'] });
+});

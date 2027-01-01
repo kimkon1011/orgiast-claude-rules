@@ -5,12 +5,23 @@
 ## インストール
 
 ```sh
-code --install-extension orgiast-next-session-0.3.9.vsix --force
+code --install-extension orgiast-next-session-0.4.7.vsix --force
 ```
 
 通常は fleet converge の `mobile-standby`（`tools/mobile-standby.mjs`）が同梱 VSIX の最新版を自動インストールします。`tools/next-session-launch.mjs --target vscode-ext` も同じ版比較で導入・更新します。
 
 導入済みの版が同梱 VSIX より古い場合も、自動的に `--force` 更新します。
+
+## 固定セッション（0.4.7）
+
+`~/.claude/pinned-sessions.json` に次の形式で登録します。
+
+```json
+{"version":1,"sessions":[{"sessionId":"対象のセッションID","cwd":"C:/work/project","title":"固定の作業"}]}
+```
+
+起動時にワークスペース内の固定セッションを復元し、Remote Control 接続後に一度だけ前面に出します。接続済みなら前面表示だけを行います。worktree 専用ウィンドウは対象外です。`mobileTabs=0` でも動きます。
+プロセスが現れるまで150秒間隔で最大4回再送し、接続を含めて最長15分待ちます。結果は出力欄と `~/.claude/logs/pinned-restore.log` に残ります。固定中は自動整理で閉じません。
 
 ## スマホ Remote Control 用タブ
 

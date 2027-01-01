@@ -228,8 +228,33 @@ def backup_dir_ids():
                     ids.add(sid)
     return ids
 
+def pinned_ids():
+    try:
+        with open(os.path.join(HOME, ".claude", "pinned-sessions.json"), encoding="utf-8-sig") as f:
+            config = json.load(f)
+    except FileNotFoundError:
+        return set()
+    if (not isinstance(config, dict) or isinstance(config.get("version"), bool)
+            or config.get("version") != 1 or not isinstance(config.get("sessions"), list)):
+        raise ValueError("固定セッション設定が不正です")
+    ids = set()
+    for row in config["sessions"]:
+        if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
+                                                for k in ("sessionId", "cwd", "title")):
+            raise ValueError("固定セッションの項目が不正です")
+        sid = row["sessionId"]
+        if not sid.isascii() or not all(c.isalnum() or c in "_-" for c in sid):
+            raise ValueError("固定セッションのIDが不正です")
+        ids.add(sid)
+    return ids
+
 def run_pass(state):
     """DB観測→台帳マージ→台帳ベースで退避。state は watch ループで重複ログを抑止する dict。"""
+    try:
+        pinned = pinned_ids()
+    except (ValueError, OSError) as e:
+        log(f"SKIP: pinned-sessions.json 読めず ({e})")
+        return 0
     try:
         observed = read_db_hidden()
         if state.get("db_err"):
@@ -251,9 +276,11 @@ def run_pass(state):
 
     now = time.time()
     moved = 0
-    live_sids = live_session_ids()
+    live_sids = live_session_ids() | pinned
 
     def archive(proj, sid, dest_root, tag):
+        if sid in pinned:
+            return False
         dest_dir = os.path.join(dest_root, proj)
         os.makedirs(dest_dir, exist_ok=True)
         did = False

@@ -133,18 +133,30 @@ test('T8a 表示中と送信直後のカード: 注意なしblock、注意あり
   assert.equal(evaluateHandoffAction({ home, text: `署名の件を送信しました。${CARD_NOTICE}`, raw: '' }).decision, 'pass');
 });
 test('T8b 17秒前にカードから送信済み、独立したno-cache検索で停止', async t => {
-  const home = temp(t); const now = '2026-11-27T14:05:57.000Z'; const sentAt = '2026-11-27T14:05:40.000Z'; const calls = [];
+  const home = temp(t); const now = '2026-11-27T14:05:57.000Z'; const sentAt = '2026-11-27T14:05:40.000Z'; const queries = [];
   const input = { channel: 'gmail', to: 'customer@example.com', subject: '署名の件', text: '資料です。', now };
   const fetchImpl = async (url, options) => {
-    calls.push({ url, options }); assert.equal(options.cache, 'no-store'); assert.equal(options.headers['Cache-Control'], 'no-cache');
-    if (url.includes('/messages?')) { const q = new URL(url).searchParams.get('q'); assert.match(q, /in:sent to:customer@example.com after:\d+/); assert.doesNotMatch(q, /14d/); return res({ messages: [{ id: 'sent17' }] }); }
+    assert.equal(options.cache, 'no-store'); assert.equal(options.headers['Cache-Control'], 'no-cache');
+    if (url.includes('/messages?')) {
+      const q = new URL(url).searchParams.get('q');
+      assert.doesNotMatch(q, /14d/);
+      queries.push({ auth: options.headers.Authorization, q });
+      return res({ messages: [{ id: 'sent17' }] });
+    }
     return res({ id: 'sent17', internalDate: String(Date.parse(sentAt)), payload: { headers: [{ name: 'From', value: '金 <kim@orgiast.jp>' }, { name: 'To', value: input.to }, { name: 'Subject', value: input.subject }] } });
   };
-  await assert.rejects(assertSendConsistency(input, { home, collect: async () => ({ ...input, sentHistory: [] }), getToken: async () => 'mock-token', fetchImpl, isGmailUnavailable: () => null }), error => {
+  await assert.rejects(assertSendConsistency(input, { home, collect: async () => ({ ...input, sentHistory: [] }), getToken: async ({ user }) => user, fetchImpl, isGmailUnavailable: () => null }), error => {
     const finding = error.findings.find(f => f.code === 'DUP_SENT_BY_USER');
     assert.equal(finding.item, 8); assert.match(finding.where, /14:05:40.*kim@orgiast.jp/); return true;
   });
-  assert.equal(calls.filter(c => c.url.includes('/messages?')).length, 3);
+  assert.equal(queries.length, 6);
+  const after = Date.parse(now) / 1000 - 600;
+  for (const account of ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp']) {
+    const searches = queries.filter(({ auth }) => auth === `Bearer ${account}`);
+    for (const target of [input.to, 'example.com']) {
+      assert.equal(searches.filter(({ q }) => q === `in:sent to:${target} after:${after}`).length, 1, `${account} → ${target}`);
+    }
+  }
 });
 test('T8c カードなし・他案件・古い送信カードで誤ブロックしない', async t => {
   const home = temp(t);

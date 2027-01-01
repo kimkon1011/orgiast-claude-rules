@@ -73,6 +73,7 @@ test('台帳の最終照合はGmail整合性検査後、送信POST直前に実�
  const draft = { message: { threadId: 'thread', payload: { mimeType: 'text/plain', headers: [{ name: 'To', value: 'a@example.com' }],
    body: { data: Buffer.from('本文').toString('base64url') } } } };
  const args = { id: 'draft', home, draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock',
+   recipientHistoryCheck: async () => ({ decision: 'pass' }), premiseCheck: async () => ({ decision: 'pass' }),
    fetchImpl: async () => { calls.push('send'); return res({ id: 'msg', threadId: 't' }); },
    consistencyCheck: async () => { calls.push('consistency'); return { ok: true }; },
    acquireDedupe: async () => ({ recordSuccess() {}, release() { calls.push('release'); } }), cleanup };

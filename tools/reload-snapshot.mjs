@@ -106,7 +106,7 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
   const connected = [];
   const failed = [];
   if (dryRun) {
-    const result = { connected, failed, planned: [...regular.map(row => row.sessionId || row.id), ...fixed] };
+    const result = { connected, failed, planned: [...fixed, ...regular.map(row => row.sessionId || row.id)] };
     console.log(JSON.stringify(result));
     return result;
   }
@@ -114,104 +114,80 @@ export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spaw
   const verified = new Map();
   const find = (id, requiredPid) => findLiveSession(base, id, pidAlive, requiredPid, bootTime, (pid, startedAt) => {
     const key = pid + ':' + startedAt;
-    if (!verified.has(key)) verified.set(key, pidIsSessionProcess(pid, startedAt));
+    if (!verified.has(key)) {
+      // 照合不能なら pidAlive と bootTime を信頼し、明確な不一致だけ除外する。
+      try { verified.set(key, pidIsSessionProcess(pid, startedAt, { trustUnknownTime: true }) !== false); }
+      catch { verified.set(key, true); }
+    }
     return verified.get(key);
   });
-  let cli = codeCli;
-  if (regular.length && !cli) {
-    try { cli = resolveCodeCli(); }
-    catch (error) {
-      if (!pinned.length) throw error;
-      for (const row of regular) failed.push({ id: row.sessionId || row.id, error: error.message });
-    }
+  for (const row of pinned) {
+    const outcome = await restorePinned(row, { base, spawn, wait, now, find, ensureOnly });
+    (outcome.error ? failed : connected).push(outcome);
   }
 
-  for (const session of cli ? regular : []) {
+  let cli = codeCli, opened = false;
+  const runCode = args => {
+    cli ||= resolveCodeCli();
+    const script = "& '" + cli.replace(/'/g, "''") + "' --reuse-window " + args;
+    const r = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
+      { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw Error('code failed: ' + r.status);
+  };
+  for (const session of regular) {
     const id = session.sessionId || session.id;
     const start = now();
     if (!id || !session.cwd) { failed.push({ id, error: 'missing id or cwd' }); continue; }
     try {
-      // Open the folder window first
-      const openTarget = fixedWorkspacePath || session.cwd;
-      const openMode = fixedWorkspacePath ? ' ' : ' --reuse-window ';
-      const psScript = `& '${cli.replace(/'/g, "''")}'${openMode}'${openTarget.replace(/'/g, "''")}'`;
-      const r1 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
-      if (r1.error) throw Error(`code --reuse-window failed: ${r1.error.message}`);
-      await wait(2000);
-
-      // Open the session URI
-      const uri = 'vscode://anthropic.claude-code/open?session=' + encodeURIComponent(id);
-      const r2 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        `& '${cli.replace(/'/g, "''")}' --reuse-window --open-url '${uri.replace(/'/g, "''")}'`],
-        { encoding: 'utf8', windowsHide: true, timeout: 60000 });
-      if (r2.error) throw Error(`code --open-url failed: ${r2.error.message}`);
-      await wait(1000);
-
-      // Wait for bridge session to appear in sessions dir (max 90s)
-      let found;
-      const deadline = now() + 90_000;
-      for (let elapsed = 0; elapsed <= 90; elapsed += 3) {
-        if (now() >= deadline) break;
-        const meta = find(id);
-        if (meta?.bridgeSessionId) { found = meta; break; }
-        await wait(3000);
+      let meta = find(id);
+      let seen = !!meta, waitedBoth = true;
+      if (!meta?.bridgeSessionId && !fixedWorkspacePath) {
+        runCode("'" + session.cwd.replace(/'/g, "''") + "'");
+        await wait(2000);
       }
-
-      if (!found) {
-        // Retry once: open URI again
-        const r3 = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-          `& '${cli.replace(/'/g, "''")}' --reuse-window --open-url '${uri.replace(/'/g, "''")}'`],
-          { encoding: 'utf8', windowsHide: true, timeout: 60000 });
-        if (r3.error) throw Error(`retry code --open-url failed: ${r3.error.message}`);
+      for (let attempt = 0; attempt < 2 && !meta?.bridgeSessionId; attempt++) {
+        if (fixedWorkspacePath) openExplorer(spawn, sessionUri(id));
+        else runCode("--open-url '" + sessionUri(id).replace(/'/g, "''") + "'");
+        opened = true;
         await wait(1000);
-
-        const deadline2 = now() + 90_000;
-        for (let elapsed = 0; elapsed <= 90; elapsed += 3) {
-          if (now() >= deadline2) break;
-          const meta = find(id);
-          if (meta?.bridgeSessionId) { found = meta; break; }
-          await wait(3000);
+        const deadline = now() + 90_000;
+        for (let tick = 0; tick <= 30; tick++) {
+          meta = find(id);
+          seen ||= !!meta;
+          const remaining = deadline - now();
+          if (meta?.bridgeSessionId || remaining <= 0) break;
+          if (tick === 30) { waitedBoth = false; break; }
+          await wait(Math.min(3000, remaining));
         }
       }
-
-      if (found) {
-        connected.push({ id, pid: found.pid, bridgeSessionId: found.bridgeSessionId, pinned: false, seconds: Math.floor((now() - start) / 1000) });
+      if (meta?.bridgeSessionId) {
+        connected.push({ id, pid: meta.pid, bridgeSessionId: meta.bridgeSessionId, pinned: false, seconds: Math.floor((now() - start) / 1000) });
       } else {
         failed.push({ id, error: 'bridge session not found after 2 attempts' });
-        // 復元できないセッションは closed-sessions.json に追加し、
-        // 次回のスナップショットから除外して毎晩の再試行を防ぐ
-        try {
-          recordClosed(id, path.join(base || BASE, 'closed-sessions.json'));
-        } catch (e) {
-          // recordClosed failure is non-fatal
+        if (!seen && waitedBoth) {
+          try { recordClosed(id, path.join(base, 'closed-sessions.json')); }
+          catch (e) { console.error('recordClosed failed: ' + e.message); }
         }
       }
     } catch (e) {
       failed.push({ id, error: e.message });
-      try {
-        recordClosed(id, path.join(base || BASE, 'closed-sessions.json'));
-      } catch (e2) {
-        // recordClosed failure is non-fatal
-      }
     }
   }
 
-  if (fixedWorkspacePath && regular.length && cli) {
+  if (fixedWorkspacePath && regular.length) {
     try {
       const windows = listWorkspaceWindows();
-      if (!windows.length || !windows.every(isCorrectWindow)) {
-        const r = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-          "& '" + cli.replace(/'/g, "''") + "' '" + fixedWorkspacePath.replace(/'/g, "''") + "'"],
-          { encoding: 'utf8', windowsHide: true, timeout: 60000 });
-        if (r.error) throw r.error;
-      }
+      if (!windows.length || !windows.every(isCorrectWindow)) openExplorer(spawn, fixedWorkspacePath);
     } catch (e) {
       console.error('fixed workspace verification failed: ' + e.message);
     }
   }
-  for (const row of pinned) {
-    const outcome = await restorePinned(row, { base, spawn, wait, now, find, ensureOnly });
-    (outcome.error ? failed : connected).push(outcome);
+  if (opened) {
+    for (const row of connected.filter(row => row.pinned)) {
+      try { openExplorer(spawn, sessionUri(row.id)); }
+      catch (e) { row.warning = [row.warning, '再前面化に失敗: ' + e.message].filter(Boolean).join(' / '); }
+    }
   }
   const result = { connected, failed };
   console.log(JSON.stringify(result));
@@ -226,17 +202,18 @@ function findLiveSession(base, sessionId, pidAlive, requiredPid, bootTime, verif
   const sessionsDir = path.join(base, 'sessions');
   let pending = null;
   let entries;
-  try { entries = fs.readdirSync(sessionsDir); } catch { return null; }
+  try { entries = fs.readdirSync(sessionsDir); }
+  catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   for (const entry of entries) {
     if (!entry.endsWith('.json')) continue;
-    try {
-      const data = readJson(path.join(sessionsDir, entry));
-      if (data.sessionId !== sessionId || !Number.isInteger(data.pid) || data.pid <= 0 ||
-          (requiredPid && data.pid !== requiredPid) || !pidAlive(data.pid)) continue;
-      if (data.startedAt != null && (data.startedAt < bootTime - 60_000 || !verify(data.pid, data.startedAt))) continue;
-      if (data.bridgeSessionId) return data;
-      pending = data;
-    } catch { continue; }
+    let data;
+    try { data = readJson(path.join(sessionsDir, entry)); }
+    catch { continue; }
+    if (data?.sessionId !== sessionId || !Number.isInteger(data.pid) || data.pid <= 0 ||
+        (requiredPid && data.pid !== requiredPid) || !pidAlive(data.pid)) continue;
+    if (data.startedAt != null && (new Date(data.startedAt).getTime() < bootTime - 60_000 || !verify(data.pid, data.startedAt))) continue;
+    if (data.bridgeSessionId) return data;
+    pending = data;
   }
   return pending;
 }
@@ -261,18 +238,22 @@ function writePinnedAlert(base, failure, at) {
     `- 経過　${failure.seconds}秒\n- 確認した PID　${failure.pids.join(', ') || 'なし'}\n- 詳細　${failure.error}\n\n`);
 }
 
+const sessionUri = id => 'vscode://anthropic.claude-code/open?session=' + encodeURIComponent(id);
+
+function openExplorer(spawn, target, timeout = 30_000) {
+  const r = spawn('explorer.exe', [target], { windowsHide: true, timeout });
+  if (r?.error) throw r.error;
+  // explorer は URI の受け渡しに成功しても 1 を返す。
+  if (r && r.status !== 0 && r.status !== 1) throw Error('explorer failed: ' + r.status);
+}
+
 async function restorePinned({ sessionId: id, title }, { base, spawn, wait, now, find, ensureOnly }) {
   const start = now(), deadline = start + 900_000;
   const seconds = () => Math.floor((now() - start) / 1000);
   const pids = new Set();
   const details = { pinned: true };
   let stage = '記録なし', nextOpen = start + 90_000, openError;
-  const open = () => {
-    const uri = 'vscode://anthropic.claude-code/open?session=' + encodeURIComponent(id);
-    const result = spawn('explorer.exe', [uri], { windowsHide: true, timeout: Math.max(1, Math.min(30_000, deadline - now())) });
-    // explorer は URI の受け渡しに成功しても 1 を返す。
-    if (result?.error) throw result.error;
-  };
+  const open = () => openExplorer(spawn, sessionUri(id), Math.max(1, Math.min(30_000, deadline - now())));
   try {
     if (!hasTranscript(base, id)) {
       let restored = purge({ base, restore: id });

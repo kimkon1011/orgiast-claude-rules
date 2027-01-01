@@ -5,7 +5,7 @@
 ## インストール
 
 ```sh
-code --install-extension orgiast-next-session-0.3.9.vsix --force
+code --install-extension orgiast-next-session-0.4.7.vsix --force
 ```
 
 通常は fleet converge の `mobile-standby`（`tools/mobile-standby.mjs`）が同梱 VSIX の最新版を自動インストールします。`tools/next-session-launch.mjs --target vscode-ext` も同じ版比較で導入・更新します。
@@ -47,6 +47,10 @@ URI、起動時、タブ変更、5秒ごとの補充は同じ処理で直列化�
 この変更はタブの補充を担当します。別の `claude-mobile` サーバーやスケジュールタスクを停止・変更しません。実機の補充・定期リフレッシュには同梱0.3.9 VSIXの導入が必要です。
 
 URI は外部プロセスやブラウザからも開けるため、`claude` パラメータは実在する絶対パスかつファイル名が `claude` / `claude.exe` の場合だけ実行します。
+
+## 0.4.7
+
+操作中は自動補充と定期更新を見送り、操作が止まると再開します。新しい待機タブが前面に残っている場合だけ元のタブに戻します。PC ごとの refreshMinutes（0 で無効）も維持します。
 
 ## 0.4.6
 VS Code の `claudeCode.environmentVariables` と拡張ホストの環境変数から `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX` を読み取り、既定の「スマホ用セッション」「待機」と合わせて待機タブの自動タイトルを判定する。拡張の起動時と `claudeCode` の設定変更時に接頭辞の一覧を更新する。

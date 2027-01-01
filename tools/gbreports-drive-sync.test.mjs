@@ -702,20 +702,60 @@ test('formatRate は 1 以下の数値もパーセント値として表示する
 });
 
 const retainedHeading = '## 直前版の記録（今回の取得では作れなかったため保持）';
+
+/**
+ * 900行の互いに異なる行を持つ記録節を生成する。
+ * 各行に異なる時刻を埋め込む。
+ */
+function nineHundredRows() {
+  const rows = [];
+  for (let i = 0; i < 900; i++) {
+    const h = String(Math.floor(i / 60)).padStart(2, '0');
+    const m = String(i % 60).padStart(2, '0');
+    rows.push(`| 2026-12-25 ${h}:${m} | Gemini |`);
+  }
+  return '## 実行ごとの使用モデルと振り分け（詳細）\r\n| 実行時刻 | 使用モデル |\r\n|:---|---:|\r\n' + rows.join('\r\n') + '\r\n';
+}
+
 const stub = '# usage-014\n- 週間: 未取得\n- 理由: 失敗\n## 実行モデル記録（当日）\n- 件数: 0\n- 安いAI欄の未記載: 0件\n';
-const table = '## 実行ごとの使用モデルと振り分け（詳細）\r\n| 実行時刻 | 使用モデル |\r\n|:---|---:|\r\n';
 const row = '| 2026-12-25 09:10 | Gemini |\r\n';
 const one = '## モデル使用記録\n- 実行1\n';
+const two = '## モデル使用記録\n- 実行1\n- 実行2\n';
+const three = '## モデル使用記録\n- 実行1\n- 実行2\n- 実行3\n';
 
-test('約120バイトのスタブでも約27KBの直前版の記録節全文を保持する', () => {
-  const records = table + row.repeat(900);
+// stub に新規の実行記録行を追加したヘルパー
+function stubWith(lines) {
+  return '# usage-014\n- 週間: 未取得\n- 理由: 失敗\n## 実行モデル記録（当日）\n' + lines.join('\n') + '\n- 件数: 0\n- 安いAI欄の未記載: 0件\n';
+}
+
+test('約120バイトのスタブでも900行の直前版の記録節全文を保持する（900行は互いに異なる）', () => {
+  const records = nineHundredRows();
   const prev = '# usage-014\n' + records + '## ディスク\n- 空き容量\n';
-  assert.equal(preserveUsageRecords(stub, prev), stub + '\n' + retainedHeading + '\n' + records);
+  const result = preserveUsageRecords(stub, prev);
+  assert.ok(result.startsWith(stub), '先頭はstub');
+  assert.ok(result.includes(retainedHeading), '保持見出しがある');
+  // 全ての行が含まれている
+  for (let i = 0; i < 900; i++) {
+    const h = String(Math.floor(i / 60)).padStart(2, '0');
+    const m = String(i % 60).padStart(2, '0');
+    assert.ok(result.includes(`| 2026-12-25 ${h}:${m} | Gemini |`), `行 ${i} が含まれる`);
+  }
+  // retainedHeading は1回
+  assert.equal(result.split(retainedHeading).length, 2);
 });
 
-test('記録が増えたときは新しい本文をそのまま返す', () => {
-  const next = one + '- 実行2\n- 実行3\n';
-  assert.equal(preserveUsageRecords(next, one + '- 実行2\n'), next);
+test('prevがnextより多くの記録を持つとき、prevの固有行が保持される', () => {
+  // one にない行 実行2 を prev が持っている → 保持される
+  const result = preserveUsageRecords(one, two);
+  assert.ok(result.includes(retainedHeading), '保持が作られる');
+  assert.ok(result.includes('- 実行2'), '実行2が保持される');
+  assert.equal(result.split(retainedHeading).length, 2);
+});
+
+test('prevの固有行が全てnextにあれば保持節を作らない', () => {
+  const result = preserveUsageRecords(three, one);
+  assert.ok(!result.includes(retainedHeading), '保持が作られない');
+  assert.equal(result, three);
 });
 
 test('初回と空ファイルでは本文を変更しない', () => {
@@ -723,28 +763,163 @@ test('初回と空ファイルでは本文を変更しない', () => {
   assert.equal(preserveUsageRecords(stub, ''), stub);
 });
 
-test('表と箇条書きが同数なら列見出し・区切り・集計行を数えず変更しない', () => {
-  assert.equal(preserveUsageRecords(one, stub + table + row), one);
-});
-
-test('表の実データが1行多ければ保持し、別の節は数えない', () => {
-  assert.ok(preserveUsageRecords(one, table + row.repeat(2)).includes(retainedHeading));
-  assert.equal(preserveUsageRecords(one, table + row + '### 注記\n- その他'), one);
+test('prevの表の実データがnextに無ければ保持し、別の節（箇条書き）は記録として保持しない', () => {
+  const result = preserveUsageRecords(one, stub + '## 実行ごとの使用モデルと振り分け（詳細）\n' + row);
+  assert.ok(result.includes(retainedHeading), '保持が作られる');
+  // 箇条書きの「- 週間: 未取得」などは保持しない（記録節ではない）
+  assert.ok(!result.includes('- 週間: 未取得'));
+  // 別の節は残さないが、指定のテストでは「別の節は数えない」
+  assert.equal(preserveUsageRecords(one, stub + '## 実行ごとの使用モデルと振り分け（詳細）\n' + row + '### 注記\n- その他'), one + '\n' + retainedHeading + '\n## 実行ごとの使用モデルと振り分け（詳細）\n' + row.trimEnd() + '\n\n');
 });
 
 test('保持済みの本文に再適用しても保持見出しを重複させない', () => {
-  const saved = preserveUsageRecords(stub, one);
-  assert.equal(saved.split(retainedHeading).length, 2);
-  assert.equal(preserveUsageRecords(saved, one + '- 追加\n'), saved);
+  const saved = preserveUsageRecords(stub, two);
+  assert.equal(saved.split(retainedHeading).length, 2, '初回は保持見出しが1つ');
+  // 同じ入力を再度（next=新しいstub, prev=古いsaved）→ 新しい固有行はないので保持節は変わらず
   const retry = preserveUsageRecords(stub, saved);
-  assert.equal(retry.split(retainedHeading).length, 2);
-  assert.ok(retry.endsWith(one));
+  assert.equal(retry.split(retainedHeading).length, 2, '再適用でも保持見出しは1つ');
+});
+
+test('保持された記録と新しいprevの固有行がマージされる', () => {
+  const saved = preserveUsageRecords(stub, one);
+  const result = preserveUsageRecords(saved, two);
+  assert.equal(result.match(/^- 実行1$/gm)?.length, 1);
+  assert.equal(result.match(/^- 実行2$/gm)?.length, 1);
+  assert.equal(result.split(retainedHeading).length, 2);
+  assert.equal(preserveUsageRecords(result, two), result);
 });
 
 test('複数の記録節を合算し、間の無関係な節を除いて元の順で保持する', () => {
-  const daily = stub.slice(stub.indexOf('##')) + '- 実行A\n';
-  const prev = daily + '## 別の節\n- その他\n' + table + row;
-  assert.ok(preserveUsageRecords(one, prev).endsWith(daily + table + row));
+  const daily = '## 実行モデル記録（当日）\n- 実行A\n';
+  const prev = daily + '## 別の節\n- その他\n' + '## 実行ごとの使用モデルと振り分け（詳細）\n' + row;
+  const result = preserveUsageRecords(one, prev);
+  assert.ok(result.includes(retainedHeading));
+  // 保持節内に2つの記録節の見出しと行がある
+  const retainedIdx = result.indexOf(retainedHeading);
+  const afterRetained = result.slice(retainedIdx);
+  assert.ok(afterRetained.includes('## 実行モデル記録（当日）'));
+  assert.ok(afterRetained.includes('## 実行ごとの使用モデルと振り分け（詳細）'));
+  assert.ok(afterRetained.includes('- 実行A'));
+  assert.ok(afterRetained.includes(row.replace(/\r\n$/, '').trim()));
+  // 「別の節」は含まれない
+  assert.ok(!afterRetained.includes('別の節'));
+});
+
+// ── 追加テスト ──
+
+test('113回くり返された同一行が1行になる', () => {
+  const repeatedLine = '- 2026-12-25 10:00:00 JST モデル=opus 安いAIに回した: deepseek 作業=test\n';
+  const next = '## 実行モデル記録（当日）\n- 件数: 0\n- 安いAI欄の未記載: 0件\n';
+  const prev = '## 実行モデル記録（当日）\n' + repeatedLine.repeat(113) + '- 件数: 113\n';
+  const result = preserveUsageRecords(next, prev);
+  assert.ok(result.includes(retainedHeading));
+  const retainedIdx = result.indexOf(retainedHeading);
+  const retainedContent = result.slice(retainedIdx);
+  // 行は1回だけ出現
+  const matches = retainedContent.match(/- 2026-12-25 10:00:00 JST モデル=opus 安いAIに回した: deepseek 作業=test/g);
+  assert.equal(matches.length, 1, '同一行は1回だけ');
+});
+
+test('50回連続の同期を模擬しても全固有行が残り、重複0、retainedHeadingは1回以下', () => {
+  const expected = new Set(['- 実行=初期']);
+  let result = '## 実行モデル記録（当日）\n- 実行=初期\n';
+  let daily = [];
+  for (let i = 0; i < 50; i++) {
+    if (i === 25) daily = [];
+    const line = `- 実行=2026-12-${i < 25 ? '25' : '26'} モデル=Gemini 作業=${i}`;
+    daily.push(line);
+    expected.add(line);
+    const next = stubWith(daily);
+    result = preserveUsageRecords(next, result);
+    const rows = result.split('\n').filter(line => line.startsWith('- 実行='));
+    assert.deepEqual(new Set(rows), expected, `同期${i}: 全行を保持`);
+    assert.equal(rows.length, expected.size, `同期${i}: 重複なし`);
+    assert.ok(result.split(retainedHeading).length <= 2);
+    assert.equal(preserveUsageRecords(result, result), result);
+  }
+});
+
+test('同時刻でもモデルか作業が違う行は両方残る', () => {
+  const next = '## 実行モデル記録（当日）\n- 件数: 0\n';
+  const prev = '## 実行モデル記録（当日）\n' +
+    '- 2026-12-25 10:00:00 JST モデル=opus 作業=A\n' +
+    '- 2026-12-25 10:00:00 JST モデル=sonnet 作業=A\n' +
+    '- 2026-12-25 10:00:00 JST モデル=opus 作業=B\n';
+  const result = preserveUsageRecords(next, prev);
+  assert.ok(result.includes('- 2026-12-25 10:00:00 JST モデル=opus 作業=A'));
+  assert.ok(result.includes('- 2026-12-25 10:00:00 JST モデル=sonnet 作業=A'));
+  assert.ok(result.includes('- 2026-12-25 10:00:00 JST モデル=opus 作業=B'));
+});
+
+test('next自体に同じ見出しの節が複数ある場合も畳まれる', () => {
+  const next =
+    '# usage\n' +
+    '## 実行モデル記録（当日）\n' +
+    '- 2026-12-25 10:00 JST モデル=opus 作業=A\n' +
+    '- 件数: 1\n' +
+    '## 実行モデル記録（当日）\n' + // 2つ目の同一見出し → 保持候補へ
+    '- 2026-12-25 11:00 JST モデル=opus 作業=B\n' +
+    '- 件数: 1\n' +
+    '## 別の節\n' +
+    '内容\n';
+  const result = preserveUsageRecords(next, '');
+  // 2つ目の実行モデル記録節の内容が保持節にある
+  assert.ok(result.includes('- 2026-12-25 11:00 JST モデル=opus 作業=B'), '2つ目の節の行が保持される');
+  // retainedHeading がある
+  assert.ok(result.includes(retainedHeading));
+  // retainedHeading は1回
+  assert.equal(result.split(retainedHeading).length, 2);
+  // 別の節は残る
+  assert.ok(result.includes('## 別の節'));
+});
+
+test('retainedHeadingより後ろの無関係な節が残る', () => {
+  const prev = '## 実行モデル記録（当日）\n- 2026-12-25 10:00 JST モデル=opus 作業=A\n';
+  const next =
+    '# usage\n' +
+    '## 実行モデル記録（当日）\n' +
+    '- 件数: 0\n' +
+    '## 直前版の記録（今回の取得では作れなかったため保持）\n' +
+    '何か\n' +
+    '## ディスク空き容量\n' +
+    'C: 50GB\n';
+  const result = preserveUsageRecords(next, prev);
+  assert.ok(result.includes('## ディスク空き容量'), '無関係な節が残る');
+  assert.ok(result.includes('C: 50GB'), '内容が残る');
+});
+
+test('台帳の同一行が1行になる', () => {
+  // buildModelUsageSection の出力で同一行がある場合
+  // 台帳（記録節）の同一行重複排除をテスト
+  const next = '## 実行モデル記録（当日）\n- 件数: 0\n';
+  const prev = '## 実行モデル記録（当日）\n' +
+    '- 2026-12-25 10:00 JST モデル=opus 安いAIに回した: deepseek 作業=A\n' +
+    '- 2026-12-25 10:00 JST モデル=opus 安いAIに回した: deepseek 作業=A\n' + // 重複
+    '- 2026-12-25 11:00 JST モデル=sonnet 安いAIに回さなかった: Claude 作業=B\n';
+  const result = preserveUsageRecords(next, prev);
+  const retainedIdx = result.indexOf(retainedHeading);
+  const retainedContent = result.slice(retainedIdx);
+  const count = (retainedContent.match(/- 2026-12-25 10:00 JST モデル=opus 安いAIに回した: deepseek 作業=A/g) || []).length;
+  assert.equal(count, 1, '重複行は1回だけ');
+});
+
+test('同一行がない場合、nextとprevを分けた時に行が変わらない冪等性', () => {
+  const prev = '## 実行モデル記録（当日）\n- 2026-12-25 10:00 JST モデル=opus 作業=A\n';
+  const next = '## 実行モデル記録（当日）\n- 件数: 0\n';
+  const once = preserveUsageRecords(next, prev);
+  const twice = preserveUsageRecords(next, once);
+  const thrice = preserveUsageRecords(next, twice);
+  assert.equal(once.split(retainedHeading).length, 2);
+  assert.equal(twice, once, '冪等: 2回目は1回目と同じ');
+  assert.equal(thrice, once, '冪等: 3回目も同じ');
+});
+
+test('保留見出しは1回だけ', () => {
+  const prev = '## 実行モデル記録（当日）\n- 2026-12-25 10:00 JST モデル=opus 作業=A\n';
+  const next = '## 実行モデル記録（当日）\n- 件数: 0\n';
+  const result = preserveUsageRecords(next, prev);
+  // retainedHeading の出現回数
+  assert.equal(result.match(/^## 直前版の記録/gm)?.length || 0, 1, '保留見出しは1回');
 });
 
 // ── buildModelUsageSection cheapSkipReason tests ──
@@ -820,4 +995,58 @@ test('buildModelUsageSection: count が 0 のとき割合行は 0/0件（0.0%）
   const result = buildModelUsageSection('2026-12-25 12:00:00 JST', jsonlPath);
   assert.ok(result.includes('- 件数: 0'), '件数0');
   assert.ok(result.includes('- 安いAIへ回した割合: 0/0件（0.0%）'), '割合0/0');
+});
+
+
+test('buildModelUsageSection: 同一出力行を除いて件数・未記載・割合を集計する', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-dedup-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'model-usage.jsonl');
+  const base = { ts: '2026-12-25T01:00:00Z', model: 'Gemini', reason: 'A' };
+  const rows = [base, { ...base, extra: '出力に無関係' },
+    { ...base, cheapAI: 'Groq' }, { ...base, cheapAI: 'Groq' },
+    { ...base, cheapSkipReason: '不要' }, { ...base, cheapSkipReason: '不要' },
+    { ...base, model: 'Groq' }, { ...base, reason: 'B' }];
+  writeFileSync(path, rows.map(row => JSON.stringify(row)).join('\n'));
+  const result = buildModelUsageSection('2026-12-25 12:00:00 JST', path);
+  assert.equal(result.split('\n').filter(line => line.startsWith('- 2026')).length, 5);
+  assert.ok(result.includes('- 件数: 5'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 3件'));
+  assert.ok(result.includes('- 安いAIへ回した割合: 1/5件（20.0%）'));
+});
+
+test('同数・nextの方が多い場合もprevだけの固有行を保持する', () => {
+  for (const next of [one, three]) {
+    const result = preserveUsageRecords(next, '## モデル使用記録\n- 別の実行\n');
+    assert.ok(result.startsWith(next));
+    assert.equal(result.match(/^- 別の実行$/gm)?.length, 1);
+  }
+});
+
+test('混在改行の表を畳み、最初の列見出しを一度だけ残す', () => {
+  const heading = '## モデル使用記録';
+  const current = heading + '\r\n- 現在  \r\n- 件数: 1\r\n';
+  const table = heading + '\n説明\r\n| 時刻 | モデル |\r\n|---|---|\r\n| 1 | Gemini |  \r\n';
+  const next = current + table + heading + '\r\n| 別 | 列 |\n|---|---|\n| 1 | Gemini |\n| 2 | Groq |\n- 現在\n- 件数: 9\n- 安いAI欄の未記載: 9件\n- 安いAIへ回した割合: 0/9件\n';
+  const result = preserveUsageRecords(next);
+  assert.ok(result.startsWith(current));
+  const retained = result.slice(result.indexOf(retainedHeading));
+  assert.equal(retained.match(/^\| 時刻/gm)?.length, 1);
+  assert.equal(retained.match(/^\|---/gm)?.length, 1);
+  assert.equal(retained.match(/^\| 1 /gm)?.length, 1);
+  assert.equal(retained.match(/^\| 2 /gm)?.length, 1);
+  assert.ok(!retained.includes('| 別 |'));
+  assert.ok(!retained.includes('- 現在'));
+  assert.ok(!retained.includes('- 件数:'));
+  assert.ok(!retained.includes('- 安いAI'));
+  assert.equal(preserveUsageRecords(result), result);
+  assert.equal(preserveUsageRecords(current, result), result);
+});
+
+test('数万行の固有記録とその重複を欠落なく畳む', () => {
+  const rows = Array.from({ length: 30000 }, (_, i) => `- 実行${i}`);
+  const prev = '## モデル使用記録\n' + rows.concat(rows).join('\n');
+  const result = preserveUsageRecords(stub, prev);
+  assert.deepEqual(result.split('\n').filter(line => /^- 実行/.test(line)), rows);
+  assert.equal(preserveUsageRecords(result, prev), result);
 });

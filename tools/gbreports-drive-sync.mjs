@@ -92,6 +92,7 @@ export function buildModelUsageSection(acquired, jsonlPath) {
   const lines = [];
   lines.push('## 実行モデル記録（当日）');
   let count = 0; let blankCount = 0; let routedCount = 0;
+  const seen = new Set();
   if (existsSync(jsonl)) {
     for (const line of readFileSync(jsonl, 'utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
@@ -99,22 +100,25 @@ export function buildModelUsageSection(acquired, jsonlPath) {
       try { row = JSON.parse(line.replace(/^﻿/, '').replace(/"case":"[^"]*"/g, '"case":""')); } catch { continue; }
       const dt = row.ts ? nowJst(new Date(row.ts)) : '';
       if (!dt.startsWith(today)) continue;
-      count += 1;
       const model = row.model || '不明';
       const cheap = row.cheapAI || row.delegatedTo || row.cheap;
       const skip = row.cheapSkipReason;
       let cheapText;
       if (cheap && String(cheap).trim()) {
         cheapText = `安いAIに回した: ${String(cheap).slice(0, 80)}`;
-        routedCount++;
       } else if (skip && String(skip).trim()) {
         cheapText = `安いAIに回さなかった: ${String(skip).slice(0, 80)}`;
       } else {
-        blankCount++;
         cheapText = '安いAIに回したか: この記録には未記載';
       }
       const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
-      lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
+      const output = `- ${dt} モデル=${model} ${cheapText}${why}`;
+      if (seen.has(output)) continue;
+      seen.add(output);
+      count++;
+      if (cheap && String(cheap).trim()) routedCount++;
+      else if (!(skip && String(skip).trim())) blankCount++;
+      lines.push(output);
     }
   }
   lines.push(`- 件数: ${count}`);
@@ -181,26 +185,74 @@ const retainedHeading = '## 直前版の記録（今回の取得では作れな�
 const recordHeading = /^## (?:実行モデル記録（当日）|実行ごとの使用モデルと振り分け|モデル使用記録)/;
 const tableDivider = /^\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/;
 
-function usageRecords(markdown) {
-  const sections = markdown.split(/(?=^#{1,6}[ \t])/m).filter(section => recordHeading.test(section));
-  let count = 0;
-  for (const section of sections) {
-    const lines = section.split(/\r?\n/);
-    for (const [i, line] of lines.entries()) {
-      if (/^- (?!件数:|安いAI欄の未記載:)/.test(line)) count++;
-      // 表の区切り行と、その直前の列見出しを除く。
-      if (line.startsWith('|') && !tableDivider.test(line) && !tableDivider.test(lines[i + 1])) count++;
-    }
-  }
-  return { sections, count };
+// 集計行と表の列見出しは記録に数えない。
+const summaryLineRe = /^- (?:件数:|安いAI欄の未記載:|安いAIへ回した割合:)/;
+
+function usageRecords(lines) {
+  return lines.filter((line, i) =>
+    (line.startsWith('- ') && !summaryLineRe.test(line)) ||
+    (line.startsWith('|') && !tableDivider.test(line) && !tableDivider.test(lines[i + 1] ?? '')));
+}
+
+function splitSections(markdown) {
+  return markdown.split(/(?=^#{1,6}[ \t])/m).map(raw => {
+    const lines = raw.split('\n').map(line => line.trimEnd());
+    return { heading: lines[0], lines, raw };
+  });
 }
 
 export function preserveUsageRecords(nextMarkdown, prevMarkdown) {
-  if (!prevMarkdown || nextMarkdown.split(/\r?\n/).includes(retainedHeading)) return nextMarkdown;
-  const prev = usageRecords(prevMarkdown);
-  if (usageRecords(nextMarkdown).count >= prev.count) return nextMarkdown;
-  const gap = nextMarkdown.endsWith('\n') ? '\n' : '\n\n';
-  return nextMarkdown + gap + retainedHeading + '\n' + prev.sections.join('');
+  const kept = [];
+  const candidates = [];
+  const headings = new Set();
+  const seen = new Set();
+  let retained = false;
+  for (const section of splitSections(nextMarkdown)) {
+    if (section.heading === retainedHeading) {
+      retained = true;
+      continue;
+    }
+    if (recordHeading.test(section.heading)) {
+      if (retained || headings.has(section.heading)) {
+        candidates.push(section);
+        continue;
+      }
+      headings.add(section.heading);
+      for (const line of usageRecords(section.lines)) seen.add(line);
+    }
+    kept.push(section.raw);
+  }
+  for (const section of splitSections(prevMarkdown || '')) {
+    if (recordHeading.test(section.heading)) candidates.push(section);
+  }
+
+  // 外した節、直前版の順で、見出しごとに固有行をまとめる。
+  const groups = new Map();
+  for (const section of candidates) {
+    if (!groups.has(section.heading)) groups.set(section.heading, { header: [], rows: [] });
+    const group = groups.get(section.heading);
+    if (!group.header.length) {
+      for (let i = 1; i < section.lines.length - 1; i++) {
+        if (section.lines[i].startsWith('|') && !tableDivider.test(section.lines[i]) && tableDivider.test(section.lines[i + 1])) {
+          group.header = section.lines.slice(i, i + 2);
+          break;
+        }
+      }
+    }
+    for (const line of usageRecords(section.lines)) {
+      if (seen.has(line)) continue;
+      seen.add(line);
+      group.rows.push(line);
+    }
+  }
+  const blocks = [];
+  for (const [heading, { header, rows }] of groups) {
+    if (rows.length) blocks.push([heading, ...header, ...rows].join('\n'));
+  }
+  const body = kept.join('');
+  if (!blocks.length) return body;
+  const separator = /\n(?:[ \t]*\r?\n)$/.test(body) ? '' : body.endsWith('\n') ? '\n' : '\n\n';
+  return body + separator + retainedHeading + '\n' + blocks.join('\n\n') + '\n\n';
 }
 
 async function buildUsageMarkdownRaw(fallbackReason, pc) {

@@ -1,0 +1,25 @@
+{
+  "aiNames": ["ふわ", "グロボ", "Grok Bot", "AI代行堂", "Claude Code"],
+  "discover": { "network": "Muse", "participantIdPrefix": "@muse_assistant=", "activeWithinHours": 336 },
+  "walls": {
+    "deterministic": ["404","Not Found","見つかりません","403","Access Denied","権限がありません","URLが(正しくない|不正)","存在しません"],
+    "transient": ["503","timeout","タイムアウト","混雑","一時的"],
+    "nochange": ["変化なし","進捗なし","windows 0件","ウィンドウ0件","同じ結果","まだ404"]
+  },
+  "done": ["申込完了","申込を確定","注文番号","掲載開始","完了しました","送信済み","解消"],
+  "routes": {
+    "Claude Code ?(\\d{3})|(\\d{3})のClaude Code": "claude-code-<番号>",
+    "ふわ|クラウドブラウザ": "fuwa-cloud-browser",
+    "グロボ|Grok Bot|PCブラウザ": "grobo-pc-browser",
+    "保存ログイン|自動入力": "saved-login"
+  },
+  "ladder": ["fuwa-cloud-browser","claude-code-<担当PC>","grobo-pc-browser","kim-1op"],
+  "defaultOwnerPc": "000",
+  "thresholds": { "deterministicRepeat": 2, "otherDistinctDays": 2, "level3Days": 3 },
+  "targetKeys": {
+    "services": ["Airワーク","Indeed","Indeed PLUS","ヨドバシ","Amazon","楽天","PayPay銀行","インスタベース","EOラーニング","Beds24","ジモティー"],
+    "id": "\\d{5,}",
+    "url": "https?://[a-z0-9._:%/-]+",
+    "job": "[a-z0-9-]+-(retry|daily|watch)\\b"
+  }
+}

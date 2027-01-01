@@ -8,6 +8,7 @@ import { findLedgerApproval, findLedgerApprovalByBody, hashBody, addresses as le
 import { reserveApprovals, ledgerDirectory } from './lib/send-ledger-reserve.mjs';
 import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, option, outputDecision } from './lib/approval-evidence.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
+import { detectPlaceholders, PLACEHOLDER_REASON } from './lib/placeholder-detect.mjs';
 import { isEntry } from './is-entry.mjs';
 import { validApprovalMarker } from './lib/send-approval.mjs';
 import { findSignedApproval, consumeSignedApproval, signedApprovalActive } from './lib/signed-approval.mjs';
@@ -105,6 +106,9 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
       : target.body && !ledgerAddresses(target.bcc).length && !target.hasAttachments && (!target.channel || ['gmail', 'mail'].includes(target.channel))
         ? findLedgerApprovalByBody({ ledger, to: target.to, cc: target.cc || [], from: target.from || target.sender || target.user, subject: target.subject, bodyHash: hashBody(target.body) }) : null);
     if (ledgerApprovals.some(e => e && findSecretaryBookingUrls(e.bodyText).length)) return block(SECRETARY_BOOKING_URL_REASON);
+    if (targets.some((target, i) => detectPlaceholders(target.body ?? ledgerApprovals[i]?.bodyText).hasPlaceholder)) {
+      return block(PLACEHOLDER_REASON);
+    }
     const ledgerIds = ledgerApprovals.filter(Boolean).map(e => e.id);
     if (new Set(ledgerIds).size !== ledgerIds.length) return block('1つの台帳承認を複数の送信には使用できません');
     if (targets.some((target, i) => Object.hasOwn(target, 'ledgerEntryId') && !ledgerApprovals[i])) return block('送信台帳の approved・verified な未使用承認がありません');

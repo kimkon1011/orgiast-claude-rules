@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { detectPlaceholders, PLACEHOLDER_REASON } from './lib/placeholder-detect.mjs';
 import { isEntry } from './is-entry.mjs';
 import { checkChannelReply } from './lib/pre-send-reply-check.mjs';
 import { listMessages, getChat } from './beeper-api.mjs';
@@ -439,6 +440,10 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     const detail=pcoBan.address||pcoBan.domain||pcoBan.name||target;
     console.error(`${PCO_CONTACT_BAN_REASON}（対象: ${detail}）`);
     return finish(3,[PCO_CONTACT_BAN_REASON]);
+  }
+  if (detectPlaceholders(text).hasPlaceholder) {
+    console.error(PLACEHOLDER_REASON);
+    return finish(2, [PLACEHOLDER_REASON]);
   }
   const goals = contextGoals({ home: deps.home, sessionId: val('--session') || process.env.CLAUDE_SESSION_ID, caseId: val('--case'), text });
   const shrink = obviousGoalShrink(text, goals);

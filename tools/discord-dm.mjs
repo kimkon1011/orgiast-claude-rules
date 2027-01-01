@@ -3,6 +3,7 @@ import { isKimRecipient } from './lib/kim-dm-policy.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import { getDiscordMembers, matchMember } from './discord-member-directory.mjs';
+import { detectPlaceholders, PLACEHOLDER_REASON } from './lib/placeholder-detect.mjs';
 import { isEntry } from './is-entry.mjs';
 import { clipDiscordContent, KIM_DISCORD_USER_ID, resolveDiscordBotToken } from './notify-kim.mjs';
 import { addItem, isKimSeat } from './kim-inbox.mjs';
@@ -27,6 +28,20 @@ export function withReplyToKimFooter(body) {
 function safeContent(value) {
   return clipDiscordContent(redactSecrets(value)
     .replace(/([?&]Authorization=)[^&\s]+/gi, '$1[REDACTED]'));
+}
+
+// 投稿済みのメッセージだけを GET する。照合不能を未送信と扱うと二重送信になる。
+export async function readBackMessage(channelId, messageId, expectedBody, options = {}) {
+  if (!channelId || !messageId) throw new Error('readBack: メッセージIDがありません');
+  const token = options.token ?? resolveDiscordBotToken(options.home ?? process.env.ORGIAST_HOME ?? os.homedir());
+  if (!token) throw new Error('readBack: Discord Bot トークンが見つかりません');
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const response = await fetchImpl(`${API}/channels/${channelId}/messages/${messageId}`, {
+    method: 'GET', headers: { Authorization: `Bot ${token}`, 'User-Agent': USER_AGENT },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error(`readBack: メッセージ取得が HTTP ${response.status}`);
+  return (await response.json()).content === expectedBody ? 'match' : 'mismatch';
 }
 
 async function defaultResolve(target, options) {
@@ -57,11 +72,23 @@ export async function sendDiscordDm(target, body, options = {}) {
   const isKim = isKimRecipient({ id: recipient.id, name: recipientName });
   const inbox = isKim;
   if (!options.noCopyKim && !isKim) copyToKim = isKimSeat(home) ? 'in-session' : 'session-inbox';
+  // フックを経由しない子プロセスでも、明示した社内定期通知以外の無人投稿を止める。
+  const unattended = process.env.CLAUDE_HEADLESS === '1' || /^(?:auto-progress|auto-session)(?::|$)/.test(process.env.ORGIAST_HEADLESS_JOB || '');
+  if (!inbox && unattended && !options.dryRun && !options.checkOnly && options.internalOptIn !== true && options.unattendedOverride !== true) {
+    const item = await addItem(home, {
+      kind: 'ask', source: 'discord-dm-blocked',
+      text: `【無人送信ブロック】${target} への DM 本文:\n${safeContent(body)}`,
+    }, { localOnly: true, drain: false });
+    return { delivered: 'blocked', reason: 'unattended', inboxItem: item.id, recipient };
+  }
   // kim 2026-11-26 絶対方針: AIで確認・実行できることを相手に戻す文面は送らない（[HUMAN-ONLY: 理由] 付きだけ通す）。
   // kim宛は送信ではなくローカルinboxへの登録。検証前の依頼・停止理由も失わず保存する。
   if (!inbox && !options.skipHandbackGuard) body = await prepareTemaSend(body, { ...options, home, to: target, channel: 'discord', source: options.source || 'discord-dm' });
   body = stripHumanOnly(body);
   const finalBody = isKim || options.noReplyFooter ? String(body ?? '').trimEnd() : withReplyToKimFooter(body);
+  if (!inbox && options.overridePlaceholder !== true && detectPlaceholders(finalBody).hasPlaceholder) {
+    throw Object.assign(new Error(PLACEHOLDER_REASON), { code: 'PLACEHOLDER_IN_BODY' });
+  }
   const content = safeContent(finalBody);
   // 秘匿除去で本文が変わる場合は送らず停止（切り詰めだけの変化は対象外）
   const redactedOnly = redactSecrets(finalBody).replace(/([?&]Authorization=)[^&\s]+/gi, '$1[REDACTED]');
@@ -119,6 +146,12 @@ export async function sendDiscordDm(target, body, options = {}) {
   const delivered = await deliver(recipient, content);
   if(options.checkOnly)return {...delivered,recipient,copyToKim};
   const { channelId, messageId, cardNotice } = delivered;
+  let readBack;
+  try {
+    readBack = await readBackMessage(channelId, messageId, content, { token, fetchImpl });
+  } catch (error) {
+    readBack = `error: ${safeContent(error.message)}`;
+  }
   if (copyToKim === 'session-inbox') {
     const displayName = recipient.displayName ?? recipient.label ?? recipient.username ?? target;
     try {
@@ -127,7 +160,7 @@ export async function sendDiscordDm(target, body, options = {}) {
     } catch (error) { copyToKim = { delivered: false, error: error.message }; }
   }
 
-  return { delivered: true, recipient, channelId, messageId, copyToKim, ...(cardNotice ? { cardNotice } : {}) };
+  return { delivered: true, recipient, channelId, messageId, readBack, copyToKim, ...(cardNotice ? { cardNotice } : {}) };
 }
 
 function parseArgs(args) {
@@ -169,7 +202,7 @@ export async function main(args = process.argv.slice(2), options = {}) {
     console.log(JSON.stringify(result));
     return result.delivered === 'blocked' ? 3 : 0;
   } catch (error) {
-    const exitCode = error.code === 'RECIPIENT_UNRESOLVED' ? 3 : error.code === 'DISCORD_TOKEN_MISSING' ? 2 : error.code === 'HANDBACK_BLOCKED' ? 4 : 1;
+    const exitCode = error.code === 'RECIPIENT_UNRESOLVED' ? 3 : error.code === 'DISCORD_TOKEN_MISSING' ? 2 : ['HANDBACK_BLOCKED', 'PLACEHOLDER_IN_BODY'].includes(error.code) ? 4 : 1;
     console.error(`discord-dm: ${error.message}`);
     console.log(JSON.stringify({ ok: false, target: parsed.target, error: error.code ?? 'SEND_FAILED' }));
     return exitCode;

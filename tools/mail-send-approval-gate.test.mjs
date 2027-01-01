@@ -7,7 +7,7 @@ import { judge, APPROVAL_MISSING_REASON, BODY_NOT_SHOWN_REASON, CONTEXT_REASON }
 import { SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { bodyHash } from './lib/send-approval.mjs';
 import { writeContextMarker } from './lib/send-context.mjs';
-import { approved as ledgerFixture, clock as ledgerClock } from './test-fixtures/send-ledger/helpers.mjs';
+import { approved as ledgerFixture, clock as ledgerClock, scenario } from './test-fixtures/send-ledger/helpers.mjs';
 import { sendTargets as ledgerTargets } from './mail-send-approval-gate.mjs';
 
 test('send-ledger execute passes headless only for approved verified unused entry', async t => {
@@ -58,6 +58,18 @@ test('live Gmail hook reserves a ledger match after checks and rejects the secon
   const input = { tool_name: 'Bash', tool_input: { command: `node tools/gmail-draft.mjs --send fixture --user ${entry.from}` } };
   assert.equal((await judgeLive(input, options)).decision, 'pass'); assert.equal(checks, 1); assert.equal(reservations, 1);
   assert.equal((await judgeLive(input, options)).decision, 'block'); assert.equal(reservations, 1);
+});
+
+// Tests run inside a headless environment; clear so normal judge calls treat as attended.
+const _origHeadless = process.env.CLAUDE_HEADLESS;
+const _origJob = process.env.ORGIAST_HEADLESS_JOB;
+delete process.env.CLAUDE_HEADLESS;
+delete process.env.ORGIAST_HEADLESS_JOB;
+test.after(() => {
+  if (_origHeadless === undefined) delete process.env.CLAUDE_HEADLESS;
+  else process.env.CLAUDE_HEADLESS = _origHeadless;
+  if (_origJob === undefined) delete process.env.ORGIAST_HEADLESS_JOB;
+  else process.env.ORGIAST_HEADLESS_JOB = _origJob;
 });
 
 function createFixture() {
@@ -477,4 +489,19 @@ test('discord-dm passes without approval in attended and unattended sessions', (
     'node tools/discord-dm.mjs vendor --body-file msg.txt',
     'node tools/discord-dm.mjs vendor --body-file msg.txt --dry-run',
   ]) assert.equal(judge({ tool_name: 'Bash', tool_input: { command } }).decision, 'pass');
+});
+
+test('台帳の承認があっても伏せ字は拒否し、確定した送料の注記は通す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'placeholder-ledger-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = { SEND_LEDGER_HOME: home, CLAUDE_HEADLESS: '1' };
+  for (const [body, expected] of [['URLは [REDACTED]', 'block'], ['送料は500円（別途請求）です。', 'pass']]) {
+    const { state, entry } = await ledgerFixture(scenario({ body }));
+    fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify(state));
+    for (const target of [{ ledgerEntryId: entry.id }, { to: entry.to, subject: entry.subject, body }]) {
+      const result = judge({}, { targets: [target], env, home });
+      assert.equal(result.decision, expected);
+      if (expected === 'block') assert.match(result.reason, /伏せ字/);
+    }
+  }
 });

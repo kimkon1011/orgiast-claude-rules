@@ -628,3 +628,20 @@ for (const [channel, input, expected, approved] of [
     if (approved) assert.equal(validApprovalMarker(expected, { home }).ok, true);
   });
 }
+
+test('伏せ字を履歴取得前に止め、通常の注記では照合後にマーカーを作る', async t => {
+  const home = tmp(t), file = path.join(home, 'body.txt');
+  const args = ['--channel', 'discord', '--target', 'dm', '--text-file', file];
+  let reads = 0;
+  const deps = { home, fetchHistory: async () => { reads++; return { target: 'dm', messages: [] }; },
+    runLlm: () => ({ ok: true, reason: 'OK', warnings: [] }) };
+  fs.writeFileSync(file, 'URLは {WEBHOOK_URL}');
+  assert.equal(await main(args, deps), 2);
+  assert.equal(reads, 0);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'send-context-checks')), false);
+  const text = '送料は500円(別途請求)です。';
+  fs.writeFileSync(file, text);
+  assert.equal(await main(args, deps), 0);
+  assert.equal(reads, 1);
+  assert.equal((await assertContextApproved({ channel: 'discord', target: 'dm', text, home, getLatest: async () => null })).reason, 'OK');
+});

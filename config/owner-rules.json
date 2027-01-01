@@ -1,0 +1,73 @@
+{
+  "source": {
+    "sheet": "AI統一台帳（グロボ・ふわ・ドット・Claude Code）",
+    "sheetId": "1x0D7vy0QRbombIFDaLL0YrcHIG9ZzZmZDV7ZDNiSGkE"
+  },
+  "rows": [
+    {
+      "id": "PC役割表#000",
+      "pc": "000",
+      "quote": "Beeper・LINE・Discordの受け口",
+      "tab": "PC役割表",
+      "row": 2
+    },
+    {
+      "id": "PC役割表#014",
+      "pc": "014",
+      "quote": "展示会ブース",
+      "tab": "PC役割表",
+      "row": 3
+    },
+    {
+      "id": "PC役割表#008",
+      "pc": "008",
+      "quote": "その他イベント・Discord送信",
+      "tab": "PC役割表",
+      "row": 4
+    },
+    {
+      "id": "PC役割表#011",
+      "pc": "011",
+      "quote": "アプリ・自動化・ルールPR",
+      "tab": "PC役割表",
+      "row": 5
+    },
+    {
+      "id": "PC役割表#018",
+      "pc": "018",
+      "quote": "学会出展の獲得",
+      "tab": "PC役割表",
+      "row": 6
+    },
+    {
+      "id": "PC役割表#015",
+      "pc": "015",
+      "quote": "ラハイナ・カフェ",
+      "tab": "PC役割表",
+      "row": 7
+    },
+    {
+      "id": "PC役割表#019",
+      "pc": "019",
+      "quote": "締切・集計の主担当、LINE・Discordの細かい相談対応（nishi@・Sonnet）",
+      "tab": "PC役割表",
+      "row": 8
+    },
+    {
+      "id": "PC役割表#004",
+      "pc": "004",
+      "quote": "民泊",
+      "tab": "PC役割表",
+      "row": 9
+    },
+    {
+      "id": "決まり#R-046",
+      "pc": "000",
+      "quote": "全体設計（複数のAI・PCにまたがる仕組み・体制・進め方の設計）は000が単独オーナー",
+      "tab": "決まり",
+      "sheetId": "1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU",
+      "row": null
+    }
+  ],
+  "enforceFrom": "2027-01-03T00:00:00+09:00"
+}

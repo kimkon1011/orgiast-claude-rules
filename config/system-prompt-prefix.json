@@ -1,0 +1,139 @@
+{
+  "version": "1.0.0",
+  "updated": "2027-01-02",
+  "description": "システムプロンプトの静的プレフィックス定義（X-0199）。静的要素を先頭に固定し、動的要素を末尾に配置することでキャッシュヒット率を最大化する。",
+  "principle": "動的コンテンツは必ず末尾に配置し、静的プレフィックスのハッシュを変化させない。タイムスタンプ・リクエストID・ユーザープロファイルは先頭に置かない。",
+  "staticPrefix": {
+    "description": "全セッションで同一の静的プレフィックス。先頭からの順序を固定し、変更禁止。",
+    "order": [
+      "organization_rules",
+      "tool_schemas",
+      "output_format",
+      "reference_knowledge",
+      "venue_rules"
+    ],
+    "sections": {
+      "organization_rules": {
+        "description": "組織の基本ルール（常時有効）",
+        "source": ["CLAUDE.md 絶対ルール", "RULES-MASTER.md の最上位ルール"],
+        "cacheKey": "org-rules-v1"
+      },
+      "tool_schemas": {
+        "description": "ツールスキーマ（固定）",
+        "source": "auto（Claude Code が自動生成）",
+        "cacheKey": "tool-schemas-v1"
+      },
+      "output_format": {
+        "description": "出力形式の指定（固定）",
+        "content": "日本語で応答。コード・識別子は原文可。",
+        "cacheKey": "output-format-v1"
+      },
+      "reference_knowledge": {
+        "description": "参照すべき固定知識（全案件共通）",
+        "content": [
+          "防火基準（展示会共通）",
+          "施工規約（標準）",
+          "部材カタログ（共通品）",
+          "会場共通規約"
+        ],
+        "cacheKey": "ref-knowledge-v1"
+      },
+      "venue_rules": {
+        "description": "会場共通規約（全案件共通部分のみ）",
+        "content": "各会場の共通ルール。個別の会場名・小間番号は動的セクションへ",
+        "cacheKey": "venue-rules-v1"
+      }
+    }
+  },
+  "dynamicSuffix": {
+    "description": "案件ごとに末尾に付加する動的コンテンツ。静的プレフィックスより後ろに配置。",
+    "order": [
+      "case_info",
+      "current_status",
+      "recent_context"
+    ],
+    "items": {
+      "case_info": {
+        "description": "案件固有情報",
+        "content": ["案件名", "小間番号", "会期", "会場名"],
+        "rule": "案件ごとに異なる値。ここを変えても静的プレフィックスのキャッシュは維持される"
+      },
+      "current_status": {
+        "description": "現在の進行状況",
+        "content": "案件の現在フェーズ・未確定事項",
+        "rule": "セッションごとに更新可。末尾にあるためキャッシュに影響しない"
+      },
+      "recent_context": {
+        "description": "直近のやり取りの要約",
+        "content": "前回までの会話の10行以内の要約",
+        "rule": "10行以内に収める。長くなると入力トークンが増える"
+      }
+    }
+  },
+  "measurement": {
+    "description": "効果測定の設定",
+    "targets": {
+      "cacheHitRate": {
+        "description": "キャッシュヒット率",
+        "current": "30%（動的プレフィックス時）",
+        "target": "70〜90%",
+        "measureVia": "billion-context acp_cache または Anthropic API の cache_read_input_tokens / input_tokens",
+        "unit": "パーセント"
+      },
+      "costPerCase": {
+        "description": "案件あたりコスト",
+        "unit": "USD",
+        "measureVia": "tools/cost-per-task-estimator.mjs --scenario booth-design"
+      },
+      "cacheWriteCost": {
+        "description": "キャッシュ書き込みコスト",
+        "note": "書き込みは読み出しの約16.7倍（Opus 5.5の場合）。ブレークイーブンは17回以上の読み出し",
+        "source": "Anthropic Prompt Caching 設計ガイド"
+      }
+    },
+    "comparisonGroups": {
+      "A": {
+        "label": "固定プレフィックス＋全Opus",
+        "description": "静的プレフィックスを固定し、全タスクをOpusで処理"
+      },
+      "B": {
+        "label": "固定プレフィックス＋定型ルーティング",
+        "description": "静的プレフィックス固定＋定型ジョブのみオープンウェイトへ"
+      },
+      "baseline": {
+        "label": "動的プレフィックス＋全Opus（現行）",
+        "description": "現在の運用。タイムスタンプなどが先頭にある状態"
+      }
+    },
+    "exitConditions": {
+      "B_vs_A": "B群の案件単価がA群より高い、または品質ゲート通過率が有意に低下した場合は定型ルーティングを中止",
+      "measurementThreshold": "最低50件ずつの比較で統計的有意差を確認"
+    }
+  },
+  "taskClassification": {
+    "description": "定型ジョブ（オープンウェイト）と意匠・構造判断（現行モデル）の分類基準",
+    "routineTasks": {
+      "description": "オープンウェイトへルーティングしてよい定型ジョブ",
+      "examples": [
+        "部材リスト転記",
+        "表記ゆれ修正",
+        "フォーマット変換",
+        "チェックリスト実行",
+        "資料要約",
+        "ヒアリングシート整理"
+      ],
+      "qualityAssurance": "チェックリスト方式（入力チェック→処理ルール→出力チェック→サンプリング検証）"
+    },
+    "designTasks": {
+      "description": "現行モデル（Opus）に固定する意匠・構造判断",
+      "examples": [
+        "レイアウト決定",
+        "素材選定",
+        "法規適合判断",
+        "ブースコンセプト策定",
+        "デザイン方向性の決定"
+      ],
+      "reason": "品質低下が許容されず、修正コストが高い"
+    }
+  }
+}

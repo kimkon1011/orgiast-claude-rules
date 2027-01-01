@@ -51,7 +51,8 @@ export function mask(s) {
 }
 
 // 引用符内の ; は文の区切りにせず、パイプやコメントを含む行は残す。
-const setupStatement = /^(?:\[Console\]\s*::\s*OutputEncoding|\$(?:OutputEncoding|ErrorActionPreference|ProgressPreference))\s*=(?:[^;'"|#`]|'[^']*'|"(?:[^`"]|`.)*"|`.)+(?:;\s*|$)/i;
+/** PowerShell の環境設定文（エンコーディング・エラー制御など）。classify と firstLine で共用。 */
+export const setupStatementRe = /^(?:\[Console\]\s*::\s*OutputEncoding|\$(?:OutputEncoding|ErrorActionPreference|ProgressPreference))\s*=(?:[^;'"|#`]|'[^']*'|"(?:[^`"]|`.)*"|`.)+(?:;\s*|$)/i;
 
 export function firstLine(cmd) {
   let fallback = '';
@@ -61,7 +62,7 @@ export function firstLine(cmd) {
     if (!first) continue;
     fallback ||= first;
     let setup;
-    while ((setup = setupStatement.exec(first))) {
+    while ((setup = setupStatementRe.exec(first))) {
       first = first.slice(setup[0].length);
     }
     if (first) break;
@@ -73,8 +74,12 @@ export function firstLine(cmd) {
 export function classify(cmd) {
   const lines = cmd.split(/\r?\n/).map(l => l.trim()).filter(l => l);
   if (lines.length === 0) return 'direct';
-  if (lines.length >= 2) return 'direct';
-  const line = lines[0];
+  // 環境設定文（エンコーディング・エラー制御など）を除いた実コマンド行だけを評価する。
+  // 設定文だけなら違反ではなく「setup」としてカウントしない。
+  const nonSetupLines = lines.filter(l => !setupStatementRe.test(l));
+  if (nonSetupLines.length === 0) return 'setup';
+  if (nonSetupLines.length >= 2) return 'direct';
+  const line = nonSetupLines[0];
   // 4104 で分かるのは Grok Bot まで。専用ボットへの限定は依頼先で行う。
   // 不正な末尾を従来の部分一致（例: |cat REPORT.md）に通さない。
   if (/^node[ \t]+tools[\\/]claude-code-recover\.mjs/i.test(line)) {

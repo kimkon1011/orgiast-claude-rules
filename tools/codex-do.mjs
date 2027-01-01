@@ -934,7 +934,7 @@ export function effectiveBackendTimeoutSecs(backendName, { chainBudget, cooling 
 // タイマーがその分だけ後ろへずれる（＝予算を超えて秒数を捨てる）。実測 2026-11-01T16:18Z の
 // 主経路 codex-cli/gpt-5.6-sol は --timeout 210 秒に対し 226.786 秒＝締切+16.8 秒まで伸びた
 // （sync taskkill の待ち 10 秒 + 猶予 5 秒 + 起動分）。非同期 spawn にして即座に戻す。
-export function killProcessTree(child, { spawnImpl = spawn, platform = process.platform, killTimeoutMs = 10_000 } = {}) {
+export function killProcessTree(child, { spawnImpl = spawn, platform = process.platform, killTimeoutMs = 10_000, wslDistro } = {}) {
   if (!child || !child.pid) return;
   if (platform === 'win32') {
     try {
@@ -947,6 +947,24 @@ export function killProcessTree(child, { spawnImpl = spawn, platform = process.p
       }
       killer?.unref?.();
     } catch { /* 既に終了している */ }
+    // WSL2 では taskkill /T /F で wsl.exe を殺しても VM 内の codex プロセスは残る
+    // （wsl.exe は端末フロントエンドに過ぎず、VM は vmx プロセスが管理する）。
+    // pipe が壊れて 'close' が来ないまま予算超過になるのを防ぐため、
+    // WSL ディストリ内の codex を直接殺し、最終手段で VM 全体を強制終了する。
+    if (wslDistro) {
+      try {
+        // まず WSL 内の codex プロセスを直接殺す
+        const wslKill = spawnImpl('wsl', ['-d', wslDistro, '--', 'pkill', '-9', '-f', 'codex'], { stdio: 'ignore', windowsHide: true });
+        if (wslKill && typeof wslKill.kill === 'function') {
+          const wslTimer = setTimeout(() => { try { wslKill.kill('SIGKILL'); } catch {} }, killTimeoutMs);
+          wslTimer.unref?.();
+        }
+        wslKill?.unref?.();
+        // 最終手段: WSL ディストリ全体を強制終了（wsl --terminate で VM をシャットダウンする）
+        const terminate = spawnImpl('wsl', ['--terminate', wslDistro], { stdio: 'ignore', windowsHide: true });
+        terminate?.unref?.();
+      } catch { /* WSL が無い・既に終了している */ }
+    }
     return;
   }
   try { child.kill('SIGKILL'); } catch { /* 既に終了している */ }
@@ -2119,6 +2137,7 @@ function execute(command, commandArgs, options = {}) {
     delete spawnOptions.abortPolicyStall;
     delete spawnOptions.firstOutputTimeoutSecs;
     delete spawnOptions.abortOnBillingFailure;
+    delete spawnOptions.wslDistro;
     // stdio を全て pipe にして TTY を渡さない。TTY 付きで起動すると codex が端末入力を
     // 待ったまま眠り続ける(2026-08-26 に 1日00:57 hang した実害)。
     const child = spawn(command, commandArgs, { ...spawnOptions, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -2153,7 +2172,7 @@ function execute(command, commandArgs, options = {}) {
       // 'close' が発火せず、unref されたタイマーはイベントループに参照が無いと
       // 発火しない（2026-12-15〜22 実測: WSL codex の主経路が timeoutSecs+10〜55秒）。
       // ref されたタイマーは常に発火し、予算+猶予内で打ち切る。
-      killProcessTree(child);
+      killProcessTree(child, { wslDistro: options.wslDistro });
     }, callTimeoutSeconds * 1000);
     // timer は unref しない。子プロセスのイベントリスナーだけではループを生かせないことがある
     // （2026-12-15〜22 実測: WSL codex の主経路が timeoutSecs+10〜55秒）。timer が ref されていれば
@@ -2173,7 +2192,7 @@ function execute(command, commandArgs, options = {}) {
       abortedReason = 'policy_stall';
       console.error(`
 [codex-do] ${command} はポリシー拒否が続き、出力 ${outputChars} 文字のまま停滞したため停止します`);
-      killProcessTree(child);
+      killProcessTree(child, { wslDistro: options.wslDistro });
     };
     const stallTimer = setInterval(checkPolicyStall, policyStallCheckMs(process.env));
     stallTimer.unref?.();
@@ -2186,7 +2205,7 @@ function execute(command, commandArgs, options = {}) {
         }, timeoutKillGraceMs(process.env));
         // forceTimer は unref しない。主経路の timeout と同じ理由（2026-12-15〜22 実測）。
       }
-      killProcessTree(child);
+      killProcessTree(child, { wslDistro: options.wslDistro });
     };
     const firstOutputTimeoutSecs = Number(options.firstOutputTimeoutSecs);
     const firstOutputTimer = Number.isFinite(firstOutputTimeoutSecs) && firstOutputTimeoutSecs > 0
@@ -2576,7 +2595,7 @@ async function launchCodex(codexArgs, primaryStarted = Date.now()) {
         if (error?.code !== 'ENOENT') console.error(`⚠️ worktree の gitdir 確認に失敗しました（処理は続行します）: ${error?.message ?? error}`);
       }
       recordLaneMode('wsl', review ? 'read-only' : 'workspace-write');
-      result = await execute('wsl', wslCodexArgs({ distro, cwd, codexArgs, inGitRepo: isInsideGitRepo(cwd) }), { timeoutSecs: remainingTimeoutSecs() });
+      result = await execute('wsl', wslCodexArgs({ distro, cwd, codexArgs, inGitRepo: isInsideGitRepo(cwd) }), { timeoutSecs: remainingTimeoutSecs(), wslDistro: distro });
     }
     else {
       if (finalStep !== 'native') console.error(`🚨 ${failureReason}`);

@@ -50,6 +50,17 @@ test('内訳は2行以上で照合', () => {
   assert.equal(errors(/会場[^]*その他/, '一式'), '');
 });
 
+test('合計後の内訳6行だけを照合し、別節の倉庫梱包費は除く', () => {
+  const text = draft.replace('拝啓', '拝啓\n前回：10,000円')
+    .replace('会場：', '\n■内訳\n会場：')
+    .replace('音響:', '（設営を含む）\n音響:');
+  for (const boundary of ['\n■機材運搬費', '■機材運搬費', '　']) {
+    const sample = text.replace('敬具', boundary + '\n・倉庫梱包費：40,000円\n敬具');
+    assert.deepEqual(check(sample).errors, []);
+    assert.match(check(sample.replace('494,807', '494,808')).errors[0].message, /内訳の合計3793521円/);
+  }
+});
+
 test('伏せ字・未確定語、署名、敬具', () => {
   for (const word of ['○○', '〇〇', 'XX', 'ＸＸ', 'TBD', '未確認', '要確認', '【要', '{{']) {
     assert.match(errors('拝啓', word), /未確定語/);

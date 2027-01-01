@@ -74,9 +74,15 @@ function checkMoney(text, body, error) {
       error('税別' + net[i] + '円と税込' + gross[i] + '円が一致しません（税率10%）');
     }
   }
-  const [total] = amounts(body, /合計.{0,10}?税別[ \t　]*([\d,]+)円/g);
-  if (total === undefined) return;
-  const parts = amounts(body, /[:：][ \t　]*([\d,]+)円[ \t　]*$/gm);
+  const match = body.match(/合計.{0,10}?税別[ \t　]*([\d,]+)円/);
+  if (!match) return;
+  const total = BigInt(match[1].replaceAll(',', ''));
+  const parts = [];
+  const lines = body.slice(match.index).split(/\r?\n/);
+  for (const line of lines.slice(1)) {
+    if (parts.length && /^\s*(?:$|■)/.test(line)) break;
+    parts.push(...amounts(line, /[:：][ \t　]*([\d,]+)円[ \t　]*$/g));
+  }
   const sum = parts.reduce((a, b) => a + b, 0n);
   if (parts.length >= 2 && sum !== total) error('内訳の合計' + sum + '円と税別' + total + '円が一致しません');
 }

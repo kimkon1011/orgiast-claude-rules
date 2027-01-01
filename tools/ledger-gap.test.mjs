@@ -176,10 +176,12 @@ test('8: scanReports with existing id — no duplicate', async () => {
     ownerPc: '000',
   }];
 
+  const runCalls = [];
   const results = await scanReports({
     root,
     pc: '000',
     existingRows,
+    runAdd: (a) => runCalls.push(a),
     now: new Date(),
     fsImpl: fs,
     scanSessionStatus: false,
@@ -189,6 +191,7 @@ test('8: scanReports with existing id — no duplicate', async () => {
   for (const r of results) {
     assert.equal(r.action, 'skip-existing', '既存行があるのでスキップ');
   }
+  assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
 });
 
 // ── 9: 残件あり（部分完了） → 残件だけを task に ──
@@ -270,15 +273,18 @@ test('11: completed work — not registered', async () => {
   writeFile(path.join(workDir, 'STATUS.txt'), 'START ...\nEND ... exit=0');
   writeFile(path.join(workDir, 'DONE.txt'), '完了');
 
+  const runCalls = [];
   const results = await scanReports({
     root,
     pc: '008',
     existingRows: [],
+    runAdd: (a) => runCalls.push(a),
     now: new Date(),
     fsImpl: fs,
     scanSessionStatus: false,
   });
   assert.equal(results.length, 0, 'DONE のあるディレクトリは登録しない');
+  assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
 });
 
 // ── 12: defaultDue の土日またぎ ──
@@ -348,15 +354,18 @@ test('15: buildAddArgs channel and kind', () => {
 
 test('16: scan empty root — no error', async () => {
   const root = tmpDir('16-empty');
+  const runCalls = [];
   const results = await scanReports({
     root,
     pc: '008',
     existingRows: [],
+    runAdd: (a) => runCalls.push(a),
     now: new Date(),
     fsImpl: fs,
     scanSessionStatus: false,
   });
   assert.equal(results.length, 0);
+  assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
 });
 
 // ── 17: scanReports は status なしのディレクトリをスキップ ──
@@ -366,15 +375,18 @@ test('17: dir without STATUS.txt or REPORT.md — skip', async () => {
   const workDir = path.join(root, 'no-status-work');
   fs.mkdirSync(workDir);
   // 空のディレクトリ — STATUS.txt も REPORT.md も無い
+  const runCalls = [];
   const results = await scanReports({
     root,
     pc: '008',
     existingRows: [],
+    runAdd: (a) => runCalls.push(a),
     now: new Date(),
     fsImpl: fs,
     scanSessionStatus: false,
   });
   assert.equal(results.length, 0);
+  assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
 });
 
 // ── 18: 長い日本語パス ──
@@ -403,11 +415,13 @@ test('19: scanReports reads session-status entries with matching status dirs', a
   writeFile(path.join(workDir, 'STATUS.txt'), 'UPDATE ... exit=0');
 
   const existingRows = [];
+  const runCalls = [];
 
   const results = await scanReports({
     root,
     pc: '008',
     existingRows,
+    runAdd: (a) => runCalls.push(a),
     now: new Date('2026-11-28T12:00:00+09:00'),
     fsImpl: fs,
     scanSessionStatus: true,
@@ -416,6 +430,10 @@ test('19: scanReports reads session-status entries with matching status dirs', a
   assert.ok(results.length > 0, 'session-status から何か登録される');
   const dirResults = results.filter(r => r.dir === 'stopped-work-1128');
   assert.ok(dirResults.length > 0, 'stopped-work-1128 が登録される');
+  assert.ok(runCalls.length > 0, 'runAdd が1回以上呼ばれる');
+  assert.ok(runCalls.some(args => args.some((arg, i) =>
+    arg === '--id' && args[i + 1] === 'GB-OPEN-stopped-work-1128'
+  )), 'runAdd の --id が期待値と一致する');
 });
 
 // ── 20: buildAddArgs with status=依頼中（止まったでない） ──
@@ -630,10 +648,12 @@ test('26: session-status 停止 line without date/error — not registered', asy
     '- 008・some-stopped-work・停止・最終更新11/28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める\n'
   );
 
+  const runCalls = [];
   const results = await scanReports({
     root,
     pc: '008',
     existingRows: [],
+    runAdd: (a) => runCalls.push(a),
     now: new Date('2026-11-28T12:00:00+09:00'),
     fsImpl: fs,
     scanSessionStatus: true,
@@ -641,6 +661,7 @@ test('26: session-status 停止 line without date/error — not registered', asy
 
   const stopResults = results.filter(r => r.dir === 'some-stopped-work');
   assert.equal(stopResults.length, 0, '期限なし・エラーなしの停止行は登録されない');
+  assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
 });
 
 // ── 27: 金さん待ちの巡回行は登録される ──
@@ -654,10 +675,13 @@ test('27: session-status 金さん待ち line — registered', async () => {
     '- 008・waiting-work・金さん待ち・何か保留中・次:金さん判断\n'
   );
 
+  const runCalls = [];
+
   const results = await scanReports({
     root,
     pc: '008',
     existingRows: [],
+    runAdd: (a) => runCalls.push(a),
     now: new Date('2026-11-28T12:00:00+09:00'),
     fsImpl: fs,
     scanSessionStatus: true,
@@ -665,6 +689,10 @@ test('27: session-status 金さん待ち line — registered', async () => {
 
   const waitResults = results.filter(r => r.dir === 'waiting-work');
   assert.ok(waitResults.length > 0, '金さん待ち行は登録される');
+  assert.ok(runCalls.length > 0, 'runAdd が1回以上呼ばれる');
+  assert.ok(runCalls.some(args => args.some((arg, i) =>
+    arg === '--id' && args[i + 1] === 'GB-OPEN-waiting-work'
+  )), 'runAdd の --id が期待値と一致する');
 });
 
 // ── 28: 日本語名 stableId がハッシュ付きで安定、別名と衝突しない ──
@@ -710,11 +738,13 @@ test('29: LEDGER_SELF_DIR and exclude skip registration', async () => {
   // LEDGER_SELF_DIR 設定
   const origEnv = process.env.LEDGER_SELF_DIR;
   process.env.LEDGER_SELF_DIR = 'my-current-work';
+  const runCalls = [];
   try {
     const results = await scanReports({
       root,
       pc: '008',
       existingRows: [],
+      runAdd: (a) => runCalls.push(a),
       now: new Date('2026-11-28T12:00:00+09:00'),
       fsImpl: fs,
       scanSessionStatus: false,
@@ -726,6 +756,7 @@ test('29: LEDGER_SELF_DIR and exclude skip registration', async () => {
 
     const excludedResult = results.find(r => r.dir === 'excluded-work');
     assert.equal(excludedResult, undefined, '--exclude 指定のフォルダは登録されない');
+    assert.equal(runCalls.length, 0, 'runAdd は呼ばれない');
   } finally {
     process.env.LEDGER_SELF_DIR = origEnv;
   }
@@ -793,6 +824,7 @@ test('31: scanReports with dryRun — runAdd not called', async () => {
     now: new Date('2026-11-28T12:00:00+09:00'),
     fsImpl: fs,
     scanSessionStatus: false,
+    runAdd,
     dryRun: true,
   });
 

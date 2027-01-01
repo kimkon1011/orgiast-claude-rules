@@ -190,7 +190,7 @@ test('prepareExecutorRoot は ORGIAST_EXECUTOR_ROOT の明示指定を最優先�
   assert.equal(root, 'D:/pinned-executor');
 });
 
-test('buildClaudeHeadlessArgs は既定 sonnet で cwd 違いのときだけ add-dir を増やす', () => {
+test('buildClaudeHeadlessArgs は既定 opus で cwd 違いのときだけ add-dir を増やす', () => {
   const previous = process.env.ORGIAST_AUTO_SESSION_MODEL;
   try {
     delete process.env.ORGIAST_AUTO_SESSION_MODEL;
@@ -198,13 +198,25 @@ test('buildClaudeHeadlessArgs は既定 sonnet で cwd 違いのときだけ add
     assert.equal(different.filter((a) => a === '--add-dir').length, 2);
     const same = buildClaudeHeadlessArgs({ repoCwd: 'C:/repo', historyCwd: 'C:/repo' });
     assert.equal(same.filter((a) => a === '--add-dir').length, 1);
-    assert.ok(different.includes('sonnet'));
+    assert.ok(different.includes('opus'));
     // settings.json の permissions.defaultMode に依存せず常に明示で auto を渡す
     // (2026-09-17: 実機の settings.json に defaultMode が無く無人実行が承認待ちで停止していたため)。
     assert.equal(different[different.indexOf('--permission-mode') + 1], 'auto');
   } finally {
     if (previous === undefined) delete process.env.ORGIAST_AUTO_SESSION_MODEL;
     else process.env.ORGIAST_AUTO_SESSION_MODEL = previous;
+  }
+});
+
+test('buildClaudeHeadlessArgs はポリシー無効時の --resume を拒否する', () => {
+  const before = process.env.ORGIAST_AUTO_RESUME;
+  delete process.env.ORGIAST_AUTO_RESUME;
+  try {
+    assert.throws(() => buildClaudeHeadlessArgs({ repoCwd: '/repo', historyCwd: '/repo', resumeSessionId: 'session' }), /auto-resume disabled/);
+    assert.ok(buildClaudeHeadlessArgs({ repoCwd: '/repo', historyCwd: '/repo', resumeSessionId: 'session', resumeSource: 'fleet-exec' }).includes('--resume'));
+  } finally {
+    if (before === undefined) delete process.env.ORGIAST_AUTO_RESUME;
+    else process.env.ORGIAST_AUTO_RESUME = before;
   }
 });
 

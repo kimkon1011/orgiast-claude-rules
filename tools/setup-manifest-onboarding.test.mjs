@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 // setup-manifest.json の required な CLAUDE.md 検査語が ONBOARDING.md の現行文言とずれると、
 // 全PRの clean-install が setup.mjs --verify の required NG で落ちる。
 // 2026-10-23 実害: #1062 が Discord 連絡ルールの文言を変えたのに manifest は旧文言のままだったため、
@@ -11,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const toolsDir = path.dirname(fileURLToPath(import.meta.url));
 const repoDir = path.dirname(toolsDir);
-const manifest = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8'));
-const onboarding = fs.readFileSync(path.join(repoDir, 'ONBOARDING.md'), 'utf8');
+const manifest = JSON.parse(readCanonicalFile(path.join(toolsDir, 'setup-manifest.json'), 'utf8'));
+const onboarding = readCanonicalFile(path.join(repoDir, 'ONBOARDING.md'), 'utf8');
 
 test('required CLAUDE.md checks match the wording shipped by ONBOARDING.md', () => {
   const checks = manifest.items.filter((item) =>

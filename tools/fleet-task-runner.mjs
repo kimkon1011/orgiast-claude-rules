@@ -8,13 +8,14 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
-import { validId, classifyExecutionResult, sendExecutionFailure, parseExecMarkers, createClient, resolveFleetLabel, updateInbox, syncMailState, acquireLock, TERMINAL_STATUSES, isMissingClaudeError, missingClaudeMessage } from './fleet-mail.mjs';
-import { loadOptin, consentCommand, runPrompt, validExecCwd, redactSecrets, truncateAnswer } from './fleet-agent.mjs';
+import { validId, classifyExecutionResult, sendExecutionFailure, parseExecMarkers, createClient, resolveFleetLabel, updateInbox, syncMailState, acquireLock, TERMINAL_STATUSES, isMissingClaudeError, missingClaudeMessage, isHubSender } from './fleet-mail.mjs';
+import { loadOptin, consentCommand, runPrompt, validExecCwd, resolveExecCwd, redactSecrets, truncateAnswer } from './fleet-agent.mjs';
 import { parseEnvText } from './env-kv.mjs';
 import { resolveClaudeExecutableFromDisk } from './claude-exe.mjs';
 import { updateQuestion, clearResume, RESUME_LIMIT_MS, validSessionId } from './fleet-question-relay.mjs';
 import { allowedReadonlyPrompt } from './lib/fleet-selfcheck-prompt.mjs';
 import { runSelfcheck } from './fleet-selfcheck.mjs';
+import { autoResumeAllowed } from './lib/auto-resume-policy.mjs';
 
 const ownRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const execMarker = /^<!--\s*fleet-exec:\s*codex\s*-->\s*$/;
@@ -106,18 +107,22 @@ export async function runClaudeTask({ id, home, spawnImpl = spawn, now = Date.no
     if (!mail || TERMINAL_STATUSES.includes(mail.status)) return { skipped: 'terminal' };
     const config = parseEnvText(fs.readFileSync(path.join(dir, 'fleet-sheet.env'), 'utf8'));
     request ??= createClient({ url: config.FLEET_SHEET_URL, token: config.FLEET_SHEET_TOKEN });
+    let pcMap = {};
+    try { pcMap = JSON.parse(fs.readFileSync(new URL('../fleet-pc-map.json', import.meta.url), 'utf8')); } catch { pcMap = {}; }
     const label = resolveFleetLabel(home);
     const marked = parseExecMarkers(mail.body);
     const exec = { ...marked, exec: mail.exec || marked.exec, cwd: mail.execCwd || marked.cwd, resumeSessionId: mail.resumeSessionId || marked.resumeSessionId };
+    exec.cwd = resolveExecCwd(exec.cwd, ownRepo);
     if (exec.exec !== 'claude') return { skipped: 'not-claude' };
     sessionId = exec.resumeSessionId;
+    if (sessionId && !autoResumeAllowed({ source: 'fleet-exec' })) return { skipped: 'auto-resume-disabled' };
     const scheduledAt = Date.parse(mail.executionStartedAt);
     const executionStart = Number.isFinite(scheduledAt) ? scheduledAt : now();
     let result = readJson(resultFile);
     if (!result) {
       let executable = 'claude', candidates = [];
       try {
-        const reason = !config.FLEET_HUB || mail.from !== config.FLEET_HUB ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
+        const reason = !isHubSender(mail.from, config, pcMap) ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
         if (reason) result = { exitCode: null, reason, outputTail: `reason: ${reason}` };
         else if (!loadOptin(path.join(dir, 'fleet-agent-optin.json')).includes('claude-resume')) result = { exitCode: null, outputTail: `未オプトイン。承諾コマンド: ${consentCommand('claude-resume')}` };
         else {
@@ -139,7 +144,7 @@ export async function runClaudeTask({ id, home, spawnImpl = spawn, now = Date.no
           await syncMailState({ home, id, action: 'seen', seenBy: 'headless', from: label, request, now, stderr });
           const remaining = RESUME_LIMIT_MS - (now() - executionStart);
           result = remaining <= 0 ? { exitCode: null, timedOut: true } : await runPrompt({
-            claudeExe: executable, body: exec.body, cwd: exec.cwd, resumeSessionId: sessionId, resumeMailId: id,
+            claudeExe: executable, body: exec.body, cwd: exec.cwd, resumeSessionId: sessionId, resumeSource: 'fleet-exec', resumeMailId: id,
             drivenByHub: true, home, spawnImpl, timeoutSeconds: remaining / 1000, setTimer: promptSetTimer, clearTimer: promptClearTimer });
           if (isMissingClaudeError(result)) result = { ...result, stdoutTail: '', outputTail: missingClaudeMessage(executable, candidates) };
         }
@@ -229,7 +234,7 @@ export async function runTask({ id, home, ownRepo: repo = ownRepo, spawnImpl = s
       exitCode = await new Promise((resolve) => {
         const child = spawnImpl(process.execPath, [path.join(repo, 'tools', 'codex-do.mjs'),
           '--prompt-file', promptFile, '--cwd', cwd, '--timeout', '1800', '--kind', 'implement', '--origin', 'unattended'],
-          { cwd, stdio: ['ignore', logFd, errFd], windowsHide: true });
+          { env: { ...process.env, ORGIAST_CALLER: 'fleet-task-runner.mjs' }, cwd, stdio: ['ignore', logFd, errFd], windowsHide: true });
         child.on('error', () => resolve(null));
         child.on('close', (code) => resolve(code));
       });

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimDelivered } from './lib/kim-delivery.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -124,12 +125,14 @@ export function analyze({ date, sources, ledger, revoked, now }) {
   const known = new Set(ledger.members.flatMap(aliases));
   const revokedSet = new Set(revoked.map(norm));
   for (const m of ledger.members) {
-    const ws = sources.workspace.data.find(u => norm(u.primaryEmail) === norm(m.email));
+    // Workspace only owns orgiast.jp; an external contracted seat is not a departed employee.
+    const workspaceSeat = norm(m.email).endsWith('@orgiast.jp');
+    const ws = workspaceSeat && sources.workspace.data.find(u => norm(u.primaryEmail) === norm(m.email));
     const reasons = [];
     if (m.status === 'retired') reasons.push('台帳退職済');
     if (m.retiredOn && m.retiredOn <= date) reasons.push('退職日到達');
     if (ws?.suspended || ws?.archived) reasons.push('Workspace停止/アーカイブ');
-    if (sources.workspace.status === 'ok' && m.status === 'active' && !ws) reasons.push('Workspaceに存在しない');
+    if (workspaceSeat && sources.workspace.status === 'ok' && m.status === 'active' && !ws) reasons.push('Workspaceに存在しない');
     if (!reasons.length) continue;
     retired.push({ email: m.email, name: m.name || m.email, reasons });
     const add = (type, detail) => findings.push({ email: m.email, name: m.name || m.email, type, detail });
@@ -145,7 +148,7 @@ export function analyze({ date, sources, ledger, revoked, now }) {
   for (const [source, rows] of [['claude', sources.claude.data], ['fleet', sources.fleet.data]]) {
     for (const row of rows) {
       const email = norm(row.email);
-      if (email && (!known.has(email) || !email.endsWith('@orgiast.jp'))) unknown.push({ source, email, pc: row.pc || null,
+      if (email && !known.has(email)) unknown.push({ source, email, pc: row.pc || null,
         reason: !known.has(email) ? '台帳外' : '組織外ドメイン' });
     }
   }
@@ -225,7 +228,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       if (state.date !== date || !state.hashes?.includes(hash)) {
         const result = await ctx.notify(message, { home: ctx.home, fetchImpl: ctx.fetch, plainJa: false, kimActionRequired: true, webhookFallback: false });
         // kim 宛は組織指示16で Discord DM 禁止。deliverKim は kim-inbox（session-inbox）へ積むので、それも配信成功として扱う
-        if (!['dm', 'session-inbox'].includes(result?.delivered)) throw Error();
+        if (!isKimDelivered(result)) throw Error();
         save(stateFile, { date, hashes: [...(state.date === date ? state.hashes || [] : []), hash] });
         r.notification = { status: 'sent', body: message };
       } else r.notification = { status: 'suppressed' };

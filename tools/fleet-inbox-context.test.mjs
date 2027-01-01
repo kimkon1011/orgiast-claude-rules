@@ -6,6 +6,7 @@ import path from 'node:path';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { buildContext, selectContext, main, shouldReceivePoll, POLL_STALE_MS, ENTRY_LIMIT, CONTEXT_LIMIT, CATEGORY_LIMITS, FOOTER } from './fleet-inbox-context.mjs';
+import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { readInbox, main as mailMain } from './fleet-mail.mjs';
 const NOW = Date.parse('2026-10-14T12:00:00Z');
@@ -81,14 +82,14 @@ test('hook starts poll and sync without GAS, locks, pipes or child waiting', asy
   }
   assert.equal(fs.existsSync(path.join(f.dir, 'fleet-mail.lock')), false);
 });
-test('presentation queues durable seen/ack, and sync CLI sends both in order', async t => {
+test('presentation queues durable seen/ack, and sync CLI drains the ack batch first', async t => {
   const f = fixture(t, [mail('reply-abc')]); await f.run();
   const saved = readInbox(f.home, { unreadOnly: false })[0];
   assert.equal(saved.presentedSession, 't'); assert.equal(saved.presentedAt, new Date(NOW).toISOString()); assert.equal(saved.status, 'done'); assert.deepEqual(saved.pendingServer, ['seen', 'ack']);
   fs.writeFileSync(path.join(f.dir, 'fleet-sheet.env'), 'FLEET_SHEET_URL=https://example.invalid\nFLEET_SHEET_TOKEN=test\n');
   const calls = [];
   await mailMain(['--sync-pending'], { home: f.home, stdout() {}, stderr() {}, request: async (kind, payload) => { calls.push({ kind, payload }); return payload.ids ? { ok: true, results: payload.ids.map(id => ({ id, ok: true })) } : { ok: true, mail: {} }; } });
-  assert.deepEqual(calls.map(c => c.kind), ['mail-seen', 'mail-ack']); assert.match(calls[0].payload.seenBy, /:t$/);
+  assert.deepEqual(calls.map(c => c.kind), ['mail-ack', 'mail-seen']); assert.match(calls[1].payload.seenBy, /:t$/);
   assert.deepEqual(readInbox(f.home, { unreadOnly: false })[0].pendingServer, []);
   await f.run('UserPromptSubmit', 'another'); assert.equal(f.outputs.length, 1);
 });
@@ -96,7 +97,8 @@ test('fresh last-poll suppresses poll, inflight poll does not masquerade as succ
   const f = fixture(t);
   fs.writeFileSync(path.join(f.dir, '.fleet-mail-poll.json'), '{}'); assert.equal(shouldReceivePoll(f.home), true);
   const marker = path.join(f.dir, '.fleet-mail-last-poll.json'); fs.writeFileSync(marker, '{}');
-  const now = fs.statSync(marker).mtimeMs;
+  const now = Date.now();
+  fs.writeFileSync(marker, JSON.stringify({ at: new Date(now).toISOString() }));
   assert.equal(shouldReceivePoll(f.home, { now: () => now + POLL_STALE_MS }), false);
   assert.equal(shouldReceivePoll(f.home, { now: () => now + POLL_STALE_MS + 1 }), true);
 });
@@ -142,12 +144,12 @@ test('C11 hook skips seen and presented writes when the inbox file is locked', a
   assert.equal(readInbox(f.home, { unreadOnly: false })[0].presentedSession, 'retry');
 });
 
-test('D4 poll freshness stat failure still presents and queues local inbox context', async t => {
+test('D4 poll freshness read failure still presents and queues local inbox context', async t => {
   const f = fixture(t, [mail('visible')]);
-  const stat = fs.statSync;
-  t.mock.method(fs, 'statSync', (file, ...args) => {
+  const read = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
     if (String(file).endsWith('.fleet-mail-last-poll.json')) throw Object.assign(new Error('private'), { code: 'EACCES' });
-    return stat(file, ...args);
+    return read(file, ...args);
   });
   await f.run();
   assert.match(f.outputs[0].hookSpecificOutput.additionalContext, /id=mail-visible/);
@@ -245,6 +247,24 @@ test('802 sender hook displays cached failed status without network', async t =>
   const output = [];
   await main({ home: f.home, readStdin: async () => JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'test' }), stdout: x => output.push(x), spawnImpl: () => ({ on() {}, unref() {} }) });
   assert.match(output.join(''), /other-PC への質問 mail-sent は相手の自動回答が失敗（timeout）/);
+});
+
+test('802 failed来自他人・自分宛ては表示しない', async t => {
+  const f = fixture(t);
+  const label = resolveFleetLabel(f.home, { hostname: os.hostname() });
+  fs.writeFileSync(path.join(f.dir, 'fleet-mail-sent-status.json'), JSON.stringify({ 'mail-other': { id: 'mail-other', from: 'other-PC', to: label, status: 'failed', failReason: 'timeout' } }));
+  const output = [];
+  await main({ home: f.home, readStdin: async () => JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'test' }), stdout: x => output.push(x), spawnImpl: () => ({ on() {}, unref() {} }) });
+  assert.equal(output.length, 0);
+});
+
+test('802 failed来自自分・他人宛ては表示する', async t => {
+  const f = fixture(t);
+  const label = resolveFleetLabel(f.home, { hostname: os.hostname() });
+  fs.writeFileSync(path.join(f.dir, 'fleet-mail-sent-status.json'), JSON.stringify({ 'mail-mine': { id: 'mail-mine', from: label, to: 'other-PC', status: 'failed', failReason: 'timeout' } }));
+  const output = [];
+  await main({ home: f.home, readStdin: async () => JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'test' }), stdout: x => output.push(x), spawnImpl: () => ({ on() {}, unref() {} }) });
+  assert.match(output.join(''), /other-PC への質問 mail-mine は相手の自動回答が失敗（timeout）/);
 });
 
 test('failed prompts are hidden only after 72 hours from failedAt', () => {

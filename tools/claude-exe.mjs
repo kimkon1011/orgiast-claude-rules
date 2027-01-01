@@ -1,7 +1,10 @@
+#!/usr/bin/env node
 // Windowsでclaude.batをshellなしでspawnできない問題を解決するためにexeの絶対パスを解決する
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+export { isClaudeCodeCliProcess } from './lib/windows-process.mjs';
 
 export function versionTuple(text) {
   const match = text.match(/\d+(\.\d+)*/);

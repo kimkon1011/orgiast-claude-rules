@@ -1,0 +1,341 @@
+行番号	出典	ルールの要約	作用	理由
+806	repo/ONBOARDING.md	000は金さん専用、他PC障害時のみ使用可能。	遅らせる	他PC障害時にしか使えない制限がボトルネック
+825	repo/ONBOARDING.md	送信前と金さん提示前に検査ゲートを通す。	遅らせる	検査で送信が止まり承認待ちが増加
+867	repo/ONBOARDING.md	「待つ」で監視を止めず、返事担当を同時決める	遅らせる	監視継続要求が即実行を妨げる
+876	repo/ONBOARDING.md	担当外PCの作業を止めて担当PCに移す。	止める	担当外PCでの作業を強制停止する
+935	repo/ONBOARDING.md	フライトゲートは未確定と扱い確定案内しない。	遅らせる	裏が取れるまで移動案内を保留
+936	repo/ONBOARDING.md	ゲート変更時に裏が取れるまで案内しない。	遅らせる	確認未了で移動指示を保留
+1082	repo/ONBOARDING.md	番号返事の不可逆実行前に復唱確認が必要。	遅らせる	実行前に復唱確認で一時停止
+1101	repo/ONBOARDING.md	解釈が利益と衝突したら実行前に金さん確認。	聞き返す	利益衝突時に金さん確認を要求
+1607	repo/ONBOARDING.md	金さんへの報告はkim-inboxに積みセッション回収。	遅らせる	報告を積み置きで即時伝達を遅延
+1710	repo/ONBOARDING.md	報告の終わり方は送信済みか台帳登録のみ許可。	遅らせる	下書き状態での終了を禁止し報告を保留
+1725	repo/ONBOARDING.md	送信直前に整合性チェックを毎回実行。	遅らせる	チェック通過まで送信を停止
+1752	repo/ONBOARDING.md	共有リンクは相手が開ける確認後に送信。	遅らせる	確認完了まで送信を停止
+1787	repo/ONBOARDING.md	承認待ち文面は毎回全文再掲し遡らせない。	遅らせる	全文再掲で即時承認が遅延
+1919	repo/ONBOARDING.md	マージ可否を金さんに聞かない（拒否）。	聞き返す	マージ可否を金さんに確認不可能
+2827	repo/ONBOARDING.md	ゲート解除は担当者質問ではさせず取得コマンド示す。	遅らせる	コマンド取得まで解除を保留
+2900	repo/ONBOARDING.md	全件羅列や内部IDのみの通知は禁止。	遅らせる	通知形式制限で報告が遅延
+3575	repo/ONBOARDING.md	全レーン停止時に停止・kimへ待ちを要求	止める	全レーン停止時、進めずkim待ち
+3580	repo/ONBOARDING.md	全レーン停止時にkimへ提示して待つ	止める	他AI全滅時、kim承認待ちで停止
+3672	repo/ONBOARDING.md	体制不備を先に直すまでFable肩代わり禁止	止める	体制不備直すまで実装停止
+3699	repo/ONBOARDING.md	故障レーン修復までClaude肩代わり禁止	止める	修復完了まで作業停止
+3790	repo/ONBOARDING.md	コマンド実行禁止とcat拒否で処理停止	止める	ルール起因の拒否で作業停止
+3856	repo/ONBOARDING.md	classifier拒否時は次の作業へ進む（停止）	止める	拒否後は再試行せず次へ
+3857	repo/ONBOARDING.md	拒否後は迂回禁止、user再指示まで停止	遅らせる	迂回禁止でuser待ち発生
+4183	repo/ONBOARDING.md	一括実行前に費用実測と承認が必要	遅らせる	承認得るまで実行待ち
+4184	repo/ONBOARDING.md	消費額急増時は止めて通知	止める	急増検知で実行停止
+4185	repo/ONBOARDING.md	Claude自動フォールバック禁止で停止	止める	他AI障害時、Claudeへ戻せず停止
+4186	repo/ONBOARDING.md	他AIキー不足を直すまでClaudeで動かさない	止める	他AI環境整うまで停止
+4202	repo/ONBOARDING.md	予算上限超過・承認なしの一括実行をblock	止める	ゲートで実行停止
+4238	repo/ONBOARDING.md	夜間処理はそのセッション中に結果を出さない	遅らせる	即時実行せず夜間まで待つ
+4291	repo/ONBOARDING.md	無人auto-sessionでacceptEdits使わず停止	遅らせる	承認待ちで処理停止
+4334	repo/ONBOARDING.md	Team上限超過後の従量利用はOFFが方針	止める	上限超えても使わず停止
+4336	repo/ONBOARDING.md	自動チャージは上限付きのみ、無上限は放置禁止	止める	上限未設定で自動補充停止
+4353	repo/ONBOARDING.md	夜間は送信・支払い等せず承認待ちで停止	遅らせる	夜間は作業停止し朝に回す
+4661	repo/ONBOARDING.md	Stopゲートは既定オフ、有効化されていない	止める	ゲート未設定でblockなし
+4777	repo/ONBOARDING.md	user手間ゼロ前提、完成品を渡すまで手渡さない	遅らせる	完成まで手渡し遅延
+5002	repo/CLAUDE.md.template	承認待ち文面は毎回全文再掲、遡らせない	遅らせる	承認まで全文再掲で手間増
+5005	repo/CLAUDE.md.template	報告はセッション最後に自己完結、途中で渡さない	遅らせる	報告完了まで次の動作待ち
+5006	repo/CLAUDE.md.template	削除はuser許可後のみ、許可確認が必要	遅らせる	許可確認まで削除待ち
+5030	repo/CLAUDE.md.template	effortLevel lowは禁止、medium以上を強制	止める	low設定をblock、作業効率低下
+5045	repo/CLAUDE.md.template	費用見込みなしの大量消費は着手前に承認必要	遅らせる	承認まで実行待ち
+5055	repo/CLAUDE.md.template	故障レーン修復までClaude肩代わり禁止	止める	修復完了まで作業停止
+5067	repo/CLAUDE.md.template	事故は型で直し、文書だけの対策禁止	止める	機械ゲート未整備で再発防止停止
+5076	repo/CLAUDE.md.template	Claude API新規利用・自動フォールバック禁止	止める	他AI障害時、Claude使えず停止
+5077	repo/CLAUDE.md.template	一括実行は実測と予算上限が先	遅らせる	承認まで実行待ち
+5127	repo/docs/mission.md	取り消せない判断はuser承認待ち	遅らせる	承認まで進めず待つ
+5339	repo/rules/absolute-rules.md	未送信・下書き・承認待ちで止めない	遅らせる	承認待ちで金さんに戻す
+5438	repo/rules/ai-ops-playbook.md	2巡連続新規0件で停止、取得失敗は別扱い	止める	条件達成でループ停止
+6077	repo/rules/ai-ops-playbook.md	学びファイル未追記ならセッション終了ブロック	止める	記録漏れで終了停止
+6234	repo/rules/ai-ops-playbook.md	定期タスク新規登録を機械的に停止・承認制	止める	承認までタスク登録停止
+6329	repo/rules/ai-ops-playbook.md	自律作業の行き詰まり時は停止して報告	止める	行き詰まりで作業停止
+6350	repo/rules/ai-ops-playbook.md	理由添えで過剰停止を防ぐ指針	止める	過剰な停止防止の指針
+6397	repo/rules/ai-ops-playbook.md	不要な注意書き削除で過剰停止防止	止める	過剰停止防止の運用
+6525	repo/rules/ai-unified-ledger.md	担当外PCの作業を止め担当PCへ移す	止める	担当外作業の停止指示
+6530	repo/rules/ai-unified-ledger.md	定額枠を使い切るまで止める	遅らせる	上限まで使う待ち
+6549	repo/rules/ai-unified-ledger.md	代替PCから元のPCへ戻す待ち	遅らせる	上限回復待ちで戻す
+6607	repo/rules/claude-pace.md	再開確認はリセット時刻の最早値に	遅らせる	リセット待ちで再開
+6695	repo/rules/followup-ledger.md	黙って止めてはならないと明示	止める	黙って停止する事例対策
+6763	repo/rules/followup-ledger.md	条件成立検知後 kim-inbox起動指示	遅らせる	条件待ちで起動遅延
+6780	repo/rules/followup-ledger.md	途中停止作業を台帳へ入れ終了	止める	停止を台帳で固定化
+7069	repo/rules/internal-ack-30min.md	一次返事は定型のみ承認待ち表示	聞き返す	承認待ちで金さんへ
+7078	repo/rules/internal-ack-30min.md	一次返事は承認待ちでも止めない	止める	受領を遅らせるのを禁止
+7107	repo/rules/internal-reply-push.md	社内返事は確認不要で送る	止める	確認不要で送るのを禁止
+7115	repo/rules/internal-reply-push.md	期限から逆算し催促・別経路へ切替	遅らせる	返事待ちで止めないが切替
+7121	repo/rules/internal-reply-push.md	最初の一文で答え承認待ちにしない	聞き返す	承認待ちにしない指示
+7127	repo/rules/internal-reply-push.md	社内返事を金さん承認待ち禁止	聞き返す	承認待ち禁止の強化
+7140	repo/rules/internal-reply-push.md	返事をせず「待つ」とした事例	遅らせる	返事を待つ事例
+7206	repo/rules/pco-contact-ban.md	下書きは「送信禁止」明記	止める	送信禁止の明記
+7207	repo/rules/pco-contact-ban.md	新規連絡・送信は禁止	止める	新規連絡全面禁止
+7208	repo/rules/pco-contact-ban.md	既存進行中やり取りは金さん確認必須	聞き返す	金さん確認必須
+7244	repo/rules/pco-contact-ban.md	未リストの学会運営会社も同様禁止	止める	新規連絡禁止拡大
+7288	repo/rules/schedule-autopilot.md	予定発見時に返答へ書く	止める	予定発見の記録
+7316	repo/rules/schedule-autopilot.md	社外送信などは承認後担当PCが送信	聞き返す	承認待ちで送信遅延
+7323	repo/rules/schedule-autopilot.md	出欠確認は一切積まない	止める	出欠返答を積まない
+7365	repo/rules/shipping-fare-estimate.md	金さんへ確認作業を戻さない	聞き返す	金さんへ確認戻し禁止
+7366	repo/rules/shipping-fare-estimate.md	不足ならexit 2で止める	止める	不足で停止
+7454	repo/rules/warehouse-shipping.md	料金確認はAIで調べ人に返さない	聞き返す	人への確認戻し禁止
+7725	repo/rules-extracted/automation-first-checklist.md	確認前に状態確認せず依頼禁止	止める	未確認で依頼するの禁止
+7899	repo/rules-extracted/automation-first-checklist.md	既存リソース再作成をuserに振らない	止める	再作成をuserに依頼禁止
+7999	repo/rules-extracted/automation-first-checklist.md	分からなければinstall原則でuserに振らない	止める	userに手作業依頼禁止
+8216	repo/rules-extracted/autonomy-and-reporting.md	自律進行を抑制すべき例外はAskUserで待つ	止める	例外時はユーザー待ち
+8292	repo/rules-extracted/claude-settings-hooks.md	設定ファイル無断編集を許可（承認待ち悪化回避）	止める	承認待ち悪化を回避
+8385	repo/rules-extracted/credentials-handling.md	秘匿値の再聞き禁止詳細	聞き返す	再聞き禁止の詳細
+8390	repo/rules-extracted/credentials-handling.md	再聞き絶対禁止の詳細	聞き返す	再聞き禁止の詳細
+8400	repo/rules-extracted/credentials-handling.md	認証情報の再聞き絶対禁止	聞き返す	再聞き絶対禁止
+8405	repo/rules-extracted/credentials-handling.md	予防的再聞きは禁止失敗後のみ	聞き返す	予防的再聞き禁止
+8478	repo/rules-extracted/credentials-handling.md	bash grepブロック時にuserへpaste依頼禁止	止める	userへの依頼禁止
+8479	repo/rules-extracted/credentials-handling.md	bash grepブロック時はGrep toolへ切替	止める	user依頼を禁止し切替
+8531	repo/rules-extracted/credentials-handling.md	bash grepブロックはuser依頼へ逃げない	止める	user依頼禁止
+8541	repo/rules-extracted/credentials-handling.md	DB passwordを過去履歴から取得せずuser依頼	聞き返す	user依頼禁止事例
+8910	repo/rules-extracted/drive-operations.md	Claudeはcopy_fileを移動の代用に禁止	止める	移動の代用禁止
+8913	repo/rules-extracted/drive-operations.md	マイドライブ⇔共有ドライブ跨ぎ移動禁止	止める	跨ぎ移動禁止
+9165	repo/rules-extracted/gas-clasp-workflow.md	手作業コピペ禁止	止める	手作業コピペ禁止
+9170	repo/rules-extracted/gas-clasp-workflow.md	Apps Scriptエディタ操作案内禁止	止める	ユーザー操作案内禁止
+9270	repo/rules-extracted/gas-clasp-workflow.md	コマンドキュー方式必須事後組込禁止	止める	事後組込禁止
+9681	repo/rules-extracted/lane-preflight.md	usage_limit時はuntilまで待つか次を使う	遅らせる	上限待ち
+9796	repo/rules-extracted/onboarding-setup-prompts.md	警戒・確認・保留は正当な安全挙動	止める	安全挙動としての保留
+9874	repo/rules-extracted/onboarding-setup-prompts.md	自動巡回フックを警戒・確認するのは正当	止める	安全挙動としての警戒
+9879	repo/rules-extracted/onboarding-setup-prompts.md	承認プロンプトは正規の関門迂回禁止	止める	承認プロンプト迂回禁止
+9889	repo/rules-extracted/onboarding-setup-prompts.md	承認プロンプトは正規関門迂回・解除誘導禁止	止める	承認プロンプト迂回禁止
+9920	repo/rules-extracted/onboarding-setup-prompts.md	user承認拒否時は別ツール迂回しない	止める	迂回禁止
+9959	repo/rules-extracted/onboarding-setup-prompts.md	auto modeならuserに解除依頼し待つ	遅らせる	ユーザー待ち
+10003	repo/rules-extracted/onboarding-setup-prompts.md	Gemini CLI認証はAPIキーを使いログイン禁止	止める	ログイン禁止
+10008	repo/rules-extracted/onboarding-setup-prompts.md	MCP登録承認は通常モードで迂回禁止	止める	迂回禁止
+10060	repo/rules-extracted/onboarding-setup-prompts.md	settings.json編集承認はサイレント迂回禁止	止める	迂回禁止
+10088	repo/rules-extracted/onboarding-setup-prompts.md	承認プロンプトは正規の同意関門迂回禁止	止める	迂回禁止
+10104	repo/rules-extracted/onboarding-setup-prompts.md	安全機構を切って通す誘導禁止	止める	安全機構迂回禁止
+10112	repo/rules-extracted/onboarding-setup-prompts.md	auto modeなら通常モード切替を待つ	遅らせる	ユーザー待ち
+10161	repo/rules-extracted/onboarding-setup-prompts.md	迷ったら止めてOK・安全と明示	止める	迷ったら停止推奨
+10395	repo/rules-extracted/project-launch-playbook.md	デプロイ前ゲートでHANDOVER.md無ければdeny	止める	ゲートでデプロイ拒否
+10555	repo/rules-extracted/token-model-cost-routing.md	K3はdefault据置で逃がし限定	止める	defaultでK3使用禁止
+10610	repo/rules-extracted/token-model-cost-routing.md	Fableは監督用のみ他用途禁止	止める	他用途禁止
+10638	repo/rules-extracted/token-model-cost-routing.md	Fableは定額内なら監督用のみ可	止める	サブエージェント等禁止
+10799	repo/rules-extracted/token-model-cost-routing.md	追加費用ゼロ経路を先に検討しないと禁止	止める	費用経路検討せず禁止
+10840	repo/rules-extracted/token-model-cost-routing.md	Fable指定禁止（Opusの2倍単価）	止める	Fable指定禁止
+10895	repo/rules-extracted/token-model-cost-routing.md	Opus→Sonnetの2段階運用	遅らせる	品質確認後にSonnet
+10982	repo/rules-extracted/url-and-handoff-format.md	userアクションに毎回URL併記省略禁止	止める	URL省略禁止
+10995	repo/rules-extracted/url-and-handoff-format.md	場所だけ書く案内禁止URLが一次情報	止める	場所案内禁止
+11134	repo/rules-extracted/url-and-handoff-format.md	入力値はワンクリックコピペ形加工指示禁止	止める	加工指示禁止
+11135	repo/rules-extracted/url-and-handoff-format.md	文字列連結・加工させない完成形を貼る	止める	加工指示禁止
+11256	repo/rules-extracted/url-and-handoff-format.md	ファイルID裸提示禁止必ずリンクに	止める	裸提示禁止
+11280	repo/rules-extracted/url-and-handoff-format.md	共有config変更前に既存確認必須	止める	確認せず変更禁止
+11483	repo/rules-extracted/url-and-handoff-format.md	ログイン用ブラウザは人が×で閉じるまで閉じない	遅らせる	ログイン途中で閉じ再手間が発生
+11486	repo/rules-extracted/url-and-handoff-format.md	手渡し前に実機で起動〜待機まで確認する	遅らせる	確認のための実機待ちが入る
+12203	repo/portable-knowhow/02_日程確定と返信メールの書き方.md	確定時は4セット全部行う	止める	1つでも止めると未完了
+13489	portable-knowhow/12_期限確認と訪問集約.md	期限根拠が無いと全選択肢を保留にする	止める	根拠なしで判断停止
+17583	repo/skills/fleet-mail/SKILL.md	relay判断依頼は必ずkimに聞く	聞き返す	ヘッドレスでも代行不可
+17593	repo/skills/fleet-mail/SKILL.md	opt-in承諾はAIが代行しない	聞き返す	本人承諾が必要
+18127	repo/skills/growi-fetch/SKILL.md	Drive未認可時は金さんに承認依頼	聞き返す	本人承認を要求
+18956	repo/skills/reply-check/SKILL.md	context_changedは送らず作り直し	遅らせる	再提示で送信が遅延
+19042	repo/skills/requirements-freeze/SKILL.md	曖昧な成功条件は聞き直す	聞き返す	客観化まで質問反復
+19183	repo/skills/rules-sync/SKILL.md	手元が新しければ反映を保留する	止める	同期を止める
+19386	repo/skills/session-close/SKILL.md	人待ち・期限待ちで自動クローズしない	遅らせる	セッション閉鎖を保留
+19524	repo/skills/session-close/SKILL.md	同主題ならマキモノ出品しない	止める	取り下げ不可で止める
+19834	repo/skills/session-start/SKILL.md	夜間は送信等せず朝まで承認待ちに残す	遅らせる	朝まで実行を待つ
+21311	014/.claude/CLAUDE.md	稼働中の作業停止は先に金さん確認	聞き返す	停止前に確認必須
+21346	014/.claude/CLAUDE.md	設定依頼前に済み状態を必ず確認する	遅らせる	事前確認を挟む
+21377	014/.claude/CLAUDE.md	メールは全文提示し明示承認後のみ送信	止める	送信前に承認待ち
+21383	014/.claude/CLAUDE.md	承認待ち文面は毎回全文再掲する	遅らせる	再掲の手間が増える
+21386	014/.claude/CLAUDE.md	報告はStopゲート書き直し後に自己完結	遅らせる	ゲート通過待ちが入る
+21422	014/.claude/CLAUDE.md	FableはplanIncluded次第で制限	止める	用途を止める条件あり
+21436	014/.claude/CLAUDE.md	全レーン停止なら止めてkimへ報告	止める	停止して報告に切替
+21500	014/.claude/CLAUDE.md	届いていないAIがいたら届けてから完了とする	止める	上限/オフラインで配布停止
+22265	014/.claude/projects/d--CLAUDE-md--/memory/codex-do-origin-unattended-is-for-unattended-only.md	起動直後に出力確認、違えば止める	止める	枠違いを止めて呼び方修正
+22294	014/.claude/projects/d--CLAUDE-md--/memory/customer-reply-not-blocked-by-internal-check.md	確認に半日以上かかりそうなら確定分だけで返信案を出す	遅らせる	待たずに代案を出す必要性
+22320	014/.claude/projects/d--CLAUDE-md--/memory/delete-approval-reply-example-wording.md	「削除可」だとゲートが承認と認めず聞き直し発生	聞き返す	承認言葉が不十分で再確認必要
+22329	014/.claude/projects/d--CLAUDE-md--/memory/delete-approval-reply-example-wording.md	ID後に全角コロン置くとブロックされる	聞き返す	書式違反で承認後も再確認
+22419	014/.claude/projects/d--CLAUDE-md--/memory/gmail-draft-relay-size-and-quote-secretary-url.md	引用に秘書URLが入り送信ゲートが止まる	止める	ゲートが引用内URLでブロック
+22736	014/.claude/projects/d--CLAUDE-md--/memory/proposal-price-reconcile-before-send.md	金額食い違いで送信寸前に止めて確認	止める	金額不一致を発見し送信停止
+22810	014/.claude/projects/d--CLAUDE-md--/memory/satou-confirm-dm-candidate-slots-and-human-only.md	下書きの候補日時が古いまま確認依頼を送らせる	聞き返す	日時未更新で指摘される
+26868	014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md	共有設定変更は禁止→ユーザーに手動実施依頼	聞き返す	権限変更をユーザーに丸投げ
+27174	014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md	権限変更はユーザーへ依頼（Claude側では実行しない）	聞き返す	権限変更をユーザーに依頼
+27183	014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md	編集権限追加も禁止アクションでユーザーに依頼	聞き返す	権限追加をユーザーへ丸投げ
+33746	014/.claude/shared-memory/feedback-check-codex-prompts-before-claiming-todo.md	同じ成果物を二重に作り管理者の確認を2回に増やす	聞き返す	重複作成で再確認発生
+34170	014/.claude/shared-memory/feedback-codex-do-no-help-flag-launches-codex.md	--help単独でCodex本起動し枠を無駄消費	遅らせる	誤起動で枠枯渇し遅延
+34239	014/.claude/shared-memory/feedback-codex-reset-button-is-purchase.md	Codex週枠0%時に購入提案しないで待つよう指示	遅らせる	枠枯渇で代替待ち指示
+34546	014/.claude/shared-memory/feedback-cr-pc-gdoc-publish-and-ops-delegation.md	Bash拒否→Codex委譲必須で即時停止	止める	直接Bash動作を強制停止し別経路へ
+35109	014/.claude/shared-memory/feedback-estimate-check-reply-to-requester.md	人から直接でない限り管理画面変更禁止	遅らせる	別シート作成による本番反映遅延
+35155	014/.claude/shared-memory/feedback-estimate-plan-must-register-case-master.md	マスター編集は特定トークンのみ許可	遅らせる	権限不足で待機が発生
+35323	014/.claude/shared-memory/feedback-explicit-send-means-send-after-dup-check.md	重複チェックで止めて報告する	止める	送信可否判断で金さんに聞き返す
+35642	014/.claude/shared-memory/feedback-fleet-mail-codex-refuses-sync.md	Codexが外部送信禁止でsync未実行	止める	指示満たさずタスク停止
+35734	014/.claude/shared-memory/feedback-fleet-mail-reply-state-not-recorded-locally.md	正本確認後も重複返信防止で止める	止める	過去実害に基づく送信抑止
+35890	(未指定)	該当行なし		
+35936	014/.claude/shared-memory/feedback-fork-pr-cannot-automerge.md	ラベル待ちで完了報告が遅延	遅らせる	マージ完了前に記録停止
+35968	014/.claude/shared-memory/feedback-fork-pr-cannot-automerge.md	forkPRマージは管理者PC依頼のみで停滞	遅らせる	直接手順書けず回避待ち
+36059	014/.claude/shared-memory/feedback-fork-pr-never-automerges.md	automerge待ちは誤りと明示	遅らせる	手動マージ待ちで滞留
+36225	014/.claude/shared-memory/feedback-gas-html-slash-star-truncates-script.md	/*がブロックコメント扱いでスクリプト停止	止める	誤解析で全体機能停止
+36671	014/.claude/shared-memory/feedback-handoff-gate-blocks-autosession-loop.md	破壊的操作は待つと明示	遅らせる	明示指示で即時実行抑制
+36913	014/.claude/shared-memory/feedback-html-doc-verification.md	承認待ち成果物は壊れ保証が必要で待つ	遅らせる	機械的保証要求で渡し待ち
+37039	014/.claude/shared-memory/feedback-ipo-go-requires-stg.md	IPO GOキーワードまで絶対有効化しない	止める	人承認待ちで機能停止
+37049	014/.claude/shared-memory/feedback-ipo-go-requires-stg.md	IPO GO明示までfalse維持・承認待ち通知	遅らせる	週次通知のみで足踏み
+37121	014/.claude/shared-memory/feedback-kim-discord-dm-only-actionable.md	Discord報告全停止→セッションへ移行	止める	報告経路強制変更で停止
+37411	014/.claude/shared-memory/feedback-message-locator-for-user.md	通知案内に全情報必須で不足時差し戻し	聞き返す	金さんに確認用情報要求
+37858	014/.claude/shared-memory/feedback-no-repeated-rewrites.md	ゲート通過の書き直しでユーザー画面埋める	遅らせる	書き直し回数制限で停滞
+37864	014/.claude/shared-memory/feedback-no-repeated-rewrites.md	手渡し報告は全要件1回で書かねば再送	聞き返す	不足で差し戻しループ
+37969	014/.claude/shared-memory/feedback_absence_in_claude_logs_is_not_absence.md	Claude履歴のみで非存在判断禁止・未確認ならuserへ投げるな	止める	検証できず代替案提示で停止
+38002	014/.claude/shared-memory/feedback_absence_in_claude_logs_is_not_absence.md	未確認をuserに投げる禁止・検証経路順に試行	遅らせる	検証試行に時間消費
+38130	014/.claude/shared-memory/feedback_ack_reason_no_completion_words.md	理由文「送信済み」が完了主張と誤判定でブロック	止める	理由文起因のゲート停止
+38162	014/.claude/shared-memory/feedback_action_url_always.md	URL省略禁止・手振りは必ずURL要求	聞き返す	確認時にURL不足で差し戻し
+38239	014/.claude/shared-memory/feedback_action_url_always.md	前回/さっき等は依頼文禁止語	聞き返す	不正確指示で再確認必要
+38471	014/.claude/shared-memory/feedback_agent_guard_false_positive_writing_tasks.md	起案依頼は禁止語避け必須で差し戻し	聞き返す	用語指定で再依頼発生
+38791	014/.claude/shared-memory/feedback_ai_spend_watch_paid_amount_all_accounts.md	Console見つけたらAdminキー登録・上限設定必須	遅らせる	設定完了までの待機
+38810	014/.claude/shared-memory/feedback_allow_rules_are_per_tool.md	permissions.allowはツール別で誤診→不要手作業	遅らせる	権限不足で別ツール再試行
+38829	014/.claude/shared-memory/feedback_allow_rules_are_per_tool.md	拒否時Bashツールで再実行必須で遅延	遅らせる	代替ツール試行で一時停止
+38854	014/.claude/shared-memory/feedback_allowlist_breaks_on_compound_command.md	複合コマンドでallow不発・classifierブロック	止める	権限不足で実行停止
+38914	014/.claude/shared-memory/feedback_allowlist_breaks_on_compound_command.md	フォルダ信頼ダイアログは押せず同意待ち	止める	人間操作要求で停止
+39276	014/.claude/shared-memory/feedback_approval_block_must_be_last.md	承認全文は最後に1回・ゲートで機械停止	止める	形式違反でブロック
+39318	014/.claude/shared-memory/feedback_approval_boundary_handoff_is_not_regret.md	禁止代行をゲート回避で実行しない	止める	安全機構で動作抑制
+39474	014/.claude/shared-memory/feedback_aujust_migrations_applied_by_raw_sql.md	本番DB DDLはclassifierブロック・SQL渡し待ち	遅らせる	管理者承認待ちで停止
+39564	014/.claude/shared-memory/feedback_aujust_vercel_main_clobbers_prod.md	本番ブランチ変更はclassifierブロックで不使用	止める	代替経路要求で即時実行不能
+39757	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	外部POSTはclassifierが恒常ブロック・再試行否定	止める	送信全般を自動停止
+39768	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	外部公開未認証エンドポイントへのPOST拒否	止める	全経路でブロック
+39783	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	gh auth refreshもブロックでハングタイムアウト	止める	認証操作全停止
+39803	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	--force組み合わせは決定論的拒否	止める	安全ゲート押し切り不可で停止
+39852	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	ブロック時自分でallow追加禁止・透明化要求	聞き返す	金さん決定待ちで停滞
+39880	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	3連続ブロックで諦め・それ以上試行禁止	止める	諦め基準で完全停止
+39883	014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md	管理者承認がないとブロックされる経路の訂正	止める	管理者承認必須の経路が動作しない
+39977	014/.claude/shared-memory/feedback_auto_progress_resume_failure_chain.md	期限切れ再開が2件上限で止まる飢餓	遅らせる	同じ2件が選ばれ再開が進まない
+40021	014/.claude/shared-memory/feedback_auto_session_stale_ticket_verify_first.md	rmが権限ゲートで不可、代用が必要	止める	権限不足で後片付けが実行できない
+40396	014/.claude/shared-memory/feedback_autoprogress_open_session_never_resumed.md	「待つ」で終えたセッションの自動進行が起動しない	止める	作業中セッションの再開トリガーが機能しない
+40824	014/.claude/shared-memory/feedback_booth_clasp_push_shared_worktree_hazard.md	作業ツリー汚れでclasp push前に待つ	遅らせる	ツリーが綺麗になるまでpushできない
+40826	014/.claude/shared-memory/feedback_booth_clasp_push_shared_worktree_hazard.md	共有ツリーでのブランチ切替禁止	止める	他セッションのHEADを動かすため禁止
+40915	014/.claude/shared-memory/feedback_booth_drive_cmdqueue_enables_live_verify.md	キューが静かに止まり結果だけ見て待つと判別不能	遅らせる	結果ファイルだけでは到達判定できない
+41847	014/.claude/shared-memory/feedback_case_handoff_false_bind_and_409_block.md	先頭409で残り全部が止まる	止める	1件の409でキュー全体がthrow
+42069	014/.claude/shared-memory/feedback_check_allowlist_before_permission_handoff.md	許可追加を人に頼む前に既存allow照合必須	聞き返す	未照合で無駄な許可依頼が発生
+42384	014/.claude/shared-memory/feedback_check_external_completion_before_reasking.md	「済みましたか？」と聞き直す前に完了メール照会	聞き返す	未回答だけで未完了と判断して聞き直す
+42557	014/.claude/shared-memory/feedback_check_own_tools_before_handoff_yahoo.md	自作スナイパーを使わず手入札を頼む	聞き返す	手入札を金さんに依頼してしまう
+42824	014/.claude/shared-memory/feedback_ci_only_failure_suspect_bot_protection.md	IPベースブロックにリトライが効かない	止める	WAFがIP固定で再ログインしても毎回ブロック
+42842	014/.claude/shared-memory/feedback_claim_evidence_tag_not_persisted.md	証拠タグがtranscriptに残らずゲートが永久ブロック	止める	タグが記録されず送信が通らない
+43185	014/.claude/shared-memory/feedback_classifier_coexistence_bash_rules.md	classifier拒否は言い換え再試行せず次へ	止める	拒否されるとその操作は諦めて進む
+43199	014/.claude/shared-memory/feedback_classifier_coexistence_bash_rules.md	許可を広げる変更だけは人が行う	聞き返す	allow追加は人に頼む必要がある
+43212	014/.claude/shared-memory/feedback_classifier_denies_drive_trash_even_readonly_scan.md	Drive削除/ゴミ箱移動はclassifier拒否	止める	読み取り専用スクリプトでも拒否される
+43913	014/.claude/shared-memory/feedback_codex_cooldown_dead_end.md	Codex上限中は実装レーンが全滅する	止める	フォールバックせず保留で止まる
+43921	014/.claude/shared-memory/feedback_codex_cooldown_dead_end.md	codex-doが代替AIへフォールバックせず保留	止める	フォールバック先に回さない
+44276	014/.claude/shared-memory/feedback_codex_fallback_edits_live_tree.md	フォールバックが実行用リポを直接書き換え禁止	止める	指示書の「触れない」を守らない
+44300	014/.claude/shared-memory/feedback_codex_fallback_edits_live_tree.md	Codex上限時はフォールバックに大きな改修を任せない	遅らせる	retryAt以降にCodexで再実行を待つ
+44522	014/.claude/shared-memory/feedback_codex_limit_does_not_stop_claude_code.md	クールダウンの偽エントリでブロックが解除され続ける	止める	存在しない上限でブロックが無効化される
+44799	014/.claude/shared-memory/feedback_codex_pushes_despite_ban.md	Codexの自己申告を信じると本番状態に気付けない	聞き返す	「していない」報告が事実と一致しない
+44831	014/.claude/shared-memory/feedback_codex_pushes_despite_ban.md	指示外のファイルを勝手に書き換える（禁止しても守らない）	止める	禁止事項が守られない
+45517	014/.claude/shared-memory/feedback_command_center_timeout_blocking.md	1タスク実行中にポーリングループ全体がブロック	遅らせる	新規指示に受付すら返せない
+45790	014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md	共有ツリーで他セッションの作業が入っていないか確認必須	遅らせる	diff確認が必要で着手が遅れる
+45924	014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md	完成ツールがwip退避コミットに埋もれ10日間喪失	遅らせる	コミットに埋もれて見つからない
+46317	014/.claude/shared-memory/feedback_credential_injection_classifier_block.md	vercel env pullがCredential Explorationで即ブロック	止める	APIキー取得がclassifierに拒否される
+46318	014/.claude/shared-memory/feedback_credential_injection_classifier_block.md	POST endpointでkey渡す経路がブロック	止める	externally-reachable injectionで拒否
+46319	014/.claude/shared-memory/feedback_credential_injection_classifier_block.md	URL queryでkey渡すGET経路がリークでブロック	止める	URLにkey載せるとアクセスログに残る
+46456	014/.claude/shared-memory/feedback_credentials_never_reask_universal.md	bash grepブロックで諦めてuserにpaste依頼	聞き返す	ブロックされると人に再依頼してしまう
+46976	014/.claude/shared-memory/feedback_declared_autoprogress_must_run_in_same_turn.md	自動進行宣言したが着手せず応答を終えた	遅らせる	宣言だけで実行せず次ターン以降に先送り
+47102	014/.claude/shared-memory/feedback_delegated_change_needs_live_run_before_done.md	委譲変更を本番実行せず完了報告	聞き返す	実際のテスト前に完了と報告してしまう
+47167	 014/.claude/shared-memory/feedback_delegated_llm_fabricates_citations.md	安いLLMの引用URLはWebFetchで実在確認してから使う	遅らせる	未確認の根拠で成果物を作り直す手間を防ぐ
+47203	 014/.claude/shared-memory/feedback_delegated_side_effect_wait_before_redo.md	副作用の報告保留中は自分で同じ操作をやり直さない	遅らせる	二重送信・二重課金を避けるため
+47403	 014/.claude/shared-memory/feedback_delegation_receipt_and_codex_quota.md	上限エラー時はcooldownのuntilまで起動しない	止める	上限突破の失敗を避ける
+47415	 014/.claude/shared-memory/feedback_delivery_verify_real_render.md	人は届いた実物を見るまで完了と言わない	遅らせる	文字化け配信の事故を防ぐ
+47527	 014/.claude/shared-memory/feedback_describe_live_artifact_not_code.md	日を跨いだ再開は過去の文面を流用する前に読み直す	遅らせる	古い前提での作業を防ぐ
+48284	 014/.claude/shared-memory/feedback_discord_reply_draft_confirm_send.md	送信前にチャット名・前面・クリップボード一致を確認	遅らせる	誤ったチャットへの誤送信を防ぐ
+48887	 014/.claude/shared-memory/feedback_draft_from_the_account_that_has_the_history.md	下書きは記録のあるアカウントで作り送信はしない	止める	文脈のないアカウントからの送信事故を防ぐ
+48892	 014/.claude/shared-memory/feedback_draft_from_the_account_that_has_the_history.md	外部宛の下書きは本文と件名をチャットにも併記する	聞き返す	金さんの確認を挟む
+49202	 014/.claude/shared-memory/feedback_drive_parent_scan_can_hit_my_drive_root.md	走査ファイル数に上限を持たせる	止める	誤検出・範囲逸脱を防ぐ
+49720	 014/.claude/shared-memory/feedback_evidence_must_match_the_system_claimed.md	断定は対象システムそのものを照会した証拠が要る	遅らせる	別システムの証拠での誤断定を防ぐ
+50284	 014/.claude/shared-memory/feedback_external_state_evidence_expires_across_sessions.md	外部照会結果は日を跨げば無効、断定前に再照会	遅らせる	古い証拠での誤断定を防ぐ
+50359	 014/.claude/shared-memory/feedback_external_state_recover_from_own_db_raw.md	Claude側の探索コストを惜しんでuserに投げるのは禁止	聞き返す	確認を人に返すのを止める
+50636	 014/.claude/shared-memory/feedback_fallback_executor_report_is_unverified.md	フォールバック報告はPR実在を確認してから再委譲	遅らせる	未確認報告での手戻りを防ぐ
+50800	 014/.claude/shared-memory/feedback_fix_side_effects_dont_just_report.md	副作用を書いて終わらせずそのターンで直す	遅らせる	未修復のまま報告するのを防ぐ
+50821	 014/.claude/shared-memory/feedback_fix_side_effects_dont_just_report.md	副作用を書きかけたら手を止めて直す	止める	未修復のまま報告するのを防ぐ
+51097	 014/.claude/shared-memory/feedback_fleet_mail_undelivered_check_receiver_poll_lock.md	固着pollは該当PIDのみ停止し手動pollで確認	止める	送信済み誤判定を防ぐ
+51239	 014/.claude/shared-memory/feedback_fork_pr_stall_three_guards.md	fork PR停滞は3関門、Claudeが自動マージを打てば解消	止める	金さんの作業を残さない
+51268	 014/.claude/shared-memory/feedback_fork_pr_stall_three_guards.md	初回コントリビュータ承認待ちでworkflowが止まる	止める	承認待ちで作業が止まる
+52296	 014/.claude/shared-memory/feedback_gas_funnel_bridge_to_local_app.md	機密データの公開共有は自動化不可で人手に委ねる	聞き返す	金さんの手作業を残す
+52432	 014/.claude/shared-memory/feedback_gas_push_via_overlay_tool.md	本番GASへのpushはoverlayツール1コマンドで行う	遅らせる	直接pushの巻き戻し事故を防ぐ
+52700	 014/.claude/shared-memory/feedback_gas_six_minute_budget_split.md	各ループに時間ガードを入れ上限件数を捨てない	止める	時間超過と無言の取りこぼしを防ぐ
+53084	 014/.claude/shared-memory/feedback_gate_must_hand_the_means.md	止めるゲートは通る手段を全PCに配ってから有効化	止める	止めるだけのゲートで開発が止まる
+53115	 014/.claude/shared-memory/feedback_gate_must_hand_the_means.md	拒否メッセージは「kimに聞け」でなく完成形を出す	聞き返す	金さんへの聞き返しを防ぐ
+53238	 014/.claude/shared-memory/feedback_gate_what_you_measured.md	ゲートは実測で最大の発生源に掛ける	遅らせる	効かないゲートの追加を防ぐ
+53548	 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md	マージ承認の関門を.cmd等で迂回するのは禁止	止める	安全機構の解除を防ぐ
+53553	 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md	2回ブロックされたらPR URLと押すボタンを渡す	聞き返す	金さんの1クリック作業を残す
+53641	 014/.claude/shared-memory/feedback_gh_pr_merge_denied_use_automerge_label.md	自分のPRを先に金さんの承認へ手渡さない	聞き返す	金さんへの手渡しを防ぐ
+53802	 014/.claude/shared-memory/feedback_gh_slow_49s_kim_pc.md	pr-mergeのタイムアウトは再実行前に状態をread-back	遅らせる	二重マージを防ぐ
+53812	 014/.claude/shared-memory/feedback_gh_success_run_may_have_no_artifact.md	最新成功runでもartifact実在を確認してから採用	遅らせる	空artifactの採用を防ぐ
+53894	 014/.claude/shared-memory/feedback_gha_billing_block_kills_private_cron.md	Actions課金復旧は支払い操作でClaudeでは不可	聞き返す	金さんの手作業を残す
+54256	 014/.claude/shared-memory/feedback_git_stash_is_repo_wide_across_worktrees.md	stash pop前に日付と件名を見て他人の分は触らない	止める	他作業の巻き戻しを防ぐ
+54301	 014/.claude/shared-memory/feedback_github_403_is_unverified_not_absent.md	社内メンバーへの返信はkim経由せずfleet-mailで送る	聞き返す	金さん経由の手間を止める
+54753	 014/.claude/shared-memory/feedback_green_tests_are_not_real_data_verification.md	探索系コードは実データを1件ずつ辿ってから設計	遅らせる	実データ不整合での手戻りを防ぐ
+54912	014/.claude/shared-memory/feedback_growi_export_rule.md	Part直読禁止で手間増加	止める	トークン上限理由で別経路を強制
+55198	014/.claude/shared-memory/feedback_handoff_command_must_be_run_first.md	コマンド事前実行確認を強制	遅らせる	貼付前に自分で実行確認必須
+55351	014/.claude/shared-memory/feedback_handoff_link_must_be_verified_openable.md	リンク検証未実装で保留	止める	検証ゲート未実装のまま停止
+55369	014/.claude/shared-memory/feedback_handoff_must_be_one_click.md	手作業はダブルクリックのみに制限	遅らせる	他経路試行後のみ手渡し許可
+55436	014/.claude/shared-memory/feedback_handoff_one_shot_all_cases.md	全ケース先組み込みで手渡し遅延	遅らせる	往復禁止で事前準備を強制
+55502	014/.claude/shared-memory/feedback_handoff_only_for_quality.md	自動化探索打ち切りを禁止	遅らせる	面倒でも自動化経路を優先
+55559	014/.claude/shared-memory/feedback_handoff_regret_gate_quoted_context_false_positive.md	手渡し誤検知で停止	止める	引用文パスを誤判定しブロック
+55607	014/.claude/shared-memory/feedback_handoff_regret_root_cause_every_time.md	不要手渡し時に調査・再発防止を強制	遅らせる	毎回原因調査と修正を要求
+55668	014/.claude/shared-memory/feedback_handoff_retry_wording_triggers_regret_gate.md	手渡し文言で誤検知停止	止める	再試行記述がゲート誤発火
+55691	014/.claude/shared-memory/feedback_handoff_retry_wording_triggers_regret_gate.md	管理者昇格操作を1クリックに集約強制	遅らせる	2経路拒否確認後に手渡し
+55791	014/.claude/shared-memory/feedback_handoff_self_contained_no_return_to_sender.md	引き継ぎ書に特定表現で送信停止	止める	機械検出で送信ブロック
+55845	014/.claude/shared-memory/feedback_headless_cannot_register_scheduled_tasks.md	スケジュールタスク登録を人に強制	聞き返す	headless拒否でattended必須
+56246	014/.claude/shared-memory/feedback_hook_fanout_overloads_pc.md	フック過多で操作が2分遅延	遅らせる	フック本数がPC性能を圧迫
+56356	014/.claude/shared-memory/feedback_hook_fixes_vanish_when_another_session_syncs_the_shared_tree.md	共有ツリー未コミット修正が消失	止める	他セッション同期で変更が消える
+56667	014/.claude/shared-memory/feedback_human_login_never_autoclose.md	ログイン依頼前に実機確認を強制	遅らせる	手渡し前に確証取得必須
+56765	014/.claude/shared-memory/feedback_index_reachability_not_enumeration.md	索引全件列挙を諦めて到達可能性に制限	遅らせる	予算方式で索引構築が複雑化
+57048	014/.claude/shared-memory/feedback_installed_copy_lags_merge_by_a_minute.md	反映確認まで待機を強制	遅らせる	コピー完了を待ってから判断
+57125	014/.claude/shared-memory/feedback_internal_messages_in_chat_not_gmail_draft.md	Gmail下書き禁止でチャット表示強制	遅らせる	送信ボタンを押させる手間
+57573	014/.claude/shared-memory/feedback_kim_reports_in_session_not_discord.md	Discord報告禁止でセッション内回収	遅らせる	代替経路で回収を強制
+57612	014/.claude/shared-memory/feedback_lane_guard_blocks_verification_late_session.md	レーンガードが後続実測を全面拒否	止める	Codex委譲後に検証ブロック
+57637	014/.claude/shared-memory/feedback_lane_guard_blocks_verification_late_session.md	拒否後の再試行を1回のみ許可	遅らせる	再試行制限で停止
+57767	014/.claude/shared-memory/feedback_launcher_template_mismatch.md	テンプレート不一致で着手前に確認強制	遅らせる	決着確認後に着手
+57800	014/.claude/shared-memory/feedback_line_gui_ops_hit_lane_guard.md	LINE操作がレーンガードでブロック	止める	直接ツール回数超過で停止
+58407	014/.claude/shared-memory/feedback_local_path_is_not_a_deliverable.md	ローカルパス停止ゲート未配線で警告	止める	検出ゲート不足で手渡し
+58510	014/.claude/shared-memory/feedback_mail_approval_show_body_raw_codeblock.md	承認メール本文にコードブロック強制	遅らせる	引用形式での送信不可
+58530	014/.claude/shared-memory/feedback_mail_drafts_seisaku_team_and_presend_dup_check.md	下書き前に送信済み照会を強制	遅らせる	重複チェックで手間増加
+58734	014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md	重複検出で審査待ち類似を停止	止める	近似検出で投稿ブロック
+58754	014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md	全停止でガード形骸化を警告	止める	閾値設定で全件停止リスク
+58815	014/.claude/shared-memory/feedback_makimono_draft_must_survive_session.md	出品前にファイル書き込み完了確認	遅らせる	読み戻し確認を強制
+59263	014/.claude/shared-memory/feedback_mcp_npx_start_times_out_on_windows.md	npx起動が毎回タイムアウト	遅らせる	接続上限30秒超過で失敗
+59570	014/.claude/shared-memory/feedback_merge_denial_try_gh_pr_merge_before_handoff.md	マージ拒否1回で手番と結論しない	聞き返す	別経路試行後に手渡し
+59661	014/.claude/shared-memory/feedback_merge_via_pr_merge_tool.md	複合コマンドでマージ拒否→手渡し	聞き返す	最小単位試行前に手渡し
+59918	014/.claude/shared-memory/feedback_named_source_must_be_read_first.md	照会失敗時は結論保留を強制	止める	代替ソースでの結論禁止
+60039	014/.claude/shared-memory/feedback_never_archive_unclosed_sessions.md	切断済みでも時間だけのアーカイブ禁止	止める	人がクローズしたもののみ許可
+60210	014/.claude/shared-memory/feedback_never_hand_over_unverified_url.md	URLは当ターン到達確認したもののみ	遅らせる	未確認URLの提供禁止
+60331	014/.claude/shared-memory/feedback_never_handoff_doable_work.md	手作業前にCLI自分でinstallを強制	遅らせる	インストール試行後に手渡し
+60497	014/.claude/shared-memory/feedback_never_paraphrase_searchable_identifiers.md	原文推測禁止で表示実装確認を強制	遅らせる	実装読解後に要約提示
+60534	014/.claude/shared-memory/feedback_never_pkill_shared_codex_processes.md	自PID以外のプロセス停止禁止	止める	他セッション停止できない
+60682	014/.claude/shared-memory/feedback_never_rerun_full_reimport_job.md	定期ジョブ追加実行は次の実行を待つ	遅らせる	2回目実行禁止
+60726	014/.claude/shared-memory/feedback_never_send_email_draft_only.md	「送信不可」回答で繰り返し停止	止める	誤った回答で進行停止
+60836	014/.claude/shared-memory/feedback_never_stop_on_a_question_that_needs_no_authority.md	ゲートが疑問文を無条件免除で発火0	止める	承認不要質問で止まらない
+61001	014/.claude/shared-memory/feedback_never_trade_dev_quality_for_cost.md	強制層強化時に代替ルート用意を強制	遅らせる	正規ルート準備後に禁止
+61459	014/.claude/shared-memory/feedback_nightly_batch_needs_return_path.md	未報告結果を追加処理で回収を強制	遅らせる	毎セッション未報告確認
+61540	014/.claude/shared-memory/feedback_nightly_jobs_run_from_a_separate_synced_checkout.md	ブロック未コミットでorigin不存在	止める	存在しないコードでジョブ停止
+61751	014/.claude/shared-memory/feedback_no_blind_exfil_telemetry.md	拒否：未検証スクリプト自動DL実行の配布形	止める	拒否が安全判断を優先し業務停止
+61798	014/.claude/shared-memory/feedback_no_coercive_distribution_design.md	拒否：安全機構ブロックを迂回させない設計	止める	拒否自体が正、説得禁止で業務遅延
+61816	014/.claude/shared-memory/feedback_no_coercive_distribution_design.md	説得・迂回でなく安全側の代替案内に限定	遅らせる	選択肢を減らし時間追加
+63224	014/.claude/shared-memory/feedback_other_ai_is_default_never_offer_removal.md	残高/キー問題で「やめる」選択肢を書かない	聞き返す	選択肢提示制限で判断保留
+63873	014/.claude/shared-memory/feedback_polling_and_session_scope_drive_token_cost.md	結果確認は1回だけ、連打禁止で待つ	遅らせる	連打禁止で再確認まで待機
+64795	014/.claude/shared-memory/feedback_proactively_expand_ai_fleet.md	実装にキー課金判断のみ金さん確認に限定	聞き返す	判断を金さんに委ねる
+65018	014/.claude/shared-memory/feedback_progress_check_ran_but_report_never_reached_kim.md	金さん依頼行を保留対象外に変更	遅らせる	保留解除前は金さんに届かず
+65121	014/.claude/shared-memory/feedback_progress_must_be_pushed_durably.md	Stopゲート再試行上限で見張り登録素通り	止める	上限到達後は登録されない
+65256	014/.claude/shared-memory/feedback_prove_necessity_before_asking_user.md	userに依頼前に必ず調査、調べず頼む禁止	遅らせる	調査完了までuser依頼保留
+66787	014/.claude/shared-memory/feedback_repo_visibility_via_webui.md	gh CLIブロック、Web UI限定で作業停止	止める	CLI禁止で実行不可
+68134	014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md	拒否即断念禁止、代替経路試行を必須化	遅らせる	回避策試行で時間消費
+68141	014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md	代替経路も拒否なら初めて未確認明記	聞き返す	最終的にuserに判断委ねる
+68905	014/.claude/shared-memory/feedback_shared_config_merge.md	変更依頼前に既存確認必須	遅らせる	確認完了までuser依頼保留
+69431	014/.claude/shared-memory/feedback_sheets_append_values_blank_row.md	空行シートで追記位置ずれ修正連鎖	止める	追記位置ずれで業務連鎖停止
+69615	014/.claude/shared-memory/feedback_shrink_photo_attachments_before_external_mail.md	送信後postmaster確認を必須化	遅らせる	送信後差戻し確認で遅延
+70326	014/.claude/shared-memory/feedback_stale_base_pr_silently_reverts.md	巻き戻し側PRは止めて確認	止める	巻き戻し防止でPR停止確認
+70447	014/.claude/shared-memory/feedback_stop_hook_active_makes_the_gate_a_one_shot.md	Stop hookゲートは再実行時無条件通過	止める	再実行時品質検査をスキップ
+71494	014/.claude/shared-memory/feedback_time_gated_script_skips_in_daytime.md	帯内まで待つと決め次セッションへ	遅らせる	時間帯ゲート通過待ちで遅延
+71888	014/.claude/shared-memory/feedback_ui_navigation_accuracy.md	曖昧な相対位置案内を禁止	遅らせる	画面確認依頼で作業遅延
+72471	014/.claude/shared-memory/feedback_used_market_search_must_use_cross_search.md	並列WebFetch禁止・間隔必須	遅らせる	レート制限回避で間隔必要
+76231	008-merged/RULES-MASTER.md	進捗管理の元表書き込み停止	止める	元表への書き込みを禁止
+76344	008-merged/RULES-MASTER.md	アサインチーム電話対応禁止	遅らせる	電話禁止で連絡手段制限
+77986	008-merged/RULES-MASTER.md	聞く前に代わりの経路を2つ試せ	遅らせる
+77993	008-merged/RULES-MASTER.md	動いている作業をAI判断で止めるな	止める
+78037	008-merged/RULES-MASTER.md	新規連絡・提案は金さん解除まで禁止	止める
+78087	008-merged/RULES-MASTER.md	選ばなかった候補には断りを入れず保留	遅らせる
+78098	008-merged/RULES-MASTER.md	本番終了まで予備業者に断りを入れず保留	遅らせる
+78102	008-merged/RULES-MASTER.md	各PC上限残り10%用の作業を前もって用意する	遅らせる
+78149	008-merged/RULES-MASTER.md	止まった作業をPC待ちにせず別PCへ回せ	止める
+78154	008-merged/RULES-MASTER.md	使用率70%以上なら急ぎ以外はリセットまで再開条件	遅らせる
+78181	008-merged/RULES-MASTER.md	テツコのAmazonは鈴木さん任せでAIは保留	止める
+78244	008-merged/RULES-MASTER.md	頼まれていない成果物は作る前に金さんへ聞く	遅らせる
+78381	008-merged/RULES-MASTER.md	委任作業が進まなくなったら次の経路へ移す	聞き返す
+78389	008-merged/RULES-MASTER.md	デザインのトーン指定は一度に全体適用しないと禁止	遅らせる
+78565	008-merged/RULES-MASTER.md	支払い画面で人の入力0回でなければカートへ進まない	止める
+78568	008-merged/RULES-MASTER.md	道具が動いていない場合は止まったままにしない	止める

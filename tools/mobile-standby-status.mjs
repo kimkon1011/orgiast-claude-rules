@@ -9,7 +9,7 @@ import pool from './lib/mobile-state.cjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { buildVscodeUri, resolveVscodeCli } from './next-session-launch.mjs';
 import { notifyKim } from './notify-kim.mjs';
@@ -24,10 +24,55 @@ export const STANDBY_TITLE = /^remote-control-/;
 export const PLACEHOLDER_TITLE = /^\d{3}｜待機中$/;
 // 現在の自動名は <ホスト名スラッグ>-<形容詞>-<名詞>（例 011-prancy-dusk）。
 export const AUTO_TITLE = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z]+-[a-z]+$/;
+export const OPENURL_STUCK_TIMEOUT_MS = 15_000;
+
+export function defaultFindStuckOpenUrl({ spawnImpl = spawnSync } = {}) {
+  const script = `
+$cutoff = (Get-Date).AddSeconds(-60).ToUniversalTime()
+try {
+  $codeProcs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'Code.exe' })
+  $candidates = @($codeProcs | Where-Object {
+    $null -ne $_.CommandLine -and $_.CommandLine.Contains('--open-url') -and $_.CommandLine -notlike '*--type=*' -and $_.CreationDate -lt $cutoff
+  })
+  if ($candidates.Count -eq 0) { Write-Output 'none'; return }
+  $stuck = $false
+  foreach ($c in $candidates) {
+    $nodeServiceChildren = @($codeProcs | Where-Object {
+      $_.ParentProcessId -eq $c.ProcessId -and $null -ne $_.CommandLine -and $_.CommandLine.Contains('node.mojom.NodeService')
+    })
+    if ($nodeServiceChildren.Count -eq 0) { $stuck = $true; break }
+  }
+  if ($stuck) { Write-Output 'stuck' } else { Write-Output 'none' }
+} catch { Write-Output 'none' }
+`;
+  const result = spawnImpl('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: OPENURL_STUCK_TIMEOUT_MS });
+  if (result.error || result.status !== 0) return false;
+  return String(result.stdout ?? '').trim() === 'stuck';
+}
 
 function json(file, fallback = {}) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
+async function localWaitingTabs(home = os.homedir(), clock, sleep) {
+  const file = path.join(home, '.claude', 'mobile-sessions-state.json');
+  let data;
+  for (let retries = 0; ; retries++) {
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      break;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      // 拡張の書き込み途中なら読み直し、読めないままなら直接開かない。
+      if (retries === 3) return 'unreadable';
+      await sleep(50);
+    }
+  }
+  const { waiting, updatedAt } = data ?? {};
+  // API 取得中や再読待ちにも拡張が更新するため、読み取り後の時刻で判定する。
+  const now = clock();
+  return Number.isFinite(waiting) && waiting >= 0 && Number.isFinite(updatedAt)
+    && updatedAt <= now && now - updatedAt <= 15 * 60_000 ? waiting : null;
+}
 function titleOf(session) { return String(session?.title ?? '').split('\n')[0]; }
-function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
+export function stripId(id) { return String(id ?? '').replace(/^(cse_|session_)/, ''); }
 
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true; }
@@ -57,10 +102,15 @@ export function isStandby(session, { localIds, freshHours = FRESH_HOURS, now = D
   const createdAt = typeof session?.created_at === 'string' ? Date.parse(session.created_at) : NaN;
   if (!Number.isFinite(createdAt) || createdAt > now || now - createdAt > freshHours * HOUR) return false;
   if (session?.status !== 'active' || session?.connection_status !== 'connected') return false;
+  if (!unusedStandby(session)) return false;
+  if (localIds && !localIds.has(stripId(session?.id))) return false;
+  return true;
+}
+
+export function unusedStandby(session) {
   const title = titleOf(session);
   if (!STANDBY_TITLE.test(title) && !AUTO_TITLE.test(title) && !PLACEHOLDER_TITLE.test(title)) return false;
   if (Number(session?.external_metadata?.context_usage?.used_tokens ?? 0) > 0) return false;
-  if (localIds && !localIds.has(stripId(session?.id))) return false;
   return true;
 }
 
@@ -87,7 +137,7 @@ export function remoteHeaders(home = os.homedir()) {
   };
 }
 
-export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
+export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs = 15_000, strict = false } = {}) {
   if (!headers) return { sessions: [], error: 'no-credentials' };
   const sessions = [];
   let cursor = '';
@@ -99,6 +149,7 @@ export async function listRemoteSessions({ headers, fetchImpl = fetch, timeoutMs
     } catch (error) { return { sessions, error: `list failed: ${error.message}` }; }
     if (!response.ok) return { sessions, error: `list ${response.status}` };
     const body = await response.json();
+    if (strict && (!Array.isArray(body?.data) || (body.next_cursor && (!body.data.length || page === 29)))) throw Error('invalid page');
     const data = body.data ?? [];
     sessions.push(...data);
     if (!body.next_cursor || !data.length) break;
@@ -148,6 +199,7 @@ export async function replenishStandby({
   home, fetchImpl = fetch, goal = GOAL, localIds, freshHours = defaultFreshHours(home), waitMs = 30_000, now = Date.now,
   spawnProcess = spawn, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   notify = notifyKim, codeCli, open = openStandbyTabs, stateFile,
+  findStuckOpenUrl = defaultFindStuckOpenUrl,
 } = {}) {
   if (!pool.isMobileEnabled(home ?? os.homedir())) return { action: 'skipped', reason: 'disabled' };
   const state = stateFile ? json(stateFile) : {};
@@ -156,25 +208,65 @@ export async function replenishStandby({
   if (before.error) return { action: 'skipped', reason: before.error, before };
   // 健全でも記録する。記録しないと purge-sessions --hook が SessionStart/Stop のたびに起動してしまう。
   // notifiedAt は引き継ぐ（DM の間引きに使う）。
-  if (stateFile) fs.writeFileSync(stateFile, JSON.stringify({ ...state, at: startedAt, standby: before.standby, goal }));
+  Object.assign(state, { at: startedAt, standby: before.standby, goal });
+  const saveState = () => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(state)); };
+  if (!before.shortfall) delete state.failedOpenAt;
+  saveState();
   if (!before.shortfall) return { action: 'none', before };
+  const localWaiting = await localWaitingTabs(home, now, sleep);
+  if (localWaiting === 'unreadable') {
+    return { action: 'skipped', reason: 'local-state-unreadable', before };
+  }
+  if (localWaiting !== null) {
+    // 操作中のタブを奪わないよう、稼働中は元のタブに戻せる拡張に補充を任せる。
+    if (localWaiting < goal) {
+      return { action: 'skipped', reason: 'local-extension-managed', localWaiting, before };
+    }
+    if (startedAt - (Number(state.notifiedAt) || 0) >= NOTIFY_COOLDOWN) {
+      const message = `[mobile-standby] VS Code に待機タブが ${localWaiting} 本ありますが、スマホから見える待機セッションは ${before.standby} 本です（remote control 未接続）。新しいタブは開いていません。`;
+      await notify(message).catch(() => {});
+      state.notifiedAt = startedAt;
+      saveState();
+    }
+    return { action: 'skipped', reason: 'local-tabs-present', localWaiting, before };
+  }
+  const count = before.shortfall;
+  if (Number.isFinite(state.failedOpenAt) && startedAt - state.failedOpenAt < NOTIFY_COOLDOWN) {
+    return { action: 'skipped', reason: 'backoff' };
+  }
+  // VS Code が固まっていないか確認。残骸があれば開かずバックオフに乗せる。
+  if (findStuckOpenUrl) {
+    try {
+      const stuck = await findStuckOpenUrl({ spawnImpl: spawnSync });
+      if (stuck) {
+        state.failedOpenAt = now();
+        saveState();
+        return { action: 'skipped', reason: 'vscode-unresponsive' };
+      }
+    } catch { /* 確認失敗時は残骸なし扱いで従来どおり動く */ }
+  }
   const cli = codeCli ?? resolveVscodeCli({ env: process.env, exists: fs.existsSync, homedir: home ?? os.homedir() });
   if (!cli) return { action: 'skipped', reason: 'no-vscode-cli', before };
   let opened;
-  try { opened = await open({ home, count: before.shortfall, codeCli: cli, spawnProcess }); }
+  try { opened = await open({ home, count, codeCli: cli, spawnProcess }); }
   catch (error) { return { action: 'failed', reason: `open failed: ${error.message}`, before }; }
   await sleep(waitMs);
   const after = await checkStandby({ home, fetchImpl, goal, localIds, freshHours, now: now() });
   if (after.shortfall) {
+    state.failedOpenAt = now();
+    saveState();
     // 開き直しても戻らない時だけ知らせる。同じ不足で毎時 DM しないよう 6 時間に 1 回まで。
     if (startedAt - (Number(state.notifiedAt) || 0) < NOTIFY_COOLDOWN) {
       return { action: 'shortfall', suppressed: true, opened, before, after };
     }
     const message = `[mobile-standby] 待機セッションが不足しています。目標 ${goal} 本 / 現在 ${after.standby} 本（${after.titles.join(', ') || 'なし'}）。${opened} 本を開きましたが 30 秒後も不足。`;
     const delivery = await notify(message).catch((error) => ({ delivered: 'none', reason: error.message }));
-    if (stateFile) fs.writeFileSync(stateFile, JSON.stringify({ ...state, at: startedAt, standby: before.standby, goal, notifiedAt: startedAt }));
+    state.notifiedAt = startedAt;
+    saveState();
     return { action: 'notified', opened, before, after, delivery };
   }
+  delete state.failedOpenAt;
+  saveState();
   return { action: 'replenished', opened, before, after };
 }
 

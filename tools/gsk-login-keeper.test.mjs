@@ -21,6 +21,7 @@ async function fixture(t, source, extraArgs = []) {
     env: { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home, STUB_HOME: home },
     log: (line) => logs.push(line),
     errorLog: (line) => logs.push(line),
+    refreshProxyKeyFn: async () => 'stub',
   });
   t.after(async () => {
     await keeper.close().catch(() => {});

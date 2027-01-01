@@ -151,7 +151,7 @@ export function executeAction(action, ctx) {
       const provider = route?.replace(/^llm-ask:/, '');
       if (!PROVIDERS.has(provider)) return { ok: false, reason: 'unsupported_or_prohibited_route' };
       // No hidden fallback: backlog routeIndex is the only fallback authority.
-      r = invoke('llm-ask.mjs', ['--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', prompt], ctx);
+      r = invoke('llm-ask.mjs', ['--category', 'general', '--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', prompt], ctx);
       if (r.status === 0 && !r.error && String(r.stdout || '').trim()) {
         if (!action.outputs?.length || !action.outputs.every(p => /^data\/marketing\/[\w-]+\.md$/.test(p))) return { ok: false, reason: 'invalid_llm_outputs' };
         let outputs;
@@ -167,7 +167,7 @@ export function executeAction(action, ctx) {
       const protectedPaths = [BACKLOG, 'data/marketing/flags.json', LOG, BRIEF];
       const before = protectedPaths.map(p => read(safePath(ctx.root, p)));
       r = invoke(`${route}.mjs`, ['--prompt-file', prompt, '--cwd', ctx.root,
-        ...(route === 'codex-do' ? ['--origin', 'unattended', '--timeout', '1800', '--no-fallback'] : [])], { ...ctx, timeout: 1_830_000 });
+        ...(route === 'codex-do' ? ['--origin', 'unattended', '--timeout', '1800'] : [])], { ...ctx, timeout: 1_830_000 });
       if (protectedPaths.some((p, i) => read(safePath(ctx.root, p)) !== before[i])) {
         protectedPaths.forEach((p, i) => before[i] === null ? fs.rmSync(safePath(ctx.root, p), { force: true }) : atomicWrite(safePath(ctx.root, p), before[i]));
         return { ok: false, reason: 'executor_modified_control_files' };
@@ -251,7 +251,7 @@ export async function weekly(backlog, ctx) {
   const file = tempPrompt(ctx.home, redactSecrets(prompt));
   try {
     for (const provider of ['gemini', 'deepseek', 'openrouter']) {
-      const r = invoke('llm-ask.mjs', ['--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', file], ctx);
+      const r = invoke('llm-ask.mjs', ['--category', 'general', '--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', file], ctx);
       if (r.status !== 0 || r.error) continue;
       try {
         const proposals = JSON.parse(String(r.stdout).replace(/^```(?:json)?\s*|\s*```$/g, ''));

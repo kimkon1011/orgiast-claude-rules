@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { extractFileId, defaultRole, shareRecipients, shareFile, recordShares, shareAndRecord } from './drive-share.mjs';
+import { companyDomain, extractFileId, defaultRole, shareRecipients, shareFile, recordShares, shareAndRecord } from './drive-share.mjs';
 
 for (const value of [
   'abc_123-XYZ',
@@ -19,6 +19,13 @@ for (const value of [
 ]) test(`extractFileId: ${value}`, () => assert.equal(extractFileId(value), 'abc_123-XYZ'));
 test('unrelated or malformed URLs are not file IDs', () => {
   for (const value of [null, '', 'a b', 'https://example.org/open?id=abc', 'https://drive.google.com/open?id=a/b']) assert.equal(extractFileId(value), null);
+});
+test('Google Forms public response URLs (/forms/d/e/) return null', () => {
+  assert.equal(extractFileId('https://docs.google.com/forms/d/e/1FAIpQLScJdyNl1ryrNXvshdF1yVaOjDueiWmObdcPVydj1m-DhPjWTw/viewform?usp=pp_url&entry.1172257432=abc'), null);
+  assert.equal(extractFileId('/forms/d/e/abc123'), null);
+});
+test('Google Forms edit URLs (/forms/d/<id>/edit) still extract correctly', () => {
+  assert.equal(extractFileId('https://docs.google.com/forms/d/1x29rPbBs6ha4FU2w3_JKFdL7p88tkIY31l1_DP1j3qY/edit'), '1x29rPbBs6ha4FU2w3_JKFdL7p88tkIY31l1_DP1j3qY');
 });
 test('default roles use exact case-insensitive domain', () => {
   assert.equal(defaultRole('A@ORGIAST.JP'), 'writer');
@@ -102,5 +109,27 @@ test('share CLI dry run does not authenticate, write permissions, or create a le
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('dry run must not fetch'); });
   const lines = []; t.mock.method(console, 'log', value => lines.push(value));
   assert.equal(await main(['--id', 'id', '--to', 'a@orgiast.jp,b@example.com', '--dry']), 0);
+  assert.match(lines.pop(), /^autoAdded: \[".+"]$/);
   assert.deepEqual(lines, ['dry: id → a@orgiast.jp (writer)', 'dry: id → b@example.com (commenter)', 'dry: id → syain@orgiast.jp (writer)']);
+});
+
+test('名指し共有の --no-group と既定の autoAdded を実行前に確認できる', async t => {
+  const { main } = await import('../drive-share.mjs');
+  const email = `fixture@${companyDomain}`;
+  const lines = [];
+  t.mock.method(console, 'log', line => lines.push(line));
+  for (const noGroup of [false, true]) {
+    const recipients = shareRecipients(email, undefined, { noGroup });
+    assert.equal(recipients.length, noGroup ? 1 : 2);
+    const expected = noGroup ? [] : [recipients[1].email];
+    assert.deepEqual(recipients.autoAdded, expected);
+    assert.equal(await main(['--dry', '--to', email, '--id', 'fixture', ...(noGroup ? ['--no-group'] : [])]), 0);
+    assert.equal(lines.pop(), `autoAdded: ${JSON.stringify(expected)}`);
+    assert.equal(lines.length, recipients.length);
+    lines.length = 0;
+  }
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ permissions: [] }));
+  const results = await shareFile({ fileId: 'fixture', emails: email, noGroup: true, auth: 'fixture' });
+  assert.deepEqual(results.map(r => r.email), [email]);
+  assert.deepEqual(results.autoAdded, []);
 });

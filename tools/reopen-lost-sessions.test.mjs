@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hasConversation, hasHostExit, exclusion, parseAgents, parseOptions, localIndex, acquireLock, resolveClaudeCli, reopenLost, watchReopen, findWorkspaceForCwd, parseJsonTolerant, uriToPath, resolveReopenFolder, agentsFromRegistry, writeProgress, measureCpuAsync, hasCodeWindow, resolveLaunchTarget, watchdogRecord } from './reopen-lost-sessions.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { getLoadGuardStatus, hasConversation, hasHostExit, exclusion, parseAgents, parseOptions, localIndex, acquireLock, resolveClaudeCli, reopenLost, watchReopen, findWorkspaceForCwd, parseJsonTolerant, uriToPath, resolveReopenFolder, agentsFromRegistry, writeProgress, measureCpuAsync, hasCodeWindow, resolveLaunchTarget, watchdogRecord, measureUserIdleSec, DEFAULT_REOPEN_MAX_CLAUDE } from './reopen-lost-sessions.mjs';
+import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
+import { CLAUDE_PROCESS_SCRIPT } from './lib/windows-process.mjs';
+import { unverifiedStreakCounts, isSessionProcessRunning, connectedRcSessionIds, recordApiResult, fetchWithRetry, readFailState, writeFailState, FAIL_STATE_FILE, CONSECUTIVE_FAIL_THRESHOLD } from './reopen-lost-sessions.mjs';
 
 const since = '2026-11-05T19:40:00Z', until = '2026-11-05T20:15:00Z';
 const exit = { event_type: 'system', payload: { reason: 'host_exit' }, created_at: since };
@@ -85,7 +90,7 @@ test('reopenLost: worktree cwd のセッションは最初の非 worktree cwd �
   ].map(JSON.stringify).join('\n'));
   const psCalls = [];
   const result = await reopenLost({
-    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, env: { APPDATA: path.join(root, 'no-appdata') },
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(root, 'no-appdata') },
     fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
     spawn: (cmd, args) => {
       if (args[0] !== 'agents') {
@@ -94,7 +99,7 @@ test('reopenLost: worktree cwd のセッションは最初の非 worktree cwd �
         if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
           return { status: 0, stdout: '0' };
         }
-        psCalls.push(cmdStr);
+        if (!cmdStr.includes('Get-CimInstance Win32_Process')) psCalls.push(cmdStr);
       }
       return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
     },
@@ -207,7 +212,7 @@ test('localIndex uses first cwd when transcript has multiple cwd lines', t => {
 test('dry run uses real local mapping, paginates, never opens/writes', async t => {
   const base = fixture(t), calls = [];
   const fetchImpl = async url => { calls.push(url); return { ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : url.includes('cursor=next') ? { data: [] } : { data: [{ id: 'cse_one', title: 'Work' }], next_cursor: 'next' } }; };
-  const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', fetchImpl, spawn: (cmd, args) => {
+  const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', checkIdle: false, fetchImpl, spawn: (cmd, args) => {
     assert.deepEqual(args, ['agents', '--json']); return { status: 0, stdout: '[]' };
   } });
   assert.equal(result.candidates.length, 1);
@@ -221,7 +226,7 @@ test('dry run uses real local mapping, paginates, never opens/writes', async t =
 
 test('opening continues after API deadline; focus precedes URI; lock released and log written', async t => {
   const base = fixture(t), calls = []; let clock = 0;
-  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, env: { APPDATA: path.join(base, 'no-appdata') },
+  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: false, env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(base, 'no-appdata') },
     fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
     spawn: (cmd, args) => {
       // hasCodeWindow の呼び出しはウィンドウ無し(0)を返し、calls に記録しない
@@ -229,7 +234,7 @@ test('opening continues after API deadline; focus precedes URI; lock released an
       if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
         return { status: 0, stdout: '0' };
       }
-      calls.push(args);
+      if (!cmdStr.includes('Get-CimInstance Win32_Process')) calls.push(args);
       return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
     },
     windowReady: () => { clock = 120000; return true; }, wait: async () => {},
@@ -253,6 +258,94 @@ test('unknown agents prevents API/open; concurrent lock and stale lock', async t
   acquireLock(file)();
 });
 
+function runReopenCli(base, ...args) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), ...args], {
+    env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+}
+
+test('watch CLI logs a live lock as a successful skip and preserves watch state', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  const stateFile = path.join(base, 'reopen-lost-sessions-state.json');
+  const state = JSON.stringify({ watermark: since });
+  fs.writeFileSync(stateFile, state);
+  writeFailState(base, { consecutiveFails: 7, lastFailAt: since });
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const log = fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8').trim();
+  const { at, skipped, holderPid, lockAgeSec, stale } = JSON.parse(log);
+  assert.equal(new Date(at).toISOString(), at);
+  assert.equal(skipped, 'locked');
+  assert.equal(holderPid, process.pid);
+  assert.ok(lockAgeSec >= 0 && lockAgeSec <= 600);
+  assert.equal(stale, false);
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), state);
+  assert.equal(readFailState(base).consecutiveFails, 7);
+});
+
+test('acquireLock reclaims an 11-minute-old lock with a live PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const now = Date.now();
+  const staleTime = new Date(now - 11 * 60_000);
+  fs.writeFileSync(lock, String(process.pid));
+  fs.utimesSync(lock, staleTime, staleTime);
+
+  const release = acquireLock(lock, now);
+  assert.equal(typeof release, 'function');
+  try {
+    assert.ok(fs.statSync(lock).mtimeMs > staleTime.getTime());
+  } finally {
+    release();
+  }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock reclaims a fresh lock left by a dead PID', t => {
+  const base = fixture(t);
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  const child = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(child.status, 0);
+  fs.writeFileSync(lock, String(child.pid));
+
+  const release = acquireLock(lock);
+  assert.equal(typeof release, 'function');
+  try { assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid)); }
+  finally { release(); }
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('watch CLI logs locked and exits 1 when the lock cannot be reclaimed', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions.lock'));
+
+  const run = runReopenCli(base, '--watch');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+  assert.equal(entry.error, 'locked');
+});
+
+test('CLI logs an uncaught error and exits 1, with no log writes in dry run', t => {
+  const base = fixture(t);
+  const log = path.join(base, 'reopen-lost-sessions.log');
+  const dry = runReopenCli(base, '--dry-run', '--unknown-option');
+  assert.equal(dry.status, 1, dry.stderr || dry.stdout);
+  assert.equal(fs.existsSync(log), false);
+
+  const run = runReopenCli(base, '--unknown-option');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  const entry = JSON.parse(fs.readFileSync(log, 'utf8'));
+  assert.equal(new Date(entry.at).toISOString(), entry.at);
+  assert.equal(entry.stage, 'uncaught');
+  assert.equal(entry.error, 'Invalid option: --unknown-option');
+});
+
 test('API failure is explicit and partial candidates survive API-only deadline', async t => {
   const base = fixture(t); let clock = 0;
   const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', now: () => clock,
@@ -268,7 +361,7 @@ test('API failure is explicit and partial candidates survive API-only deadline',
 
 test('closed during fetch is excluded at dispatch time', async t => {
   const base = fixture(t);
-  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'mock',
+  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'mock', checkIdle: false,
     spawn: (cmd, args) => { assert.equal(args[0], 'agents'); return { status: 0, stdout: '[]' }; },
     fetchImpl: async url => ({ ok: true, json: async () => {
       if (url.includes('/events?')) { fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['one'] })); return { data: [exit] }; }
@@ -343,14 +436,13 @@ test('exclusions for archivedByUser and reopenLoop', async t => {
   assert.equal(result.skipped.reopenLoop, 1);
 });
 
-test('reopenLoop: 再接続できなかった(unverified)reopen はループに数えない', async t => {
+test('reopenLoop: unverified はループに数えず unverifiedStreak で止める', async t => {
   const base = fixture(t);
   const now = () => Date.parse('2026-11-07T12:00:00.000Z');
 
-  // 60分以内に3回 reopen したが全て unverified（再接続失敗）。これはループではなく接続障害なので止めない。
+  // 2回の失敗は verified 専用ループとは別の6時間ガードで止める。
   const logFile = path.join(base, 'reopen-lost-sessions.log');
   const logEntries = [
-    { at: '2026-11-07T11:00:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
     { at: '2026-11-07T11:20:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
     { at: '2026-11-07T11:40:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
   ];
@@ -359,8 +451,8 @@ test('reopenLoop: 再接続できなかった(unverified)reopen はループに�
   const fetchImplNormal = async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } });
   const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', now, fetchImpl: fetchImplNormal, spawn: () => ({ status: 0, stdout: '[]' }) });
   assert.equal(result.skipped.reopenLoop, 0);
-  assert.equal(result.candidates.length, 1);
-  assert.equal(result.candidates[0].id, 'one');
+  assert.equal(result.skipped.unverifiedStreak, 1);
+  assert.equal(result.candidates.length, 0);
 });
 
 test('post-reopen verification records verified and unverified', async t => {
@@ -501,10 +593,9 @@ test('reopenLost: ウィンドウ無し＋lastActiveWindow.workspaceIdentifier �
       : { data: [{ id: 'cse_one' }] }
   });
 
-  const env = { APPDATA: appDataDir };
+  const env = { COMPUTERNAME: '011NEXT', APPDATA: appDataDir };
 
-  const result = await reopenLost({
-    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, fetchImpl, env,
+  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, fetchImpl, env,
     spawn: (cmd, args) => {
       if (args[0] !== 'agents') {
         const cmdStr = args[args.length - 1];
@@ -512,7 +603,7 @@ test('reopenLost: ウィンドウ無し＋lastActiveWindow.workspaceIdentifier �
         if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
           return { status: 0, stdout: '0' };
         }
-        psCalls.push(cmdStr);
+        if (!cmdStr.includes('Get-CimInstance Win32_Process')) psCalls.push(cmdStr);
       }
       return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
     },
@@ -549,8 +640,8 @@ test('parseJsonTolerant handles block comments, escaping, BOM', t => {
 test('reopenLost falls back to code <cwd> with openedWith: folder when no workspace matches', async t => {
   const base = fixture(t), psCalls = [];
   const result = await reopenLost({
-    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false,
-    env: { APPDATA: path.join(base, 'no-appdata') },
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false,
+    env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(base, 'no-appdata') },
     fetchImpl: async url => ({
       ok: true,
       json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] }
@@ -561,7 +652,7 @@ test('reopenLost falls back to code <cwd> with openedWith: folder when no worksp
         if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
           return { status: 0, stdout: '0' };
         }
-        psCalls.push(cmdStr);
+        if (!cmdStr.includes('Get-CimInstance Win32_Process')) psCalls.push(cmdStr);
       }
       return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
     },
@@ -1161,7 +1252,7 @@ test('acquireLock dual update: futimesSync and utimesSync run without error', t 
 
 // ── reopenLost writes progress at key stages ────────────
 
-test('reopenLost writes progress during dry run', async t => {
+test('reopenLost dry run never writes progress, lock or log', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-progress-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const base = path.join(root, '.claude');
@@ -1179,12 +1270,9 @@ test('reopenLost writes progress during dry run', async t => {
     spawn: () => ({ status: 0, stdout: '[]' }),
   });
 
-  // Progress file should exist with at least 'done' stage
-  const progressPath = path.join(base, 'reopen-lost-sessions-progress.json');
-  assert.ok(fs.existsSync(progressPath), 'progress file should exist');
-  const data = JSON.parse(fs.readFileSync(progressPath, 'utf8'));
-  assert.equal(data.stage, 'done');
-  assert.equal(data.detail, 'log written');
+  for (const name of ['reopen-lost-sessions-progress.json', 'reopen-lost-sessions.lock', 'reopen-lost-sessions.log']) {
+    assert.equal(fs.existsSync(path.join(base, name)), false, name);
+  }
 });
 
 test('measureCpuAsync: 50% usage from stubbed cpus', async () => {
@@ -1425,4 +1513,1181 @@ test('localIndex: 既定の閾値が 8MB/512KB/4MB である', () => {
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
+});
+
+test('parseOptions: 既定 max は 3 である', () => {
+  const opts = parseOptions([], () => ({ status: 0, stdout: '2026-11-05T20:00:00Z' }));
+  assert.equal(opts.max, 3);
+});
+
+function claudeEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  if (!Object.hasOwn(extra, 'REOPEN_MAX_CLAUDE')) delete env.REOPEN_MAX_CLAUDE;
+  if (!Object.hasOwn(extra, 'REOPEN_ALLOW_FIRST')) delete env.REOPEN_ALLOW_FIRST;
+  return env;
+}
+function tasklistSpawn(count) {
+  return (cmd, args) => {
+    if (cmd === 'tasklist') {
+      return { status: 0, stdout: Array(count).fill('"claude.exe","1234","Console","1","100,000 K"').join('\n') };
+    }
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+}
+
+test('loadGuard: 既定上限は 5。5 以上は 0 件、4 件は開く。REOPEN_ALLOW_FIRST=1 のときだけ 1 件開く', async t => {
+  assert.equal(DEFAULT_REOPEN_MAX_CLAUDE, 5);
+  const base = fixture(t);
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [{ id: 'cse_one' }] }) };
+  };
+  const run = (count, extra) => reopenLost({
+    base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl,
+    spawn: tasklistSpawn(count), checkCpu: false, checkClaude: true, env: claudeEnv(extra),
+    now: () => nowTime, windowReady: async () => true, wait: async () => {},
+  });
+  const blocked = await run(5);
+  assert.equal(blocked.reopened.length, 0);
+  assert.equal(blocked.skipped.loadGuard, 1);
+  assert.equal(blocked.loadGuard.claudeCount, 5);
+  assert.equal(blocked.loadGuard.reason, 'claudeCount');
+  assert.equal(blocked.loadGuard.allowFirst, undefined);
+  for (const flag of ['0', 'true', 'yes']) {
+    const off = await run(5, { REOPEN_ALLOW_FIRST: flag });
+    assert.equal(off.reopened.length, 0, flag);
+    assert.equal(off.loadGuard.allowFirst, undefined, flag);
+  }
+  const under = await run(4);
+  assert.equal(under.reopened.length, 1);
+  assert.equal(under.skipped.loadGuard, 0);
+  assert.equal(under.loadGuard?.allowFirst, undefined);
+});
+
+test('loadGuard: CPU >= 閾値(85%)で 0 件 reopen かつ skipped.loadGuard に計上', async t => {
+  const base = fixture(t);
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [{ id: 'cse_one' }] }) };
+  };
+  const spawn = (cmd, args) => {
+    if (cmd === 'tasklist') return { status: 0, stdout: '"claude.exe","1234","Console","1","100,000 K"\n' };
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+  let cpuCallCount = 0;
+  const cpusImpl = () => {
+    cpuCallCount++;
+    if (cpuCallCount === 1) return [{ times: { user: 0, nice: 0, system: 0, idle: 0, iowait: 0, irq: 0, softirq: 0 } }];
+    return [{ times: { user: 50, nice: 0, system: 40, idle: 5, iowait: 0, irq: 0, softirq: 0 } }];
+  };
+  const result = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, cpusImpl, checkCpu: true, checkClaude: true, now: () => nowTime });
+  assert.equal(result.reopened.length, 0);
+  assert.equal(result.skipped.loadGuard, 1);
+  assert.equal(result.loadGuard.cpuPct, 95);
+  assert.match(result.loadGuard.reason, /cpuPct/);
+});
+
+test('loadGuard: tasklist 失敗時は fail-open でスキップせず reopen 実行し error を記録', async t => {
+  const base = fixture(t);
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [{ id: 'cse_one' }] }) };
+  };
+  const spawn = (cmd, args) => {
+    if (cmd === 'tasklist') return { status: 1, error: new Error('tasklist failed'), stdout: '' };
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+  let cpuCallCount = 0;
+  const cpusImpl = () => {
+    cpuCallCount++;
+    if (cpuCallCount === 1) return [{ times: { user: 0, nice: 0, system: 0, idle: 0, iowait: 0, irq: 0, softirq: 0 } }];
+    return [{ times: { user: 10, nice: 0, system: 0, idle: 90, iowait: 0, irq: 0, softirq: 0 } }];
+  };
+  const result = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, cpusImpl, checkCpu: true, checkClaude: true, now: () => nowTime, windowReady: async () => true, wait: async () => {} });
+  assert.equal(result.skipped.loadGuard, 0);
+  assert.equal(result.loadGuard.claudeCount, null);
+  assert.ok(result.loadGuard.error);
+  assert.equal(result.reopened.length, 1);
+});
+
+test('loadGuard: claudeCount が既定上限以上なら 3 件とも reopen せず skipped.loadGuard に計上', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reopen-loadguard-3cand-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(path.join(base, 'projects', 'proj'), { recursive: true });
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
+  fs.writeFileSync(path.join(root, '.claude.json'), JSON.stringify({ oauthAccount: { organizationUuid: 'mock' } }));
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+
+  // 3 candidates
+  for (let i = 1; i <= 3; i++) {
+    const id = `cse_cand_${i}`;
+    const dir = path.join(root, `dir_${i}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(base, 'projects', 'proj', `${id}.jsonl`), [
+      { type: 'bridge-session', bridgeSessionId: id },
+      { type: 'user', cwd: dir, message: { content: 'hello' } },
+    ].map(JSON.stringify).join('\n'));
+  }
+
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [
+      { id: 'cse_cand_1' }, { id: 'cse_cand_2' }, { id: 'cse_cand_3' },
+    ] }) };
+  };
+  const spawn = (cmd, args) => {
+    if (cmd === 'tasklist') {
+      const csv = Array(5).fill('"claude.exe","1234","Console","1","100,000 K"').join('\n');
+      return { status: 0, stdout: csv };
+    }
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+  const env = claudeEnv();
+  const result = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, checkCpu: false, checkClaude: true, env, now: () => nowTime, windowReady: async () => true, wait: async () => {} });
+  assert.equal(result.reopened.length, 0, 'no candidate should be reopened at the default cap');
+  assert.equal(result.skipped.loadGuard, 3, 'all candidates should be skipped by loadGuard');
+  assert.equal(result.loadGuard.allowFirst, undefined);
+  assert.equal(result.loadGuard.claudeCount, 5);
+  const allowed = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, checkCpu: false, checkClaude: true, env: claudeEnv({ REOPEN_ALLOW_FIRST: '1' }), now: () => nowTime, windowReady: async () => true, wait: async () => {} });
+  assert.equal(allowed.reopened.length, 1);
+  assert.equal(allowed.skipped.loadGuard, 2);
+  assert.equal(allowed.loadGuard.allowFirst, true);
+});
+
+test('countWindowsClaudeProcesses: orphan claude processes (parent PID not alive) are excluded', async t => {
+  // Create 3 CLI processes and 1 orphan
+  const cliRows = [
+    { Name: 'claude.exe', ExecutablePath: 'C:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319\\claude.exe', CommandLine: 'claude.exe --resume abc', ProcessId: 100, ParentProcessId: 1 },
+    { Name: 'claude.exe', ExecutablePath: 'C:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319\\claude.exe', CommandLine: 'claude.exe --resume def', ProcessId: 101, ParentProcessId: 1 },
+    { Name: 'claude.exe', ExecutablePath: 'C:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319\\claude.exe', CommandLine: 'claude.exe --resume ghi', ProcessId: 102, ParentProcessId: 100 },
+    // Orphan: PPID=999 (not in the alive PID set)
+    { Name: 'claude.exe', ExecutablePath: 'C:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319\\claude.exe', CommandLine: 'claude.exe --resume orphan', ProcessId: 200, ParentProcessId: 999 },
+  ];
+  const psScript = JSON.stringify(cliRows);
+  const exec = (cmd, args) => {
+    assert.equal(cmd, 'powershell.exe');
+    return psScript;
+  };
+  const { countWindowsClaudeProcesses } = await import('./lib/windows-process.mjs');
+  const count = countWindowsClaudeProcesses(exec);
+  assert.equal(count, 3, 'orphan process should be excluded');
+});
+
+test('loadGuard: missing credential file is graceful; malformed credential/config diagnostics remain', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reopen-cred-diag-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(path.join(base, 'projects', 'proj'), { recursive: true });
+
+  // Case A: Missing .credentials.json
+  let result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe',
+    fetchImpl: async () => assert.fail(), spawn: () => { throw Error('should not spawn'); } });
+  assert.equal(result.error, undefined, 'missing credential file should not be an error');
+  assert.equal(result.rcAvailable, false, 'missing credential file should mark RC unavailable');
+
+  // Case B: Missing .claude.json
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
+  result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe',
+    fetchImpl: async () => assert.fail(), spawn: () => { throw Error('should not spawn'); } });
+  assert.ok(result.error, 'should have error');
+  assert.match(result.error, /config file not found/, `missing config file: ${result.error}`);
+
+  // Case C: Missing token field in .credentials.json
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({}));
+  result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe',
+    fetchImpl: async () => assert.fail(), spawn: () => { throw Error('should not spawn'); } });
+  assert.ok(result.error, 'should have error');
+  assert.match(result.error, /Missing accessToken/, `missing token: ${result.error}`);
+
+  // Case D: Missing org UUID in .claude.json
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
+  fs.writeFileSync(path.join(root, '.claude.json'), JSON.stringify({}));
+  result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe',
+    fetchImpl: async () => assert.fail(), spawn: () => { throw Error('should not spawn'); } });
+  assert.ok(result.error, 'should have error');
+  assert.match(result.error, /Missing oauthAccount\.organizationUuid/, `missing org: ${result.error}`);
+});
+
+test('loadGuard: CPU 高 (>=85%) は claudeCount が低くても全件 defer する（CPU 優先）', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reopen-cpu-defer-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(path.join(base, 'projects', 'proj'), { recursive: true });
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
+  fs.writeFileSync(path.join(root, '.claude.json'), JSON.stringify({ oauthAccount: { organizationUuid: 'mock' } }));
+  fs.writeFileSync(path.join(base, 'projects', 'proj', 'one.jsonl'), [
+    { type: 'bridge-session', bridgeSessionId: 'cse_one' },
+    { type: 'user', cwd: 'C:\\work', message: { content: 'hello' } },
+  ].map(JSON.stringify).join('\n'));
+
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [{ id: 'cse_one' }] }) };
+  };
+  const spawn = (cmd, args) => {
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+  let cpuCallCount = 0;
+  const cpusImpl = () => {
+    cpuCallCount++;
+    if (cpuCallCount === 1) return [{ times: { user: 0, nice: 0, system: 0, idle: 0, iowait: 0, irq: 0, softirq: 0 } }];
+    return [{ times: { user: 50, nice: 0, system: 40, idle: 5, iowait: 0, irq: 0, softirq: 0 } }];
+  };
+  const result = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, cpusImpl, checkCpu: true, checkClaude: false, now: () => nowTime });
+  assert.equal(result.reopened.length, 0, 'CPU high should defer everything');
+  assert.equal(result.skipped.loadGuard, 1, '1 candidate skipped by CPU loadGuard');
+  assert.equal(result.deferredCpu, 95);
+  assert.match(result.loadGuard.reason, /cpuPct/);
+  assert.equal(result.loadGuard.allowFirst, undefined, 'allowFirst should not be set for CPU defer');
+});
+
+test('loadGuard: PowerShell 出力から Claude デスクトップアプリ (11本) を除外し CLI (8本) だけを数え、明示上限 10 未満ならブロックしない', async t => {
+  const base = fixture(t);
+  const nowTime = Date.parse('2026-11-05T20:20:00.000Z');
+  const fetchImpl = async url => {
+    if (url.includes('/events?')) return { ok: true, json: async () => ({ data: [{ event_type: 'system', payload: { reason: 'host_exit' }, created_at: since }] }) };
+    return { ok: true, json: async () => ({ data: [{ id: 'cse_one' }] }) };
+  };
+  const desktopProcs = [
+    'C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=crashpad-handler',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=gpu-process',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=network.mojom.NetworkService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=renderer --user-data-dir="C:\\Users\\uers\\AppData\\Roaming\\Claude"',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=renderer --app-user-model-id=Claude_pzs8sxrjxfjjc!Claude',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=audio.mojom.AudioService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=video_capture.mojom.VideoCaptureService',
+  ];
+  const cliProcs = [
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --output-format stream-json',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --output-format stream-json --verbose',
+    'C:\\Users\\uers\\AppData\\Roaming\\Claude\\claude-code\\2.1.321\\d020ce1b5d30\\claude.exe --resume 1234',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume aaed1ee2',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume fe31e35e',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume c6a31e7c',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume 5b1c3cb7',
+    'C:\\Users\\uers\\.local\\bin\\claude.exe agents --json',
+  ];
+  const psOutput = JSON.stringify([...desktopProcs, ...cliProcs].map(CommandLine => ({ Name: 'claude.exe', CommandLine })));
+
+  const spawn = (cmd, args) => {
+    if (cmd === 'powershell.exe') return { status: 0, stdout: psOutput };
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+  const env = claudeEnv({ REOPEN_MAX_CLAUDE: '10' });
+  const result = await reopenLost({ base, since, until, dryRun: false, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', fetchImpl, spawn, checkCpu: false, checkClaude: true, env, now: () => nowTime, windowReady: async () => true, wait: async () => {} });
+  assert.equal(result.skipped.loadGuard, 0);
+  assert.equal(result.reopened.length, 1);
+  const guard = await getLoadGuardStatus({ spawn, checkCpu: false, env });
+  assert.equal(guard.claudeCount, 8);
+  assert.equal(guard.triggered, false);
+  assert.equal(guard.reason, null);
+});
+
+test('reopenRepeat: 6時間以内に unverified 含め3回 reopen された id は reopenRepeat で除外される', async t => {
+  const base = fixture(t);
+  const now = () => Date.parse('2026-11-07T12:00:00.000Z');
+  const logFile = path.join(base, 'reopen-lost-sessions.log');
+  const logEntries = [
+    { at: '2026-11-07T08:00:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
+    { at: '2026-11-07T09:00:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
+    { at: '2026-11-07T10:00:00.000Z', reopened: [{ id: 'one' }], verified: [], unverified: ['one'] },
+  ];
+  fs.writeFileSync(logFile, logEntries.map(e => JSON.stringify(e)).join('\n') + '\n');
+
+  const fetchImplNormal = async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } });
+  const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', now, fetchImpl: fetchImplNormal, spawn: () => ({ status: 0, stdout: '[]' }) });
+  assert.equal(result.skipped.reopenLoop, 0);
+  assert.equal(result.skipped.reopenRepeat, 1);
+  assert.equal(result.candidates.length, 0);
+});
+
+test('watchReopen: max 未指定時は 5 件の候補があっても reopen は最大 3 件のみ実行される', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-max-default-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(path.join(base, 'projects', 'proj'), { recursive: true });
+  fs.writeFileSync(path.join(base, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'mock' } }));
+  fs.writeFileSync(path.join(root, '.claude.json'), JSON.stringify({ oauthAccount: { organizationUuid: 'mock' } }));
+
+  const nowTime = Date.parse('2026-11-07T12:00:00.000Z');
+  const lastEventAt = '2026-11-07T11:50:00.000Z';
+
+  const sessions = [];
+  for (let i = 1; i <= 5; i++) {
+    const id = `cse_cand_${i}`;
+    const dir = path.join(root, `dir_${i}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(base, 'projects', 'proj', `${id}.jsonl`), [
+      { type: 'bridge-session', bridgeSessionId: id },
+      { type: 'user', cwd: dir, message: { content: 'hello' } },
+    ].map(JSON.stringify).join('\n'));
+    sessions.push({ id, status: 'active', connection_status: 'disconnected', last_event_at: lastEventAt, title: `Session ${i}` });
+  }
+
+  const fetchImpl = async url => {
+    return { ok: true, json: async () => ({ data: sessions }) };
+  };
+  const spawn = (cmd, args) => {
+    if (args?.[0] === 'agents') return { status: 0, stdout: '[]' };
+    return { status: 0, stdout: '' };
+  };
+
+  const result = await watchReopen({
+    base,
+    claudeCli: 'claude.exe',
+    codeCli: 'C:\\code.cmd',
+    fetchImpl,
+    spawn,
+    checkCpu: false,
+    checkClaude: false,
+    now: () => nowTime,
+    windowReady: async () => true,
+    wait: async () => {},
+  });
+
+  assert.equal(result.candidates.length, 5);
+  assert.equal(result.reopened.length, 3);
+});
+
+test('readVscodeHiddenSessionIds: 一時 sqlite DB を作り key=Anthropic.claude-code, value={"hiddenSessionIds":["a","b"]} を入れて Set{a,b} が返る／DB 無しで空 Set＋error', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vscdb-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  // DB 無し
+  const envMissing = { APPDATA: path.join(root, 'nonexistent') };
+  const resMissing = readVscodeHiddenSessionIds({ env: envMissing });
+  assert.equal(resMissing.ids.size, 0);
+  assert.ok(resMissing.error.includes('state.vscdb not found'));
+
+  // 有効な SQLite DB
+  const dbDir = path.join(root, 'appdata', 'Code', 'User', 'globalStorage');
+  fs.mkdirSync(dbDir, { recursive: true });
+  const dbPath = path.join(dbDir, 'state.vscdb');
+
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(dbPath);
+  db.exec('CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)');
+  db.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('Anthropic.claude-code', JSON.stringify({ hiddenSessionIds: ['cse_hidden1', 'cse_hidden2'] }));
+  db.close();
+
+  const envExist = { APPDATA: path.join(root, 'appdata') };
+  const resExist = readVscodeHiddenSessionIds({ env: envExist });
+  assert.equal(resExist.error, null);
+  assert.deepEqual([...resExist.ids].sort(), ['cse_hidden1', 'cse_hidden2']);
+});
+
+test('hidden に含まれる state 候補が開かれず archivedByUser が 1 になる', async t => {
+  const base = fixture(t);
+  const nowTime = Date.parse('2026-11-07T12:00:00.000Z');
+  const now = () => nowTime;
+
+  const openDbMock = () => [{ key: 'Anthropic.claude-code', value: JSON.stringify({ hiddenSessionIds: ['cse_one'] }) }];
+
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({
+      data: [{ id: 'cse_one', status: 'active', connection_status: 'disconnected', last_event_at: '2026-11-07T11:55:00.000Z', updated_at: '2026-11-07T11:55:00.000Z' }]
+    })
+  });
+
+  const result = await reopenLost({
+    base, since, until, dryRun: true, stateBased: true, claudeCli: 'claude.exe', now, fetchImpl,
+    openDb: openDbMock,
+    env: { APPDATA: path.join(base, 'nonexistent') },
+    fsImpl: { ...fs, existsSync: () => true, copyFileSync: () => {} },
+    spawn: () => ({ status: 0, stdout: '[]' })
+  });
+
+  assert.equal(result.skipped.archivedByUser, 1);
+  assert.equal(result.candidates.length, 0);
+});
+
+test('hidden に含まれる host_exit 候補も開かれない', async t => {
+  const base = fixture(t);
+  const now = () => Date.parse('2026-11-07T12:00:00.000Z');
+
+  const openDbMock = () => [{ key: 'Anthropic.claude-code', value: JSON.stringify({ hiddenSessionIds: ['cse_one'] }) }];
+
+  const fetchImpl = async url => ({
+    ok: true,
+    json: async () => url.includes('/events?')
+      ? { data: [exit] }
+      : { data: [{ id: 'cse_one', status: 'active' }] }
+  });
+
+  const result = await reopenLost({
+    base, since, until, dryRun: true, claudeCli: 'claude.exe', now, fetchImpl,
+    openDb: openDbMock,
+    env: { APPDATA: path.join(base, 'nonexistent') },
+    fsImpl: { ...fs, existsSync: () => true, copyFileSync: () => {} },
+    spawn: () => ({ status: 0, stdout: '[]' })
+  });
+
+  assert.equal(result.skipped.archivedByUser, 1);
+  assert.equal(result.candidates.length, 0);
+});
+
+test('hidden に無い候補は従来どおり開かれる', async t => {
+  const base = fixture(t);
+  const now = () => Date.parse('2026-11-07T12:00:00.000Z');
+
+  const openDbMock = () => [{ key: 'Anthropic.claude-code', value: JSON.stringify({ hiddenSessionIds: ['other_id'] }) }];
+
+  const fetchImpl = async url => ({
+    ok: true,
+    json: async () => url.includes('/events?')
+      ? { data: [exit] }
+      : { data: [{ id: 'cse_one', status: 'active' }] }
+  });
+
+  const result = await reopenLost({
+    base, since, until, dryRun: true, claudeCli: 'claude.exe', now, fetchImpl,
+    openDb: openDbMock,
+    env: { APPDATA: path.join(base, 'nonexistent') },
+    fsImpl: { ...fs, existsSync: () => true, copyFileSync: () => {} },
+    spawn: () => ({ status: 0, stdout: '[]' })
+  });
+
+  assert.equal(result.skipped.archivedByUser, 0);
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.candidates[0].id, 'one');
+});
+
+test('hidden 読み取り失敗時は従来どおり開かれ hiddenError が入る', async t => {
+  const base = fixture(t);
+  const now = () => Date.parse('2026-11-07T12:00:00.000Z');
+
+  const openDbMock = () => { throw new Error('DB read error'); };
+
+  const fetchImpl = async url => ({
+    ok: true,
+    json: async () => url.includes('/events?')
+      ? { data: [exit] }
+      : { data: [{ id: 'cse_one', status: 'active' }] }
+  });
+
+  const result = await reopenLost({
+    base, since, until, dryRun: true, claudeCli: 'claude.exe', now, fetchImpl,
+    openDb: openDbMock,
+    env: { APPDATA: path.join(base, 'nonexistent') },
+    fsImpl: { ...fs, existsSync: () => true, copyFileSync: () => {} },
+    spawn: () => ({ status: 0, stdout: '[]' })
+  });
+
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.candidates[0].id, 'one');
+  assert.equal(result.hiddenError, 'DB read error');
+});
+
+
+test('loadGuard counts missing metadata and excludes desktop executable paths', async () => {
+  const rows = [
+    { Name: 'claude.exe', ExecutablePath: 'C:/Program Files/WindowsApps/Claude_5/app/claude.exe' },
+    { Name: 'claude.exe', CommandLine: null, ExecutablePath: null },
+  ];
+  const result = await getLoadGuardStatus({ checkCpu: false, spawn: () => ({ status: 0, stdout: JSON.stringify(rows) }) });
+  assert.equal(result.claudeCount, 1);
+});
+
+const guardNow = Date.parse('2026-11-07T12:00:00Z');
+const failedReopen = (hoursAgo, id = 'one') => ({
+  at: new Date(guardNow - hoursAgo * 3600000).toISOString(), reopened: [{ id }], unverified: [id],
+});
+function writeHistory(base, rows) {
+  fs.writeFileSync(path.join(base, 'reopen-lost-sessions.log'), rows.map(JSON.stringify).join('\n') + '\n');
+}
+function guardOptions(base, extra = {}) {
+  return {
+    base, since, until, now: () => guardNow, checkCpu: false, checkClaude: false, checkIdle: false,
+    claudeCli: 'mock-claude', codeCli: 'mock-code', env: { APPDATA: path.join(base, 'no-appdata') },
+    vscodeStartedAt: null, wait: async () => {}, windowReady: async () => true,
+    fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : {
+      data: [{ id: 'cse_one', title: 'Phone work', status: 'active', connection_status: 'disconnected', last_event_at: new Date(guardNow - 60000).toISOString() }],
+    } }),
+    spawn: (cmd, args) => ({ status: 0, stdout: args[0] === 'agents' || args.at(-1).includes('Get-CimInstance Win32_Process') ? '[]' : '1' }),
+    ...extra,
+  };
+}
+
+test('unverifiedStreak: chronological history, verified reset, per-ID counting and unknown verification ignored', t => {
+  const base = fixture(t);
+  writeHistory(base, [
+    failedReopen(1), failedReopen(9),
+    { at: new Date(guardNow - 2 * 3600000).toISOString(), reopened: ['one'], verifyError: 'timeout' },
+    failedReopen(1, 'other'),
+    { at: new Date(guardNow - 3 * 3600000).toISOString(), unverified: ['one'] },
+    failedReopen(-1), { at: 'invalid', reopened: ['one'], unverified: ['one'] },
+  ]);
+  fs.appendFileSync(path.join(base, 'reopen-lost-sessions.log'), 'broken line\n');
+  assert.deepEqual(unverifiedStreakCounts(base, guardNow), { one: 2, other: 1 });
+  fs.appendFileSync(path.join(base, 'reopen-lost-sessions.log'), JSON.stringify({ at: new Date(guardNow - 1800000).toISOString(), verified: ['one'] }) + '\n');
+  assert.deepEqual(unverifiedStreakCounts(base, () => guardNow), { other: 1 });
+});
+
+test('unverifiedStreak: exact six-hour boundary permits retry; another failure renews cooldown', t => {
+  const base = fixture(t);
+  const history = [failedReopen(20), failedReopen(6)];
+  writeHistory(base, history);
+  assert.equal(unverifiedStreakCounts(base, guardNow - 1).one, 2);
+  assert.equal(unverifiedStreakCounts(base, guardNow).one, undefined);
+  writeHistory(base, [...history, failedReopen(0)]);
+  assert.equal(unverifiedStreakCounts(base, guardNow).one, 3);
+  assert.equal(unverifiedStreakCounts(base, guardNow + 6 * 3600000).one, undefined);
+});
+
+for (const stateBased of [false, true]) {
+  for (const scenario of ['no history', 'one failure', 'two failures', 'verified reset']) {
+    test(`mobile recovery ${stateBased ? 'state' : 'host_exit'}: ${scenario}`, async t => {
+      const base = fixture(t);
+      if (scenario === 'one failure') writeHistory(base, [failedReopen(1)]);
+      if (scenario === 'two failures') writeHistory(base, [failedReopen(8), failedReopen(1)]);
+      if (scenario === 'verified reset') writeHistory(base, [failedReopen(8), failedReopen(7), {
+        at: new Date(guardNow - 60000).toISOString(), reopened: ['one'], verified: ['one'],
+      }]);
+      const opts = guardOptions(base, { stateBased, dryRun: true });
+      if (stateBased) opts.fetchImpl = async () => ({ ok: true, json: async () => ({ data: [{
+        id: 'cse_one', status: 'active', connection_status: 'disconnected', last_event_at: new Date(guardNow - 60000).toISOString(), title: 'Phone work',
+      }] }) });
+      const result = await reopenLost(opts);
+      assert.equal(result.error, undefined);
+      assert.equal(result.skipped.unverifiedStreak, scenario === 'two failures' ? 1 : 0);
+      assert.equal(result.candidates.length, scenario === 'two failures' ? 0 : 1);
+      if (result.candidates.length) {
+        assert.equal(result.candidates[0].rcId, 'cse_one');
+        assert.equal(result.candidates[0].bridgeSessionId, 'cse_one');
+      }
+    });
+  }
+}
+
+test('unverifiedStreak: refresh history after fetch before dispatch', async t => {
+  const base = fixture(t), opts = guardOptions(base);
+  const fetchImpl = opts.fetchImpl;
+  opts.fetchImpl = async url => {
+    writeHistory(base, [failedReopen(8), failedReopen(1)]);
+    return fetchImpl(url);
+  };
+  const result = await reopenLost(opts);
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.reopened.length, 0);
+  assert.equal(result.skipped.unverifiedStreak, 1);
+});
+
+test('unverifiedStreak: cooldown permits one reopen then blocks the next run', async t => {
+  const base = fixture(t);
+  writeHistory(base, [failedReopen(20), failedReopen(6)]);
+  const first = await reopenLost(guardOptions(base));
+  assert.equal(first.reopened.length, 1);
+  assert.deepEqual(first.unverified, ['one']);
+  const second = await reopenLost(guardOptions(base));
+  assert.equal(second.reopened.length, 0);
+  assert.equal(second.skipped.unverifiedStreak, 1);
+});
+
+for (const command of ['claude.exe --resume=local-uuid', 'claude.exe --resume "local-uuid"', 'claude.exe --resume bridge_id']) {
+  test(`processRunning command line: ${command}`, () => {
+    assert.equal(isSessionProcessRunning({ id: 'local-uuid', bridgeSessionId: 'bridge_id' }, {
+      spawn: (cmd, args) => {
+        assert.equal(cmd, 'powershell.exe');
+        assert.deepEqual(args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);
+        return { status: 0, stdout: JSON.stringify({ ProcessId: 123, Name: 'claude.exe', CommandLine: command }) };
+      },
+    }), true);
+  });
+}
+
+test('processRunning: any registry kind needs matching sessionId and live PID; malformed files ignored', t => {
+  const base = fixture(t), sessionsDir = path.join(base, 'sessions');
+  fs.mkdirSync(sessionsDir);
+  fs.writeFileSync(path.join(sessionsDir, 'bad.json'), 'broken');
+  const file = path.join(sessionsDir, 'session.json');
+  const spawn = () => ({ status: 0, stdout: JSON.stringify([{ ProcessId: 123, Name: 'claude.exe', CommandLine: 'claude.exe --output-format stream-json' }]) });
+  for (const kind of ['interactive', 'vscode', 'remote-control', 'unknown']) {
+    fs.writeFileSync(file, JSON.stringify({ sessionId: 'one', pid: 123, kind }));
+    assert.equal(isSessionProcessRunning({ id: 'one' }, { sessionsDir, spawn }), true, kind);
+  }
+  for (const data of [{ sessionId: 'one', pid: 456 }, { sessionId: 'another', pid: 123 }, { sessionId: 'one' }]) {
+    fs.writeFileSync(file, JSON.stringify(data));
+    assert.equal(isSessionProcessRunning({ id: 'one' }, { sessionsDir, spawn }), false);
+  }
+  fs.writeFileSync(file, JSON.stringify({ sessionId: 'bridge_id', pid: 123 }));
+  assert.equal(isSessionProcessRunning({ id: 'one', bridgeSessionId: 'bridge_id' }, { sessionsDir, spawn }), true);
+});
+
+test('processRunning: unrelated executable or session does not block; query errors fail open', () => {
+  const candidate = { id: 'one' };
+  for (const result of [
+    { status: 1 }, { status: 0, stdout: 'malformed' }, { error: Error('timeout') },
+    { status: 0, stdout: JSON.stringify([{ Name: 'Code.exe', CommandLine: '--resume=one' }, { Name: 'claude.exe', CommandLine: '--resume=other' }]) },
+  ]) assert.equal(isSessionProcessRunning(candidate, { spawn: () => result }), false);
+  assert.equal(isSessionProcessRunning(candidate, { spawn: () => { throw Error('unavailable'); } }), false);
+});
+
+for (const kind of ['command', 'registry', 'query failure']) {
+  test(`processRunning dispatch: ${kind}`, async t => {
+    const base = fixture(t), opts = guardOptions(base);
+    const original = opts.spawn;
+    if (kind === 'registry') {
+      fs.mkdirSync(path.join(base, 'sessions'));
+      fs.writeFileSync(path.join(base, 'sessions', 'session.json'), JSON.stringify({ sessionId: 'one', pid: 123, kind: 'vscode' }));
+    }
+    opts.spawn = (cmd, args) => args.at(-1).includes('Get-CimInstance Win32_Process')
+      ? kind === 'query failure' ? { status: 1 } : { status: 0, stdout: JSON.stringify([{ ProcessId: 123, Name: 'claude.exe', CommandLine: kind === 'command' ? 'claude.exe --resume=one' : 'claude.exe' }]) }
+      : original(cmd, args);
+    const result = await reopenLost(opts);
+    assert.equal(result.skipped.processRunning, kind === 'query failure' ? 0 : 1);
+    assert.equal(result.reopened.length, kind === 'query failure' ? 1 : 0);
+  });
+}
+
+for (const change of ['process', 'history']) {
+  test(`dispatch rechecks ${change} after waiting for VS Code window`, async t => {
+    const base = fixture(t), opts = guardOptions(base);
+    let ready = false, uriCalls = 0;
+    opts.spawn = (cmd, args) => {
+      const script = args.at(-1);
+      if (script.includes('--open-url')) uriCalls++;
+      if (script.includes('Get-CimInstance Win32_Process')) return { status: 0, stdout: JSON.stringify(ready && change === 'process' ? [{ Name: 'claude.exe', CommandLine: '--resume=one' }] : []) };
+      return { status: 0, stdout: args[0] === 'agents' ? '[]' : '0' };
+    };
+    opts.windowReady = async () => {
+      ready = true;
+      if (change === 'history') writeHistory(base, [failedReopen(8), failedReopen(1)]);
+      return true;
+    };
+    const result = await reopenLost(opts);
+    assert.equal(result.reopened.length, 0);
+    assert.equal(uriCalls, 0);
+    assert.equal(result.skipped[change === 'process' ? 'processRunning' : 'unverifiedStreak'], 1);
+  });
+}
+
+for (const scenario of ['RC connected', 'RC disconnected', 'other RC connected', 'RC failure agents alive', 'RC failure agents absent', 'agents failure RC connected', 'both fail']) {
+  test(`90-second verification: ${scenario}`, async t => {
+    const base = fixture(t), opts = guardOptions(base);
+    let verifying = false;
+    opts.wait = async ms => { if (ms === 90000) verifying = true; };
+    const originalSpawn = opts.spawn, originalFetch = opts.fetchImpl;
+    opts.spawn = (cmd, args) => {
+      if (verifying && args[0] === 'agents') {
+        if (scenario === 'agents failure RC connected' || scenario === 'both fail') return { status: 1 };
+        if (scenario === 'RC failure agents alive') return { status: 0, stdout: JSON.stringify([{ kind: 'interactive', sessionId: 'one' }]) };
+      }
+      return originalSpawn(cmd, args);
+    };
+    opts.fetchImpl = async url => {
+      if (!verifying) return originalFetch(url);
+      if (scenario.startsWith('RC failure') || scenario === 'both fail') throw Error('RC unavailable');
+      return { ok: true, json: async () => ({ data: [{ id: scenario === 'other RC connected' ? 'different_rc' : 'cse_one', connection_status: scenario === 'RC disconnected' ? 'disconnected' : 'connected' }] }) };
+    };
+    const result = await reopenLost(opts);
+    assert.equal(result.reopened.length, 1);
+    assert.equal(result.reopened[0].rcId, 'cse_one');
+    if (scenario === 'both fail') {
+      assert.ok(result.verifyError);
+      assert.ok(result.verifyApiError);
+      assert.equal(result.unverified, undefined);
+    } else {
+      const verified = ['RC connected', 'RC failure agents alive', 'agents failure RC connected'].includes(scenario);
+      assert.deepEqual(result.verified, verified ? ['one'] : []);
+      assert.deepEqual(result.unverified, verified ? [] : ['one']);
+    }
+  });
+}
+
+test('RC verification paginates with a fresh deadline and rejects repeated cursors or invalid responses', async () => {
+  const urls = [];
+  const connected = await connectedRcSessionIds({ now: () => guardNow, fetchImpl: async (url, options) => {
+    urls.push(url);
+    assert.ok(options.signal);
+    return { ok: true, json: async () => urls.length === 1
+      ? { data: [{ id: 'other', connection_status: 'disconnected' }], next_cursor: 'page2' }
+      : { data: [{ id: 'cse_one', connection_status: 'connected' }] } };
+  } });
+  assert.deepEqual([...connected], ['cse_one']);
+  assert.match(urls[1], /cursor=page2/);
+  for (const response of [{ ok: false, status: 503 }, { ok: true, json: async () => ({ data: null }) }, { ok: true, json: async () => ({ data: [], next_cursor: 'loop' }) }]) {
+    await assert.rejects(connectedRcSessionIds({ fetchImpl: async () => response }));
+  }
+});
+
+test('URI-only dispatch rechecks a process appearing during window detection', async t => {
+  // この既存テストは固定ワークスペースを使わない PC の動作を確認する。
+  const base = fixture(t), opts = guardOptions(base);
+  let windowChecked = false, uriCalls = 0;
+  opts.spawn = (cmd, args) => {
+    const script = args.at(-1);
+    if (script.includes('--open-url')) uriCalls++;
+    if (script.includes('Get-Process Code')) windowChecked = true;
+    if (script.includes('Get-CimInstance Win32_Process')) return { status: 0, stdout: JSON.stringify(windowChecked ? [{ Name: 'claude.exe', CommandLine: '--resume=one' }] : []) };
+    return { status: 0, stdout: args[0] === 'agents' ? '[]' : '1' };
+  };
+  const result = await reopenLost(opts);
+  assert.equal(uriCalls, 0);
+  assert.equal(result.reopened.length, 0);
+  assert.equal(result.skipped.processRunning, 1);
+});
+
+test('watch dry run preserves existing progress, log, state and lock contents', async t => {
+  const base = fixture(t), originals = new Map();
+  for (const [name, data] of Object.entries({
+    'reopen-lost-sessions-progress.json': '{"stage":"existing"}',
+    'reopen-lost-sessions.log': '', 'reopen-lost-sessions-state.json': '{}', 'reopen-lost-sessions.lock': 'existing',
+  })) {
+    fs.writeFileSync(path.join(base, name), data);
+    originals.set(name, { data, mtime: fs.statSync(path.join(base, name)).mtimeMs });
+  }
+  const result = await watchReopen({ ...guardOptions(base), dryRun: true });
+  assert.equal(result.error, undefined);
+  assert.equal(result.reopened.length, 0);
+  for (const [name, before] of originals) {
+    assert.equal(fs.readFileSync(path.join(base, name), 'utf8'), before.data, name);
+    assert.equal(fs.statSync(path.join(base, name)).mtimeMs, before.mtime, name);
+  }
+});
+
+test('reopenLost with idleImpl 30: deferredActive is 30 and no --open-url spawn calls', async t => {
+  const base = fixture(t), calls = []; let clock = 0;
+  const result = await reopenLost({
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: true, idleImpl: () => 30, env: { APPDATA: path.join(base, 'no-appdata') },
+    fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
+    spawn: (cmd, args) => {
+      const cmdStr = args[args.length - 1];
+      if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
+        return { status: 0, stdout: '0' };
+      }
+      calls.push(args);
+      return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
+    },
+    windowReady: () => true, wait: async () => {},
+  });
+  assert.equal(result.deferredActive, 30);
+  const openUrlCalls = calls.filter(a => a.some(arg => typeof arg === 'string' && arg.includes('--open-url')));
+  assert.equal(openUrlCalls.length, 0);
+});
+
+test('reopenLost with idleImpl 900: opens session and deferredActive is undefined', async t => {
+  const base = fixture(t), calls = []; let clock = 0;
+  const result = await reopenLost({
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: true, idleImpl: () => 900, env: { APPDATA: path.join(base, 'no-appdata') },
+    fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
+    spawn: (cmd, args) => {
+      const cmdStr = args[args.length - 1];
+      if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
+        return { status: 0, stdout: '0' };
+      }
+      calls.push(args);
+      return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
+    },
+    windowReady: () => true, wait: async () => {},
+  });
+  assert.equal(result.deferredActive, undefined);
+  assert.equal(result.reopened.length, 1);
+  const openUrlCalls = calls.filter(a => a.some(arg => typeof arg === 'string' && arg.includes('--open-url')));
+  assert.ok(openUrlCalls.length >= 1);
+});
+
+test('reopenLost with idleImpl null: opens session normally', async t => {
+  const base = fixture(t), calls = []; let clock = 0;
+  const result = await reopenLost({
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: true, idleImpl: () => null, env: { APPDATA: path.join(base, 'no-appdata') },
+    fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
+    spawn: (cmd, args) => {
+      const cmdStr = args[args.length - 1];
+      if (cmdStr.includes('Get-Process Code') && cmdStr.includes('.Count')) {
+        return { status: 0, stdout: '0' };
+      }
+      calls.push(args);
+      return { status: 0, stdout: args[0] === 'agents' ? '[]' : '' };
+    },
+    windowReady: () => true, wait: async () => {},
+  });
+  assert.equal(result.deferredActive, undefined);
+  assert.equal(result.reopened.length, 1);
+  const openUrlCalls = calls.filter(a => a.some(arg => typeof arg === 'string' && arg.includes('--open-url')));
+  assert.ok(openUrlCalls.length >= 1);
+});
+
+test('title containing 【閉じて可】 skips candidate and sets skipped.closable (host_exit & watchReopen)', async t => {
+  const base = fixture(t); let clock = 0;
+  const resultHostExit = await reopenLost({
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: false, env: { APPDATA: path.join(base, 'no-appdata') },
+    fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one', title: '004｜【閉じて可】テスト' }] } }),
+    spawn: () => ({ status: 0, stdout: '[]' }),
+    windowReady: () => true, wait: async () => {},
+  });
+  assert.equal(resultHostExit.candidates.length, 0);
+  assert.equal(resultHostExit.skipped.closable, 1);
+
+  const nowTime = Date.parse('2026-11-07T12:00:00.000Z');
+  const resultWatch = await watchReopen({
+    base, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, now: () => nowTime,
+    fetchImpl: async url => ({
+      ok: true,
+      json: async () => ({ data: [{ id: 'cse_one', status: 'active', connection_status: 'disconnected', last_event_at: new Date(nowTime - 60000).toISOString(), title: '004｜【閉じて可】テスト' }] }),
+    }),
+    spawn: () => ({ status: 0, stdout: '[]' }),
+  });
+  assert.equal(resultWatch.candidates.length, 0);
+  assert.equal(resultWatch.skipped.closable, 1);
+});
+
+test('measureUserIdleSec: 通常は15秒で打ち切り、タイムアウト時は測定不能を返す', () => {
+  let timeout;
+  const sec = measureUserIdleSec({ spawn: (_, __, options) => {
+    timeout = options.timeout;
+    return { error: new Error('ETIMEDOUT'), status: null };
+  } });
+  assert.equal(timeout, 15000);
+  assert.equal(sec, null);
+});
+
+test('measureUserIdleSec: Win32 実機で数値を返す（Add-Type 完全性の回帰防止）', { skip: process.platform !== 'win32' }, () => {
+  // CI の並列実行時は PowerShell 起動と Add-Type に余裕を持たせる。実際のスクリプトと判定は共通。
+  const sec = measureUserIdleSec(process.env.CI ? {
+    spawn: (cmd, args, options) => spawnSync(cmd, args, { ...options, timeout: 60000 }),
+  } : {});
+  assert.ok(Number.isInteger(sec), `measureUserIdleSec() returned non-integer: ${sec}`);
+  assert.ok(sec >= 0, `measureUserIdleSec() returned negative: ${sec}`);
+});
+
+// ── fetchWithRetry ──────────────────────────────────────
+
+test('fetchWithRetry: 200 は1回目で返る', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 1);
+});
+
+test('fetchWithRetry: 4xx（非 429）は即座に返りリトライしない', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 3, {
+    fetchImpl: async () => { calls++; return { ok: false, status: 403 }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.equal(res.status, 403);
+  assert.equal(calls, 1);
+});
+
+test('fetchWithRetry: 429 はリトライする', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return calls < 3 ? { ok: false, status: 429 } : { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 3);
+});
+
+test('fetchWithRetry: 5xx はリトライする', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return calls < 3 ? { ok: false, status: 503 } : { ok: true }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 3);
+});
+
+test('fetchWithRetry: リトライ上限に達すると最後の response を返す（例外を投げない）', async () => {
+  let calls = 0;
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    fetchImpl: async () => { calls++; return { ok: false, status: 503 }; },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  });
+  assert.equal(res.status, 503);
+  assert.equal(calls, 3);
+});
+
+test('fetchWithRetry: ネットワーク例外はリトライし最後に throw', async () => {
+  await assert.rejects(fetchWithRetry('https://test', {}, 1, {
+    fetchImpl: async () => { throw new Error('ECONNREFUSED'); },
+    nowFn: () => 0, deadline: Infinity, timeoutMs: 1000,
+  }));
+});
+
+test('fetchWithRetry: 再試行ごとに新しい signal を使う（古い signal の abort が残りの試行を妨げない）', async () => {
+  let calls = 0;
+  let signals = [];
+  const res = await fetchWithRetry('https://test', {}, 2, {
+    timeoutMs: 50000,
+    fetchImpl: async (url, opts) => {
+      calls++;
+      signals.push(opts.signal);
+      if (calls === 1) { opts.signal.addEventListener('abort', () => {}); return { ok: false, status: 429 }; }
+      return { ok: true };
+    },
+    nowFn: () => 0, deadline: Infinity,
+  });
+  assert.ok(res.ok);
+  assert.equal(calls, 2);
+  assert.notEqual(signals[0], signals[1], 'each retry should get a new signal');
+});
+
+test('fetchWithRetry: deadline 超過で throw', async () => {
+  let clock = 0;
+  await assert.rejects(fetchWithRetry('https://test', {}, 1, {
+    fetchImpl: async () => { clock = 100; return { ok: false, status: 429 }; },
+    nowFn: () => clock, deadline: 50, timeoutMs: 50000,
+  }));
+});
+
+// ── recordApiResult ────────────────────────────────────
+
+test('recordApiResult: 連続 7 回失敗でも exit 1 にならない', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-7-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  for (let i = 0; i < 7; i++) {
+    assert.equal(recordApiResult(base, 'some error', new Date().toISOString()), false);
+  }
+  const state = readFailState(base);
+  assert.equal(state.consecutiveFails, 7);
+});
+
+test('recordApiResult: 連続 8 回失敗で exit 1 が必要', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-8-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  for (let i = 0; i < 7; i++) {
+    recordApiResult(base, 'error');
+  }
+  assert.equal(recordApiResult(base, 'error'), true);
+});
+
+test('recordApiResult: 成功でカウンターを 0 に戻す', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-reset-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  for (let i = 0; i < 5; i++) recordApiResult(base, 'error');
+  assert.equal(readFailState(base).consecutiveFails, 5);
+  recordApiResult(base, null);
+  assert.equal(readFailState(base).consecutiveFails, 0);
+});
+
+test('CLI entry point: apiError 単発では process.exitCode を立てず、連続 8 回で立てる', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-exit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  // Simulate CLI entry point logic for watch mode (lines 1308-1312 equivalent)
+  // apiError alone without error/failed/unverified should not set exitCode
+  // because recordApiResult returns false for a single transient failure
+  let exitCode = 0;
+  const check = (result) => {
+    if (result.error || result.failed?.length || result.unverified?.length) exitCode = 1;
+    if ((result.candidates?.length || 0) > 0 && (result.reopened?.length || 0) === 0 && result.skipped?.loadGuard > 0) exitCode = 1;
+    if (recordApiResult(base, result.apiError)) exitCode = 1;
+  };
+  check({ apiError: 'API time limit', error: undefined, candidates: [], reopened: [], skipped: {} });
+  assert.equal(exitCode, 0, 'single apiError should not set exitCode');
+  // 連続 8 回で exitCode が立つ
+  for (let i = 0; i < 7; i++) recordApiResult(base, 'error');
+  exitCode = 0;
+  check({ apiError: 'error', error: undefined, candidates: [], reopened: [], skipped: {} });
+  assert.equal(exitCode, 1, '8th consecutive failure should set exitCode');
+});
+
+test('recordApiResult: 初回はカウンターが 1 になる', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-api-first-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const base = path.join(root, '.claude');
+  fs.mkdirSync(base, { recursive: true });
+  assert.equal(recordApiResult(base, 'error'), false);
+  assert.equal(readFailState(base).consecutiveFails, 1);
+});
+
+for (const scenario of ['verified', 'recovered by RC', 'still unverified', 'dispatch failure', 'closed meanwhile', 'alive meanwhile']) {
+  test(`拡張再試行: ${scenario}`, async t => {
+    const base = fixture(t), opts = guardOptions(base);
+    const { spawn, fetchImpl } = opts;
+    let waits = 0, attempts = 0, verificationAgentChecks = 0;
+    opts.wait = async ms => { if (ms === 90000) waits++; };
+    opts.spawn = (cmd, args) => {
+      if (waits && args[0] === 'agents') {
+        verificationAgentChecks++;
+        if (scenario === 'alive meanwhile' && verificationAgentChecks >= 2) {
+          return { status: 0, stdout: JSON.stringify([{ kind: 'interactive', sessionId: 'one' }]) };
+        }
+      }
+      if (args.at(-1).includes('vscode://orgiast.next-session/reopen?session=one')) {
+        attempts++;
+        if (scenario === 'dispatch failure') return { status: 1, stdout: '', stderr: 'mock failure' };
+      }
+      return spawn(cmd, args);
+    };
+    opts.fetchImpl = async url => {
+      if (!waits) return fetchImpl(url);
+      if (scenario === 'closed meanwhile') {
+        fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['one'] }));
+      }
+      const connected = scenario === 'verified' || (scenario === 'recovered by RC' && waits === 2);
+      return { ok: true, json: async () => ({ data: [{ id: 'cse_one', connection_status: connected ? 'connected' : 'disconnected' }] }) };
+    };
+    const result = await reopenLost(opts);
+    const retried = ['recovered by RC', 'still unverified'].includes(scenario);
+    const verified = ['verified', 'recovered by RC'].includes(scenario);
+    assert.equal(result.reopened.length, 1);
+    assert.equal(attempts, Number(retried || scenario === 'dispatch failure'));
+    assert.equal(waits, retried ? 2 : 1);
+    assert.deepEqual(result.retriedViaExtension, retried ? ['one'] : []);
+    assert.deepEqual(result.verified, verified ? ['one'] : []);
+    assert.deepEqual(result.unverified, verified ? [] : ['one']);
+    if (scenario === 'dispatch failure') assert.equal(result.extensionRetryFailed[0].id, 'one');
+    if (scenario === 'closed meanwhile') assert.equal(result.skipped.closed, 1);
+    if (scenario === 'alive meanwhile') assert.equal(result.skipped.alive, 1);
+  });
+}
+for (const count of [25, 19, 0]) {
+  test(`Windows reconnection uses one shared process snapshot with ${count} open sessions`, async t => {
+    const base = fixture(t);
+    fs.writeFileSync(path.join(base, 'projects', 'proj', 'two.jsonl'), [
+      { type: 'bridge-session', bridgeSessionId: 'cse_two' },
+      { type: 'user', cwd: 'C:\\work', message: { content: 'hello' } },
+    ].map(JSON.stringify).join('\n'));
+
+    const opts = guardOptions(base, {
+      concurrencyPlatform: 'win32', checkClaude: true,
+      env: { APPDATA: path.join(base, 'no-appdata'), REOPEN_MAX_CLAUDE: '30' },
+      fetchImpl: async url => ({
+        ok: true,
+        json: async () => url.includes('/events?') ? { data: [exit] } : {
+          data: ['cse_one', 'cse_two'].map(id => ({ id })),
+        },
+      }),
+    });
+    let snapshots = 0;
+    let uriCalls = 0;
+    const spawn = opts.spawn;
+    opts.spawn = (cmd, args) => {
+      if (args.at(-1) === CLAUDE_PROCESS_SCRIPT) {
+        snapshots++;
+        return { status: 0, stdout: JSON.stringify(Array.from({ length: count }, (_, index) => ({
+          Name: 'claude.exe', ProcessId: index + 100, CommandLine: 'claude.exe --resume=other',
+        }))) };
+      }
+      if (args.at(-1).includes('--open-url')) uriCalls++;
+      return spawn(cmd, args);
+    };
+
+    const result = await reopenLost(opts);
+    const expectedOpens = Math.min(2, Math.max(0, 20 - count));
+    // 拡張再試行の前再確認（isSessionProcessRunning）は共有スナップショットを使わず現時点を取り直す:
+    // この fixture は opened 全員 unverified → 全員拡張再試行 → スナップショットは 1 + retried 回
+    assert.equal(snapshots, 1 + expectedOpens);
+    assert.equal(uriCalls, expectedOpens * 2); // 初回オープン + 全員拡張再試行
+    assert.equal(result.candidates.length, 2);
+    assert.equal(result.reopened.length, expectedOpens);
+    if (expectedOpens < 2) {
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8')).sessionConcurrencyCap,
+        { ok: false, reason: 'session_concurrency_cap', count: count + expectedOpens, limit: 20 });
+    } else {
+      assert.equal(result.sessionConcurrencyCap, undefined);
+    }
+  });
+}
+
+test('progress records the scan in order and keeps its start time through completion', async t => {
+  const base = fixture(t);
+  const file = path.join(base, 'reopen-lost-sessions-progress.json');
+  const stages = [];
+  const write = fs.writeFileSync;
+  t.mock.method(fs, 'writeFileSync', (target, data, ...args) => {
+    if (target === file) stages.push(JSON.parse(data).stage);
+    return write(target, data, ...args);
+  });
+  const result = await reopenLost(guardOptions(base, {
+    fetchImpl: async url => ({ ok: true, json: async () => ({
+      data: url.includes('/events?') ? [] : [{ id: 'cse_one' }],
+    }) }),
+  }));
+  assert.equal(result.error, undefined);
+  assert.equal(result.apiError, undefined);
+  assert.deepEqual(stages, ['lock', 'auth', 'alive', 'index', 'api-list', 'events-batch', 'log-write', 'done']);
+  const progress = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(progress.stage, 'done');
+  assert.equal(progress.startedAt, result.at);
+  assert.equal(progress.pid, process.pid);
+  assert.ok(Number.isFinite(Date.parse(progress.at)));
+});
+
+for (const stalled of [true, false]) {
+  test(`watch CLI ${stalled ? 'exits 2 on a stalled listing' : 'clears the watchdog after a normal scan'}`, t => {
+    const base = fixture(t);
+    fs.mkdirSync(path.join(base, 'sessions'));
+    const preload = path.join(base, 'watch-test.cjs');
+    // Shorten only the 20-minute timer in the child and isolate all external calls.
+    fs.writeFileSync(preload, `
+      require('node:child_process').spawnSync = () => ({ status: 0, stdout: '[]' });
+      require('node:module').syncBuiltinESMExports();
+      const timer = global.setTimeout;
+      global.setTimeout = (fn, ms, ...args) => timer(fn, ms === 1200000 ? 50 : ms, ...args);
+      global.fetch = async () => ${stalled ? 'new Promise(() => {})' : '({ ok: true, json: async () => ({ data: [] }) })'};
+    `);
+    const run = spawnSync(process.execPath, ['--require', preload,
+      fileURLToPath(new URL('./reopen-lost-sessions.mjs', import.meta.url)), '--watch'], {
+      env: { ...process.env, HOME: path.dirname(base), USERPROFILE: path.dirname(base) },
+      encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(run.status, stalled ? 2 : 0, run.stderr || run.stdout);
+    assert.equal(fs.existsSync(path.join(base, 'reopen-lost-sessions.lock')), false);
+    const progress = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions-progress.json'), 'utf8'));
+    assert.equal(progress.stage, stalled ? 'watchdog' : 'done');
+    const entry = JSON.parse(fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'));
+    assert.ok(Number.isFinite(Date.parse(entry.at)));
+    if (stalled) {
+      assert.equal(entry.error, 'watchdog timeout');
+      assert.equal(entry.stage, 'api-list');
+      assert.equal(entry.detail, 'page=1');
+    } else {
+      assert.equal(entry.error, undefined);
+      assert.deepEqual(entry.candidates, []);
+    }
+  });
+}
+
+test('watchdog still releases the lock and exits if progress cannot be written', t => {
+  const base = fixture(t);
+  fs.mkdirSync(path.join(base, 'reopen-lost-sessions-progress.json'));
+  const lock = path.join(base, 'reopen-lost-sessions.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  let code;
+  watchdogRecord(base, { exitImpl: value => { code = value; } });
+  assert.equal(code, 2);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
+  const lock = path.join(fixture(t), 'test.lock');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(fs, 'futimesSync', () => { throw Error('unavailable'); });
+  const release = acquireLock(lock);
+  assert.ok(release);
+  fs.utimesSync(lock, new Date(0), new Date(0));
+  t.mock.timers.tick(30000);
+  assert.ok(fs.statSync(lock).mtimeMs > 0);
+  release();
+  assert.equal(fs.existsSync(lock), false);
 });

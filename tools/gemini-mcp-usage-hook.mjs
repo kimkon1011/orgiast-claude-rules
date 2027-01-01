@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,7 +87,7 @@ export function recordGeminiMcpEvent(event, { recordImpl = recordGeminiUsage, ho
   try {
     return recordImpl({
       model: fallback?.model || response.modelVersion || response.model || event.tool_input?.model || 'unknown',
-      ...usage, source: 'mcp', tool: event.tool_name, toolUseId: event.tool_use_id,
+      ...usage, ...usageCategory({ category: event.tool_input?.category || (event.tool_name.endsWith('googleSearch') ? 'web_research' : ''), prompt: event.tool_input?.prompt, caller: 'gemini-mcp-usage-hook.mjs' }), source: 'mcp', tool: event.tool_name, toolUseId: event.tool_use_id,
       status: event.hook_event_name === 'PostToolUseFailure' || response.isError ? 'error' : 'ok',
       // CLI-backed MCP tools can perform hidden searches/retries. No invented token counts.
       searchCalls: response.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length

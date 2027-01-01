@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 無人セッション(auto-session / next-session-launch)の実行者選択と子プロセス組み立ての共有部品。
-// どちらも「既定は cheap-code(定額/従量安)、失敗した時だけ claude -p --model sonnet へ落とす」で
+// どちらも「既定は cheap-code(定額/従量安)、失敗した時だけ claude -p --model opus へ落とす」で
 // 挟む箇所がほぼ同じなのでここに切り出した(2026-09-07 B5)。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { autoResumeAllowed } from './lib/auto-resume-policy.mjs';
 
 function claudeDirFor(home) { return path.join(home, '.claude'); }
 
@@ -147,8 +149,8 @@ export function buildCodexDoArgs({ repoRoot, promptFile, cwd }) {
   return [codexDo, '--prompt-file', promptFile, '--cwd', cwd, '--origin', 'unattended'];
 }
 
-// cheap-code が失敗した時の最終手段: claude -p(headless) 。無人の残TODO消化に Opus は過剰なので Sonnet。
-export function buildClaudeHeadlessArgs({ repoCwd, historyCwd, model = process.env.ORGIAST_AUTO_SESSION_MODEL || 'sonnet', resumeSessionId }) {
+// cheap-code が失敗した時の最終手段: claude -p(headless) 。既定は Opus（2026-11-17 kim）。軽い締めだけ Sonnet。
+export function buildClaudeHeadlessArgs({ repoCwd, historyCwd, model = process.env.ORGIAST_AUTO_SESSION_MODEL || 'opus', resumeSessionId, resumeSource }) {
   // --permission-mode auto を明示的に渡す。以前は「渡さず ~/.claude/settings.json の既定 auto を
   // 継承する」設計だったが、2026-09-17 に実機の settings.json を直接確認したところ
   // permissions.defaultMode が未設定（allow は4件のみ）だった。継承先が存在しない前提だったため、
@@ -156,7 +158,10 @@ export function buildClaudeHeadlessArgs({ repoCwd, historyCwd, model = process.e
   // （acceptEdits はファイル編集だけ自動承認し Bash が最初のコマンドで止まるため使えない。2026-08-26 実測）。
   // auto は「危険操作は依然ブロックする」既定の安全モードなので --dangerously-skip-permissions とは別物。
   const args = ['-p', '', '--permission-mode', 'auto', '--output-format', 'json', '--model', model, '--add-dir', repoCwd];
-  if (resumeSessionId) args.push('--resume', resumeSessionId);
+  if (resumeSessionId) {
+    if (!autoResumeAllowed({ source: resumeSource })) throw new Error('auto-resume disabled by config/auto-resume.json');
+    args.push('--resume', resumeSessionId);
+  }
   if (historyCwd !== repoCwd) args.push('--add-dir', historyCwd);
   return args;
 }
@@ -181,9 +186,9 @@ export function writeAutoSessionEnv({ home = process.env.ORGIAST_HOME || os.home
 }
 
 // cheap-code → claude への落下を台帳(executor-usage.jsonl)に残す。失敗しても例外を投げない。
-export function recordFallbackToClaude({ home = process.env.ORGIAST_HOME || os.homedir(), reason, model = process.env.ORGIAST_AUTO_SESSION_MODEL || 'sonnet', appendImpl = null, now = new Date() } = {}) {
+export function recordFallbackToClaude({ home = process.env.ORGIAST_HOME || os.homedir(), reason, model = process.env.ORGIAST_AUTO_SESSION_MODEL || 'opus', appendImpl = null, now = new Date() } = {}) {
   try {
-    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'claude-fallback', model, status: 'fallback', reason: String(reason || 'unknown') })}\n`;
+    const row = `${JSON.stringify({ t: now.toISOString(), ...usageCategory({ category: 'implement', caller: 'auto-session-executor' }), provider: 'claude-fallback', model, status: 'fallback', reason: String(reason || 'unknown') })}\n`;
     if (appendImpl) appendImpl(path.join(home, '.claude', 'executor-usage.jsonl'), row, 'utf8');
     else {
       fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -196,7 +201,7 @@ export function recordSkippedNoExecutor({ home = process.env.ORGIAST_HOME || os.
   try {
     // 原因（上限・残高・無人枠）が台帳に残らないと delegation-health が外部要因の停止を全滅と誤診する。末尾200字だけ残す。
     const tail = String(stderr || '').trim().slice(-200);
-    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'skipped', category: 'unrouted', model: 'none', status: 'no-cheap-executor', reason: String(reason || provider || 'unknown'), ...(tail ? { stderrTail: tail } : {}) })}\n`;
+    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'skipped', ...usageCategory({ category: 'unrouted', caller: 'auto-session-executor' }), model: 'none', status: 'no-cheap-executor', reason: String(reason || provider || 'unknown'), ...(tail ? { stderrTail: tail } : {}) })}\n`;
     const file = path.join(home, '.claude', 'executor-usage.jsonl');
     if (appendImpl) appendImpl(file, row, 'utf8');
     else { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.appendFileSync(file, row, 'utf8'); }

@@ -75,3 +75,10 @@ test('<redacted> を検出（大文字小文字不問）', () => {
   assert.equal(result.hasPlaceholder, true);
   assert.ok(result.matches.some(m => m.includes('redacted')));
 });
+
+test('秘密鍵の伏せ字・全角の未記入欄を検出し、送料の注記は許可', () => {
+  for (const text of ['[REDACTED PRIVATE KEY]', 'URL（別途お送りします）', '「別途ご連絡」']) {
+    assert.equal(detectPlaceholders(text).hasPlaceholder, true, text);
+  }
+  assert.equal(detectPlaceholders('送料500円（別途請求）').hasPlaceholder, false);
+});

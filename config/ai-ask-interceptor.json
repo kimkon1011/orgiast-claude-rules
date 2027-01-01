@@ -1,0 +1,16 @@
+{
+  "chats": [
+    { "chatID": "!YwWznACGzuXQ7e5dcBjZ:beeper.local", "name": "ふわ", "aiSenderNames": ["ふわ"] },
+    { "chatID": "!j5keChpNerN30rnHmvfb:beeper.local", "name": "ふわ(2)", "aiSenderNames": ["ふわ"] }
+  ],
+  "discover": { "network": "Muse", "participantIdPrefix": "@muse_assistant=", "activeWithinHours": 72 },
+  "cardGate": { "post": true },
+  "routeGate": { "post": true },
+  "otpMailboxes": ["kim@orgiast.jp"],
+  "llmProvider": "deepseek",
+  "llm2Provider": "mistral",
+  "llmCapPerHour": 600,
+  "approvalScope": "ai-ask-interceptor",
+  "postDecidedBy": ["hard"],
+  "postCooldownMinutes": 3
+}

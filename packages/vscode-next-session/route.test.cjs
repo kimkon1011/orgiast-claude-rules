@@ -25,6 +25,11 @@ test('未知のパスは start を返す（後方互換）', () => {
   assert.deepEqual(decideAction({ path: '/foo', query: '' }), { kind: 'start' });
 });
 
+test('/reopen は session ID を取得し、ID なしでも reopen に振り分ける', () => {
+  assert.deepEqual(decideAction({ path: '/reopen', query: 'session=cse_abc123' }), { kind: 'reopen', session: 'cse_abc123' });
+  assert.deepEqual(decideAction({ path: '/reopen', query: '' }), { kind: 'reopen', session: '' });
+});
+
 test('空のパスは start を返す', () => {
   assert.deepEqual(decideAction({ path: '', query: '' }), { kind: 'start' });
 });
@@ -40,9 +45,13 @@ test('Claude Code タブが無いときは Open、既にあれば New Conversati
 });
 
 const { orderMobileOpenMethods, newRetryState, canAttemptMobileOpen, recordMobileOpenAttempt } = require('./route');
-test('open methods are ordered with the last good one first', () => {
-  assert.deepEqual(orderMobileOpenMethods(undefined), ['newConversation', 'editorOpen', 'externalUri']);
-  assert.deepEqual(orderMobileOpenMethods('externalUri'), ['externalUri', 'newConversation', 'editorOpen']);
+test('orderMobileOpenMethods: どの入力でも externalUri だけを返す（補充は常に安全な手段）', () => {
+  for (const input of [undefined, null, '', 'unknown', 0, false, {}, [], Symbol('method')]) {
+    assert.deepEqual(orderMobileOpenMethods(input), ['externalUri']);
+  }
+  assert.deepEqual(orderMobileOpenMethods('externalUri'), ['externalUri']);
+  assert.deepEqual(orderMobileOpenMethods('editorOpen'), ['externalUri']);
+  assert.deepEqual(orderMobileOpenMethods('newConversation'), ['externalUri']);
 });
 test('retry policy: cooldown, pause, success resets', () => {
   let state = newRetryState();

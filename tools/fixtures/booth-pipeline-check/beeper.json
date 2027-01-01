@@ -1,0 +1,6 @@
+[
+  {"channel":"line","thread":"beeper:1","from":{"name":"架空太郎"},"body":"見積についてお願いします","receivedAt":"2026-12-23T01:00:00Z"},
+  {"channel":"line","thread":"beeper:2","from":{"name":"架空花子"},"body":"認証コードは123456です","receivedAt":"2026-12-23T02:00:00Z"},
+  {"channel":"line","thread":"beeper:3","from":{"name":"楽天市場"},"body":"ご案内です","receivedAt":"2026-12-23T03:00:00Z"},
+  {"channel":"messenger","thread":"beeper:4","from":{"name":"架空次郎"},"body":"キャンペーンのお知らせ","receivedAt":"2026-12-23T04:00:00Z"}
+]

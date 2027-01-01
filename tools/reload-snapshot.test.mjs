@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { saveSnapshot, restoreSnapshot } from './reload-snapshot.mjs';
+import { saveSnapshot, restoreSnapshot, ensurePinned } from './reload-snapshot.mjs';
 
 const BASE = path.join(os.homedir(), '.claude');
 
@@ -182,6 +182,7 @@ test('restore: success path (mock spawn and wait)', async t => {
 
   const result = await restoreSnapshot(snapFile, {
     base,
+    pidAlive: pid => pid === bridgePid,
     codeCli: 'C:\\code.cmd',
     spawn: mockSpawn,
     wait: mockWait,
@@ -228,6 +229,197 @@ test('restore: 90s timeout then retry, then failure', async t => {
   } finally {
     process.exitCode = origExitCode;
   }
+});
+
+function pinnedFixture(t) {
+  const f = fixture(t);
+  const row = { sessionId: 'pin', title: '固定タイトル', cwd: 'C:\\固定' };
+  const snapshot = path.join(f.base, 'snap.json'), ledger = path.join(f.base, 'closed-sessions.json');
+  fs.writeFileSync(snapshot, '{"version":1,"sessions":[]}');
+  fs.writeFileSync(ledger, '{"ids":["pin","other"]}');
+  fs.writeFileSync(path.join(f.base, 'pinned-sessions.json'), JSON.stringify({ version: 1, sessions: [row, row] }));
+  const calls = [];
+  let clock = 0;
+  const options = { base: f.base, now: () => clock, wait: async ms => { clock += ms; }, pidAlive: pid => pid === 55,
+    pidIsSessionProcess: () => true,
+    spawn: (cmd, args, opts) => {
+      assert.equal(cmd, 'explorer.exe');
+      assert.deepEqual(args, ['vscode://anthropic.claude-code/open?session=pin']);
+      assert.equal(opts.windowsHide, true);
+      calls.push(clock);
+      return { status: 1 };
+    } };
+  return { ...f, snapshot, ledger, calls, options, row, ids: () => JSON.parse(fs.readFileSync(ledger)).ids };
+}
+
+test('save は停止中・closed・重複の固定を末尾に1件だけ入れ、設定の cwd を使う', t => {
+  const f = pinnedFixture(t);
+  writePidFile(f.sessionsDir, process.pid, 'normal');
+  writeTranscript(f.projectsDir, 'normal', 'work');
+  saveSnapshot(f.snapshot, f.options);
+  const pinned = { sessionId: 'pin', cwd: f.row.cwd, pinned: true };
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.snapshot)).sessions, [{ sessionId: 'normal', cwd: 'work' }, pinned]);
+  fs.writeFileSync(f.ledger, '{"ids":[]}');
+  writePidFile(f.sessionsDir, process.pid, 'pin');
+  fs.mkdirSync(path.join(f.projectsDir, 'pin.jsonl'));
+  assert.deepEqual(saveSnapshot(f.snapshot, { ...f.options, dryRun: true }).sessions, [pinned]);
+});
+
+test('固定の記録と付属フォルダを戻し、プロセス出現後4分かかっても再送せず前面化する', async t => {
+  const f = pinnedFixture(t);
+  const archive = path.join(f.base, 'projects-archive', 'proj');
+  fs.mkdirSync(path.join(archive, 'pin'), { recursive: true });
+  writeTranscript(archive, 'pin', 'work');
+  writePidFile(f.sessionsDir, 44, 'pin', { bridgeSessionId: 'dead' });
+  const wait = async ms => {
+    await f.options.wait(ms);
+    if (f.options.now() === 93_000) writePidFile(f.sessionsDir, 55, 'pin');
+    if (f.options.now() === 333_000) writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+  };
+  const result = await restoreSnapshot(f.snapshot, { ...f.options, wait });
+  assert.deepEqual(result, { connected: [{ id: 'pin', pid: 55, bridgeSessionId: 'bridge', pinned: true, seconds: 343 }], failed: [] });
+  assert.deepEqual(f.calls, [90_000, 333_000]);
+  assert.deepEqual(f.ids(), ['other']);
+  assert.ok(fs.existsSync(path.join(f.projectsDir, 'pin')));
+  assert.ok(fs.existsSync(path.join(f.projectsDir, 'pin.jsonl')));
+});
+
+test('ensure は接続済みなら即成功、restore は重複せず前面化して同じ PID を確認', async t => {
+  const f = pinnedFixture(t);
+  fs.writeFileSync(f.ledger, '\uFEFF{"ids":["pin","other"]}');
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+  fs.writeFileSync(f.snapshot, JSON.stringify({ version: 1, sessions: [f.row, f.row] }));
+  assert.equal((await ensurePinned(f.options)).connected[0].seconds, 0);
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.ids(), ['other']);
+  const result = await restoreSnapshot(f.snapshot, f.options);
+  assert.equal(result.connected.length, 1);
+  assert.equal(result.connected[0].seconds, 10);
+  assert.deepEqual(f.calls, [0]);
+});
+
+test('拡張が先に開けば前面化だけ行い、通常セッションの後に固定を確認する', async t => {
+  const f = pinnedFixture(t);
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  writePidFile(f.sessionsDir, 55, 'normal', { bridgeSessionId: 'normal-bridge' });
+  fs.writeFileSync(f.snapshot, JSON.stringify({ version: 1, sessions: [f.row, { id: 'normal', cwd: 'work' }] }));
+  const wait = async ms => {
+    await f.options.wait(ms);
+    if (f.options.now() === 33_000) writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+  };
+  const spawn = (cmd, ...args) => cmd === 'powershell.exe' ? { status: 0 } : f.options.spawn(cmd, ...args);
+  const result = await restoreSnapshot(f.snapshot, { ...f.options, codeCli: 'code.cmd', spawn, wait });
+  assert.deepEqual(result.connected.map(row => [row.id, row.pinned]), [['normal', false], ['pin', true]]);
+  assert.deepEqual(f.calls, [33_000]);
+});
+
+test('一度出現したPIDが消えたら前回送信から150秒で開き直す', async t => {
+  const f = pinnedFixture(t);
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  writePidFile(f.sessionsDir, 55, 'pin', { startedAt: 100_000 });
+  const pidAlive = () => f.options.now() === 93_000 || f.calls.length >= 2;
+  const spawn = (...args) => {
+    f.options.spawn(...args);
+    if (f.calls.length === 2) writePidFile(f.sessionsDir, 55, 'pin', { startedAt: 240_000, bridgeSessionId: 'new' });
+  };
+  const result = await ensurePinned({ ...f.options, bootTime: 0, pidAlive, spawn });
+  assert.equal(result.connected[0].bridgeSessionId, 'new');
+  assert.deepEqual(f.calls, [90_000, 240_000, 243_000]);
+});
+
+test('起動前の記録を除き、PIDと開始時刻の組ごとに一致・不一致とも一度だけ照合する', async t => {
+  const f = pinnedFixture(t);
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  const checks = [];
+  const write = startedAt => writePidFile(f.sessionsDir, 55, 'pin', { startedAt, bridgeSessionId: String(startedAt) });
+  write(39_999);
+  const wait = async ms => {
+    await f.options.wait(ms);
+    if (f.options.now() === 6000) write(40_000);
+    if (f.options.now() === 15000) write(105_000);
+  };
+  const result = await ensurePinned({ ...f.options, bootTime: 100_000, wait,
+    pidIsSessionProcess(pid, at) { checks.push([pid, at]); return at !== 40_000; } });
+  assert.equal(result.connected[0].bridgeSessionId, '105000');
+  assert.deepEqual(checks, [[55, 40_000], [55, 105_000]]);
+});
+
+test('closed 台帳を解除できなくても警告を残して固定を復元する', async t => {
+  const f = pinnedFixture(t);
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  // 台帳は読めるが、更新用の一時ファイルは作れない状態にする。
+  for (let attempt = 1; attempt <= 5; attempt++) fs.mkdirSync(`${f.ledger}.tmp-${process.pid}-${attempt}`);
+  writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'ok' });
+  const result = await restoreSnapshot(f.snapshot, f.options);
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.connected[0].bridgeSessionId, 'ok');
+  assert.match(result.connected[0].warning, /台帳/);
+  assert.deepEqual(f.ids(), ['pin', 'other']);
+  assert.deepEqual(f.calls, [0]);
+});
+
+test('explorer の一時失敗後も150秒で再送する', async t => {
+  const f = pinnedFixture(t);
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  const spawn = (...args) => {
+    f.options.spawn(...args);
+    if (f.calls.length === 1) return { error: Error('一時失敗') };
+    writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+    return { status: 1 };
+  };
+  const result = await ensurePinned({ ...f.options, spawn });
+  assert.equal(result.connected.length, 1);
+  assert.deepEqual(f.calls, [90_000, 240_000, 243_000]);
+});
+
+for (const stage of ['記録なし', 'プロセスなし', 'bridge なし', '前面化後に消えた']) {
+  test('固定失敗を closed に加えずアラートに残す ' + stage, async t => {
+    const f = pinnedFixture(t);
+    fs.writeFileSync(f.ledger, '{"ids":["other"]}');
+    if (stage !== '記録なし') writeTranscript(f.projectsDir, 'pin', 'work');
+    if (stage === 'bridge なし') writePidFile(f.sessionsDir, 55, 'pin');
+    if (stage === '前面化後に消えた') {
+      writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+      writePidFile(f.sessionsDir, 66, 'pin', { bridgeSessionId: 'new' });
+      f.options.pidAlive = pid => pid === (f.options.now() ? 66 : 55);
+    }
+    const result = await restoreSnapshot(f.snapshot, f.options);
+    assert.equal(result.failed[0].stage, stage);
+    assert.deepEqual(f.ids(), ['other']);
+    const dir = path.join(f.root, 'gb-reports'), name = fs.readdirSync(dir)[0];
+    assert.match(name, /^ALERT-pinned-session-\d{8}-\d{6}\.md$/);
+    const alert = fs.readFileSync(path.join(dir, name), 'utf8');
+    for (const part of ['pin', '固定タイトル', stage, 'PID', '秒']) assert.ok(alert.includes(part));
+    if (stage === 'プロセスなし') assert.deepEqual(f.calls, [90000, 240000, 390000, 540000, 690000, 840000]);
+    if (stage === 'bridge なし') {
+      assert.deepEqual(f.calls, []);
+      assert.match(alert, /900秒/);
+      assert.match(alert, /55/);
+    }
+  });
+}
+
+test('固定も通常も dry-run では起動や台帳変更をしない', async t => {
+  const f = pinnedFixture(t);
+  fs.writeFileSync(f.snapshot, '{"version":1,"sessions":[{"id":"ordinary","cwd":"work"}]}');
+  const options = { ...f.options, dryRun: true };
+  assert.deepEqual((await restoreSnapshot(f.snapshot, options)).planned, ['ordinary', 'pin']);
+  assert.deepEqual((await ensurePinned(options)).planned, ['pin']);
+  assert.deepEqual(f.ids(), ['pin', 'other']);
+  assert.deepEqual(f.calls, []);
+});
+
+test('通常セッションでも死んだ PID の bridge を成功に数えない', async t => {
+  const f = fixture(t), file = path.join(f.base, 'snap.json');
+  fs.writeFileSync(file, '{"version":1,"sessions":[{"id":"ordinary","cwd":"work"}]}');
+  writePidFile(f.sessionsDir, 44, 'ordinary', { bridgeSessionId: 'dead' });
+  let clock = 0;
+  const result = await restoreSnapshot(file, { base: f.base, codeCli: 'mock', pidAlive: () => false,
+    now: () => clock, wait: async ms => { clock += ms; }, spawn: () => ({ status: 0 }) });
+  assert.equal(result.connected.length, 0);
+  assert.equal(result.failed[0].id, 'ordinary');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.base, 'closed-sessions.json'))).ids, ['ordinary']);
 });
 
 test('restore: exit code 2 on failure', async t => {

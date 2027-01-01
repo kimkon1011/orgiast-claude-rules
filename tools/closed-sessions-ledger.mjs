@@ -1,11 +1,13 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { isPinned } from "./lib/pinned-sessions.mjs";
 
 /** 台帳に載せる ID の上限。古いものから捨てる。 */
 const MAX_IDS = 500;
 
 function readIds(path) {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    const parsed = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
     return Array.isArray(parsed.ids) ? parsed.ids : [];
   } catch {
     return [];
@@ -14,7 +16,7 @@ function readIds(path) {
 
 function readLedger(path) {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    const parsed = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
@@ -33,6 +35,8 @@ function readLedger(path) {
  */
 export function recordClosed(id, path, { attempts = 5, onError } = {}) {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try { if (isPinned(id, dirname(path))) return false; }
+    catch (error) { onError?.(error); return false; }
     const ledger = readLedger(path);
     const ids = Array.isArray(ledger.ids) ? ledger.ids : [];
     if (ids.includes(id)) return true;

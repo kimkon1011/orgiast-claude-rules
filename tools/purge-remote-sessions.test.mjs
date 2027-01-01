@@ -168,3 +168,17 @@ test('runtime budget stops before POST and remaining events requests', async (t)
   assert.equal(result.eventsFetched, 1);
   assert.equal(calls.some((c) => c.method === 'POST'), false);
 });
+
+test('固定の closed・approved をリモート退避せず、設定不正時は通信もしない', async t => {
+  for (const reason of [undefined, 'approved']) {
+    const { base } = fixture(t, { reason, dir: reason ? 'projects-archive' : 'projects' });
+    const { fetchImpl, calls } = mock();
+    const file = path.join(base, 'pinned-sessions.json');
+    fs.writeFileSync(file, 'null');
+    assert.equal((await purgeRemote({ base, now, fetchImpl })).skipped, 'pinned-unreadable');
+    assert.equal(calls.length, 0);
+    fs.writeFileSync(file, JSON.stringify({ version: 1, sessions: [{ sessionId: 'local', cwd: base, title: '固定' }] }));
+    assert.equal((await purgeRemote({ base, now, fetchImpl })).archived, 0);
+    assert.ok(!calls.some(c => c.method === 'POST'));
+  }
+});

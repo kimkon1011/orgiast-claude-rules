@@ -225,8 +225,105 @@ try {
     $ErrorActionPreference = $savedPref
     Assert ($badExit -ne 0) 'Invalid snapshot must fail'
     Write-Output 'PASS: Invalid snapshot correctly rejected'
+
+    $pinnedFile = Join-Path $claudeFixture 'pinned-sessions.json'
+    '{"version":1,"sessions":[{"sessionId":"pin","cwd":"work","title":"日本語の固定"}]}' |
+        Set-Content -LiteralPath $pinnedFile -Encoding utf8
+    & node.exe $reloadScript ensure-pinned --dry-run --out $dryResultFile | Out-Null
+    $dryResult = Get-Content -LiteralPath $dryResultFile -Raw -Encoding utf8 | ConvertFrom-Json
+    Assert ($LASTEXITCODE -eq 0 -and $dryResult.planned[0] -eq 'pin') 'ensure-pinned の DryRun は固定だけを列挙'
+    & node.exe $reloadScript ensure-pinned --out $restoreResultFile | Out-Null
+    $pinnedResult = Get-Content -LiteralPath $restoreResultFile -Raw -Encoding utf8 | ConvertFrom-Json
+    Assert ($LASTEXITCODE -eq 2 -and $pinnedResult.failed[0].stage -eq '記録なし') '固定記録が無い場合は起動せず失敗を出力'
+    Assert ($pinnedResult.failed[0].title -eq '日本語の固定') '固定タイトルの日本語を読み戻す'
+    Write-Output 'PASS: ensure-pinned CLI の DryRun・失敗・日本語'
 } finally {
     $env:USERPROFILE = $savedUserProfile
     Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
 }
-Write-Output 'PASS: v2 snapshot/restore smoke tests (4 groups)'
+Write-Output 'PASS: v2 snapshot/restore smoke tests (5 groups)'
+
+Assert ($OutputEncoding.CodePage -eq 65001 -and [Console]::OutputEncoding.CodePage -eq 65001) 'UTF-8 で日本語の標準出力を受け取る'
+& {
+    $clock = @{ Seconds = 0; VisibleUntil = 80; ExitAt = 95 }
+    $messages = [Collections.Generic.List[string]]::new()
+    function Write-Log($message) { $messages.Add($message) }
+    function Get-Date { return ([datetime]'2027-01-01').AddSeconds($clock.Seconds) }
+    function Start-Sleep([int]$Seconds) { $clock.Seconds += $Seconds }
+    function Get-Process { if ($clock.Seconds -lt $clock.ExitAt) { [pscustomobject]@{ Id = 234 } } }
+    function Get-CimInstance { [pscustomobject]@{ ProcessId = 234; CommandLine = 'Code.exe --type=renderer' } }
+    function Get-VSCodeWindowHandles { if ($clock.Seconds -lt $clock.VisibleUntil) { 12 } }
+    function Get-VSCodeWindowTitle($Handle) { '作業中の窓' }
+    Assert (Wait-VSCodeExit) '60秒後も残る窓が正常終了すれば起動へ進む'
+    Assert ($clock.Seconds -eq 95) '全プロセス終了時点で待機を終える'
+    $clock.Seconds = 0
+    $clock.ExitAt = 999
+    Assert (Wait-VSCodeExit) '窓が消えて120秒経過したら起動へ進む'
+    Assert ($clock.Seconds -eq 200 -and $messages[0] -match 'PID=234 --type=renderer') '残留 PID と type を記録'
+    $clock.Seconds = 0
+    $clock.VisibleUntil = 500
+    Assert (-not (Wait-VSCodeExit)) '窓が消えなければ終了を強制しない'
+    Assert ($clock.Seconds -eq 300 -and $messages[1] -match 'SKIP:.*作業中の窓') '300秒で窓のタイトルを記録'
+    $clock.Seconds = 0
+    function Start-FixedVSCodeWorkspace($Workspace) { $messages.Add($Workspace) }
+    function Test-FixedVSCodeWindow { return $clock.Seconds -ge 230 }
+    Assert (Open-FixedVSCodeWorkspace '固定') '固定窓は各120秒まで2回待つ'
+    Assert ($clock.Seconds -eq 230 -and $messages.Count -eq 4) '2回目の表示で復帰'
+}
+Write-Output 'PASS: VSCode 終了待ちと残留プロセスの判定'
+
+& {
+    $base = Join-Path ([IO.Path]::GetTempPath()) ('pinned-test-' + [guid]::NewGuid())
+    $original = $env:COMPUTERNAME
+    $events = [Collections.Generic.List[string]]::new()
+    function Write-Log($message) { $events.Add($message) }
+    function Get-FixedVSCodeWorkspace { '固定窓' }
+    function Open-FixedVSCodeWorkspace($Workspace) { $events.Add($Workspace); return $true }
+    function Test-FixedVSCodeWindow { return $visible }
+    function Restore-ReloadSnapshot($SnapshotPath, [switch]$EnsurePinned) {
+        Assert $EnsurePinned '固定だけを確認する'
+        $events.Add('ensure')
+    }
+    try {
+        $env:COMPUTERNAME = '000KIMPC'
+        $visible = $false
+        New-Item -ItemType Directory -Path $base | Out-Null
+        Confirm-PinnedSessions $base $false $false
+        Assert ($events.Count -eq 0) '未設定時は起動しない'
+        '{"version":1,"sessions":[{"sessionId":"one","cwd":"work","title":"固定"}]}' |
+            Set-Content -LiteralPath (Join-Path $base 'pinned-sessions.json') -Encoding utf8
+        Confirm-PinnedSessions $base $true $false
+        Assert (($events -join ',') -eq 'DRYRUN: 固定セッション確認') 'DryRun は起動しない'
+        $events.Clear()
+        Confirm-PinnedSessions $base $false $false
+        Assert (($events -join ',') -eq '固定窓,ensure') '窓なしは固定窓を先に起動して確認'
+        $visible = $true
+        $events.Clear()
+        Confirm-PinnedSessions $base $false $false
+        Confirm-PinnedSessions $base $false $true
+        Assert (($events -join ',') -eq 'ensure') '窓ありは確認し、通常復元済みなら重複させない'
+        $visible = $false
+        $events.Clear()
+        Confirm-PinnedSessions $base $false $true
+        Assert (($events -join ',') -eq '固定窓,ensure') '復元後に消えた窓も起動する'
+    } finally {
+        $env:COMPUTERNAME = $original
+        Remove-Item -LiteralPath $base -Recurse -Force
+    }
+}
+Write-Output 'PASS: 固定窓なし・あり・DryRun・復元直後の確認'
+
+& {
+    $messages = [Collections.Generic.List[string]]::new()
+    function Write-Log($message) { $messages.Add($message) }
+    function Resolve-NodeCli { 'Invoke-MockNode' }
+    function Invoke-MockNode {
+        Assert ($args[1] -eq 'ensure-pinned' -and $args[2] -eq '--out') 'ensure-pinned に出力ファイルを渡す'
+        '{"connected":[{"id":"one","pid":55,"bridgeSessionId":"bridge","seconds":240,"pinned":true}],"failed":[]}' |
+            Set-Content -LiteralPath $args[3] -Encoding utf8
+        $global:LASTEXITCODE = 0
+    }
+    Restore-ReloadSnapshot -EnsurePinned
+    Assert ($messages[0] -match 'RC-RESTORE: connected=1 failed=0 .*pinned=one:55:bridge:240') '接続した固定セッションの情報を記録'
+}
+Write-Output 'PASS: 固定セッションの RC-RESTORE ログ'

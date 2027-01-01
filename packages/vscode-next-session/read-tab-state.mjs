@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const { pinnedIds } = require('./pinned.cjs');
 let parseEditorMementoFn;
 try {
   parseEditorMementoFn = require('./tab-sessions.cjs').parseEditorMemento;
@@ -112,6 +113,15 @@ function main() {
     } catch (e) { warn(`parseEditorMemento: ${e.message}`); }
   }
 
+  try {
+    const pinned = pinnedIds(join(homeDir, '.claude'));
+    hiddenSessionIds = hiddenSessionIds.filter(id => !pinned.has(id));
+    closedSessionIds = closedSessionIds.filter(id => !pinned.has(id));
+  } catch (error) {
+    warn('pinned-sessions.json: ' + error.message);
+    process.exitCode = 1;
+    return;
+  }
   process.stdout.write(JSON.stringify({ tabs, hiddenSessionIds, closedSessionIds }) + '\n');
 }
 

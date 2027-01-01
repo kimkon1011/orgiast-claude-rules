@@ -2691,3 +2691,19 @@ test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
   release();
   assert.equal(fs.existsSync(lock), false);
 });
+
+test('固定は closed とローカル・bridge の非表示だけを無視する', async t => {
+  const local = { id: 'one', cwd: 'work', bridgeSessionId: 'cse_one', hasConversation: true };
+  const pinned = new Set(['one']), hidden = new Set(['one', 'cse_one']);
+  assert.equal(exclusion(local, pinned, new Set(), hidden, pinned), null);
+  assert.equal(exclusion(local, pinned, pinned, hidden, pinned), 'alive');
+  assert.equal(exclusion(local, new Set(), new Set(), hidden), 'archivedByUser');
+  const base = fixture(t);
+  fs.writeFileSync(path.join(base, 'pinned-sessions.json'), JSON.stringify({ version: 1, sessions: [{ sessionId: 'one', cwd: 'work', title: '固定' }] }));
+  fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['one'] }));
+  const fetchImpl = async url => ({ ok: true, json: async () => ({ data: url.includes('/events?') ? [exit] : [{ id: 'cse_one' }] }) });
+  const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', fetchImpl,
+    now: () => Date.parse('2026-11-07T12:00:00Z'), spawn: () => ({ status: 0, stdout: '[]' }) });
+  assert.equal(result.skipped.closed, 0);
+  assert.equal(result.candidates.length, 1);
+});

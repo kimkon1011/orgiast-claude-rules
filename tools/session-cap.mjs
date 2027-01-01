@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { sessionApproved } from './purge-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds, isPinned } from './lib/pinned-sessions.mjs';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -297,10 +298,19 @@ export async function sessionCap({ home = os.homedir(), vscodeUserDir = vscodeDi
     catch (e) { result.error = e.message; return result; }
     try { result.scopeRoots = scopeRoots(vscodeUserDir, home); result.projectDirs = projectDirs(base, result.scopeRoots); }
     catch (e) { result.skipped = 'scope-unreadable'; result.error = e.message; return result; }
+    let pinned;
+    try { pinned = pinnedIds(base); }
+    catch (e) { result.error = e.message; result.skipped = 'pinned-unreadable'; return result; }
     const hidden = new Set(state.hiddenSessionIds ?? []);
+    for (const id of pinned) hidden.delete(id);
     const files = result.projectDirs.flatMap(dir => entries(dir).filter(e => e.isFile() && e.name.endsWith('.jsonl') && !hidden.has(e.name.slice(0, -6))).map(e => path.join(dir, e.name)));
     const visible = [];
     for (const file of files) {
+      const id = path.basename(file, '.jsonl');
+      if (pinned.has(id)) {
+        visible.push({ id, title: '', file, reasons: ['pinned'] });
+        continue;
+      }
       try {
         const data = await inspectSession(file);
         if (/^sdk/.test(data.entrypoint)) { result.programmaticIgnored++; continue; }
@@ -332,7 +342,7 @@ export async function sessionCap({ home = os.homedir(), vscodeUserDir = vscodeDi
     const git = gitInspector();
     for (const data of visible) {
       data.unread = unread.has(data.id.toLowerCase());
-      if (data.error) { inventory.push(data); continue; }
+      if (data.reasons) { inventory.push(data); continue; }
       try {
         const reasons = protectionError ? ['protection-unreadable'] : [];
         if (time - data.updated <= 10 * MINUTE || live.has(data.id) || commands.includes(data.id)) reasons.push('running');
@@ -359,6 +369,7 @@ export async function sessionCap({ home = os.homedir(), vscodeUserDir = vscodeDi
         if (fresh.size !== data.size || fresh.mtimeMs !== data.mtime || liveIds(base, time).has(data.id)) throw new Error('changed-during-scan');
         const row = { sessionId: data.id, projectId: data.projectId, reason: 'cap30', title: data.title, at: result.at };
         if (!dryRun) {
+          if (isPinned(data.id, base)) { data.reasons.push('pinned'); continue; }
           movePair(path.dirname(data.file), to, data.id);
           try { fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), JSON.stringify(row) + '\n'); }
           catch (e) { movePair(to, path.dirname(data.file), data.id); throw e; }

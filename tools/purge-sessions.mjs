@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds, isPinned } from './lib/pinned-sessions.mjs';
 import { resumedAfter } from './sync-remote-archives.mjs';
 import { SESSION_PHRASES } from './next-action-gate.mjs';
 
@@ -231,8 +232,8 @@ function movePair(from, to, id) {
   try { fs.renameSync(source, dest); }
   catch (error) { if (hasSide) fs.renameSync(destSide, side); throw error; }
 }
-export function purge({ dryRun = false, restore, after = '' } = {}) {
-  const base = root(), now = Date.now(), deadline = now + 4500;
+export function purge({ dryRun = false, restore, after = '', base = root() } = {}) {
+  const now = Date.now(), deadline = now + 4500;
   const result = { sessions: [], scanned: 0, limited: false, protected: 0 };
   if (!fs.existsSync(base)) return result;
   const release = dryRun ? () => {} : acquire(path.join(base, 'purge-sessions.lock'));
@@ -251,6 +252,9 @@ export function purge({ dryRun = false, restore, after = '' } = {}) {
       write(path.join(base, 'current-sessions', `${restore}.json`), { sessionId: restore, at: new Date(now).toISOString() });
       return { restored: restore, projectId };
     }
+    let pinned;
+    try { pinned = pinnedIds(base); }
+    catch (error) { return { ...result, skipped: 'pinned-unreadable', error: error.message }; }
     const stateFile = path.join(base, 'purge-sessions-state.json');
     const state = json(stateFile);
     if (!dryRun && now - state.at < 5 * MINUTE) return { ...result, skipped: 'cooldown' };
@@ -281,7 +285,7 @@ export function purge({ dryRun = false, restore, after = '' } = {}) {
       if (directory) continue;
       result.scanned++;
       const [projectId, filename] = key.split('/'), sessionId = filename.slice(0, -6);
-      if (live.has(sessionId)) continue;
+      if (pinned.has(sessionId) || live.has(sessionId)) continue;
       const from = path.join(base, 'projects', projectId), file = path.join(from, filename);
       try {
         const stat = fs.statSync(file);
@@ -311,6 +315,7 @@ export function purge({ dryRun = false, restore, after = '' } = {}) {
           const fresh = fs.statSync(file);
           if (fresh.size !== stat.size || fresh.mtimeMs !== stat.mtimeMs || Date.now() - Date.parse(json(path.join(base, 'current-sessions', `${sessionId}.json`)).at) <= 10 * MINUTE) continue;
           const to = path.join(base, 'projects-archive', projectId);
+          if (isPinned(sessionId, base)) continue;
           movePair(from, to, sessionId);
           try { fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), `${JSON.stringify(row)}\n`); }
           catch (error) { movePair(to, from, sessionId); throw error; }

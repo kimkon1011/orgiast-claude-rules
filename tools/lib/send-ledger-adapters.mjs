@@ -118,6 +118,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }, {
       if (result.status === '失敗') throw Error(discoverChatsFailureMessage(result));
       return result.chats;
     },
+    reloadEntry: id => json(path.join(dir, 'state.json')).items[id],
     async save(state, now) {
       if (dryRun) return;
       const { host } = await checkHost(home, cfg);
@@ -134,9 +135,10 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }, {
       });
     },
     async request(input) {
-      if (input.command !== 'set-address' && (!input.approval?.chatID || !input.approval?.approvalMessageID)) throw Error('requestにはapproval.chatIDとapproval.approvalMessageIDが必要です');
+      const control = ['hold', 'release'].includes(input.command);
+      if (!control && input.command !== 'set-address' && (!input.approval?.chatID || !input.approval?.approvalMessageID)) throw Error('requestにはapproval.chatIDとapproval.approvalMessageIDが必要です');
       if (dryRun) return;
-      const name = `${hashBody(JSON.stringify(input)).slice(0, 24)}.json`;
+      const name = `${control ? Date.now() + '-' : ''}${hashBody(JSON.stringify(input)).slice(0, 24)}.json`;
       writeAtomic(shared(`${cfg.folderName}/inbox/${name}`), JSON.stringify(input, null, 2) + '\n');
     },
     async write(name, text) {
@@ -199,10 +201,10 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }, {
       return judge({ tool_name: 'Bash', tool_input: { command: `node tools/send-ledger.mjs execute ${entry.id}` } },
         { home, env: { ...process.env, SEND_LEDGER_HOME: dir } });
     },
-    async sendDraft(entry, draft) {
+    async sendDraft(entry, draft, beforeDispatch) {
       if (dryRun) throw Error('dry-run cannot send');
       await assertLedgerHost(home, cfg);
-      return sendDraft({ user: entry.from, id: entry.draftId, draft: draft.raw, draftReadAt: draft.readAt, getToken, home });
+      return sendDraft({ user: entry.from, id: entry.draftId, draft: draft.raw, draftReadAt: draft.readAt, getToken, home, beforeDispatch });
     },
     async extract(batch, provider) {
       if (dryRun) throw Error('dry-runではLLMを呼びません');

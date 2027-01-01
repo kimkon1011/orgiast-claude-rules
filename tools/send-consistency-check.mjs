@@ -11,7 +11,7 @@ import { redactAll } from './lib/redact.mjs';
 import { isEntry } from './is-entry.mjs';
 import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { readContextMarker } from './lib/send-context.mjs';
-import { checkSendConsistency, formatConsistencyFindings, normalizeSubject, addresses, CHANNEL_ITEM_SUPPORT } from './lib/send-consistency.mjs';
+import { checkSendConsistency, formatConsistencyFindings, normalizeSubject, addresses, orgDomains, CHANNEL_ITEM_SUPPORT } from './lib/send-consistency.mjs';
 
 import { collect as collectFleet, publish as publishFleet } from './send-consistency-fleet.mjs';
 import { markCardSent, CARD_NOTICE } from './lib/approval-cards.mjs';
@@ -103,11 +103,13 @@ export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
   return { ...extra, to: h.to, cc: h.cc, sender: h.from, subject: h.subject, text: decode(message?.payload), at: message?.internalDate ? new Date(Number(message.internalDate)).toISOString() : undefined, threadId: message?.threadId, id: message?.id };
 }
-async function gmailData(input, deps) {
+const destinationDomains = input => orgDomains([...addresses(input.to), ...addresses(input.cc)]);
+export async function gmailData(input, deps = {}) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
   const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
   const sentHistory = [], otherDrafts = [], threadMessages = [], failures = [], unavailable = [];
+  const seen = new Set();
   let refreshThread;
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
     const unavail = isUnavailable(account);
@@ -125,9 +127,15 @@ async function gmailData(input, deps) {
         return rows;
       };
       const query = addresses(input.to).map(to => `to:${to}`).join(' ');
-      try {
-        for (const row of await list('messages', `in:sent {${query}} newer_than:14d`)) sentHistory.push(gmailRow(await get(`messages/${row.id}?format=full`), { account, side:'self' }));
-      } catch { failures.push('sentHistory'); }
+      for (const target of [`{${query}}`, ...[...destinationDomains(input)].map(domain => `to:${domain}`)]) {
+        try {
+          for (const { id } of await list('messages', `in:sent ${target} newer_than:14d`)) {
+            if (seen.has(id)) continue;
+            sentHistory.push(gmailRow(await get(`messages/${id}?format=full`), { account, side:'self' }));
+            seen.add(id);
+          }
+        } catch { failures.push('sentHistory'); }
+      }
       try {
         for (const row of await list('drafts', `{${query}}`)) {
           const draft = await get(`drafts/${row.id}?format=full`);
@@ -160,7 +168,7 @@ export async function readRecentSent(input, deps = {}) {
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
   const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
   const now = new Date(input.now ?? Date.now()).getTime();
-  const rows = [];
+  const rows = [], seen = new Set();
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
     if (isUnavailable(account)) continue;
     const token = await getToken({ user: account, scope: 'https://www.googleapis.com/auth/gmail.readonly', fetchImpl });
@@ -169,12 +177,16 @@ export async function readRecentSent(input, deps = {}) {
       if (!res.ok) throw Error(`直前の送信済み確認 HTTP ${res.status}`);
       return res.json();
     };
-    for (const to of addresses(input.to)) {
+    for (const to of new Set([...addresses(input.to), ...destinationDomains(input)])) {
       let pageToken;
       do {
         const query = new URLSearchParams({ q: `in:sent to:${to} after:${Math.floor((now - 600000) / 1000)}`, maxResults: '100', ...(pageToken ? { pageToken } : {}) });
         const data = await get(`messages?${query}`);
-        for (const message of data.messages || []) rows.push(gmailRow(await get(`messages/${message.id}?format=full`), { account }));
+        for (const { id } of data.messages || []) {
+          if (seen.has(id)) continue;
+          rows.push(gmailRow(await get(`messages/${id}?format=full`), { account }));
+          seen.add(id);
+        }
         pageToken = data.nextPageToken;
       } while (pageToken);
     }

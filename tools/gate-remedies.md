@@ -541,6 +541,12 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 - block された理由を `state.json` の該当エントリ（`blockCode`・`blockedAt`・statusReason）で確認する。
 - **GATE_BLOCKED**: メール経路が DWD でないか、下書きと承認内容が一致しない。`node tools/send-ledger.mjs status` で台帳の状態を確認し、経路・下書き・承認を修正して `node tools/send-ledger.mjs execute <id>` を再実行する。
 - **APPROVAL_UNVERIFIED**: 承認が最新の kim 発言と一致しない。承認チャットで最新のやり取りを確認し、必要なら再承認を得る。
+- **DUP_SAME_ORG** は同じ会社の別宛先への同じ用件です。先に送った分の扱いを金さんに確認し、両方に送る場合は明示の承認を得ます。
+- **HELD_FOR_CHANGE** は保留または差し替え済みです。台帳の理由を確認し、差し替え前の行からは送りません。
+- **CHANGED_AFTER_APPROVAL** は承認後の取消・修正指示です。変更後の宛先と全文を提示し直し、改めて承認を得ます。
+- 個別に保留するには `node tools/send-ledger.mjs hold <id> --reason "<理由>" --by <名前>` を実行します。
+- ドメイン宛ての未解消行をまとめて保留するには `node tools/send-ledger.mjs hold --domain <ドメイン> --reason "<理由>" --by <名前>` を実行します。
+- 保留の解除には `node tools/send-ledger.mjs release <id> --by <名前>` を使います。送信実行時に承認を再照合します。
 - **SEND_ERROR / READBACK_MISSING**: Gmail API の一時エラーまたは送信実績の読み戻しが未完了。`node tools/send-ledger.mjs status` で確認後、次の watch 実行で再試行される。
 - **ADDRESS_UNRESOLVED**: 送信先アドレスが未解決。`node tools/send-ledger.mjs set-address <id> --to <addr> --by <名前>` でアドレスを設定する。
 - **BODY_MISMATCH**: 下書きの本文・宛先・件名が承認時と異なる。下書きを承認時の内容に修正して再実行する。
@@ -555,6 +561,9 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 - 「送って」の2段階を区別する: 通常の「送って」は requiresRecheck=true（送る前にゲートを全部通し直す）。「チェックを承知で送れ」「今すぐ絶対におくれ」などの明示の上書き表現は、確認後・金さん本人のときだけ override（根拠を保存）。
 - 経路の棚卸し（`route`/`routes`）: グロボの送信カード・鍵経路のGmail・ふわのDWD・他PC・止めたAI自身の再送を `unchecked` で作る。確かめていない経路を「無い」と扱わない。可の経路が見つかったら、その場で金さんへ提示し実行に移す（数時間待たせない）。
 - 二重送信の防止: カード押下とチャット指示が重なっても各宛先1回だけ。`can-send --sent-count` で送信済みフォルダの実数を必須にする。
+- **RECIPIENT_NOT_APPROVED**（終了値2）は承認外の宛先です。変更後の宛先を含めて承認を取り直します。
+- **INTENT_ALREADY_SENT**（終了値3）は差し替え前の宛先へ送信済みです。送信済みの記録を照合し、再送の要否を金さんに確認します。
+- **CLAIM_ACTIVE**（終了値3）は同じ宛先または同じ会社へ送信中です。処理結果を確認し、再試行前に送信済みを数え直します。
 - `watch --once` は `send-ledger.mjs watch` からも1周ごとに呼ばれる（sweep）。未完チケットの放置・承認済み未送信・未確認経路の放置を chase として検出し、ふわ宛ての outbox 文を作る。
 - `status` / `report` で状態と送信報告を確認する。
 

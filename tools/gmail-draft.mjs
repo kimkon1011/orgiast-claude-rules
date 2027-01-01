@@ -338,7 +338,7 @@ async function inspectOutbound({ to, cc, bcc, body, ledger, user, fetchImpl, get
 
 /** Read the existing MIME headers before sending; include hidden Bcc recipients. */
 export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger(), fetchImpl = gwsFetch, getToken, draft: suppliedDraft, holdId, allowRepeat, home, acquireDedupe = acquireSendDedupe, env = process.env, skipHandbackGuard = false, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, draftReadAt, temaRecord, ackConsistency,
-  recipientHistoryCheck, premiseCheck, searchImpl, premiseSources, judge, ackRecipient, ackPremise, readonlyToken }) {
+  recipientHistoryCheck, premiseCheck, searchImpl, premiseSources, judge, ackRecipient, ackPremise, readonlyToken, beforeDispatch }) {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(id)) throw configError();
   const token = await (getToken ?? (args => mintDwdToken({ ...args, fetchImpl })))({ user, scope: GMAIL_COMPOSE_SCOPE });
   const request = async (url, options = {}) => {
@@ -381,6 +381,7 @@ export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger()
       const result = await checkLiveLinks(shareText, recipients);
       if (result.decision !== 'pass') throw Error(`[SHARE-BEFORE-SEND] ${result.reason}`);
     }
+    if (beforeDispatch) await beforeDispatch();
     const sent = await request('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', {
       method: 'POST', body: JSON.stringify({ id }),
     });

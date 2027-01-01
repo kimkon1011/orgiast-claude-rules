@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { approved } from './approval-evidence.mjs';
-import { normalizeApprovedBody } from './send-approval.mjs';
+import { normalizeApprovedBody, salutationHints } from './send-approval.mjs';
 
 export const SIGNED_APPROVAL_VERSION = 1;
 export const MAX_VALIDITY_MS = 24 * 3600 * 1000;
@@ -62,7 +62,7 @@ export function signedApprovalActive(home, { isLocked = pubFileIsLocked } = {}) 
 function readUsed(home) { try { return JSON.parse(fs.readFileSync(usedFile(home), 'utf8')); } catch { return {}; } }
 
 // 署名の検証だけを行う（宛先・本文の照合は verifyForTarget）。
-export function verifyToken(token, { home, now = Date.now() } = {}) {
+export function verifyToken(token, { home, now = Date.now(), body } = {}) {
   const fail = reason => ({ ok: false, reason });
   try {
     const pub = readSignerPub(home);
@@ -90,7 +90,9 @@ export function verifyToken(token, { home, now = Date.now() } = {}) {
     if (now > exp) return fail('期限切れ');
     if (now + 60000 < issued) return fail('発行時刻が未来');
     if (typeof p.nonce !== 'string' || p.nonce.length < 16) return fail('nonceが不正');
-    if (typeof p.answer !== 'string' || !approved(p.answer, 'mail')) return fail('金さんの回答が送信承認として読めない');
+    const hints = addrs(p.to).filter(address => address.includes('@'));
+    if (body && bodySha256(body) === p.bodySha256) hints.push(...salutationHints(body));
+    if (typeof p.answer !== 'string' || !approved(p.answer, 'mail', hints)) return fail('金さんの回答が送信承認として読めない');
     if (!/^[a-f0-9]{64}$/.test(p.bodySha256 ?? '')) return fail('本文ハッシュが不正');
     if (readUsed(home)[p.nonce]) return fail('使用済み（再利用不可）');
     return { ok: true, payload: p };
@@ -106,7 +108,7 @@ export function findSignedApproval(target, { home, now = Date.now() } = {}) {
   for (const f of files) {
     let token; try { token = JSON.parse(fs.readFileSync(path.join(signedDir(home), f), 'utf8')); } catch { continue; }
     if (token?.payload?.bodySha256 !== hash) continue;
-    const v = verifyToken(token, { home, now });
+    const v = verifyToken(token, { home, now, body: target.body });
     if (!v.ok) { lastReason = v.reason; continue; }
     const p = v.payload;
     if (JSON.stringify(addrs(p.to)) !== JSON.stringify(addrs(target.to))) { lastReason = '宛先が承認と違う'; continue; }

@@ -12,7 +12,7 @@ import {
 } from './order-format-guard.mjs';
 
 import { launchTimeFromId, readOrders, normalizeToStandardBlocks, findUnreadable } from './lib/order-parse.mjs';
-import { parseOrderEntries } from './order-pickup-watch.mjs';
+import { buildReissueBlock, parseOrderEntries } from './order-pickup-watch.mjs';
 
 const now = Date.parse('2026-12-18T10:00:00+09:00');
 const ago = minutes => new Date(now - minutes * 60000).toISOString();
@@ -109,6 +109,7 @@ test('ラベルとID表記に対応し、日付風の数字は6〜9桁に限定'
 
 const order = 'order-004.md';
 const log = 'order-format-guard-log.md';
+const report = 'owner-basis-findings.md';
 // 登録対象は000と018。自PCを000として相互監視を試す。
 const self = 'order-format-guard-heartbeat-000.json';
 const peer = 'order-format-guard-heartbeat-018.json';
@@ -143,6 +144,15 @@ async function fakeDrive(f, { changed = false, intervened = false, mismatches = 
     driveApi: async (token, url, opts) => {
       assert.equal(token, 'fixture');
       const { pathname, searchParams: params } = new URL(url);
+      if (opts?.method === 'POST') {
+        assert.equal(params.get('uploadType'), 'multipart');
+        const [, meta, body] = opts.body.split('\r\n\r\n');
+        const { name } = JSON.parse(meta.split('\r\n')[0]);
+        assert.equal(name, report);
+        calls.push(name + ':create');
+        f.write(name, body.split('\r\n--')[0]);
+        return Response.json({ id: name });
+      }
       const name = pathname.split('/files/')[1].split('/')[0];
       const fields = params.get('fields');
       const head = heads.get(name) ?? 'v1';
@@ -184,7 +194,7 @@ async function fakeDrive(f, { changed = false, intervened = false, mismatches = 
     },
   });
   return { drive, calls, deps: {
-    read: (name, fileId) => name === order || name === log ? drive.read(name, fileId) : f.io.read(name),
+    read: (name, fileId) => [order, log, report].includes(name) ? drive.read(name, fileId) : f.io.read(name),
     write: drive.write,
   } };
 }
@@ -194,6 +204,9 @@ test('直前の版を確認して1回更新、読み戻し一致、ログ1行、
   const { deps, calls } = await fakeDrive(f);
   assert.equal(await f.run(deps), 0);
   assert.equal(await f.run(deps), 0);
+  assert.equal(calls.filter(c => c === report + ':create').length, 1);
+  assert.equal(calls.filter(c => c === report + ':patch').length, 1);
+  assert.equal(f.read(report), '該当なし（照合 0 件）\n');
   for (const name of [order, log]) {
     assert.equal(calls.filter(c => c === name + ':patch').length, 1);
     assert.equal(calls.filter(c => c === name + ':history').length, 2);
@@ -329,7 +342,8 @@ test('解析不能通知はJSTの期間内だけを全PCでまとめ、行移動
     '## 指示 20261218-2460-？', '## 指示 20261131-？'].join('\n'));
   f.write('order-014.md', boundary);
   assert.equal(await f.run(deps, ['--dry-run']), 0);
-  assert.equal(f.output.length, 1);
+  assert.equal(f.output.filter(line => line.startsWith('通知予定')).length, 1);
+  assert.ok(f.output.includes('該当なし（照合 0 件）'));
   assert.equal(f.inbox.length, 0);
   assert.equal(await f.run(deps), 0);
   assert.deepEqual(f.inbox.map(item => item.text), [
@@ -383,6 +397,107 @@ test('書式表で共通読取・見張り・補修後の旧式が一致し、�
     assert.ok(verifyOnlyInserted(text, fixed, missing(text).map(t => t.id)), text);
   }
 });
+
+function ownerFixture(t) {
+  const f = fixture(t);
+  const at = '2027-01-03T02:00:00+09:00';
+  f.write('order-pickup-status.modified', at);
+  const deps = { now: Date.parse(at), config: { pcs: ['008', '000', '014', '011'], peers: [] } };
+  return { ...f, scan: (extra, args) => f.run({ ...deps, ...extra }, args) };
+}
+
+const block = (id, body = '') => `## 指示 ${id}\n指示ID: ${id}\n${body}\n`;
+const validBasis = '担当の根拠: PC役割表#008 「その他イベント・Discord送信」';
+
+test('補修不要の通常指示と代行は照合し、旧指示・定型・期間外を除いた件数で上書きする', async t => {
+  const f = ownerFixture(t);
+  f.write(report, '前回の記録');
+  f.write('order-008.md', [
+    block('20270102-2359-008-old', '担当の根拠: 前例'),
+    block('20270103-0000-008-event', validBasis),
+    block('20270103-0040-008-fuwa-patrol'),
+    block('20270103-0050-008-event-r1', validBasis),
+    block('20270105-0100-008-later'),
+  ].join('---\n'));
+  const original = '20270103-0000-008-event';
+  f.write('order-011.md', buildReissueBlock({
+    entry: { id: original, pc: '008', body: block(original, validBasis) },
+    newId: original + '-to011-r1', pc: '011', reason: '心拍が古い', reassign: true,
+  }));
+  assert.equal(await f.scan(), 0);
+  assert.equal(f.read(report), '該当なし（照合 3 件）\n');
+  assert.deepEqual(f.inbox, []);
+});
+
+test('全PCを時刻順に照合し、warn・rejectは記録のみ、stopは同じ状態で1回だけ通知', async t => {
+  const f = ownerFixture(t);
+  const topic = 'kaizen-kinotec-contact';
+  const first = block('20270103-0115-014-' + topic, '担当の根拠: 送信チェックをしているから014');
+  const second = block('20270103-0120-000-' + topic, '担当の根拠: 全体設計だから000');
+  f.write('order-014.md', first);
+  f.write('order-000.md', second);
+  assert.equal(await f.scan(), 0);
+  assert.match(f.read(report), /OWNER_BASIS_NO_CITATION/);
+  assert.match(f.read(report), /PC=000 ID=20270103-0120-000-.* OWNER_CHURN_NO_REASON/);
+  assert.match(f.read(report), /OWNER_CHURN 担当が 1 回/);
+  assert.equal(f.inbox.length, 0);
+
+  f.write('order-014.md', first + '---\n' + block('20270103-0130-014-' + topic + '-r1'));
+  f.write('order-000.md', second + '---\n' + block('20270103-0140-000-' + topic + '-r2'));
+  f.write('order-008.md', block('20270103-0155-008-' + topic, validBasis));
+  const prior = f.read(report);
+  assert.equal(await f.scan({}, ['--dry-run']), 0);
+  assert.match(f.output.join('\n'), /OWNER_CHURN 担当が 4 回付け替わった（014→000→014→000→008）/);
+  assert.equal(f.read(report), prior);
+  assert.equal(f.inbox.length, 0);
+  assert.equal(await f.scan(), 0);
+  assert.equal(f.inbox.length, 1);
+  assert.match(f.inbox[0].text, /kaizen-kinotec-contact.*014→000→014→000→008/);
+  assert.match(f.read(report), /PC=008 ID=20270103-0155-008-kaizen-kinotec-contact OWNER_CHURN /);
+  assert.equal(f.read(report).match(/OWNER_CHURN_NO_REASON/g).length, 4);
+  assert.equal(await f.scan(), 0);
+  assert.equal(f.inbox.length, 1);
+});
+
+test('照合結果の412は版を読み直し、3回目も失敗したらattemptで報告する', async t => {
+  const f = ownerFixture(t);
+  f.write('order-008.md', block('20270103-0100-008-test'));
+  const errors = [];
+  let attempts = 0;
+  const deps = {
+    stderr: (...parts) => errors.push(parts.join(' ')),
+    write: (name, text, old) => {
+      if (name === report) {
+        attempts++;
+        assert.equal(old.text, attempts === 1 ? '' : String(attempts - 1));
+        f.write(name, String(attempts));
+        throw new Error('412 conflict');
+      }
+      return f.io.write(name, text, old);
+    },
+  };
+  assert.equal(await f.scan(deps), 1);
+  assert.equal(attempts, 3);
+  assert.deepEqual(errors, [report + ' 412 conflict']);
+});
+
+test('1台の読み取り失敗後も別PCの補修と照合を続ける', async t => {
+  const f = ownerFixture(t);
+  const errors = [];
+  f.write('order-014.md', '## 指示 20270103-0155-014-test\n' + validBasis);
+  assert.equal(await f.scan({
+    stderr: (...parts) => errors.push(parts.join(' ')),
+    read: name => {
+      if (name === 'order-008.md') throw new Error('読取失敗');
+      return f.io.read(name);
+    },
+  }), 1);
+  assert.deepEqual(errors, ['008 読取失敗']);
+  assert.match(f.read('order-014.md'), /指示ID: 20270103-0155-014-test/);
+  assert.match(f.read(report), /PC=014 .*OWNER_BASIS_PC_MISMATCH/);
+  assert.equal(f.inbox.length, 0);
+});
+
 test('本文の引用・催促・取消・助詞で始まる言及は起動対象にも不明見出しにもならない', () => {
   for (const text of [`指示 ${id} は取り消す。`, `本文\n- ${canonical}`, `本文\n**${canonical}**`, `## 取消 ${id}\n- ${canonical}`,
     ...['開始確認の催促', '催促', '取消', '取り消し'].map(k => `## ${k} ${id}（例）`),

@@ -12,12 +12,15 @@ import { resolvePcNumber } from './lib/pc-number.mjs';
 import { pickupEvidence } from './order-pickup-watch.mjs';
 import { findOrderDriveFile, getOrderDriveToken } from './lib/drive-order-append.mjs';
 import { driveApi } from './lib/drive-auth.mjs';
+import { evaluateOwnerBasis, findOwnerChurn, targetPcOf } from './lib/owner-basis.mjs';
 
 const LOG = 'order-format-guard-log.md';
 const HOME = process.env.ORGIAST_HOME || os.homedir();
 const hash = text => createHash('sha256').update(text).digest('hex');
 const conflict = error => error.status === 412 || /^412\b/.test(error.message);
 const heartbeat = pc => `order-format-guard-heartbeat-${pc}.json`;
+
+const OWNER_REPORT = 'owner-basis-findings.md';
 
 // 発行者がIDに少し先の時刻を付けることがあるため、未来側も同じ幅まで対象にする（2027-01-01 実測）。
 export function findMissingIdHeadings(text, { now = Date.now(), maxAgeHours = 24, pickedIds = [] } = {}) {
@@ -211,9 +214,35 @@ async function appendLog(io, lines) {
   }
 }
 
-async function inspectOrder(pc, { io, now, config, dry, output, notify, invalidHeadings }) {
+async function writeOwnerReport(io, text) {
+  for (let attempt = 1; ; attempt++) {
+    const old = await io.read(OWNER_REPORT);
+    try {
+      return await io.write(OWNER_REPORT, text, old);
+    } catch (error) {
+      if (!conflict(error) || attempt >= 3) throw error;
+    }
+  }
+}
+
+function inspectOwners(pc, text, { now, maxAgeHours, rows, enforceFrom, orders, findings }) {
+  // readOrders は見出しを正規化してから parseOrders で分割し、取消・催促を除外する。
+  for (const { id, body } of readOrders(text)) {
+    const placedAt = placedAtFromId(id);
+    const age = now - placedAt;
+    if (!(age >= 0 && age <= maxAgeHours * 3600000)) continue;
+    const targetPc = targetPcOf(id, pc, body);
+    const result = evaluateOwnerBasis({ id, enforceFrom, orderText: body, targetPc, rules: rows });
+    if (result.skipped) continue;
+    orders.push({ id, pc, placedAt, text: body });
+    for (const finding of result.findings) findings.push({ id, pc: targetPc, ...finding });
+  }
+}
+
+async function inspectOrder(pc, { io, now, config, dry, output, notify, invalidHeadings, inspectBasis }) {
   const name = `order-${pc}.md`;
   const order = await io.read(name);
+  await inspectBasis(order.text);
   const window = { now, maxAgeHours: config.maxAgeHours };
   for (const { lineIndex, heading } of findUnparsableHeadings(order.text, window)) {
     invalidHeadings.push({ pc, lineIndex, heading });
@@ -346,8 +375,18 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     });
   }
   const invalidHeadings = [];
+  const orders = [];
+  const findings = [];
+  let ownerRules;
+  await attempt('owner-rules.json', () => {
+    const rules = JSON.parse(fs.readFileSync(new URL('../config/owner-rules.json', import.meta.url), 'utf8'));
+    if (!rules.rows?.length || !Number.isFinite(Date.parse(rules.enforceFrom))) throw new Error('規則表または適用開始日時が不正です');
+    ownerRules = rules;
+  });
   for (const target of config.pcs) {
-    await attempt(target, () => inspectOrder(target, { io, now, config, dry, output, notify, invalidHeadings }));
+    const inspectBasis = text => ownerRules && attempt('担当の根拠 ' + target, () =>
+      inspectOwners(target, text, { now, maxAgeHours: config.maxAgeHours, ...ownerRules, orders, findings }));
+    await attempt(target, () => inspectOrder(target, { io, now, config, dry, output, notify, invalidHeadings, inspectBasis }));
   }
   if (invalidHeadings.length) {
     // 行の移動やPCの走査順で同じ集合を再通知しない。
@@ -355,6 +394,21 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     const key = 'headings-' + hash(JSON.stringify([...keys].sort()));
     const rows = invalidHeadings.map(({ pc, lineIndex, heading }) => `PC=${pc} ${lineIndex + 1}行目 ${heading}`);
     await attempt('解析不能通知', () => notify(key, 'invalid', ['指示見出しを解析できません', ...rows].join('\n')));
+  }
+
+  if (ownerRules) {
+    await attempt('担当の付け替え', () => {
+      findings.push(...findOwnerChurn(orders, { now, windowHours: config.maxAgeHours }));
+    });
+    await attempt(OWNER_REPORT, () => {
+      const lines = findings.map(f => `${at} PC=${f.pc} ID=${f.id} ${f.code} ${f.message}`);
+      const report = lines.length ? lines.join('\n') : `該当なし（照合 ${orders.length} 件）`;
+      return dry ? output(report) : writeOwnerReport(io, report + '\n');
+    });
+    for (const f of findings) {
+      if (f.code !== 'OWNER_CHURN' || f.severity !== 'stop') continue;
+      await attempt('担当の付け替え通知', () => notify('owner-churn-' + hash(f.topic), f.id, `${f.id} ${f.message}`));
+    }
   }
   await attempt('order-pickup-status.md', async () => {
     const { modifiedMs } = await io.read('order-pickup-status.md');

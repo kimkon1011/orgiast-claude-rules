@@ -1,4 +1,4 @@
-export const EXCLUSION_CATEGORIES = ['self-sent', 'handled', 'notification', 'sticker-image-empty'];
+export const EXCLUSION_CATEGORIES = ['self-sent', 'handled', 'notification', 'sticker-image-empty', 'duplicate-mailbox'];
 const EMPTY = /^(?:\s|[（(\[【](?:スタンプ|sticker|画像|image)[）)\]】])*$/i;
 
 export const hasMessageText = item => !EMPTY.test(String(item.text ?? item.body ?? ''));

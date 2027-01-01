@@ -3,6 +3,33 @@ import { inboundKind, isOwnMessage } from './newer-inbound.mjs';
 // 送信前の8項目。外部I/Oを持たず、取得不能と空の履歴を区別する。
 export const normalizeSubject = value => String(value ?? '').normalize('NFKC').replace(/(?:(?:re|fwd?)\s*:|\s)/gi, '').toLowerCase();
 export const addresses = value => (Array.isArray(value) ? value : [value]).flatMap(v => String(v ?? '').split(/[,;]+/)).map(v => (v.match(/<([^>]+)>/)?.[1] || v).trim().toLowerCase()).filter(Boolean);
+const personalOrInternal = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.co.jp', 'ymail.ne.jp', 'icloud.com', 'me.com', 'outlook.com',
+  'outlook.jp', 'hotmail.com', 'hotmail.co.jp', 'live.jp', 'live.com', 'msn.com', 'aol.com', 'nifty.com',
+  'docomo.ne.jp', 'ezweb.ne.jp', 'au.com', 'softbank.ne.jp', 'i.softbank.jp', 'proton.me', 'protonmail.com', 'orgiast.jp',
+]);
+export function orgDomains(value) {
+  const domains = new Set();
+  for (const address of addresses(value)) {
+    const domain = address.match(/^[^\s@]+@([\w-]+(?:\.[\w-]+)+)$/)?.[1];
+    if (domain && !personalOrInternal.has(domain)) domains.add(domain);
+  }
+  return domains;
+}
+export function stripSalutation(text) {
+  const lines = String(text ?? '').trim().split(/\r?\n/);
+  let start = lines.findIndex(line => /^\s*(?:いつもお世話に|お世話になっております|お世話になります)/.test(line));
+  if (start < 0) {
+    start = 0;
+    while (start < lines.length) {
+      const line = lines[start].trim();
+      if (line && !/(?:様|御中|さん)$/.test(line)
+        && !/^[^、。！？]*(?:株式会社|有限会社|合同会社|合資会社|一般社団法人|（株）|\(株\)|㈱)[^、。！？]*$/.test(line)) break;
+      start++;
+    }
+  }
+  return lines.slice(start).join('\n').trim();
+}
 // required: 常に照合。optional: readerを持たない経路だけ警告、readerの取得失敗は停止。
 // LINEはSupabase、BeeperはローカルAPIの履歴readerが既に存在するため、未対応と決めつけない。
 const commonSupport = { sentHistory: 'required', recentSent: 'required', followupLedger: 'required', scheduledSends: 'required', otherPcState: 'required', directives: 'required', calendarEvents: 'required', requiredCc: 'required', draftReadAt: 'required' };
@@ -143,12 +170,29 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.length > 0 ? input.dedupeKey : undefined;
   // 個別の重複キーがある定型通知でも、同文の再送は止める。台帳には本文を残さない。
   const exactAiBody = row => Boolean(opts.aiBodyHash && text && (row.bodyHash === opts.aiBodyHash || bodyOf(row) === text));
+  const recipients = mail => new Set([...addresses(mail.to), ...addresses(mail.cc)]);
+  const current = recipients(input), domains = orgDomains([...current]);
+  const body = stripSalutation(text), reported = new Set();
+  function checkOrganization(row, windowMs) {
+    if (input.threadId && row.threadId === input.threadId) return;
+    if (!domains.size || !inWindow(atOf(row), windowMs, false) || (row.id && reported.has(row.id))) return;
+    const previous = recipients(row);
+    if (previous.size === current.size && [...previous].every(address => current.has(address))) return;
+    const domain = [...orgDomains([...previous])].find(d => domains.has(d));
+    if (!domain || !(subjectMatches(row) || sameBody(body, stripSalutation(bodyOf(row))))) return;
+    if (row.id) reported.add(row.id);
+    const where = [row.at ?? row.sentAt ?? row.timestamp, row.to, row.subject || row.id].join(' ');
+    add('DUP_SAME_ORG', 1, where, '未送信', row.subject || row.id,
+      `同じ会社（@${domain}）へ同じ用件を別の宛先（${row.to}）で送信済みです。宛先の変更なら、先に送った分の扱いを金さんに確認してください（両方送るには明示の承認が必要）`);
+  }
   for (const row of input.recentSent || []) {
+    checkOrganization(row, 600000);
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
     if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (exactAiBody(row) || dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || sameBody(text, bodyOf(row)))))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
+    checkOrganization(row, 14 * 86400000);
     const duplicateId = input.draftId && row.draftId === input.draftId;
     const at = atOf(row);
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { assertSendConsistency } from './send-consistency-check.mjs';
+import { assertSendConsistency, gmailData, readRecentSent } from './send-consistency-check.mjs';
 import { sendDraft, runCli } from './gmail-draft.mjs';
 import { sendDiscordDm as realDiscordDm } from './discord-dm.mjs';
 import { run as lineRun } from './line-channel.mjs';
@@ -23,6 +23,43 @@ const blocked = home => check(home, {unverified:['sentHistory']});
 const pass = home => check(home, {});
 const cleanup=async()=>({ok:true});
 const res=(data,status=200)=>new Response(JSON.stringify(data),{status});
+test('Gmailの組織検索はCCを含め、個人用を除外し、期間ごとに同じIDを1回だけ取得する', async () => {
+ const input = { channel: 'gmail', to: 'one@a.test', cc: 'two@b.test, three@gmail.com', now, threadId: 't' };
+ const queries = [], reads = [];
+ const deps = { isGmailUnavailable: () => null, getToken: async () => 'mock', fetchImpl: async url => {
+   const { pathname, searchParams } = new URL(url);
+   if (pathname.endsWith('/messages')) {
+     const q = searchParams.get('q');
+     queries.push(q);
+     return res({ messages: [{ id: 'same' }, ...(q.includes('to:b.test') ? [{ id: 'cc-only' }] : [])] });
+   }
+   if (pathname.includes('/messages/')) {
+     const id = pathname.split('/').at(-1);
+     reads.push(id);
+     return res({ id });
+   }
+   return res({});
+ }};
+ const history = await gmailData(input, deps);
+ assert.deepEqual(history.failures, []);
+ for (const rows of [history.sentHistory, await readRecentSent(input, deps)]) assert.deepEqual(rows.map(r => r.id), ['same', 'cc-only']);
+ assert.deepEqual(reads, ['same', 'cc-only', 'same', 'cc-only']);
+ for (const domain of ['a.test', 'b.test']) {
+   assert.ok(queries.includes(`in:sent to:${domain} newer_than:14d`));
+   assert.ok(queries.includes(`in:sent to:${domain} after:${Date.parse(now) / 1000 - 600}`));
+ }
+ assert.ok(!queries.some(q => q.includes('to:gmail.com')));
+ assert.ok(queries.some(q => q.includes('to:one@a.test after:')));
+});
+test('ドメイン検索だけの失敗も履歴・直前とも未確認で止まる', async t => {
+ const mail = { channel: 'gmail', to: 'one@a.test', text: '送信本文', now, threadId: 't' };
+ const deps = { home: temp(t), isGmailUnavailable: () => null, getToken: async () => 'mock',
+   fetchImpl: async url => res({}, new URL(url).searchParams.get('q')?.includes('to:a.test ') ? 503 : 200) };
+ const { failures } = await gmailData(mail, deps);
+ assert.ok(failures.includes('sentHistory'));
+ await assert.rejects(assertSendConsistency(mail, { ...deps, collect: async () => ({ ...mail, unverified: failures }) }),
+   error => ['UNVERIFIED_sentHistory', 'UNVERIFIED_recentSent'].every(code => error.findings.some(f => f.code === code)));
+});
 function temp(t){const home=fs.mkdtempSync(path.join(os.tmpdir(),'send-integration-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
 test('Gmail共通入口: NGでPOSTゼロ、合格後だけ送信・後始末',async t=>{
  const home=temp(t);let posts=0,cleaned=0;
@@ -30,6 +67,20 @@ test('Gmail共通入口: NGでPOSTゼロ、合格後だけ送信・後始末',as
  const args={id:'draft',home,draft,ledger:{domains:[],addresses:[]},getToken:async()=> 'mock-token',fetchImpl:async()=>{posts++;return res({id:'message',threadId:'thread'});},acquireDedupe:async()=>({recordSuccess(){},release(){}}),cleanup:async()=>{cleaned++;return{ok:true};}};
  await assert.rejects(sendDraft({...args,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);assert.equal(cleaned,0);
  assert.equal((await sendDraft({...args,recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck:pass(home)})).sentMessageId,'message');assert.equal(posts,1);assert.equal(cleaned,1);
+});
+test('台帳の最終照合はGmail整合性検査後、送信POST直前に実行する', async t => {
+ const calls = [], home = temp(t);
+ const draft = { message: { threadId: 'thread', payload: { mimeType: 'text/plain', headers: [{ name: 'To', value: 'a@example.com' }],
+   body: { data: Buffer.from('本文').toString('base64url') } } } };
+ const args = { id: 'draft', home, draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock',
+   fetchImpl: async () => { calls.push('send'); return res({ id: 'msg', threadId: 't' }); },
+   consistencyCheck: async () => { calls.push('consistency'); return { ok: true }; },
+   acquireDedupe: async () => ({ recordSuccess() {}, release() { calls.push('release'); } }), cleanup };
+ await assert.rejects(sendDraft({ ...args, beforeDispatch: async () => { calls.push('hold'); throw Error('held'); } }), /held/);
+ assert.deepEqual(calls, ['consistency', 'hold', 'release']);
+ calls.length = 0;
+ await sendDraft({ ...args, beforeDispatch: async () => { calls.push('pass'); } });
+ assert.deepEqual(calls, ['consistency', 'pass', 'send']);
 });
 test('Gmail --ack-consistencyでも新ゲートNGを迂回しない',async t=>{
  const home=temp(t);

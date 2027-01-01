@@ -14,9 +14,9 @@ export function textOf(e) {
 export function human(e) {
   return roleOf(e) === 'user' && !(Array.isArray(contentOf(e)) && contentOf(e).some(b => b.type === 'tool_result')) && !/^\s*<(?:system-reminder|task-notification|local-command|command-name)/.test(textOf(e));
 }
-export function approved(text, kind) {
+export function approved(text, kind, recipientHints) {
   const s = text.trim();
-  if (kind === 'mail' && ['IDENTITY_ONLY', 'DATETIME_ONLY', 'QUESTION', 'REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(s).kind)) return false;
+  if (kind === 'mail' && ['IDENTITY_ONLY', 'DATETIME_ONLY', 'QUESTION', 'REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(s, { recipientHints }).kind)) return false;
   if (/送らないで|送信しないで|消さないで|削除しないで|まだ送らない|待って|やめて|取り消し|取消|禁止|不可|ダメ|駄目|\bNG\b|(?:よい|いい)か(?:[?？]?$|確認)|ません|(?:OK|はい|承認)(?:では|じゃ)?ない|\b(?:not|no|don't|stop)\b/i.test(s)) return false;
   if (kind === 'mail' && /おくらないで|まだおくらない/.test(s)) return false;
   // Reaffirming a send instruction may be a question; revocations above still win.
@@ -26,11 +26,11 @@ export function approved(text, kind) {
   return kind === 'mail' ? /(?:送って|おくって|送っといて|おくっといて|送信して)(?:よい|いい|ください|下さい)?|送信を許可/.test(s)
     : /削除して(?:よい|いい|ください|下さい)?|消して(?:よい|いい|ください|下さい)?|削除を許可/.test(s);
 }
-export function approvedAfter(rows, matches, kind) {
+export function approvedAfter(rows, matches, kind, recipientHints) {
   // The latest human turn controls consent; tool results never count as consent/revocation.
   let u = -1;
   for (let i = 0; i < rows.length; i++) if (human(rows[i])) u = i;
-  if (u < 0 || !approved(textOf(rows[u]), kind)) return false;
+  if (u < 0 || !approved(textOf(rows[u]), kind, recipientHints)) return false;
   for (let i = u - 1; i >= 0; i--) {
     if (human(rows[i])) break;
     if (roleOf(rows[i]) === 'assistant' && matches(textOf(rows[i]))) return true;

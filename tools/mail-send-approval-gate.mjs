@@ -10,7 +10,7 @@ import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, op
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { detectPlaceholders, PLACEHOLDER_REASON } from './lib/placeholder-detect.mjs';
 import { isEntry } from './is-entry.mjs';
-import { validApprovalMarker } from './lib/send-approval.mjs';
+import { validApprovalMarker, salutationHints } from './lib/send-approval.mjs';
 import { findSignedApproval, consumeSignedApproval, signedApprovalActive } from './lib/signed-approval.mjs';
 import { hasActiveHandoffApproval } from './lib/kim-ai-handoff-approval.mjs';
 import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
@@ -133,12 +133,14 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
     if (unattended) return block(HEADLESS_REASON);
     const rows = readEvidence(input);
     const latestHuman = rows.findLast(human);
-    if (!latestHuman || !approved(textOf(latestHuman), 'mail')) return block(APPROVAL_MISSING_REASON);
+    if (!latestHuman) return block(APPROVAL_MISSING_REASON);
     for (const target of targets) {
       // HUMAN-ONLY タグは送信前に外れるので、表示照合も除去後本文で行う（ハッシュ計算は触らない）。
       const body = normalize(stripHumanOnly(target.body));
+      const hints = [...ledgerAddresses(target.to), ...salutationHints(body)];
+      if (!approved(textOf(latestHuman), 'mail', hints)) return block(APPROVAL_MISSING_REASON);
       // Exact containment also catches edits in the middle of a long message.
-      if (!body || !approvedAfter(rows, text => normalize(text).includes(body), 'mail')) return block(BODY_NOT_SHOWN_REASON);
+      if (!body || !approvedAfter(rows, text => normalize(text).includes(body), 'mail', hints)) return block(BODY_NOT_SHOWN_REASON);
       if (target.draftId || (target.to && target.subject)) registerCard({ ...target, channel: target.channel || 'gmail', shownTo: 'user' }, { home });
     }
     return { decision: 'pass' };

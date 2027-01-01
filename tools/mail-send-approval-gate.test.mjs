@@ -189,6 +189,17 @@ import { judgeLive as realJudgeLive } from './mail-send-approval-gate.mjs';
 const judgeLive=(input,deps={})=>realJudgeLive(input,{consistencyCheck:async()=>({ok:true}),...deps});
 const evidence = body => [{type:'assistant',content:body},{type:'user',content:'送ってよいです。'}];
 
+test('メール承認は送信対象ごとのToと本文冒頭の宛名だけを照合する', () => {
+  const body = '木下 大輔様\n\nお世話になっております。\n佐藤様に確認しました。';
+  const run = content => judge({ tool_name: 'mcp__claude_ai_Gmail__send_message',
+    tool_input: { to: 'kinoshita@example.test', body },
+    transcript: [{ type: 'assistant', content: body }, { type: 'user', content }] }, { env: {} }).decision;
+  assert.equal(run('木下さんに送って'), 'pass');
+  assert.equal(run('kinoshita@example.testへ送って'), 'pass');
+  assert.equal(run('佐藤さんに送って'), 'block');
+  assert.equal(run('別の人に送って'), 'block');
+});
+
 test('unapproved send is denied without collecting remote consistency history', async () => {
   let checks = 0;
   const result = await realJudgeLive({

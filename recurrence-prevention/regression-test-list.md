@@ -243,3 +243,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2026-12-30〜31、新しく作ったカフェbotが、018 の Claude Code で進める指示の仕事で、各PC・Drive・Gmail・1Password を自分で操作した。018 の検知は集計側で1か月止まっていたのに、朝報は「0件」と出していた。
 - 週次テスト：`node --test tools/grobo-direct-exec-audit.test.mjs tools/grobo-direct-report.test.mjs`。検知停止中のPCが「0件」ではなく「未確認」と出ることを確かめる。
 - 効き目の数え方：毎週、朝報の「グロボ直接実行（検知）」の違反件数をPC別に足し、検知停止の台数と並べて記録する。比べる元の値は 000 の 12/28 187件・12/29 104件・12/30 45件・12/31 101件（22:47時点）。停止中のPCは測定不能とし、0件に数えない。2027-01-31 に数え直す。
+
+## RT-43 送信中に宛先・文面が変わっても、旧版と新版の両方を送らない（事故#108・指示 20270102-0215-008-kaizen-duplicate-send）
+- 発端：2027-01-02 01:04:38 と 01:06:13、キノテック様へ同じ本文を共通窓口（ktinfo@）と木下様（kinoshita@）の2通で送った。01:02 の「過去の担当者に送って」が承認と判定され、重複の検査はアドレス単位だったため、どちらでも止まらなかった。
+- 週次テスト：`node --test tools/duplicate-send-108.test.mjs tools/send-consistency.test.mjs tools/send-unblock.test.mjs tools/send-ledger.test.mjs tools/send-approval.test.mjs`。①承認の後の宛先変更指示は EDIT_REQUEST ②同じ会社・別の宛先・同文は DUP_SAME_ORG で止める（同じスレッドの返信と別件は止めない）③送る直前の再確認で CHANGED_AFTER_APPROVAL／HELD_FOR_CHANGE ④チケットの宛先差し替えは RECIPIENT_NOT_APPROVED／INTENT_ALREADY_SENT。
+- 効き目の数え方：毎週、Gmail の送信済み（seisaku-team@・kim@・cr@）で「14日以内・同じドメイン・件名一致、かつ別スレッド・別アドレス」の組を数える。比べる元の値は 2027-01-02 の1組（#108）。2027-01-31 に数え直す。

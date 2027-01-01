@@ -9,7 +9,7 @@ import { loadConfig as loadLedgerConfig, reserveApprovals } from './lib/send-led
 import { nextStepsOutput } from './lib/send-unblock.mjs';
 import { judgeInstruction, classifyRecipient, decideMode } from './lib/send-instruction-judge.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
-  verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
+  verifyApproval, recheckApproval, changeHold, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
   hashBody, addresses, recipientKey, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
   resolveAddress, applyResolvedAddress, mailAt, parseOrder } from './lib/send-ledger.mjs';
 export { reserveApprovals };
@@ -52,7 +52,7 @@ export async function withLedgerLock(dir, fn) {
           try { process.kill(owner.pid, 0); } catch (probe) { dead = probe.code === 'ESRCH'; }
         }
       } catch { /* An incomplete lock is not proof that its owner died. */ }
-      if (!dead) throw Error('送信台帳を別の実行が更新中です（state.lock）');
+      if (!dead) throw failure('LEDGER_BUSY', '送信台帳を別の実行が更新中です（state.lock）');
       // Recover under a second exclusive lock so another recoverer cannot rename a new owner's lock.
       fs.renameSync(lock, `${lock}.abandoned.${Date.now()}.${process.pid}`);
       fd = fs.openSync(lock, 'wx');
@@ -442,6 +442,34 @@ export async function setAddress(state, id, input, cfg, deps, now) {
     addressEvidence: { method: 'history-365', by: input.by, at: iso(now), messages: evidence }, updatedAt: iso(now) }, now);
   await deps.save(state, now); return state.items[id];
 }
+// 実行中は state.lock を保持する。ふわや別プロセスから届いた保留も次の watch を待たずに適用する。
+async function pendingHold(state, id, deps, now) {
+  const latest = await deps.reloadEntry?.(id);
+  if (['held', 'superseded'].includes(latest?.status)) return latest;
+  for (const request of await deps.readInbox?.() || []) {
+    if (request.input?.command !== 'hold' || state.inboxProcessed.includes(request.id)) continue;
+    try {
+      changeHold(state, request.input, now);
+      state.inboxProcessed.push(request.id);
+    } catch (error) { noteError(state, `inbox:${request.id}`, error, now); }
+  }
+  return state.items[id].status === 'held' ? state.items[id] : null;
+}
+
+async function blockHeldEntry(state, entry, latest, cfg, deps, now) {
+  // 通知・振り替えは既存の blocked 経路で行い、保存時は必ず保留・差し替え状態を維持する。
+  const id = entry.id, reason = latest.statusReason || '送信直前に保留または差し替えを確認しました';
+  const working = { ...state, items: { ...state.items, [id]: entry } };
+  const save = async (snapshot, at) => {
+    const blocked = snapshot.items[id];
+    state.items[id] = { ...blocked, ...latest, statusReason: reason, blockCode: 'HELD_FOR_CHANGE',
+      escalations: blocked.escalations, kimNotices: blocked.kimNotices };
+    await deps.save(state, at);
+  };
+  await blockEntry(working, id, reason, 'HELD_FOR_CHANGE', cfg, { ...deps, save }, now);
+  return state.items[id];
+}
+
 export async function executeEntry(state, id, cfg, deps, now, { dryRun = false } = {}) {
   let entry = state.items[id];
   if (!entry) throw Error('台帳IDがありません');
@@ -451,7 +479,7 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
     entry.executionAttempts = [...(entry.executionAttempts || []), { at: iso(now), executor: cfg.hostPC }];
     if (entry.channel !== 'mail') throw failure('UNSUPPORTED_CHANNEL', 'この実行口はメールのみ対応しています');
     const verified = await verifyApproval(entry, cfg, deps, now);
-    if (!verified.ok) throw failure('APPROVAL_UNVERIFIED', verified.reason);
+    if (!verified.ok) throw failure(verified.blockCode || 'APPROVAL_UNVERIFIED', verified.reason);
     if (!cfg.mailboxes.includes(entry.from)) throw failure('SENDER_NOT_DELEGATED', '差出人が委任済みメールボックスではありません');
     if (entry.addressPending || !addresses(entry.to).length) throw failure('ADDRESS_UNRESOLVED', '送信先アドレスが未解決です');
     entry.approval = verified.approval;
@@ -475,10 +503,29 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
       || draft.subject !== entry.subject || draft.hasAttachments) throw failure('BODY_MISMATCH', '下書き本文・宛先・差出人・件名・添付が承認範囲と一致しません');
     const gate = await deps.judge(entry, state);
     if (gate.decision !== 'pass') throw failure('GATE_BLOCKED', gate.reason || '送信ゲートで停止しました');
+    const checkDispatch = async () => {
+      let check, held;
+      try {
+        check = await recheckApproval(entry, cfg, deps, now);
+        held = await pendingHold(state, id, deps, deps.clock?.() || now);
+      } catch { throw failure('APPROVAL_UNVERIFIED', '送信直前に承認チャット・台帳・保留要求を確認できません'); }
+      if (held) throw Object.assign(failure('HELD_FOR_CHANGE', '送信保留中です'), { held });
+      if (check) throw failure(check, check === 'CHANGED_AFTER_APPROVAL' ? '承認後に取消・修正指示があります' : '送信直前に承認を確認できません');
+    };
+    await checkDispatch();
     const dispatchAt = deps.clock?.() || now;
     entry = state.items[id] = transition(entry, 'executing', '送信実行中', dispatchAt, { sendAttemptAt: iso(dispatchAt) });
     await deps.save(state, dispatchAt); // Durable reservation before any network send.
-    const sent = await deps.sendDraft(entry, draft);
+    // 予約保存後も Gmail の履歴・共有リンク照合に時間がかかる。POST 前に届いた変更も拾う。
+    const sent = await deps.sendDraft(entry, draft, async () => {
+      try { await checkDispatch(); }
+      catch (error) {
+        // このコールバック内だけは POST 未実行が確定している。通信エラー時の予約は解除しない。
+        delete entry.sendAttemptAt;
+        if (error.held) error.held = { ...error.held, sendAttemptAt: undefined };
+        throw error;
+      }
+    });
     const acceptedAt = deps.clock?.() || now;
     entry = state.items[id] = transition(entry, 'sent_unverified', '送信受付済み・実績読み戻し中', acceptedAt,
       { sent: { messageId: sent.sentMessageId, mailbox: entry.from, at: iso(acceptedAt), method: 'gmail-draft' }, threadId: sent.threadId || entry.threadId });
@@ -491,7 +538,9 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
     if (entry.status !== 'sent_verified') throw failure('READBACK_MISSING', '送信実績をまだ読み戻せません');
     await deps.save(state, deps.clock?.() || now); return entry;
   } catch (error) {
-    const code = error.code || (['scope_not_delegated', 'forbidden_no_access'].includes(error.errorKind) ? 'SENDER_NOT_DELEGATED' : 'SEND_ERROR');
+    if (error.held) return blockHeldEntry(state, entry, error.held, cfg, deps, deps.clock?.() || now);
+    const code = error.findings?.some(f => f.code === 'DUP_SAME_ORG') ? 'DUP_SAME_ORG'
+      : error.code || (['scope_not_delegated', 'forbidden_no_access'].includes(error.errorKind) ? 'SENDER_NOT_DELEGATED' : 'SEND_ERROR');
     return blockEntry(state, id, error.message, code, cfg, deps, deps.clock?.() || now);
   }
 }
@@ -504,6 +553,7 @@ export async function watchOnce(state, cfg, deps, now) {
     try {
       if (request.error) throw Error(request.error);
       if (request.input.command === 'set-address') await setAddress(state, request.input.id, request.input, cfg, deps, now);
+      else if (['hold', 'release'].includes(request.input.command)) changeHold(state, request.input, now);
       else await registerApproval(state, { ...request.input, source: 'inbox' }, cfg, deps, now);
       state.inboxProcessed.push(request.id);
       clearError(state, `inbox:${request.id}`);
@@ -619,6 +669,9 @@ export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻
   request --file <json>
   set-address <id> --to <addrs> [--cc <addrs>] [--thread-id <id>] --by <名前>
   execute <id> [--dry-run]
+  hold <id> --reason <理由> --by <名前>
+  hold --domain <domain> --reason <理由> --by <名前>
+  release <id> --by <名前>
   from-order --file <prompt.txt か order の節> [--dry-run] [--by <名前>]
   block <id> --reason <text> [--code <code>] [--by <name>]
   resolve <id> --status sent_verified|superseded|withdrawn --evidence <messageId> --by <name>
@@ -629,7 +682,7 @@ export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻
 watchは1回走査して終了。15分ごとの起動はregister-send-ledger-watch.ps1で設定。
 replayは完全にオフライン。dry-runは状態保存・送信・外部書込みを行わない。`;
 function parse(argv) {
-  const values = new Set(['chat', 'approval-msg', 'shown-msg', 'channel', 'to', 'cc', 'subject', 'from', 'thread-id', 'draft-id', 'case', 'body-file', 'by', 'file', 'reason', 'code', 'status', 'evidence', 'now', 'replay']);
+  const values = new Set(['chat', 'approval-msg', 'shown-msg', 'channel', 'to', 'cc', 'subject', 'from', 'thread-id', 'draft-id', 'case', 'body-file', 'by', 'file', 'reason', 'domain', 'code', 'status', 'evidence', 'now', 'replay']);
   const flags = new Set(['help', 'body-from-shown', 'dry-run', 'once', 'json']);
   const a = { command: argv[0], id: !argv[1]?.startsWith('--') ? argv[1] : undefined };
   for (let i = 1 + (a.id ? 1 : 0); i < argv.length; i++) {
@@ -681,6 +734,7 @@ async function runMain(argv, injected) {
     if (a.command === 'canary') { console.log(JSON.stringify(await io.canary())); return 0; }
     if (a.command === 'request') { await io.request(readJson(a.file)); return 0; }
     if (a.command === 'watch') await watchOnce(state, cfg, io, now);
+    else if (['hold', 'release'].includes(a.command)) changeHold(state, a, now);
     else if (a.command === 'set-address') await setAddress(state, a.id, { to: a.to, cc: a.cc, threadId: a['thread-id'], by: a.by }, cfg, io, now);
     else if (a.command === 'execute') await executeEntry(state, a.id, cfg, io, now, { dryRun: !!a['dry-run'] });
     else if (a.command === 'block') { if (!a.reason) throw Error('--reasonが必要です'); await blockEntry(state, a.id, a.reason, a.code, cfg, io, now); }
@@ -698,8 +752,17 @@ async function runMain(argv, injected) {
       console.log(JSON.stringify(entry || { discarded: true, reason: 'internal-recipient' }, null, 2));
     } else throw Error(`不明なコマンド: ${a.command}`);
     await io.save(state, now);
-    return a.command === 'execute' && state.items[a.id]?.status === 'blocked' ? 1 : 0;
+    return a.command === 'execute' && ['blocked', 'held', 'superseded'].includes(state.items[a.id]?.status) ? 1 : 0;
   };
-  return ['request', 'canary'].includes(a.command) || a['dry-run'] ? run() : withLedgerLock(dir, run);
+  if (['request', 'canary'].includes(a.command) || a['dry-run']) return run();
+  try { return await withLedgerLock(dir, run); }
+  catch (error) {
+    if (a.command !== 'hold' || error.code !== 'LEDGER_BUSY') throw error;
+    changeHold(loadLedger(dir), a, now); // 要求を検証。ロック所有者の台帳は上書きしない。
+    const deps = injected || await (await import('./lib/send-ledger-adapters.mjs')).liveDependencies({ home, dir, cfg });
+    await deps.request({ command: 'hold', id: a.id, domain: a.domain, by: a.by, reason: a.reason });
+    console.log('台帳更新中のため保留要求を受信箱に登録しました。送信前または次回の監視時に反映します。');
+    return 0;
+  }
 }
 if (isEntry(import.meta.url)) main().then(code => { process.exitCode = code; }).catch(e => { console.error(e.message); process.exitCode = 1; });

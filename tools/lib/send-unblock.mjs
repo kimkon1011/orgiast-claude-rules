@@ -1,5 +1,6 @@
 // Pure logic for send-unblock tickets. All I/O is supplied by the caller.
 import { createHash } from 'node:crypto';
+import { addresses, orgDomains } from './send-consistency.mjs';
 
 export const STAGES = ['blocked', 'proposed', 'confirm_requested', 'approved', 'sent', 'verified', 'duplicate', 'withdrawn', 'needs_confirm'];
 export const PENDING_STAGES = new Set(['blocked', 'proposed', 'confirm_requested', 'approved', 'sent', 'needs_confirm']);
@@ -109,17 +110,30 @@ export function canSend(ticket, recipient, sentCount, claimTtlMinutes, now) {
   if (sentCount >= 1) {
     return { ok: false, code: 'ALREADY_SENT', reason: `送信済みフォルダに ${sentCount} 通あり。送らない` };
   }
+  const approved = new Set(addresses(ticket.recipients));
+  const targets = addresses(recipient), [address] = targets;
+  if (approved.size && (!approved.has(address) || targets.length !== 1)) {
+    return { ok: false, code: 'RECIPIENT_NOT_APPROVED', reason: '承認された宛先ではありません。宛先の変更は承認のやり直しが必要です' };
+  }
+  const sent = Object.keys(ticket.sent || {});
+  const sentTo = sent.find(to => addresses(to).some(previous => previous !== address
+    && (!approved.has(address) || !approved.has(previous))));
+  if (sentTo && ticket.approval?.tier !== 'override') {
+    return { ok: false, code: 'INTENT_ALREADY_SENT', reason: `この用件は既に ${sentTo} へ送信済みです。宛先変更後の再送には明示の承認が必要です` };
+  }
   if (ticket.stage !== 'approved') {
     return { ok: false, code: 'NOT_APPROVED', reason: '承認されていません' };
   }
-  if (ticket.sent[recipient]) {
-    const s = ticket.sent[recipient];
+  const recorded = sent.find(to => addresses(to).includes(address));
+  if (recorded) {
+    const s = ticket.sent[recorded];
     return { ok: false, code: 'ALREADY_RECORDED', reason: `送信済み（${s.messageId}・${s.at}・${s.trigger}）` };
   }
-  const claim = ticket.claims?.[recipient];
-  if (claim && claimTtlMinutes > 0) {
+  const domains = orgDomains(recipient);
+  for (const [to, claim] of Object.entries(ticket.claims || {})) {
+    if (!addresses(to).includes(address) && ![...orgDomains(to)].some(d => domains.has(d))) continue;
     const claimAge = new Date(now).getTime() - new Date(claim.at).getTime();
-    if (claimAge < claimTtlMinutes * minute) {
+    if (claimTtlMinutes > 0 && claimAge < claimTtlMinutes * minute) {
       return { ok: false, code: 'CLAIM_ACTIVE', reason: `送信中: ${claim.trigger} が ${claim.at} に着手` };
     }
   }

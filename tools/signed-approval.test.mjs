@@ -42,6 +42,14 @@ test('正しい署名は承認として通る', () => {
   put(home, signWith(phone.privateKey, payloadOf()));
   assert.equal(run(home).decision, 'pass');
 });
+test('署名済みのToと本文に一致する宛先指定だけを通す', () => {
+  for (const [answer, expected] of [['平安名さんに送って', 'pass'], ['heianna@example.jpへ送って', 'pass'],
+    ['佐藤さんに送って', 'block'], ['過去の担当者に送って', 'block']]) {
+    const { home, phone } = mkEnv();
+    put(home, signWith(phone.privateKey, payloadOf({ answer })));
+    assert.equal(run(home).decision, expected, answer);
+  }
+});
 test('署名なし（トークン無し）は止まる', () => {
   const { home } = mkEnv();
   assert.equal(run(home).decision, 'block');

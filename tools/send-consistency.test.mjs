@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
+import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic, orgDomains, stripSalutation } from './lib/send-consistency.mjs';
 import { afterSendCleanup, collectSendConsistency, gmailRow, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv, isGmailUnavailable } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
@@ -38,7 +38,12 @@ test('実装済み読み取りの失敗はallowUnverifiedの理由があって�
  assert.equal(result.ok,false);assert.equal(result.findings[0].code,'UNVERIFIED_calendarEvents');assert.notEqual(result.findings[0].severity,'warning');
 });
 test('14日超・別宛先・自身の下書き・変更説明は誤検出しない',()=>{
- assert.equal(checkSendConsistency({...base,text:'改めて金額15万円です',sentHistory:[{to:base.to,subject:base.subject,at:'2026-11-01'},{to:'other@example.com',subject:base.subject,at:'2026-11-26'}],otherDrafts:[{to:base.to,subject:base.subject,draftId:'d1'}],threadMessages:[{side:'self',text:'12万円'}]}).ok,true);
+ const previous={to:'other@example.com',subject:base.subject,at:'2026-11-26'};
+ const mail={...base,text:'改めて金額15万円です',otherDrafts:[{to:base.to,subject:base.subject,draftId:'d1'}],threadMessages:[{side:'self',text:'12万円'}]};
+ const old={to:base.to,subject:base.subject,at:'2026-11-01'};
+ assert.equal(checkSendConsistency({...mail,threadId:'quote',sentHistory:[old,{...previous,threadId:'quote'}]}).ok,true);
+ assert.equal(checkSendConsistency({...mail,sentHistory:[old,{...previous,to:'other@example.net'}]}).ok,true);
+ assert.ok(checkSendConsistency({...mail,sentHistory:[old,previous]}).findings.some(f=>f.code==='DUP_SAME_ORG'));
 });
 test('氏名・カレンダー・数量の不一致を検出',()=>{
  const result=checkSendConsistency({...base,text:'河村様\n開催: 12/3 14:00、3台',knownNames:['山田'],calendarEvents:[{sameCase:true,start:'2026-12-04T15:00:00+09:00'}],threadMessages:[{side:'self',text:'2台'}]});
@@ -285,15 +290,51 @@ test('CLI 終了コード0/2/3とJSON',async t=>{
   assert.equal(code,expected);assert.equal(JSON.parse(lines[0]).ok,expected===0);
  }
 });
+test('組織ドメインは表示名・大小文字・重複を正規化し、個人用・社内を除外', () => {
+ const excluded = 'gmail.com googlemail.com yahoo.co.jp ymail.ne.jp icloud.com me.com outlook.com outlook.jp hotmail.com hotmail.co.jp live.jp live.com msn.com aol.com nifty.com docomo.ne.jp ezweb.ne.jp au.com softbank.ne.jp i.softbank.jp proton.me protonmail.com orgiast.jp';
+ assert.deepEqual([...orgDomains(['営業 <a@Office.jp>, b@office.jp', 'person', ...excluded.split(' ').map(d => `a@${d}`)])], ['office.jp']);
+});
+test('宛名だけを除き、挨拶・本文を残す', () => {
+ for (const line of ['いつもお世話になっております。', 'お世話になっております。', 'お世話になります。']) {
+   assert.equal(stripSalutation(`営業部\r\n山本様\r\n\r\n${line}\r\n本文`), `${line}\n本文`);
+ }
+ assert.equal(stripSalutation('テスト株式会社\n営業部御中\n木下さん\n\n本文'), '本文');
+ assert.equal(stripSalutation('株式会社テストからのご案内です。\n担当者様'), '株式会社テストからのご案内です。\n担当者様');
+});
+test('組織重複はToとCCの集合を比較し、同一宛先・別件・個人・期限外を除外', () => {
+ const input = { ...base, to: 'a@alpha.jp', cc: ['b@corp.jp'], text: '山田様\n会場の空き状況を確認願います。' };
+ const row = { id: 'm1', at: base.now, to: 'c@delta.jp', cc: 'd@corp.jp', subject: '別表記', text: '株式会社乙\nご担当者様\n会場の空き状況を確認願います。' };
+ const run = (patch, field = 'sentHistory', mail = input) => checkSendConsistency({ ...mail, [field]: [{ ...row, ...patch }] });
+ for (const [field, ms] of [['sentHistory', 14 * 86400000], ['recentSent', 600000]]) {
+   const at = delta => new Date(Date.parse(base.now) - delta).toISOString();
+   const result = run({ at: at(ms) }, field);
+   assert.equal(result.ok, false);
+   const finding = result.findings.find(f => f.code === 'DUP_SAME_ORG');
+   assert.equal(finding.item, 1);
+   assert.match(finding.message, /@corp\.jp/);
+   for (const value of [at(ms), row.to, row.subject]) assert.ok(finding.where.includes(value));
+   for (const delta of [ms + 1, -1]) assert.equal(run({ at: at(delta) }, field).ok, true);
+ }
+ assert.equal(run({ subject: 'Re: お見積り', text: '全く違う文面' }).ok, false);
+ assert.equal(run({ subject: base.subject, cc: [], text: input.text }).ok, true);
+ assert.equal(run({ text: '別会場の見積書を添付します。' }).ok, true);
+ assert.equal(run({ to: 'b@corp.jp', cc: 'A@alpha.jp' }).ok, true);
+ assert.equal(run({ to: input.to, cc: input.cc, subject: base.subject }).findings.some(f => f.code === 'DUP_SAME_ORG'), false);
+ for (const domain of ['gmail.com', 'orgiast.jp']) {
+   assert.equal(run({ to: `a@${domain}`, cc: [], subject: base.subject }, 'sentHistory', { ...input, to: `b@${domain}` }).ok, true);
+ }
+ assert.equal(checkSendConsistency({ ...input, sentHistory: [row], recentSent: [row] }).findings.filter(f => f.code === 'DUP_SAME_ORG').length, 1);
+});
 test('Gmail実収集器: DWDの3アカウント・ページ継続・スレッド・CCをモックAPIで照合',async t=>{
  const home=temp(t),accounts=[],queries=[];
  const msg=(id,from,to,subject)=>({id,threadId:'thread1',internalDate:String(Date.parse('2026-11-26T12:00:00+09:00')),payload:{headers:[{name:'From',value:from},{name:'To',value:to},{name:'Subject',value:subject},{name:'Cc',value:'past@example.com'}],body:{data:Buffer.from('本文').toString('base64url')}}});
  const fetchImpl=async(url,options)=>{
   const u=new URL(url);queries.push(u.searchParams.get('q') || '');assert.equal(options.method,undefined);
   let data;
-  if(u.pathname.endsWith('/messages'))data={messages:[{id:u.searchParams.has('pageToken')?'m2':'m1'}],...(!u.searchParams.has('pageToken')?{nextPageToken:'page2'}:{})};
+  // アカウントごとに別の2通を、アドレス検索とドメイン検索の双方で返す。
+  if(u.pathname.endsWith('/messages'))data={messages:[{id:`${accounts.length}-${u.searchParams.has('pageToken')?'m2':'m1'}`}],...(!u.searchParams.has('pageToken')?{nextPageToken:'page2'}:{})};
   else if(u.pathname.endsWith('/drafts'))data={drafts:[{id:'d2'}]};
-  else if(u.pathname.includes('/messages/'))data=msg('m','self@example.com',base.to,base.subject);
+  else if(u.pathname.includes('/messages/'))data=msg(u.pathname.split('/').at(-1),'self@example.com',base.to,base.subject);
   else if(u.pathname.includes('/drafts/'))data={message:msg('draftmsg','self@example.com',base.to,base.subject)};
   else if(u.pathname.includes('/threads/'))data={messages:[msg('inbound','山田 <customer@example.com>','seisaku-team@orgiast.jp','Re: お見積り')]};
   else assert.fail(url);

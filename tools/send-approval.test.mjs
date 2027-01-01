@@ -2,6 +2,17 @@ import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { htmlToText, extractShownBlocks, classifyKimReply, findApproval, isExternalChat } from './lib/send-approval.mjs';
+
+test('宛先の指定・差し替えは承認にならない', () => {
+  for (const text of ['過去の担当者に送って', 'やっぱり別の人に送って', '前の担当の方に送って', '木下さんに送って',
+    '〇〇様宛てで送って', '担当者個人に送って', '共通窓口じゃなくて木下さんに', '宛先を変えて送って', 'a@example.jpへおくって']) {
+    assert.deepEqual(classifyKimReply(text), { kind: 'EDIT_REQUEST', reason: '宛先の変更指示' }, text);
+  }
+  for (const text of ['送ってよい', '送って', 'おくって', 'それで送って', 'これで送って', '送ってください',
+    'その文面で送って', '明日9時に送って', 'すぐに送って', 'この文案でMessengerグループへ送って']) {
+    assert.equal(classifyKimReply(text).kind, 'APPROVE', text);
+  }
+});
 import { bodyB, message, at, kim, fuwa, config, approvals, granted, shown } from './test-fixtures/send-approval/incident.mjs';
 
 const find = (messages = granted(), extra = {}) => findApproval({ chatID: 'B', chatTitle: '受信者Bさん', channel: 'Facebook', body: bodyB,

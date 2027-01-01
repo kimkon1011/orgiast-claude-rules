@@ -356,6 +356,146 @@ test('non-approval identity, question and reaction are never auto-registered', a
     assert.equal(itemsOf(s.state).length, 0, reply);
   }
 });
+test('送信直前の再読込で変更・取消・読取失敗を止め、他人の指示や無関係な発言は通す', async () => {
+  for (const [text, code, senderID = cfg.kimSenderIDs[0]] of [
+    ['過去の担当者に送って', 'CHANGED_AFTER_APPROVAL'], ['待って', 'CHANGED_AFTER_APPROVAL'],
+    ['読取失敗', 'APPROVAL_UNVERIFIED'], ['空応答', 'APPROVAL_UNVERIFIED'],
+    ['了解です'], ['送らないで', undefined, '@another'],
+  ]) {
+    const s = await approved(scenario({ reply: 'この文案でcustomer@example.testへ送信する' }));
+    s.deps.judge = async () => {
+      if (text === '読取失敗') s.deps.listMessages = async () => { throw Error('offline'); };
+      else if (text === '空応答') s.deps.listMessages = async () => ({ items: [] });
+      else s.messages.push({ ...s.messages[1], id: 'late', text, senderID, at: clock('08:01') });
+      return { decision: 'pass' };
+    };
+    s.deps.clock = () => clock('08:02');
+    const result = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(s.effects.some(e => e.type === 'send'), !code, text);
+    if (code) {
+      assert.equal(result.blockCode, code);
+      assert.ok(!s.snapshots.some(snapshot => snapshot.items[s.entry.id].status === 'executing'));
+      assert.ok(s.effects.some(e => e.type === 'write'));
+    } else assert.equal(result.status, 'sent_verified');
+  }
+});
+test('宛先の変更・会社内の重複を止めた振り替え先に旧承認での送信を指示しない', async () => {
+  for (const code of ['CHANGED_AFTER_APPROVAL', 'DUP_SAME_ORG']) {
+    const s = await approved();
+    if (code === 'CHANGED_AFTER_APPROVAL') s.messages.push({ ...s.messages[1], id: 'change', at: clock('07:59'), text: '木下さんに送って' });
+    else s.deps.sendDraft = async () => { throw Object.assign(Error('重複'), { code: 'SEND_CONSISTENCY_BLOCKED', findings: [{ code }] }); };
+    const result = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(result.blockCode, code);
+    const text = s.effects.find(e => e.type === 'write').text;
+    assert.match(text, /送信しない|再送しない/);
+    assert.doesNotMatch(text, /で送る。/);
+  }
+});
+test('別プロセスのheldとsupersededを上書きせず、通知と振り替えを行う', async () => {
+  for (const status of ['held', 'superseded']) {
+    const s = await approved();
+    let read = false;
+    s.deps.reloadEntry = id => {
+      assert.equal(id, s.entry.id);
+      read = true;
+      return { ...s.entry, status, statusReason: '宛先を再確認' };
+    };
+    const result = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(read, true);
+    assert.equal(result.status, status);
+    assert.equal(result.blockCode, 'HELD_FOR_CHANGE');
+    assert.match(s.effects.find(e => e.type === 'write').text, /送信しない/);
+    assert.ok(s.effects.some(e => e.type === 'inbox'));
+    assert.ok(!s.effects.some(e => e.type === 'send'));
+    assert.ok(s.snapshots.slice(1).every(snapshot => snapshot.items[s.entry.id].status === status));
+  }
+});
+test('holdは未送信の同一ドメインに限定し、release後は承認を再照合する', async t => {
+  const dir = temp(t), s = await approved(), id = s.entry.id;
+  for (const [key, to, status] of [['other', 'a@other.test', 'approved'], ['done', 'b@example.test', 'sent_verified'],
+    ['same', 'b@example.test', 'blocked'], ['suffix', 'b@badexample.test', 'approved']]) {
+    s.state.items[key] = { ...s.entry, id: key, status, to: [to] };
+  }
+  const save = async state => writeAtomic(path.join(dir, 'state.json'), JSON.stringify(state));
+  await save(s.state);
+  const deps = { ...s.deps, save, env: { SEND_LEDGER_HOME: dir }, config: cfg, now: clock('08:00') };
+  const gate = () => judgeMail({}, { env: deps.env, home: dir, targets: [{ ledgerEntryId: id }] });
+  assert.equal(gate().decision, 'pass');
+  await main(['hold', '--domain', 'EXAMPLE.test', '--reason', '宛先差替', '--by', 'ふわ'], deps);
+  const held = loadLedger(dir);
+  assert.deepEqual(itemsOf(held).filter(e => e.status === 'held').map(e => e.id), [id, 'same']);
+  assert.match(renderStatus(held, clock('08:00')), /held.*宛先差替.*ふわ/);
+  assert.equal(gate().decision, 'block');
+  assert.equal(await main(['execute', id], deps), 1);
+  await main(['release', id, '--by', 'ふわ'], deps);
+  assert.equal(gate().decision, 'pass');
+  await main(['hold', id, '--reason', '確認中', '--by', 'ふわ'], deps);
+  await assert.rejects(main(['release', id], deps), /by/);
+  await main(['release', id, '--by', 'ふわ'], deps);
+  s.messages.push({ ...s.messages[1], at: clock('07:59'), id: 'late', text: '木下さんに送って' });
+  assert.equal(await main(['execute', id], deps), 1);
+  assert.equal(loadLedger(dir).items[id].blockCode, 'CHANGED_AFTER_APPROVAL');
+  assert.ok(!s.effects.some(e => e.type === 'send'));
+});
+test('watch受信箱のholdとreleaseを一度ずつ反映し、解除後は正規の送信が通る', async () => {
+  const s = await approved(), id = s.entry.id;
+  const requests = [{ id: 'hold.json', input: { command: 'hold', domain: 'example.test', reason: '確認', by: 'ふわ' } }];
+  s.deps.readInbox = async () => requests;
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.items[id].status, 'held');
+  requests.push({ id: 'release.json', input: { command: 'release', id, by: 'ふわ' } });
+  await watchOnce(s.state, cfg, s.deps, clock('08:01'));
+  assert.equal(s.state.items[id].status, 'approved');
+  assert.deepEqual(s.state.inboxProcessed, ['hold.json', 'release.json']);
+  assert.equal((await executeEntry(s.state, id, cfg, s.deps, clock('08:02'))).status, 'sent_verified');
+});
+test('実アダプターはローカル台帳を再読込し、保留・解除を承認の新規登録と区別する', async t => {
+  const { liveDependencies } = await import('./lib/send-ledger-adapters.mjs');
+  const home = temp(t), dir = path.join(home, 'ledger');
+  const deps = await liveDependencies({ home, dir, cfg }, { reports: home });
+  const write = status => writeAtomic(path.join(dir, 'state.json'), JSON.stringify({ items: { test: { status } } }));
+  write('approved');
+  assert.equal(deps.reloadEntry('test').status, 'approved');
+  write('held');
+  assert.equal(deps.reloadEntry('test').status, 'held');
+  await deps.request({ command: 'hold', id: 'test', reason: '確認', by: 'ふわ' });
+  await deps.request({ command: 'release', id: 'test', by: 'ふわ' });
+  assert.deepEqual((await deps.readInbox()).map(r => r.input.command).sort(), ['hold', 'release']);
+  await assert.rejects(deps.request({ command: 'approve' }), /approval/);
+});
+test('実行ロック中のholdは受信箱を経由して送信予約前に反映する', async t => {
+  const dir = temp(t), s = await approved(), id = s.entry.id, inbox = [];
+  const deps = { ...s.deps, config: cfg, env: { SEND_LEDGER_HOME: dir }, now: clock('08:00'),
+    request: async input => inbox.push({ id: 'hold.json', input }), readInbox: async () => inbox,
+    save: async state => writeAtomic(path.join(dir, 'state.json'), JSON.stringify(state)) };
+  await deps.save(s.state);
+  deps.judge = async () => {
+    await main(['hold', id, '--reason', '訂正', '--by', 'ふわ'], deps);
+    return { decision: 'pass' };
+  };
+  assert.equal(await main(['execute', id], deps), 1);
+  assert.equal(loadLedger(dir).items[id].status, 'held');
+  assert.ok(!s.effects.some(e => e.type === 'send'));
+});
+test('予約後のGmail照合中に届いた保留と変更指示もPOST前に止め、変更なしなら送る', async () => {
+  for (const code of ['HELD_FOR_CHANGE', 'CHANGED_AFTER_APPROVAL', null]) {
+    const s = await approved(), send = s.deps.sendDraft;
+    s.deps.sendDraft = async (entry, draft, beforeDispatch) => {
+      assert.ok(entry.sendAttemptAt);
+      if (code === 'HELD_FOR_CHANGE') s.deps.readInbox = async () => [
+        { id: 'late.json', input: { command: 'hold', id: entry.id, by: 'ふわ', reason: '変更中' } }];
+      if (code === 'CHANGED_AFTER_APPROVAL') s.messages.push({ ...s.messages[1], id: 'late', at: clock('08:00'), text: '木下さんに送って' });
+      await beforeDispatch();
+      return send(entry, draft);
+    };
+    const result = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(s.effects.some(e => e.type === 'send'), !code);
+    if (code) {
+      assert.equal(result.blockCode, code);
+      assert.equal(result.sendAttemptAt, undefined);
+    } else assert.equal(result.status, 'sent_verified');
+  }
+});
 test('successful execution reserves before sending, reads back, and cannot send twice', async () => {
   const s = await approved();
   const sent = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));

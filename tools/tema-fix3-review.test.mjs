@@ -53,7 +53,7 @@ test('D3 記録付き下書き→Gmail本文の記録除去→保存記録でsen
   } });
   assert.ok(findTemaRecord(savedBody, { home }));
   const draft = { message: { threadId: 'thread', payload: { mimeType: 'text/plain', headers: [{ name: 'To', value: to }, { name: 'Subject', value: subject }], body: { data: Buffer.from(savedBody).toString('base64url') } } } };
-  const result = await sendDraft({ home, id: 'draft-record', draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), fetchImpl: async () => { posts++; return response({ id: 'sent-message', threadId: 'thread' }); } });
+  const result = await sendDraft({ home, id: 'draft-record', draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), fetchImpl: async () => { posts++; return response({ id: 'sent-message', threadId: 'thread' }); } });
   assert.equal(result.sentMessageId, 'sent-message'); assert.equal(posts, 1);
 });
 test('D4 記録なしの既存下書きは送信せず理由と全文を退避する', async t => {

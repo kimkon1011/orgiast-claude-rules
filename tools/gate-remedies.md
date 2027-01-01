@@ -557,3 +557,11 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 - 二重送信の防止: カード押下とチャット指示が重なっても各宛先1回だけ。`can-send --sent-count` で送信済みフォルダの実数を必須にする。
 - `watch --once` は `send-ledger.mjs watch` からも1周ごとに呼ばれる（sweep）。未完チケットの放置・承認済み未送信・未確認経路の放置を chase として検出し、ふわ宛ての outbox 文を作る。
 - `status` / `report` で状態と送信報告を確認する。
+
+## recipient-history
+
+`node tools/recipient-history-check.mjs --to <宛先> --body-file <本文> --json` で履歴を再確認する。検索失敗なら対象のメールボックスと読み取り権限を確認して再実行する。候補の件名・最終日・受信履歴から今回の担当者を特定し、宛先と宛名を直す。先方指定などで窓口を使う場合は `--ack-recipient "<具体的な理由を10文字以上>"` を付ける。承認時は検索結果と例外理由を添える。
+
+## outbound-premise
+
+根拠のない条件を削るか、お客様の発言を日時・発言者とともに保存し、`--premise-source <ファイル>` を出典ごとに指定して再確認する。例外は `--ack-premise "<確認した理由を10文字以上>"` に記録する。出典や例外理由は送信時にも指定する。どちらの例外も社外送信の承認を代替しない。

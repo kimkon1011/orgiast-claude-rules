@@ -51,7 +51,7 @@ export function pidAlive(pid) {
 // Check if a PID is alive AND its start time matches the recorded startedAt
 // (prevents PID-reuse false positives). Uses process.kill(0) first, then
 // verifies start time when available.
-export function pidIsSessionProcess(pid, startedAt, { spawn = psCreateDate, now = Date.now } = {}) {
+export function pidIsSessionProcess(pid, startedAt, { spawn = psCreateDate, now = Date.now, trustUnknownTime = false } = {}) {
   if (!pidAlive(pid)) return false;
   if (!startedAt) return true; // No timestamp to check — trust kill(0)
   const recorded = new Date(startedAt).getTime();
@@ -59,6 +59,7 @@ export function pidIsSessionProcess(pid, startedAt, { spawn = psCreateDate, now 
   const created = getCreateDate(pid);
   if (!created) return true; // Cannot verify — trust kill(0)
   const diff = Math.abs(created.getTime() - recorded);
+  if (trustUnknownTime && !Number.isFinite(diff)) return true;
   return diff < START_TIME_TOLERANCE_MS;
 }
 

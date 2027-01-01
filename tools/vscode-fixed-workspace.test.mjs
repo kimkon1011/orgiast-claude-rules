@@ -69,23 +69,25 @@ test('missing fixed workspace raises instead of falling back',t=>{
  const f=fixture(t);fs.unlinkSync(f.ws);
  assert.throws(()=>fixedWorkspace(f),/固定ワークスペース/);
 });
-test('nightly restore maps every saved cwd to fixed workspace on 000 and preserves other PCs',async t=>{
+test('nightly restore opens only session URIs on 000 and preserves other PCs',async t=>{
  const f=fixture(t),base=path.join(f.home,'.claude');
  const snap=path.join(f.home,'snap.json');
  const ids=['one','two'];
  fs.writeFileSync(snap,JSON.stringify({version:1,sessions:ids.map((id,i)=>({sessionId:id,cwd:i?'C:\\Users\\uers\\.claude\\telegram-desk\\rc-watch':'C:\\Users\\uers\\.claude\\projects\\records'}))}));
- for(const id of ids)fs.writeFileSync(path.join(base,'sessions',id+'.json'),JSON.stringify({pid:process.pid,sessionId:id,bridgeSessionId:'bridge'}));
  for(const fixed of [f.ws,null]){
   const calls=[];
+  for(const id of ids)fs.writeFileSync(path.join(base,'sessions',id+'.json'),JSON.stringify({pid:process.pid,sessionId:id}));
   const result=await restoreSnapshot(snap,{base,codeCli:'C:\\Code\\bin\\code.cmd',
-   spawn:(cmd,args)=>{calls.push(args.at(-1));return {status:0};},
+   spawn:(cmd,args)=>{calls.push(args.at(-1));
+    const id=ids.find(id=>args.at(-1).includes('session='+id));
+    if(id)fs.writeFileSync(path.join(base,'sessions',id+'.json'),JSON.stringify({pid:process.pid,sessionId:id,bridgeSessionId:'bridge'}));
+    return {status:cmd==='explorer.exe'?1:0};},
    wait:async()=>{},fixedWorkspacePath:fixed,listWorkspaceWindows:()=>[good]});
   assert.equal(result.connected.length,2);
-  assert.equal(calls.length,4);
   if(fixed){
-   assert.ok(calls[0].includes(f.ws));assert.ok(calls[2].includes(f.ws));
-   assert.ok(!calls.some(c=>c.includes('--reuse-window')&&!c.includes('--open-url')));
+   assert.deepEqual(calls,ids.map(id=>'vscode://anthropic.claude-code/open?session='+id));
   }else{
+   assert.equal(calls.length,4);
    assert.ok(calls[0].includes('--reuse-window'));
    assert.ok(calls[0].includes('projects\\records') || calls[0].includes('projects'));
   }

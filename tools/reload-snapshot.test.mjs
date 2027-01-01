@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { saveSnapshot, restoreSnapshot, ensurePinned } from './reload-snapshot.mjs';
-
-const BASE = path.join(os.homedir(), '.claude');
+import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-snap-'));
@@ -152,7 +151,7 @@ test('restore: empty snapshot needs no VS Code CLI', async t => {
   assert.deepEqual(await restoreSnapshot(snapFile, { base }), { connected: [], failed: [] });
 });
 
-test('restore: success path (mock spawn and wait)', async t => {
+test('接続済みの通常セッションは起動も待機もしない', async t => {
   const { base } = fixture(t);
   const snapFile = path.join(base, 'snap.json');
   const snapshot = {
@@ -192,7 +191,8 @@ test('restore: success path (mock spawn and wait)', async t => {
   assert.equal(result.connected.length, 1);
   assert.equal(result.connected[0].id, 'cse_test');
   assert.equal(result.failed.length, 0);
-  assert.ok(spawnCalls.length >= 2); // --reuse-window + --open-url
+  assert.deepEqual(spawnCalls, []);
+  assert.equal(waitCalls, 0);
 });
 
 test('restore: 90s timeout then retry, then failure', async t => {
@@ -225,6 +225,8 @@ test('restore: 90s timeout then retry, then failure', async t => {
     assert.equal(result.connected.length, 0);
     assert.equal(result.failed.length, 1);
     assert.equal(result.failed[0].id, 'cse_timeout');
+    assert.equal(clock, 184_000);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base, 'closed-sessions.json'))).ids, ['cse_timeout']);
     assert.ok(result.failed[0].error.includes('bridge session not found'));
   } finally {
     process.exitCode = origExitCode;
@@ -299,18 +301,18 @@ test('ensure は接続済みなら即成功、restore は重複せず前面化�
   assert.deepEqual(f.calls, [0]);
 });
 
-test('拡張が先に開けば前面化だけ行い、通常セッションの後に固定を確認する', async t => {
+test('固定を先に前面化し、通常が接続済みなら再前面化しない', async t => {
   const f = pinnedFixture(t);
   writeTranscript(f.projectsDir, 'pin', 'work');
-  writePidFile(f.sessionsDir, 55, 'normal', { bridgeSessionId: 'normal-bridge' });
+  writePidFile(f.sessionsDir, 56, 'normal', { bridgeSessionId: 'normal-bridge' });
   fs.writeFileSync(f.snapshot, JSON.stringify({ version: 1, sessions: [f.row, { id: 'normal', cwd: 'work' }] }));
   const wait = async ms => {
     await f.options.wait(ms);
     if (f.options.now() === 33_000) writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
   };
-  const spawn = (cmd, ...args) => cmd === 'powershell.exe' ? { status: 0 } : f.options.spawn(cmd, ...args);
-  const result = await restoreSnapshot(f.snapshot, { ...f.options, codeCli: 'code.cmd', spawn, wait });
-  assert.deepEqual(result.connected.map(row => [row.id, row.pinned]), [['normal', false], ['pin', true]]);
+  const pidAlive = pid => pid === 55 || pid === 56;
+  const result = await restoreSnapshot(f.snapshot, { ...f.options, codeCli: 'code.cmd', pidAlive, wait });
+  assert.deepEqual(result.connected.map(row => [row.id, row.pinned]), [['pin', true], ['normal', false]]);
   assert.deepEqual(f.calls, [33_000]);
 });
 
@@ -404,7 +406,7 @@ test('固定も通常も dry-run では起動や台帳変更をしない', async
   const f = pinnedFixture(t);
   fs.writeFileSync(f.snapshot, '{"version":1,"sessions":[{"id":"ordinary","cwd":"work"}]}');
   const options = { ...f.options, dryRun: true };
-  assert.deepEqual((await restoreSnapshot(f.snapshot, options)).planned, ['ordinary', 'pin']);
+  assert.deepEqual((await restoreSnapshot(f.snapshot, options)).planned, ['pin', 'ordinary']);
   assert.deepEqual((await ensurePinned(options)).planned, ['pin']);
   assert.deepEqual(f.ids(), ['pin', 'other']);
   assert.deepEqual(f.calls, []);
@@ -512,7 +514,90 @@ test('restore: spawn error is caught and reported', async t => {
     assert.equal(result.connected.length, 0);
     assert.equal(result.failed.length, 1);
     assert.ok(result.failed[0].error.includes('spawn failed'));
+    assert.equal(fs.existsSync(path.join(base, 'closed-sessions.json')), false);
   } finally {
     process.exitCode = origExitCode;
   }
+});
+
+
+function regularFixture(t) {
+  const f = fixture(t);
+  const file = path.join(f.base, 'snap.json');
+  fs.writeFileSync(file, '{"version":1,"sessions":[{"id":"normal","cwd":"work"}]}');
+  let clock = 0;
+  const calls = [];
+  const options = { base: f.base, fixedWorkspacePath: 'fixed.code-workspace',
+    listWorkspaceWindows: () => { throw Error('window timeout'); },
+    now: () => clock, wait: async ms => { clock += ms; },
+    pidAlive: () => true, pidIsSessionProcess: () => true,
+    spawn(cmd, args) { calls.push([cmd, ...args]); return { status: 1 }; } };
+  return { ...f, calls, options, restore: overrides => restoreSnapshot(file, { ...options, ...overrides }),
+    closed: () => fs.existsSync(path.join(f.base, 'closed-sessions.json')) };
+}
+
+test('固定→通常→固定を explorer で開き、窓確認と再前面化の失敗でも接続を保つ', async t => {
+  const f = regularFixture(t);
+  fs.writeFileSync(path.join(f.base, 'pinned-sessions.json'), JSON.stringify({
+    version: 1, sessions: [{ sessionId: 'pin', title: '固定', cwd: 'work' }] }));
+  writeTranscript(f.projectsDir, 'pin', 'work');
+  writePidFile(f.sessionsDir, 55, 'pin', { bridgeSessionId: 'bridge' });
+  const result = await f.restore({ spawn(cmd, args) {
+    f.options.spawn(cmd, args);
+    if (f.calls.length === 2) writePidFile(f.sessionsDir, 56, 'normal', { bridgeSessionId: 'ok' });
+    if (f.calls.length === 3) throw Error('timeout');
+    return { status: 1 };
+  } });
+  assert.deepEqual(f.calls, ['pin', 'normal', 'pin'].map(id =>
+    ['explorer.exe', 'vscode://anthropic.claude-code/open?session=' + id]));
+  assert.deepEqual(result.connected.map(r => r.id), ['pin', 'normal']);
+  assert.match(result.connected[0].warning, /timeout/);
+  assert.deepEqual(result.failed, []);
+});
+
+test('bridge がなく途中でプロセスが消えても closed にしない', async t => {
+  const f = regularFixture(t);
+  writePidFile(f.sessionsDir, 55, 'normal');
+  const result = await f.restore({ pidAlive: () => f.options.now() === 4000 });
+  assert.equal(result.failed.length, 1);
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.closed(), false);
+});
+
+test('PID の生存確認自体が失敗した場合は closed にしない', async t => {
+  const f = regularFixture(t);
+  writePidFile(f.sessionsDir, 55, 'normal');
+  const result = await f.restore({ pidAlive() { throw Error('PID check failed'); } });
+  assert.match(result.failed[0].error, /PID check failed/);
+  assert.equal(f.closed(), false);
+});
+
+test('再試行で例外が出ても closed にしない', async t => {
+  const f = regularFixture(t);
+  const result = await f.restore({ spawn(cmd, args) {
+    if (f.calls.length) throw Error('retry timeout');
+    return f.options.spawn(cmd, args);
+  } });
+  assert.match(result.failed[0].error, /retry timeout/);
+  assert.equal(f.closed(), false);
+});
+
+test('開始時刻が確認不能なら生存を信頼し、別プロセスや起動前の記録は除く', async t => {
+  const f = regularFixture(t);
+  const at = 500_000;
+  writePidFile(f.sessionsDir, process.pid, 'normal', { startedAt: at, bridgeSessionId: 'ok' });
+  const invalid = () => new Date(NaN);
+  assert.equal(pidIsSessionProcess(process.pid, at, { spawn: invalid }), false);
+  for (const spawn of [invalid, () => null, () => { throw Error('timeout'); }]) {
+    const result = await f.restore({ bootTime: at, pidIsSessionProcess: (pid, time, opts) =>
+      pidIsSessionProcess(pid, time, { ...opts, spawn }) });
+    assert.equal(result.connected[0].bridgeSessionId, 'ok');
+    assert.deepEqual(f.calls, []);
+  }
+  const mismatch = await f.restore({ bootTime: at, pidIsSessionProcess: (pid, time, opts) =>
+    pidIsSessionProcess(pid, time, { ...opts, spawn: () => new Date(1) }) });
+  assert.equal(mismatch.failed.length, 1);
+  assert.equal(f.calls.length, 2);
+  writePidFile(f.sessionsDir, process.pid, 'normal', { startedAt: new Date(1).toISOString(), bridgeSessionId: 'old' });
+  assert.equal((await f.restore({ bootTime: at })).failed.length, 1);
 });

@@ -3298,6 +3298,37 @@ test('killProcessTree は pid が無ければ何もしない', () => {
   assert.deepEqual(calls, []);
 });
 
+// WSL2 では taskkill /T /F だけでは VM 内の codex プロセスが残るため、
+// killProcessTree は追加で wsl pkill と wsl --terminate を発行する。
+test('killProcessTree は wslDistro 付きで taskkill + wsl pkill + wsl --terminate を発行する', () => {
+  const calls = [];
+  const unrefed = [];
+  killProcessTree({ pid: 4242, kill: () => {} }, {
+    platform: 'win32',
+    wslDistro: 'Ubuntu',
+    spawnImpl: (cmd, args, options) => {
+      calls.push({ cmd, args });
+      const result = { unref: () => { unrefed.push(cmd); }, kill: () => {} };
+      return result;
+    },
+  });
+  assert.ok(calls.some((c) => c.cmd === 'taskkill'), 'taskkill を発行する');
+  assert.ok(calls.some((c) => c.cmd === 'wsl' && c.args[0] === '-d' && c.args[1] === 'Ubuntu' && c.args[2] === '--' && c.args[3] === 'pkill'), 'wsl pkill を発行する');
+  assert.ok(calls.some((c) => c.cmd === 'wsl' && c.args[0] === '--terminate' && c.args[1] === 'Ubuntu'), 'wsl --terminate を発行する');
+  assert.ok(unrefed.includes('taskkill'), 'taskkill は unref する');
+  assert.ok(unrefed.includes('wsl'), 'wsl サブプロセスは unref する');
+});
+
+test('killProcessTree は wslDistro が無ければ taskkill だけで wsl 関連を発行しない', () => {
+  const calls = [];
+  killProcessTree({ pid: 4242, kill: () => {} }, {
+    platform: 'win32',
+    spawnImpl: (cmd, args) => { calls.push({ cmd, args }); return { unref: () => {}, kill: () => {} }; },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'taskkill');
+});
+
 // 2026-12-15〜22 実測: 主経路 timer が unref だと WSL codex の timeout が budget+10〜55秒まで伸びた。
 // このテストは timer.unref() が削除されたことをソースコードの静的分析で確認する。
 test('main timeout timer は unref されていない（WSL での timeout 超過防止）', () => {

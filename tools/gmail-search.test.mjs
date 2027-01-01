@@ -228,3 +228,18 @@ test('createGmailReaderは複数スレッド操作でトークンを使い回す
   await reader.getThread({ threadId: 't1' });
   assert.equal(tokens, 1);
 });
+
+test('metadataとfullのMessage-IDを取得して空白を除く', async () => {
+  for (const withBody of [false, true]) {
+    const result = await searchGmail({ withBody, ...searchOptions(async url => {
+      if (url.includes('/messages?')) return jsonResponse({ messages: [{ id: '1' }, { id: '2' }] });
+      const params = new URL(url).searchParams;
+      assert.equal(params.get('format'), withBody ? 'full' : 'metadata');
+      if (!withBody) assert.ok(params.getAll('metadataHeaders').includes('Message-ID'));
+      const row = message(url.includes('/1?') ? '1' : '2');
+      if (row.id === '1') row.payload.headers.push({ name: 'Message-Id', value: ' <a@example.com> ' });
+      return jsonResponse(row);
+    }) });
+    assert.deepEqual(result.messages.map(m => m.rfcMessageId), ['<a@example.com>', null]);
+  }
+});

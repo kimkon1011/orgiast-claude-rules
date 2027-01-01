@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2027-01-01 21:10 JST
+# session-status  PC=019  host=019  updated 2027-01-01 22:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 295
+- 案件数: 296
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniversary-mail-recovered-src・停止・最終更新 12/11 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -28,7 +28,7 @@
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・event-shop-scale-019・停止・最終更新 12/26 23:03、STATUS.mdあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:次の手順に着手する
 - 019・fdl-draft-0110・停止・最終更新 12/30 15:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 01/01 21:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 01/01 21:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -236,6 +236,7 @@
 - 019・order-019-20261230-1500-fuwa-pace-019・完了・受信ルーターの修正（PR #4706）と台帳の修正（PR #4707）を反映し、台帳12行を完了、summary-019 に記録した・期限なし・次:残り21行は summary-019 の「4. 残っている期限超過行」の待ち先しだい。最優先は Netlify の鍵の再発行の可否
 - 019・order-019-20270101-0830-019-order-intake-unify・完了・ポーラーを共通部品 readOrders に統一し、ID 206件の一致と起動0件（予行・定時実行）を確認した・期限なし・次:なし（申し送り2件は summary-019.md に記載）
 - 019・order-019-20270101-1500-fuwa-pace-019・完了・台帳17行を完了登録して読み戻し済み、受信ルーターの修正（PR #4740）をマージ済み、summary-019 に記録した・期限2027-01-04 10:00（EC-019-045 の1つ目）・次:000 が EC-019-045（読み飛ばし7件の処理、台帳の見張り220行の復旧）を受け取る。019 に残る6行は summary-019 の「4. 残っている期限超過行」の待ち先しだい
+- 019・order-019-20270101-2100-fuwa-daily-019・金さん待ち・7件の仕分けと下書きを summary-019 に記録した。(a) 3件は金さんの判断か操作が要る・期限2027-01-04（残置物は1/4以降に対応と言われている）・次:決めてほしいことは、MTGの3枠・残置物の処分案・河原木さんへの振込の確認文でよいか。OK後に下書きを送る。(b) のNHKとAmazonは社内で進める
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -290,7 +291,7 @@
 - 019・truststudio-1261・停止・最終更新 12/28 17:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・truststudio-backup-20261230・停止・最終更新 12/30 15:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・usage-beat・停止・最終更新 01/01 21:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・usage-beat・停止・最終更新 01/01 22:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・visit-selftest-repair・停止・最終更新 12/02 08:21、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・work-019-1211・停止・最終更新 12/11 02:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・x-ai-tips 成果0件・課金継続の調査・金さん待ち・真因は確定したが、修正を実装できる安いAIが全滅している（Codex 11/29 まで利用枠切れ / OpenRouter 402 残高不足 / Gemini 402 / GLM 11/27 19:53 まで cooldown / DeepSeek は書き込み不可で捏造報告）。入金は支払い行為のため無人セッションでは実行できない・期限なし（今夜は x.ai も OpenRouter も残高切れで呼び出しが失敗するため、費用の流出はほぼ止まっている）・次:どれかのレーンが復帰したら `C:\Users\user\pending-instructions\xai-stop-when-no-yield.md` をそのまま委譲する（作業ツリー `C:\Users\user\wt-xai-noyield` / ブランチ `fix/xai-stop-when-no-yield` は作成済み・コード変更はまだ0）。金さん

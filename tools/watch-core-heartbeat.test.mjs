@@ -86,9 +86,11 @@ test('購入・回答未回収の監視は初回記録前から監査対象に�
   const opts = { dir, log: s => { output = JSON.parse(s); } };
   assert.equal(main(['audit','--json'], opts), 2);
   assert.ok(output.some(a => a.pc === '000' && a.job === 'purchase-watch' && a.type === 'never_recorded'));
+  assert.ok(output.some(a => a.pc === '000' && a.job === 'same-route-watch' && a.type === 'never_recorded'));
   assert.ok(output.some(a => a.pc === '000' && a.job === 'outbound-answer-watch' && a.type === 'never_recorded'));
   main(['record','--job','outbound-answer-watch','--pc','000','--interval-min','60','--core','ran'], opts);
   main(['record','--job','purchase-watch','--pc','000','--interval-min','15','--core','ran'], opts);
+  main(['record','--job','same-route-watch','--pc','000','--interval-min','15','--core','ran'], opts);
   assert.equal(main(['audit','--json'], opts), 0);
   assert.deepEqual(output, []);
 });

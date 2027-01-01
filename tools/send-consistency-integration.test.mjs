@@ -29,7 +29,7 @@ test('Gmail共通入口: NGでPOSTゼロ、合格後だけ送信・後始末',as
  const draft={message:{threadId:'thread',payload:{mimeType:'text/plain',headers:[{name:'To',value:'a@example.com'},{name:'Subject',value:'ご案内'}],body:{data:Buffer.from('本文').toString('base64url')}}}};
  const args={id:'draft',home,draft,ledger:{domains:[],addresses:[]},getToken:async()=> 'mock-token',fetchImpl:async()=>{posts++;return res({id:'message',threadId:'thread'});},acquireDedupe:async()=>({recordSuccess(){},release(){}}),cleanup:async()=>{cleaned++;return{ok:true};}};
  await assert.rejects(sendDraft({...args,consistencyCheck:blocked(home)}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);assert.equal(cleaned,0);
- assert.equal((await sendDraft({...args,consistencyCheck:pass(home)})).sentMessageId,'message');assert.equal(posts,1);assert.equal(cleaned,1);
+ assert.equal((await sendDraft({...args,recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck:pass(home)})).sentMessageId,'message');assert.equal(posts,1);assert.equal(cleaned,1);
 });
 test('Gmail --ack-consistencyでも新ゲートNGを迂回しない',async t=>{
  const home=temp(t);
@@ -41,7 +41,7 @@ test('Gmail CLI: otherPcState の理由付き承認が事前・送信直前の�
  const home=temp(t),records=[],checks=[],output=[];let posts=0;
  const draft={message:{threadId:'fdl',payload:{mimeType:'text/plain',headers:[{name:'To',value:'customer@example.com'},{name:'Subject',value:'ご回答'}],body:{data:Buffer.from('ご質問へ回答します。').toString('base64url')}}}};
  const result=await runCli({argv:['--send','draft','--ack-consistency','他PC収集不能を確認','--json'],deps:{
-  home,stdout:v=>output.push(v),getToken:async()=> 'mock',
+  recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), home,stdout:v=>output.push(v),getToken:async()=> 'mock',
   fetchImpl:async(url,options)=>{if(options?.method==='POST'){posts++;return res({id:'sent',threadId:'fdl'});}return res(draft);},
   consistencyDeps:{readRecentSent:async()=>[],collect:async input=>{checks.push(input);return {...input,unverified:['otherPcState']};}},
   appendLedger:(_p,line)=>records.push(JSON.parse(line)),inspectDraft:async()=>({ok:true,findings:[]}),

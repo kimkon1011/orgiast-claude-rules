@@ -23,7 +23,7 @@ const res = value => new Response(JSON.stringify(value), { status: 200 });
 const request = 'ご署名のうえご返送ください。よろしくお願いいたします。';
 const record = parseTemaRecord(withTema(''));
 const makeDraft = body => ({ message: { threadId: 'thread', payload: { mimeType: 'text/plain', headers: [{ name: 'To', value: 'customer@example.com' }, { name: 'Subject', value: '署名の件' }], body: { data: Buffer.from(body).toString('base64url') } } } });
-const sendOptions = (home, body) => ({ home, id: 'draft1', draft: makeDraft(body), ledger: { domains: [], addresses: [] }, getToken: async () => 'mock-token', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }) });
+const sendOptions = (home, body) => ({ home, id: 'draft1', draft: makeDraft(body), ledger: { domains: [], addresses: [] }, getToken: async () => 'mock-token', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }) });
 
 test('D1 決まり文句だけの通常メールは applies=false', () => {
   for (const closing of ['よろしくお願いいたします。', 'よろしくお願い致します。', 'よろしくお願いします。', 'お願い申し上げます。', '引き続きよろしくお願い', '今後ともよろしく', '何卒よろしく']) {
@@ -93,7 +93,7 @@ test('gmail-draft --tema-recordのJSONファイル補完とCLIカード注意表
   const code = await runCli({ argv: ['--send', 'draft1', '--tema-record', file], deps: {
     home, stdout: text => output.push(text), loadLedger: () => ({ domains: [], addresses: [] }),
     getToken: async () => 'mock-token', inspectDraft: async () => ({ ok: true, findings: [] }), skipContextCheck: true,
-    consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true, cardNotice: CARD_NOTICE }),
+    recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true, cardNotice: CARD_NOTICE }),
     acquireDedupe: async () => ({ recordSuccess() {}, release() {} }),
     fetchImpl: async (url, options) => { if (options?.method === 'POST') { posts++; return res({ id: 'sent', threadId: 'thread' }); } return res(makeDraft(request)); },
   } });

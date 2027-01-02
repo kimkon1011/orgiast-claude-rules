@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
+import { main as register } from './register-unregistered-requests.mjs';
 import { deskClient, isRequest, readLedger, readTickets, runCli } from './unregistered-requests.mjs';
 
 const now = Date.parse('2030-03-01T12:00:00Z');
@@ -30,8 +31,95 @@ function fixture(t, a = [], b = []) {
     assert.doesNotMatch(report, /秘密のエラー本文|対象外を調べて/);
     return { code, output: lines[0], report, seen: JSON.parse(fs.readFileSync(state)).seen };
   };
-  return { api, run, folder, state, latest, dir };
+  const status = join(folder, 'run-status.json');
+  return { api, run, folder, state, latest, dir, status, readStatus: () => JSON.parse(fs.readFileSync(status)) };
 }
+
+test('000 の Windows だけで登録を呼ぶ。判定のみの場合は登録しない', () => {
+  const calls = [];
+  const spawnImpl = (...args) => { calls.push(args); return { status: 0, stdout: 'stub' }; };
+  for (const label of ['kim-PC', 'other', '']) {
+    const before = calls.length;
+    const options = { label, platform: 'win32', spawnImpl };
+    assert.equal(register({ ...options, check: true }), label === 'kim-PC' ? 0 : 2);
+    assert.equal(register({ ...options, platform: 'linux' }), 0);
+    assert.equal(calls.length, before);
+    assert.equal(register(options), 0);
+    assert.equal(calls.length, before + (label === 'kim-PC' ? 1 : 0));
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][2].windowsHide, true);
+  assert.match(calls[0][1].at(-1), /register-unregistered-requests\.ps1$/);
+});
+
+test('000 専用の非表示タスクは毎日00:20起点で4時間ごとに48時間を点検する', () => {
+  const read = name => fs.readFileSync(join(import.meta.dirname, name), 'utf8');
+  const source = read('register-unregistered-requests.ps1');
+  assert.match(source, /register-unregistered-requests\.mjs'\) --is-controller\s+if \(\$LASTEXITCODE -eq 2\) \{ exit 0 \}/);
+  assert.match(source, /Resolve-RegisterToolsDir.*'unregistered-requests\.mjs'/);
+  assert.match(source, /\$script = Join-Path \$toolsDir 'unregistered-requests\.mjs'/);
+  assert.match(source, /New-HiddenScheduledTaskAction -Execute \$node -ChildArgument @\(\$script, '--hours', '48'\)/);
+  assert.match(source, /New-ScheduledTaskTrigger -Daily -At '00:20'/);
+  assert.match(source, /-RepetitionInterval \(New-TimeSpan -Hours 4\) -RepetitionDuration \(New-TimeSpan -Hours 24\)/);
+  assert.match(source, /\$trigger\.Repetition = \$repeat\.Repetition/);
+  assert.match(source, /-Priority 4 .* -ExecutionTimeLimit \(New-TimeSpan -Minutes 10\) -MultipleInstances IgnoreNew/);
+  const item = JSON.parse(read('setup-manifest.json')).items.find(i => i.id === 'task:unregistered-requests');
+  assert.equal(item.scope, 'kim-only');
+  assert.equal(item.type, 'scheduled-task');
+  assert.equal(item.severity, 'optional');
+  assert.equal(item.spec.name, 'OrgiastUnregisteredRequests');
+  assert.equal(item.spec.maxRunAgeHours, 6);
+  assert.deepEqual(item.repair, ['register-unregistered-requests.mjs']);
+  assert.ok(source.includes("$taskName = '" + item.spec.name + "'"));
+  const entries = JSON.parse(read('fleet-scope.json')).entries.filter(e => e.step === item.id);
+  assert.ok(entries.every(e => e.scope === 'kim-only'));
+  assert.deepEqual(entries.map(e => e.path).sort(), ['tools/register-unregistered-requests.mjs',
+    'tools/register-unregistered-requests.ps1', 'tools/unregistered-requests.mjs']);
+});
+
+test('実行状況に時刻・結果・件数だけを記録し、一部未確認と中止では最終成功時刻を維持する', async t => {
+  const { run, readStatus, state, latest } = fixture(t, [
+    msg('a', '見本宛の非公開資料を調べて'), msg('b', '進めて'), msg('c', '【依頼：非公開】図を作って'),
+  ]);
+  const first = await run({}, ['--hours', '48']);
+  assert.equal(first.code, 0);
+  const lastSuccessAt = '2030-03-01T21:00:00+09:00';
+  const counts = { 未登録: 1, 候補: 0, 照合未確認: 0, 前回から残っている未登録: 0,
+    AIからの取り次ぎ: 1, 続きの指示: 1, 未確認の情報源: 0 };
+  assert.deepEqual(readStatus(), { runAt: lastSuccessAt, result: '成功', counts, lastSuccessAt });
+  const partial = await run({ now: now + 60_000, tickets: failed });
+  assert.equal(partial.code, 2);
+  assert.equal(partial.output, '照合未確認1件　AIからの取り次ぎ1件　続きの指示1件　未確認の情報源1件');
+  assert.deepEqual(readStatus(), { runAt: '2030-03-01T21:01:00+09:00', result: '一部未確認',
+    counts: { ...counts, 未登録: 0, 照合未確認: 1, 未確認の情報源: 1 }, lastSuccessAt });
+  fs.writeFileSync(state, '壊れた記録の秘密の本文');
+  await assert.rejects(run({ now: now + 120_000 }), SyntaxError);
+  assert.deepEqual(readStatus(), { runAt: '2030-03-01T21:02:00+09:00', result: '中止', counts: null, lastSuccessAt });
+  assert.equal(fs.readFileSync(latest, 'utf8'), partial.report);
+  assert.equal(fs.readFileSync(state, 'utf8'), '壊れた記録の秘密の本文');
+});
+
+test('初回中止や壊れた実行状況から復旧でき、前回の任意の文字列を転記しない', async t => {
+  const { run, readStatus, status } = fixture(t);
+  await assert.rejects(run({}, ['--hours', '0']), /hours/);
+  assert.equal(readStatus().lastSuccessAt, null);
+  for (const raw of ['{', JSON.stringify({ lastSuccessAt: '秘密の本文', chat: '秘密の部屋' })]) {
+    fs.writeFileSync(status, raw);
+    assert.equal((await run({ ledger: failed })).code, 2);
+    assert.equal(readStatus().lastSuccessAt, null);
+    assert.doesNotMatch(fs.readFileSync(status, 'utf8'), /秘密/);
+  }
+  assert.equal((await run()).code, 0);
+  assert.equal(readStatus().lastSuccessAt, readStatus().runAt);
+});
+
+test('実行状況だけが保存できない場合も点検の結果と例外を保つ', async t => {
+  const { run, status } = fixture(t, [msg('a')]);
+  fs.mkdirSync(status, { recursive: true });
+  assert.equal((await run()).code, 0);
+  assert.equal((await run({ tickets: failed })).code, 2);
+  await assert.rejects(run({}, ['--hours', '0']), /hours/);
+});
 
 test('短文、敬語、命令形、長文中の依頼、引用の外にある新規依頼', () => {
   for (const text of ['して', 'お願い！', '調べて', '確認してね', '資料を作れ', '再確認せよ', '原因を調べろ',

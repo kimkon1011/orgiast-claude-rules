@@ -82,6 +82,20 @@
       ]
     },
     {
+      "id": "task:unregistered-requests",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "scope": "kim-only",
+      "spec": {
+        "name": "OrgiastUnregisteredRequests",
+        "maxRunAgeHours": 6
+      },
+      "description": "000 専用の受付を通らない依頼の点検（4時間ごと）",
+      "repair": [
+        "register-unregistered-requests.mjs"
+      ]
+    },
+    {
       "id": "task:kimari-reader-sync",
       "type": "scheduled-task",
       "severity": "optional",

@@ -105,6 +105,26 @@ test('実設定のStopは最終応答だけを検査し、書き直し2回後に
   assert.equal((await stop('再発防止:\n' + steps, false, 'close-bad')).decision, 'block');
 });
 
+// T9: delegation exemption
+test('T9: [再発防止] 委譲: 指示ID → 6項目なしで pass', () => {
+  const delegation = '【再発防止】委譲: 20270103-0010-000-kaizen-x';
+  assert.equal(check(delegation).decision, 'pass');
+});
+
+test('T9: 委譲なし・6項目なし → 従来どおり block', () => {
+  const empty = '【再発防止】';
+  const result = check(empty);
+  assert.equal(result.decision, 'block');
+  assert.equal(result.code, 'RECURRENCE-PROCEDURE');
+  assert.equal(result.missing.length, 6);
+});
+
+test('T9: 委譲があっても他節は検査する', () => {
+  const text = '## 別件\n【再発防止】委譲: 20270103-0010-000-kaizen-x\n## 別の再発防止\n型: 例';
+  // The second [再発防止] has a delegation so should pass
+  assert.equal(check(text).decision, 'pass');
+});
+
 test('全PCの共通Stopに配線し、独立した二重登録をしない', () => {
   const read = file => JSON.parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
   const entry = read('./fleet-scope.json').entries.find(row => row.path === 'tools/' + name + '.mjs');

@@ -239,6 +239,12 @@
       "rollout": "deny",
       "legacy": true
     },
+    "kaizen-parallel-gate": {
+      "rollout": "deny",
+      "distributedAt": "2027-01-03T00:00:00+09:00",
+      "denyAfter": "2027-01-10T00:00:00+09:00",
+      "immediatePolicy": "20270102-2140-000-kaizen-parallel-work: 再発防止で本題が止まるのを防ぐ"
+    },
     "recurrence-procedure-gate": {
       "rollout": "deny",
       "distributedAt": "2026-12-27T00:00:00+09:00",

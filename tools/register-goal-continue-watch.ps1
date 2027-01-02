@@ -1,4 +1,4 @@
-param([string]$RepoDir, [switch]$WhatIf)
+﻿param([string]$RepoDir, [switch]$WhatIf)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
 if (-not $RepoDir) { $RepoDir = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\goal-continue-watch.mjs') }

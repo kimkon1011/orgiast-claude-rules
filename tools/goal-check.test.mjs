@@ -144,3 +144,11 @@ test('古いロックは取り直し、新しいロックは正常終了でス�
     result=run(); assert.equal(result.status,0,result.stderr); assert.match(result.stdout,/実行中のためスキップ/); assert.ok(!fs.existsSync(path.join(base,'last-scan.json'))); assert.equal(readFileSync(lock,'utf8'),'active');
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('道具や接続の障害による停止は残工程の違反にしない', () => {
+  for (const marker of ['401', '500', 'エラー', '障害', '落ち', 'タイムアウト', '上限', '認証切れ', 'ログイン切れ', '接続できない', 'Codex', 'Claude', 'Gemini', 'API', 'CLI', 'PC', 'サーバー']) {
+    assert.equal(evaluateStopReport(`${marker} で止まっています。`).violations.length, 0, marker);
+  }
+  assert.equal(evaluateStopReport('Codex は401で止まっています').violations.length, 0);
+  assert.equal(evaluateStopReport('Codex は401で止まっています。登録の画面で止まっています。').violations.length, 1);
+});

@@ -55,7 +55,7 @@ export function findRemainingWork(text) {
         tableColumn = -1;
         for (const m of line.matchAll(/[^。！？!?\n]+[。！？!?]?/g)) {
           const s = m[0];
-          if (/事故|原因|経緯|なぜ|再発|真因|分析|場合|なら|とすれば|止めていない|止まっていない|掲載完了|公開した|全工程完了/.test(s)) continue;
+          if (/事故|原因|経緯|なぜ|再発|真因|分析|場合|なら|とすれば|止めていない|止まっていない|掲載完了|公開した|全工程完了|\b[45]\d{2}\b|エラー|障害|落ち|タイムアウト|上限|認証切れ|ログイン切れ|接続できない|Codex|Claude|Gemini|API|CLI|PC|サーバー/i.test(s)) continue;
           if (/(?:手前|直前の画面)で止め(?:た|ている)|で止まっています|開始前です|委任の範囲(?:[（(][^）)]*[）)])?に含まれていなかったので止めた/.test(s)) hits.push({ sentence: s.trim(), index: offset + m.index, line: i + 1 });
         }
       }

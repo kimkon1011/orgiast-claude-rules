@@ -51,8 +51,7 @@ test('実物の対応表は別案件29〜31と未登録34/37〜39/41/46〜49/51�
   const keys = Object.keys(realCoverage.entries).map(Number);
   // 46〜49 は K-050 の対象外で未登録。参照の解決は全登録番号を検査する。
   // 51〜104 は未登録のまま105を登録した（2026-12-27）。登録したらここから外す。
-  // 106 は再発防止（014）の実物を確かめられないまま109を登録した（2027-01-02）。登録したらここから外す。
-  const excluded = new Set([29, 30, 31, 34, 37, 38, 39, 41, 46, 47, 48, 49, ...Array.from({ length: 54 }, (_, i) => i + 51), 106]);
+  const excluded = new Set([29, 30, 31, 34, 37, 38, 39, 41, 46, 47, 48, 49, ...Array.from({ length: 54 }, (_, i) => i + 51)]);
   assert.deepEqual(keys.filter(no => !excluded.has(no)), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => !excluded.has(no)));
   assert.deepEqual(realCoverage.entries['32'].covers, [
     { type: 'test', path: 'tools/confidential-attachment.test.mjs' },
@@ -179,4 +178,14 @@ test('--inbox はoverdueだけを番号別dedupeキーで積む', async t => {
   assert.equal(code, 1);
   assert.deepEqual(added.map(x => x.options.dedupeKey), ['incident-coverage:1']);
   assert.equal(added[0].options.text, '事故リスト 1 番の再発防止が期限（2026-12-12 09:00）を過ぎても未接続です（ORDER-1）。担当席が指示の結果を確認し、未了なら担当が再開します。');
+});
+
+test('事故106は実テストでcovered、未登録番号は欠番と同じく猶予後に警告する', () => {
+  const list = parseIncidentList('51. 未登録：本文\n106. 会議：本文');
+  const input = { list, repoRoot: ROOT, now: '2026-12-26T12:00:00Z', listModifiedTime: '2026-12-20T00:00:00Z' };
+  const coverage = { ...realCoverage, entries: { 51: null, 52: null, 106: realCoverage.entries['106'] } };
+  const result = checkCoverage({ ...input, coverage });
+  assert.deepEqual(result.rows.map(row => [row.no, row.status]), [[51, 'overdue'], [106, 'covered']]);
+  assert.equal(result.ok, false);
+  assert.equal(checkCoverage({ ...input, coverage, listModifiedTime: input.now }).counts.uncovered, 1);
 });

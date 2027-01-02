@@ -305,3 +305,40 @@ test('接続時間切れは最大3回まで、応答待ちの時間切れは1回
     assert.equal(posts, expected);
   }
 });
+
+import { findChatsByTitle } from './beeper-api.mjs';
+
+test('事故106 一覧のqueryを拒否し、タイトル検索の即ヒットなら一覧を読まない', async () => {
+  const { chatLookup: f } = JSON.parse(fs.readFileSync(new URL('./fixtures/kaizen-106/incident-20261226.json', import.meta.url)));
+  await assert.rejects(listChats({ query: f.query }), /findChatsByTitle/);
+  const result = await findChatsByTitle(f.query, { readSearch: name => name === f.query && f.chatsSearch, readChats: () => assert.fail() });
+  assert.deepEqual(result.matches, [f.target]);
+  assert.equal(result.methods.length, 1);
+});
+
+test('事故106 一覧50件で諦めず正規化して検索、上限・循環・取得失敗は未完了', async () => {
+  const first = { items: Array.from({ length: 50 }, (_, id) => ({ id, title: '別' })), hasMore: true, oldestCursor: 'p' };
+  const readSearch = () => ({ items: [], hasMore: false });
+  const readChats = ({ cursor, direction }) => cursor === 'p' && direction === 'before'
+    ? { items: [{ id: 't', title: '同期 会　Ｌグループ' }], hasMore: false } : first;
+  const found = await findChatsByTitle('同期会l', { readSearch, readChats });
+  assert.equal(found.matches[0].id, 't');
+  assert.equal(found.methods[1].count, 51);
+  assert.equal(found.exhaustive, true);
+  for (const opts of [{ readChats, maxPages: 1 }, { readChats: () => first },
+    { readChats: () => ({ ...first, oldestCursor: null }) }, { readChats() { throw Error(); } }]) {
+    assert.equal((await findChatsByTitle('対象', { readSearch, ...opts })).exhaustive, false);
+  }
+});
+
+import { main as findChatCli } from './beeper-find-chat.mjs';
+
+test('事故106 CLIは検索未完了で終了3、全走査済みなら0', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const find = exhaustive => async () => ({ matches: [], exhaustive, methods: [{ method: '/v1/chats', count: 50, complete: exhaustive }] });
+  assert.equal(await findChatCli(['会'], find(false)), 3);
+  assert.match(log.mock.calls[0].arguments[0], /50件/);
+  assert.match(log.mock.calls[1].arguments[0], /見つからないとは言えない/);
+  assert.equal(await findChatCli(['会', '--json'], find(true)), 0);
+  assert.equal(JSON.parse(log.mock.calls.at(-1).arguments[0]).exhaustive, true);
+});

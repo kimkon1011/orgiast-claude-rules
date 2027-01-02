@@ -20,6 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { BeeperApiError, sendMessage, listMessages, listChats } from './beeper-api.mjs';
+import { checkBeforeAnnouncement } from './lib/announce-content-check.mjs';
+import { loadApprovalConfig } from './lib/send-approval-gate.mjs';
 import * as beeperApi from './beeper-api.mjs';
 import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
@@ -184,7 +186,9 @@ function matchesStandingBody(item, text) {
     .every(value => typeof value === 'string' && stripAiNote(value).text === text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChat = beeperApi.getChat, isAiChat, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChat = beeperApi.getChat, isAiChat, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages,
+  searchMessages = ({ query, ...params }) => beeperApi.searchMessages(query, params),
+  announcementLogger = event => console.error(JSON.stringify(event)) } = {}) {
   if (process.env.SEND_CHECK_TIMING === '1') {
     const dispatch = send;
     send = async (...args) => {
@@ -511,10 +515,21 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
       console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
     }
+    const { kimSenderIDs, fuwaSenderPrefix } = loadApprovalConfig();
+    const { meetingLinkConfirmed, announceContentConfirmed } = options;
+    const stop = await checkBeforeAnnouncement({
+      chatID, text, now: clock(), env: options.env || process.env, readChat, searchMessages,
+      selfSenderIDs: kimSenderIDs, fuwaSenderPrefix, meetingLinkConfirmed, announceContentConfirmed, log: announcementLogger,
+    });
+    if (stop) throw Object.assign(new Error(stop.body.detail), { exitCode: 6, status: stop.status, code: stop.body.message });
     writePreSendPass({ chatID, text, home });
     // 4. 送信
     result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
-      premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
+      premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, {
+      headers: {
+        ...(meetingLinkConfirmed && { 'X-Meeting-Link-Confirmed': meetingLinkConfirmed }),
+        ...(announceContentConfirmed && { 'X-Announce-Content-Confirmed': announceContentConfirmed }),
+      }, env: { ...process.env, ORGIAST_HOME: home } });
 
     if (!result || !result.pendingMessageID) {
       throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
@@ -615,6 +630,8 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   --ask-ticket <id|path> 人への依頼の棚卸しチケット（複数可）
   --image-notes <path> 添付を読んで記録した説明のJSON
   --save-dir <path> 添付の保存先
+  --meeting-link-confirmed <理由> 別の会議リンクを使う理由（10字以上）
+  --announce-content-confirmed <理由> 内容の説明を省く理由（10字以上）
   --premise-source <chatID> 追加で照合するチャット（複数可）
   --premise-rechecked <理由> スレッドを再読した理由（10字以上）
 `);
@@ -631,6 +648,10 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const askTickets = args.flatMap((v, i) => v === '--ask-ticket' && args[i + 1] ? [args[i + 1]] : []);
   const premiseSources = args.flatMap((v, i) => v === '--premise-source' && args[i + 1] ? [args[i + 1]] : []);
   const premiseRechecked = val('--premise-rechecked', '');
+  const confirmation = flag => {
+    const reason = val(flag);
+    return reason?.startsWith('--') ? undefined : reason;
+  };
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
@@ -659,7 +680,8 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ holdId:val('--hold-id'), chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
+    const result = await beeperSend({ holdId:val('--hold-id'), chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked,
+      meetingLinkConfirmed: confirmation('--meeting-link-confirmed'), announceContentConfirmed: confirmation('--announce-content-confirmed') }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

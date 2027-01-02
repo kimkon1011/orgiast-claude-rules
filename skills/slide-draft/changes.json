@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "name": "メインカラーを#C9A227に変更",
+      "target": "--accent",
+      "type": "color",
+      "oldValue": "#00A89D",
+      "newValue": "#C9A227",
+      "createdAt": "2027-01-02 16:17"
+    }
+  ],
+  "appliedOrder": []
+}

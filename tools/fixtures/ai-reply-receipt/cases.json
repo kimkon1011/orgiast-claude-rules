@@ -1,0 +1,1024 @@
+[
+  {
+    "id": "direct",
+    "description": "直接送信と読み戻しの後に受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "used",
+    "description": "利用成功を確認",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": true,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた（確認済み）"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "backup",
+    "description": "予備経路で受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        },
+        {
+          "at": "2030-01-01T00:01:00Z",
+          "route": "direct",
+          "chat": "予備経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:01:01Z",
+          "chat": "予備経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:01:02Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "received",
+    "description": "利用不要なら受領だけで完了",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "newline",
+    "description": "改行コードと前後空白の差を許容",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": " 【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\r\n架空の結果\n"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "empty",
+    "description": "試行なし",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "NOT_RETURNED",
+      "complete": false
+    }
+  },
+  {
+    "id": "sent",
+    "description": "送信後30秒",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "overdue",
+    "description": "送信後ちょうど60秒",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:01:00Z"
+    },
+    "expected": {
+      "state": "RECEIPT_OVERDUE",
+      "complete": false
+    }
+  },
+  {
+    "id": "all",
+    "description": "全経路で無反応",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        },
+        {
+          "at": "2030-01-01T00:01:00Z",
+          "route": "direct",
+          "chat": "予備経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:02:00Z"
+    },
+    "expected": {
+      "state": "UNDELIVERED",
+      "complete": false
+    }
+  },
+  {
+    "id": "human",
+    "description": "人による転送だけ",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "route": "human",
+          "at": "2030-01-01T00:00:00Z"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "HUMAN_RELAY",
+      "complete": false
+    }
+  },
+  {
+    "id": "file",
+    "description": "ファイル保存だけ",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "route": "file",
+          "at": "2030-01-01T00:00:00Z"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "FILE_ONLY",
+      "complete": false
+    }
+  },
+  {
+    "id": "wrong",
+    "description": "指定外チャット",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "別経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "WRONG_CHAT",
+      "complete": false
+    }
+  },
+  {
+    "id": "failed",
+    "description": "送信失敗",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "FAILED",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SEND_FAILED",
+      "complete": false
+    }
+  },
+  {
+    "id": "absent",
+    "description": "読み戻しなし",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "READBACK_MISSING",
+      "complete": false
+    }
+  },
+  {
+    "id": "different",
+    "description": "読み戻し本文違い",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果別文"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "READBACK_MISSING",
+      "complete": false
+    }
+  },
+  {
+    "id": "id",
+    "description": "別依頼への受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】別依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "sender",
+    "description": "別のAIからの受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空丙【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "free",
+    "description": "送信元の無い自由文",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "before",
+    "description": "送信前の受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2029-12-31T23:59:59Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "elsewhere",
+    "description": "未送信の経路に届いた受領",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "予備経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "negative",
+    "description": "受領の否定",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取っていない"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "expired",
+    "description": "受け取ったが期限切れ",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": true,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        },
+        {
+          "at": "2030-01-01T00:00:20Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えない（期限切れ）"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "RECEIVED_NOT_USABLE",
+      "complete": false
+    }
+  },
+  {
+    "id": "need",
+    "description": "利用確認が必要な結果の受領だけ",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": true,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "RECEIVED_WAIT_USE",
+      "complete": false
+    }
+  },
+  {
+    "id": "format",
+    "description": "結果の必須項目が欠落",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【依頼ID】模擬依頼",
+          "readbackText": "【依頼ID】模擬依頼"
+        }
+      ],
+      "inbound": [],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "FORMAT_NG",
+      "complete": false
+    }
+  },
+  {
+    "id": "future",
+    "description": "現在より後の受領は除外",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:31Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "order",
+    "description": "記録順にかかわらず最新の受領で判定",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": true,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:30Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        },
+        {
+          "at": "2030-01-01T00:00:20Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えない"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  },
+  {
+    "id": "early-backup",
+    "description": "予備経路の送信前の受領は無効",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:01:00Z",
+          "route": "direct",
+          "chat": "予備経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        },
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:40Z",
+          "chat": "予備経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】使えた"
+        }
+      ],
+      "now": "2030-01-01T00:01:01Z"
+    },
+    "expected": {
+      "state": "SENT_UNCONFIRMED",
+      "complete": false
+    }
+  },
+  {
+    "id": "retry",
+    "description": "再送前の有効な受領も残る",
+    "input": {
+      "request": {
+        "id": "模擬依頼",
+        "from": "架空甲",
+        "to": "架空乙",
+        "replyChat": "主経路",
+        "backupRoutes": [
+          "予備経路"
+        ]
+      },
+      "needsUse": false,
+      "attempts": [
+        {
+          "at": "2030-01-01T00:00:00Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        },
+        {
+          "at": "2030-01-01T00:00:20Z",
+          "route": "direct",
+          "chat": "主経路",
+          "sendStatus": "SUCCESS",
+          "sentText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果",
+          "readbackText": "【送信元】架空乙【宛先】架空甲【依頼ID】模擬依頼\n架空の結果"
+        }
+      ],
+      "inbound": [
+        {
+          "at": "2030-01-01T00:00:10Z",
+          "chat": "主経路",
+          "text": "【送信元】架空甲【宛先】架空乙【依頼ID】模擬依頼【受領】受け取った"
+        }
+      ],
+      "now": "2030-01-01T00:00:30Z"
+    },
+    "expected": {
+      "state": "DONE",
+      "complete": true
+    }
+  }
+]

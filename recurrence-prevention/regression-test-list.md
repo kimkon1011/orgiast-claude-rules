@@ -269,3 +269,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 仕組み: goal-continue-watch が目標照合と後続IDを確認して続行指示を発行し、上限は ESCALATE。ふわの STOP_AS_STATUS と 011 の goal-gap も検知する。
 - テスト方法・週次テスト: `node --test tools/goal-check.test.mjs`。
 - 効き目: 続行指示件数、ESCALATE件数、ask-classifier の STOP_AS_STATUS 件数を集計し、2027-01-31 に数え直す。
+
+## RT-47 AI間の依頼結果は受領を確かめるまで完了にしない（事故#113・R-1697）
+
+- 発端: 2027-01-02、グロボがふわへの結果を、届いたか確かめずに「送った」扱いにした（1件）。同じ夜、民泊の bot が結果を代表に運ばせた（1件）。
+- 仕組み: R-1697 の様式（送信元・宛先・依頼ID）と受領。ai-reply-receipt-check が、送信の読み戻しと受領の両方がそろったときだけ完了と判定する。送信はしない。
+- テスト方法・週次テスト: `node --test tools/ai-reply-receipt-check.test.mjs`。
+- 効き目の数え方: 人に運ばせた件と、受領を見ずに完了とした件を数える。元の値は 2027-01-02 の各1件。2027-01-31 に数え直す。

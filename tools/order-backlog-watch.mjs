@@ -163,6 +163,8 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
   const lines = [];
   let needsAction = false;
   const askCards = [];
+  const file = values['summary-file'] ?? path.join(process.env.USERPROFILE || os.homedir(), 'gb-reports', 'summary-000.md');
+  let notificationLines;
   const previousCards = new Set(state.askCardKeys);
   const cardKeys = new Set();
   const scanned = new Set();
@@ -183,8 +185,15 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
       scanned.add(pc);
       for (const card of findings) {
         askCards.push(card);
-        if (!previousCards.has(card.key) && !cardKeys.has(card.key)) {
-          lines.push(`- 金さんへの依頼の様式違反（R-1682）: ${pc} ${card.label} — ${card.codes.join('+')}。金さんへ渡さず、担当PCが道筋を実測して【場所】行つきで出し直す`);
+        if (cardKeys.has(card.key)) continue;
+        const prefix = `- 金さんへの依頼の様式違反（R-1682）: ${pc} ${card.label} — `;
+        // 別処理の上書きで通知行だけ消えることがある。追記先は実行ごとに一度だけ読む。
+        if (previousCards.has(card.key) && notificationLines === undefined) {
+          try { notificationLines = fs.readFileSync(file, 'utf8').split('\n'); }
+          catch { notificationLines = []; }
+        }
+        if (!previousCards.has(card.key) || !notificationLines.some(line => line.startsWith(prefix))) {
+          lines.push(`${prefix}${card.codes.join('+')}。金さんへ渡さず、担当PCが道筋を実測して【場所】行つきで出し直す`);
         }
         cardKeys.add(card.key);
       }
@@ -210,9 +219,13 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
   let appended = false;
   if (!values['dry-run']) {
     const details = repeatLines.length ? '\n' + repeatLines.join('\n') + '\n' : '';
-    await io.write('order-backlog-status.md', renderStatus(pcs, now) + details);
+    const cardStatus = [
+      `## 金さんへ渡してはいけない依頼（R-1682・現在 ${askCards.length} 件）`,
+      ...askCards.map(card => `- ${card.pc} ${card.label}: ${card.messages.join('／')}`),
+      ...[...targets].filter(pc => !scanned.has(pc)).map(pc => `- 未検査: ${pc}`),
+    ];
+    await io.write('order-backlog-status.md', renderStatus(pcs, now) + details + '\n' + cardStatus.join('\n') + '\n');
     if (lines.length) {
-      const file = values['summary-file'] ?? path.join(process.env.USERPROFILE || os.homedir(), 'gb-reports', 'summary-000.md');
       const header = `## 指示滞留アラート ${formatJst(now)}（order-backlog-watch）`;
       if (needsAction) {
         lines.push('- 対応のお願い（ふわ）: 該当PCのポーラーと実行中セッションを確認し、回収物を先に回すか別PCへ振り替える');

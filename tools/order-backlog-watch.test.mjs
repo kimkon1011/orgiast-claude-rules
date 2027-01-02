@@ -384,9 +384,54 @@ test('取得失敗・走査失敗でも通知履歴を保ち、滞留計測を�
   const args = ['--pcs', '004', '--now', iso(1), '--summary-file', path.join(f.dir, 'summary-000.md')];
   const io = { ...base, read: name => name === 'summary-004.md' ? Promise.reject(new Error('offline')) : base.read(name) };
   await runCli(args, { io });
+  assert.match(f.read('order-backlog-status.md'), /現在 0 件）\n- 未検査: 004/);
   const result = await runCli(args, { io: base, places: [{}] });
+  assert.match(f.read('order-backlog-status.md'), /現在 0 件）\n- 未検査: 004/);
   assert.equal(result.pcs[0].pending, 1);
   assert.match(f.summary(), /依頼様式の走査に失敗: 004 .+/);
   await f.run(2);
   assert.equal(f.summary().match(/R-1682/g).length, 1);
+});
+
+test('消えた通知行だけ再通知し、残っている行は再通知しない', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard + askCard.replace('EC-transfer', 'EC-other'));
+  await f.run();
+  const overwritten = f.summary().replace(/^- .*EC-transfer .*$/m, '');
+  f.write('summary-000.md', overwritten);
+  await f.run(1, '--dry-run');
+  assert.equal(f.summary(), overwritten);
+  assert.equal((await f.run(2)).appended, true);
+  const restored = f.summary();
+  assert.equal(restored.match(/004 EC-transfer — /g).length, 1);
+  assert.equal(restored.match(/004 EC-other — /g).length, 1);
+  assert.equal((await f.run(3)).appended, false);
+  assert.equal(f.summary(), restored);
+  fs.unlinkSync(path.join(f.dir, 'summary-000.md'));
+  assert.equal((await f.run(4)).appended, true);
+  assert.equal(f.summary().match(/R-1682/g).length, 2);
+});
+
+test('状態表は通知の有無にかかわらず現在の違反を毎回全件載せる', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard.replace('EC-transfer', 'EC-other'));
+  for (const minute of [0, 1]) {
+    const { askCards, appended } = await f.run(minute);
+    assert.equal(appended, minute === 0);
+    assert.equal(askCards.length, 2);
+    assert.ok(f.read('order-backlog-status.md').endsWith([
+      '## 金さんへ渡してはいけない依頼（R-1682・現在 2 件）',
+      ...askCards.map(card => `- 004 ${card.label}: ${card.messages.join('／')}`), '',
+    ].join('\n')));
+  }
+});
+
+test('状態表は報告ファイルがない未検査のPCと検査済みの0件を区別する', async t => {
+  const f = fixture(t, '004', null);
+  const heading = '## 金さんへ渡してはいけない依頼（R-1682・現在 0 件）\n';
+  await f.run();
+  assert.ok(f.read('order-backlog-status.md').endsWith(heading + '- 未検査: 004\n'));
+  f.write('summary-004.md', '');
+  await f.run(1);
+  assert.ok(f.read('order-backlog-status.md').endsWith(heading));
 });

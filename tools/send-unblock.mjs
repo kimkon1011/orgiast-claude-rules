@@ -224,7 +224,8 @@ export async function main(argv = process.argv.slice(2)) {
         const result = canSend(ticket, a.recipient, sentCount, claimTtl, now);
         if (!result.ok) {
           console.log(result.reason);
-          const exitCodes = { NO_SENT_COUNT: 2, NOT_APPROVED: 2, ALREADY_RECORDED: 3, ALREADY_SENT: 3, CLAIM_ACTIVE: 3 };
+          const exitCodes = { NO_SENT_COUNT: 2, NOT_APPROVED: 2, RECIPIENT_NOT_APPROVED: 2,
+            ALREADY_RECORDED: 3, ALREADY_SENT: 3, INTENT_ALREADY_SENT: 3, CLAIM_ACTIVE: 3 };
           return exitCodes[result.code] || 2;
         }
         // Record the claim

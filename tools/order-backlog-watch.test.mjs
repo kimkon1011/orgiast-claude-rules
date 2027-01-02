@@ -347,3 +347,197 @@ test('重複対策は状況表とsummaryに1件1行で出し、再計測で二�
     assert.match(text, /1110-000-again.*014.*unlock-request.*2回目/);
   }
 });
+
+const askCard = ['## EC-transfer 2026-12-15 11:55', '【金さんへ】', '```',
+  '次の順でお願いします。', '① 暗証番号を入れる', '```', ''].join('\n');
+
+test('依頼違反は初回だけ通知し、消えた後の再発は通知する。dry-runは書き込まない', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard);
+  const before = fs.readdirSync(f.dir);
+  const dry = await f.run(0, '--dry-run');
+  assert.equal(dry.askCards.length, 2);
+  assert.deepEqual(fs.readdirSync(f.dir), before);
+  assert.equal((await f.run()).appended, true);
+  const first = f.summary();
+  assert.match(first, /金さんへの依頼の様式違反（R-1682）: 004 EC-transfer — PLACE_LINE_MISSING\+PLACE_SERVICE_UNKNOWN/);
+  assert.equal(first.match(/R-1682/g).length, 1);
+  assert.doesNotMatch(first, /対応のお願い/);
+  const second = await f.run(15);
+  assert.deepEqual(second.askCards, dry.askCards);
+  assert.equal(second.appended, false);
+  assert.equal(f.summary(), first);
+  f.write('summary-004.md', '');
+  await f.run(30);
+  assert.deepEqual(JSON.parse(f.read('order-backlog-state.json')).askCardKeys, []);
+  f.write('summary-004.md', askCard);
+  assert.equal((await f.run(45)).appended, true);
+});
+
+test('取得失敗・走査失敗でも通知履歴を保ち、滞留計測を続ける', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(0) });
+  f.write('summary-004.md', askCard);
+  await f.run();
+  const base = (await import('./order-pickup-watch.mjs')).fixtureDeps(f.dir);
+  const args = ['--pcs', '004', '--now', iso(1), '--summary-file', path.join(f.dir, 'summary-000.md')];
+  const io = { ...base, read: name => name === 'summary-004.md' ? Promise.reject(new Error('offline')) : base.read(name) };
+  await runCli(args, { io });
+  assert.match(f.read('order-backlog-status.md'), /現在 0 件）\n- 未検査: 004/);
+  const result = await runCli(args, { io: base, places: [{}] });
+  assert.match(f.read('order-backlog-status.md'), /現在 0 件）\n- 未検査: 004/);
+  assert.equal(result.pcs[0].pending, 1);
+  assert.match(f.summary(), /依頼様式の走査に失敗: 004 .+/);
+  await f.run(2);
+  assert.equal(f.summary().match(/R-1682/g).length, 1);
+});
+
+test('消えた通知行だけ再通知し、残っている行は再通知しない', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard + askCard.replace('EC-transfer', 'EC-other'));
+  await f.run();
+  const overwritten = f.summary().replace(/^- .*EC-transfer .*$/m, '');
+  f.write('summary-000.md', overwritten);
+  await f.run(1, '--dry-run');
+  assert.equal(f.summary(), overwritten);
+  assert.equal((await f.run(2)).appended, true);
+  const restored = f.summary();
+  assert.equal(restored.match(/004 EC-transfer — /g).length, 1);
+  assert.equal(restored.match(/004 EC-other — /g).length, 1);
+  assert.equal((await f.run(3)).appended, false);
+  assert.equal(f.summary(), restored);
+  fs.unlinkSync(path.join(f.dir, 'summary-000.md'));
+  assert.equal((await f.run(4)).appended, true);
+  assert.equal(f.summary().match(/R-1682/g).length, 2);
+});
+
+test('状態表は通知の有無にかかわらず現在の違反を毎回全件載せる', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard.replace('EC-transfer', 'EC-other'));
+  for (const minute of [0, 1]) {
+    const { askCards, appended } = await f.run(minute);
+    assert.equal(appended, minute === 0);
+    assert.equal(askCards.length, 2);
+    assert.ok(f.read('order-backlog-status.md').endsWith([
+      '## 金さんへ渡してはいけない依頼（R-1682・現在 2 件）',
+      ...askCards.map(card => `- 004 ${card.label}: ${card.messages.join('／')}`),
+      '## 書いたのに届いていないカード（R-1684・現在 0 件）', '',
+    ].join('\n')));
+  }
+});
+
+test('状態表は報告ファイルがない未検査のPCと検査済みの0件を区別する', async t => {
+  const f = fixture(t, '004', null);
+  const heading = '## 金さんへ渡してはいけない依頼（R-1682・現在 0 件）\n';
+  await f.run();
+  const delivery = '## 書いたのに届いていないカード（R-1684・現在 0 件）\n';
+  assert.ok(f.read('order-backlog-status.md').endsWith(
+    heading + '- 未検査: 004\n' + delivery + '- 未検査: 004（報告ファイル取得不可）\n'));
+  f.write('summary-004.md', '');
+  await f.run(1);
+  assert.ok(f.read('order-backlog-status.md').endsWith(heading + delivery));
+});
+
+test('書いたのに届いていないカードを検出する', async t => {
+  const f = fixture(t, '004', null);
+
+  const summaryText = `
+## 実行カード EC-004-49（発行：2026-12-15 09:00・期限 …・EC-004-44 の差し替え）
+実行者：グロボ
+
+内容
+`;
+  f.write('summary-004.md', summaryText);
+
+  const mockSearch = async (query) => [];
+
+  await runDelivery(f, 0, mockSearch);
+
+  const statusContent = f.read('order-backlog-status.md');
+  assert.ok(statusContent.includes('## 書いたのに届いていないカード（R-1684・現在 1 件）'));
+  assert.ok(statusContent.includes('- 004 EC-004-49: グロボ宛・発行から3時間・次の担当=カードを書いた004'));
+});
+
+function runDelivery(f, minute, searchCards, pcs = '004') {
+  return runCli(['--fixture-dir', f.dir, '--pcs', pcs, '--now', iso(minute),
+    '--summary-file', path.join(f.dir, 'summary-000.md')], { searchCards });
+}
+
+const executionCard = '## 実行カード EC-1-5（発行：2026-12-15 09:00）\n実行者：グロボ\n';
+
+test('未達の再通知は24時間後、通知が消えた場合は直ちに復元する', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', executionCard);
+  const run = minute => runDelivery(f, minute, async () => []);
+  await run(0);
+  assert.match(f.summary(), /R-1684）: 004 EC-1-5 — グロボ宛.*。書いた席が届けて、届いた時刻を記録する/);
+  assert.equal((await run(1439)).appended, false);
+  assert.equal((await run(1440)).appended, true);
+  assert.equal(f.summary().match(/R-1684/g).length, 2);
+  f.write('summary-000.md', '');
+  assert.equal((await run(1441)).appended, true);
+  assert.equal((await run(1442)).appended, false);
+  assert.equal(f.summary().match(/R-1684/g).length, 1);
+  await runDelivery(f, 1443, async () => ({ items: [
+    { chatID: '!wrinhfRUHrfLAwlhg7wV:beeper.local', timestamp: iso(0), text: 'EC-1-5' },
+  ] }));
+  assert.match(f.read('order-backlog-status.md'), /R-1684・現在 0 件）\n$/);
+});
+
+test('fixtureの検索未指定と検索失敗は未検査。滞留・様式検査も続行する', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({});
+  f.write('summary-004.md', executionCard + askCard);
+  await f.run();
+  assert.match(f.read('order-backlog-status.md'), /R-1684・現在 0 件）\n- 未検査: 004 EC-1-5（fixture/);
+  const result = await runDelivery(f, 1, async () => { throw new Error('offline'); });
+  assert.equal(result.askCards.length, 1);
+  assert.equal(result.pcs[0].pending, 1);
+  assert.match(f.read('order-backlog-status.md'), /- 未検査: 004 EC-1-5（offline）/);
+  assert.doesNotMatch(f.summary(), /R-1684/);
+});
+
+test('検索は全PCで30回まで。上限内は検査し、次の実行では再開する', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', Array.from({ length: 30 }, (_, i) => executionCard.replace('EC-1-5', 'EC-2-' + i)).join(''));
+  f.write('summary-005.md', executionCard);
+  let calls = 0;
+  const search = async () => { calls++; return []; };
+  await runDelivery(f, 0, search, '004,005');
+  assert.equal(calls, 30);
+  assert.match(f.read('order-backlog-status.md'), /R-1684・現在 30 件）/);
+  assert.match(f.read('order-backlog-status.md'), /未検査: 005 EC-1-5（検索回数上限/);
+  await runDelivery(f, 1, search, '005');
+  assert.equal(calls, 31);
+});
+
+test('応答がない検索は45秒で打ち切り、残りも未検査にする', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', executionCard + executionCard.replace('EC-1-5', 'EC-1-6'));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let calls = 0;
+  await runDelivery(f, 0, () => {
+    calls++;
+    t.mock.timers.tick(45_000);
+    return new Promise(() => {});
+  });
+  assert.equal(calls, 1);
+  const status = f.read('order-backlog-status.md');
+  assert.match(status, /R-1684・現在 0 件）/);
+  assert.equal(status.match(/未検査: 004 EC-1-[56]（検索時間上限/g).length, 2);
+});
+
+test('金さん宛はIDだけの言及を明記し、本文が届いたら状態表から外す', async t => {
+  const f = fixture(t, '004', null);
+  const body = '画面の右上にある設定ボタンを開き、選択した項目が一覧に表示されることを確認してください。';
+  f.write('summary-004.md', executionCard.replace('実行者：グロボ', '【金さんへ】\n' + body));
+  const hit = text => ({ chatID: '!Ep7cuzVgYq9LtPfOWU1T:beeper.local', timestamp: iso(0), text });
+  await runDelivery(f, 0, async () => [hit('EC-1-5')]);
+  for (const text of [f.read('order-backlog-status.md'), f.summary()]) {
+    assert.match(text, /004 EC-1-5.*金さん宛.*IDの言及だけで本文は未達/);
+  }
+  await runDelivery(f, 1, async query => query.length >= 20 && body.startsWith(query) ? [hit(body)] : []);
+  assert.match(f.read('order-backlog-status.md'), /R-1684・現在 0 件）\n$/);
+});

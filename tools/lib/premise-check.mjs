@@ -87,10 +87,11 @@ export function createPremiseJudge({ execute = promisify(execFile), timeoutMs = 
   };
 }
 
-export async function checkPremise({ action, messages, threadText, extraSources = [], providers = ['deepseek', 'kimi'], judge = createPremiseJudge(), now = new Date() }) {
+export async function checkPremise({ action, messages, threadText, extraSources = [], providers = ['deepseek', 'kimi'], judge = createPremiseJudge(), now = new Date(), prompt: customPrompt }) {
   const prompt = buildPrompt({ action, threadText: threadText ?? formatThread(messages, { now }), extraSources });
+  const systemPrompt = customPrompt || PROMPT;
   const settled = await Promise.all(providers.map(async provider => {
-    try { return { provider, ...parseVerdict(await judge(provider, PROMPT, prompt)) }; }
+    try { return { provider, ...parseVerdict(await judge(provider, systemPrompt, prompt)) }; }
     catch { return { provider, verdict: 'UNKNOWN' }; }
   }));
   const known = settled.filter(result => result.verdict !== 'UNKNOWN');

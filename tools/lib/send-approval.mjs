@@ -35,15 +35,54 @@ export function extractShownBlocks(text) {
   return result;
 }
 
-export function classifyKimReply(text, { directlyAfterShow = false } = {}) {
+export function salutationHints(body) {
+  // 会社・部署の次の行に氏名が来る場合もある。本文中の言及は拾わない。
+  const lines = String(body ?? '').trim().split(/\r?\n/, 3);
+  const hints = [];
+  for (const line of lines) {
+    const name = line.trim().replace(/[、,]$/, '');
+    if (!name || name.length > 64 || /[。！？!?]/.test(name)) break;
+    if (/(?:様|さん|御中)$/.test(name)) {
+      hints.push(name);
+      if (!name.endsWith('御中')) break;
+    } else if (!/株式会社|有限会社|合同会社|法人|(?:部|課|事業所|支店|チーム)$/.test(name)) break;
+  }
+  return hints;
+}
+
+function matchesRecipient(prefix, hints) {
+  const raw = prefix.trim().split(/(?:じゃなくて|ではなく|でなく|[、，,。！!？?\n：:])/).at(-1).trim()
+    .replace(/^(?:やっぱり|それで|これで|では|じゃあ|宛先は)\s*/, '');
+  if (raw.includes('@')) return hints.some(h => String(h).trim().toLowerCase() === raw.toLowerCase());
+  const clean = value => normalizeRecipient(value).replace(/御中/g, '');
+  const name = clean(raw);
+  if (!name || /(?:担当(?:者)?(?:の方|個人)?|前任者|(?:別|他)の(?:人|方)|窓口|個人|本人|アドレス)$/.test(name)) return false;
+  return hints.some(h => {
+    const display = clean(String(h ?? '').replace(/<[^<>]*@[^<>]*>/g, ''));
+    return !display.includes('@') && display.includes(name);
+  });
+}
+
+export function classifyKimReply(text, { directlyAfterShow = false, recipientHints = [] } = {}) {
   const s = String(text ?? '').trim();
   const answer = (kind, reason) => ({ kind, reason });
   if (/送らな(?!きゃ|ければ|いと|くては|くちゃ)|送らず|送るな(?!ど)|送信しな|待って|止めて|やめ|不要|ダメ|だめ|駄目|\bNG\b|未承認|承認なし|(?:承認|OK)(?:では|じゃ)?ない/i.test(s)) return answer('REJECT', '否定・保留');
+  // 人・窓口の指定を、時刻指定や「3社へ送って」等の一括承認と区別する。
+  const recipient = /(?:さん|様|御中|くん|担当(?:者)?(?:の方|個人)?|前任者|(?:別|他)の(?:人|方)|窓口|個人|本人|アドレス|[\w.+-]+@[\w.-]+)(?=\s*(?:に|へ)\s*(?:送って|おくって|送信して))/g;
+  const addressed = /宛て?(?:で|に|へ)?\s*(?:送って|おくって|送信して)/g;
+  const replacement = /(?:じゃなくて|ではなく|でなく).+(?:さん|様|御中|担当者|窓口|アドレス|@[\w.-]+)(?=(?:に|へ|宛て?)[。！!\s]*$)/g;
+  if (/宛先(?:を|は)?(?:変え|変更|差し替え)/.test(s)) return answer('EDIT_REQUEST', '宛先の変更指示');
+  for (const pattern of [recipient, addressed, replacement]) {
+    for (const match of s.matchAll(pattern)) {
+      const end = match.index + (pattern === addressed ? 0 : match[0].length);
+      if (!matchesRecipient(s.slice(0, end), recipientHints)) return answer('EDIT_REQUEST', '宛先の変更指示');
+    }
+  }
   if (/直して|修正|変えて|にして|書き換え/.test(s)) return answer('EDIT_REQUEST', '文面の修正依頼');
   // メール既存経路の「送ってと言ったよね？」も明示指示として扱う。
   const reaffirm = /(?:送って|おくって|送信して)(?:と|って)(?:言|い)っ(?:た|ている|てる)(?:のに|よね|でしょ|じゃん|はず|んだけど|んですが|けど|[、。！]|？?$)/.test(s);
   if (/[？?][\s。！!]*$/.test(s) && !reaffirm) return answer('QUESTION', '質問');
-  if (/送って|送信して|(?:これ|それ)で(?:OK|いい|よい|お願い)|承認|.通とも送って/i.test(s) || reaffirm) return answer('APPROVE', '明示の送信承認');
+  if (/送って|送信して|^(?:これで|それで)?おくって(?:よい|いい|ください)?[。！!\s]*$|(?:これ|それ)で(?:OK|いい|よい|お願い)|承認|.通とも送って/i.test(s) || reaffirm) return answer('APPROVE', '明示の送信承認');
   if (/^(?:はい|OK|オッケー|いいよ|お願いします)[\s\p{P}\p{Extended_Pictographic}\uFE0F\u200D\p{Emoji_Modifier}]*$/iu.test(s)) {
     return directlyAfterShow ? answer('APPROVE', '全文提示直後の肯定') : answer('OTHER', '全文提示直後ではない肯定');
   }

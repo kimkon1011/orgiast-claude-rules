@@ -111,18 +111,27 @@ test('CLI pins Gemini for classification and falls back when it hangs', async t 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `
+    import { mock } from 'node:test';
+    import assert from 'node:assert/strict';
+    // Keep CI filesystem delays out of the provider clock. Exercise the real
+    // CLI deadline and AbortSignal at both sides of the 500 ms boundary.
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
     globalThis.fetch = async (url, init) => {
       console.error('FETCH ' + new URL(url).hostname);
       if (url.includes('generativelanguage')) {
         init.signal.addEventListener('abort', () => console.error('ABORT Gemini'));
+        queueMicrotask(() => {
+          mock.timers.tick(499);
+          assert.equal(init.signal.aborted, false);
+          mock.timers.tick(1);
+          assert.equal(init.signal.aborted, true);
+        });
         return new Promise(() => {});
       }
       const prompt = JSON.parse(init.body).messages.at(-1).content;
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  // Allow CI scheduling overhead for the successful mock. Keep the
-  // short deadline checks in llm-fallback.test.mjs and verify abort here.
   const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '500', '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...callerEnv, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
   const { stdout, stderr } = await execute(process.execPath, base, options);
@@ -133,6 +142,7 @@ test('CLI pins Gemini for classification and falls back when it hangs', async t 
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
   await assert.rejects(execute(process.execPath, [...base, '--no-fallback'], options), error => {
     assert.match(error.stderr, /gemini:gemini-fixture timeout after 500ms/);
+    assert.match(error.stderr, /ABORT Gemini/);
     assert.doesNotMatch(error.stderr, /FETCH api.groq.com/);
     return error.code === 1;
   });
@@ -429,14 +439,23 @@ test('health_probe shares success without API, ledger or rate-cap writes and pre
   assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, at);
 });
 
-test('health_probe shares failure with exit 1 and no API/ledger writes', async t => {
+test('health_probe retries a cached failure and shares the recovered result', async t => {
   const f = probeCliFixture(t);
   recordProbeResult({ provider: 'groq', file: f.file, ok: false, error: 'cached error' });
-  const r = await f.run();
-  assert.equal(r.code, 1);
-  assert.match(r.stderr, /cached error/);
-  assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
-  assert.equal(fs.existsSync(f.ledger), false);
+  const retry = await f.run();
+  assert.equal(retry.code, 0, retry.stderr);
+  assert.match(retry.stderr, /MOCK_API_CALL/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const state = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(state.count, 1);
+  assert.equal(state.last.groq.ok, true);
+  const ledger = fs.readFileSync(f.ledger, 'utf8');
+  const shared = await f.run();
+  assert.equal(shared.code, 0, shared.stderr);
+  assert.equal(shared.stdout.trim(), 'PONG');
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
+  assert.equal(fs.readFileSync(f.ledger, 'utf8'), ledger);
 });
 
 test('health_probe refuses with exit 75 and records probe_budget once per day', async t => {
@@ -503,11 +522,14 @@ test('health_probe failure is recorded from a mocked real attempt', async t => {
   assert.equal(state.count, 1);
   assert.equal(state.last.groq.ok, false);
   assert.match(state.last.groq.error, /401|unauthorized/);
-  const shared = await f.run();
-  assert.equal(shared.code, 1);
-  assert.match(shared.stderr, /\[probe-shared\]/);
-  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
-  assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, state.last.groq.at);
+  const retry = await f.run();
+  assert.equal(retry.code, 1);
+  assert.match(retry.stderr, /MOCK_API_CALL/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const after = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(after.count, 2);
+  assert.equal(after.last.groq.ok, false);
+  assert.ok(after.last.groq.at > state.last.groq.at);
 });
 
 test('health_probe fallback response records the probed provider as failed', async t => {

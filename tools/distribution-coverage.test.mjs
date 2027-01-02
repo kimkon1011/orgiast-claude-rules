@@ -112,6 +112,14 @@ test('(a2) PR 説明文の作業ファイルは名前ごとの追記なしで配
   assert.ok(!matchesNotDistributed(manifest, '.pr-body-x0074.txt'));
 });
 
+test('(a3) X案件のニュース提案書だけを配布対象外に分類する', () => {
+  const manifest = readManifest();
+  assert.ok(matchesNotDistributed(manifest, 'news-proposal-x0191-ai-coding-seo.md'));
+  assert.ok(matchesNotDistributed(manifest, 'news-proposal-x0192-genbooth.md'));
+  assert.ok(!matchesNotDistributed(manifest, 'news-proposal-x0192-genbooth.mjs'));
+  assert.ok(!matchesNotDistributed(manifest, 'news-proposal-guide.md'));
+});
+
 test('(b) リポジトリ直下の全項目が dirs/files/notDistributed のどれかに分類されている', () => {
   const manifest = readManifest();
   const dirs = new Set(manifest.dirs);

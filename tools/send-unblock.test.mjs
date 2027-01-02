@@ -16,6 +16,43 @@ import { main } from './send-unblock.mjs';
 const clock = (time) => `2026-12-17T${time}:00+09:00`;
 const temp = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-unblock-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
+test('承認外の宛先と送信後の宛先差し替えを区別し、明示承認と複数宛先は通す', t => {
+  const dir = temp(t), a = 'a@corp.jp', b = 'b@corp.jp';
+  const ticket = { id: 'ub-change', stage: 'approved', recipients: [a], sent: {}, approval: { tier: 'normal' } };
+  const check = to => canSend(ticket, to, 0, 10, clock('09:01'));
+  const cli = to => {
+    fs.writeFileSync(path.join(dir, 'tickets.json'), JSON.stringify({ version: 1, items: { [ticket.id]: ticket } }));
+    return spawnSync(process.execPath, ['tools/send-unblock.mjs', 'can-send', ticket.id, '--recipient', to, '--sent-count', '0'],
+      { env: { ...process.env, SEND_UNBLOCK_HOME: dir }, windowsHide: true }).status;
+  };
+  assert.equal(check(b).code, 'RECIPIENT_NOT_APPROVED');
+  assert.equal(cli(b), 2);
+  assert.equal(check(a).ok, true);
+  ticket.sent[a] = { messageId: 'first', at: clock('09:00') };
+  ticket.recipients = [b];
+  assert.equal(check(b).code, 'INTENT_ALREADY_SENT');
+  assert.equal(cli(b), 3);
+  ticket.approval.tier = 'override';
+  assert.equal(check(b).ok, true);
+  assert.equal(check('other@corp.jp').code, 'RECIPIENT_NOT_APPROVED');
+  ticket.approval.tier = 'normal';
+  ticket.recipients = [];
+  assert.equal(check(b).code, 'INTENT_ALREADY_SENT');
+  ticket.recipients = [a, b];
+  assert.equal(check(b).ok, true);
+  assert.equal(check('A@corp.jp').code, 'ALREADY_RECORDED');
+});
+test('有効なclaimは同一組織の別宛先も止め、期限後・別組織・個人用は通す', () => {
+  for (const [a, b, blocked] of [['a@corp.jp', 'b@corp.jp', true], ['a@corp.jp', 'b@other.jp', false],
+    ['a@gmail.com', 'b@gmail.com', false], ['a@orgiast.jp', 'b@orgiast.jp', false]]) {
+    const ticket = claimSend({ stage: 'approved', recipients: [a, b], sent: {} }, a, 'tester', 'card', clock('09:00'));
+    const result = canSend(ticket, b, 0, 10, clock('09:09'));
+    assert.equal(result.ok, !blocked);
+    if (blocked) assert.equal(result.code, 'CLAIM_ACTIVE');
+    assert.equal(canSend(ticket, b, 0, 10, clock('09:10')).ok, true);
+  }
+});
+
 // ── A: blockEntry creates tickets ──
 
 test('A: blockEntry creates tickets with owner, 5 steps, route inventory', () => {

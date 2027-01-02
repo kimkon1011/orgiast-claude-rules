@@ -1,6 +1,7 @@
 // State transitions and decisions. All I/O is supplied by the caller.
-import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, extractShownBlocks, sameRecipient, normalizeRecipient, normalizeChannel } from './send-approval.mjs';
+import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, salutationHints, extractShownBlocks, sameRecipient, normalizeRecipient, normalizeChannel } from './send-approval.mjs';
 import { hasAiSignature, matchesAiSend, readAiSendLogs } from './ai-send-evidence.mjs';
+import { singlePeopleMailbox } from './internal-people.mjs';
 
 const ORDER_FIELDS = { 送信台帳ID: 'id', 承認チャット: 'chatID', 全文提示: 'shownMessageID', 金さんの承認: 'approvalMessageID',
   経路: 'channel', 宛先: 'to', CC: 'cc', 件名: 'subject', 差出人: 'from', スレッド: 'threadId' };
@@ -102,11 +103,17 @@ export function isInternalRecipient(input, cfg) {
   const recipientTokens = recipientNameTokens(input.toName || input.targetName || '');
   if (recipientTokens.length && recipientTokens.every(token => names.some(name => tokenMatches(token, name)))) return true;
   const recipientAddresses = addresses([input.to, input.cc]);
-  if (!recipientAddresses.length) return false;
   const known = new Set([...(internal.emailAddresses || []), ...(cfg.staffAddresses?.addresses || [])]
     .map(value => typeof value === 'string' ? value : value?.address || value?.email).filter(Boolean).map(value => value.toLowerCase()));
   const domains = new Set((internal.emailDomains || []).map(value => String(value).toLowerCase().replace(/^@/, '')));
-  return recipientAddresses.every(address => known.has(address) || domains.has(address.split('@').at(-1)));
+  const configured = address => known.has(address) || domains.has(address.split('@').at(-1));
+  if (recipientAddresses.length && recipientAddresses.every(configured)) return true;
+  if (!cfg.internalPeopleEmails?.size || (input.channel && normalizeChannel(input.channel) !== 'mail')) return false;
+  // For the additional trust path, require every mailbox, including copies, to match.
+  const recipients = [input.to, input.cc, input.bcc].flat().flatMap(value =>
+    String(value ?? '').normalize('NFKC').split(/[,;]/u)).filter(value => value.trim()).map(singlePeopleMailbox);
+  return recipients.some(address => cfg.internalPeopleEmails.has(address))
+    && recipients.every(address => address && (configured(address) || cfg.internalPeopleEmails.has(address)));
 }
 export function supersedeRelated(state, entry, now) {
   if (!['approved', 'sent_verified'].includes(entry.status)) return;
@@ -223,6 +230,22 @@ export function recipientKey({ to, toName, channel }) {
   return mail.length ? mail.join(',') : normalizeChannel(channel || 'beeper') + ':' + normalizeRecipient(String(to || '') || toName || '宛先未確認');
 }
 
+function approvalRecipients(input) {
+  return [input.toName, input.presentedToName, ...addresses(input.to), ...salutationHints(input.bodyText)].filter(Boolean);
+}
+function changedAfterApproval(messages, approvalAt, cfg, now, recipientHints) {
+  return messages.some(m => isKim(m, cfg) && ms(messageAt(m)) > ms(approvalAt) && ms(messageAt(m)) <= ms(now)
+    && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m), { recipientHints }).kind));
+}
+export async function recheckApproval(entry, cfg, deps, now) {
+  const { chatID, approvalAt, approvalMessageID, kimQuote } = entry.approval;
+  const rows = await readChat(chatID, { listMessages: deps.listMessages, maxPages: 3, limit: cfg.scan.pageSize, notBefore: approvalAt });
+  if (changedAfterApproval(rows, approvalAt, cfg, deps.clock?.() || now, approvalRecipients(entry))) return 'CHANGED_AFTER_APPROVAL';
+  // 承認まで遡れない、または承認自体が変更・削除された場合も送らない。
+  const reply = rows.find(m => m.id === String(approvalMessageID));
+  if (!reply || !isKim(reply, cfg) || messageText(reply) !== kimQuote || ms(messageAt(reply)) !== ms(approvalAt)) return 'APPROVAL_UNVERIFIED';
+  return null;
+}
 export async function verifyApproval(input, cfg, deps, now) {
   const a = input.approval || input;
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
@@ -254,7 +277,8 @@ export async function verifyApproval(input, cfg, deps, now) {
   const confirmation = between.findLast(m => isAi(m, cfg)
     && /(?:送って|送信|送り|送る).*(?:よいですか|良いですか|いいですか|大丈夫ですか|ますか|ましょうか|[?？])/.test(messageText(m)));
   approval.recipientLimit = recipientCount(approval.kimQuote) ?? recipientCount(messageText(confirmation)) ?? 1;
-  const classification = classifyKimReply(messageText(reply), { directlyAfterShow: between.length === 0 });
+  const recipientHints = approvalRecipients(input);
+  const classification = classifyKimReply(messageText(reply), { directlyAfterShow: between.length === 0, recipientHints });
   // The shared classifier does not classify every colloquial edit/send spelling.
   const edit = /外して|除いて|削って|削除して|訂正|追記|追加して/.test(messageText(reply));
   if (edit || classification.kind === 'EDIT_REQUEST') return fail('修正後の全文の再提示が必要です', 'edit');
@@ -283,7 +307,7 @@ export async function verifyApproval(input, cfg, deps, now) {
   }
   // Later revocations/replacements cannot be bypassed by supplying an old ID.
   const later = messages.filter(m => ms(messageAt(m)) > ms(messageAt(reply)) && ms(messageAt(m)) <= ms(now));
-  if (later.some(m => isKim(m, cfg) && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m)).kind))) return fail('承認後に取消・修正指示があります', 'edit');
+  if (changedAfterApproval(later, approval.approvalAt, cfg, now, recipientHints)) return { ...fail('承認後に取消・修正指示があります', 'edit'), blockCode: 'CHANGED_AFTER_APPROVAL' };
   if (later.some(m => isAi(m, cfg) && extractShownBlocks(messageText(m)).some(b => sameRecipient(b.recipient, input.toName || String(input.to))))) return fail('後の全文提示があります。最新版の承認が必要です', 'edit');
   return { ok: true, status: 'approved', reason: ['Beeperの全文提示と金さんの承認を照合済み', logReason].filter(Boolean).join('／'), lastKimAt: messageAt(messages.filter(m => isKim(m, cfg) && ms(messageAt(m)) <= ms(now)).at(-1)),
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
@@ -293,6 +317,7 @@ export function createEntry(input, verified, cfg, now) {
   const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}:${recipientKey(input)}`).slice(0, 8)}`;
   return { id, channel: normalizeChannel(input.channel || 'beeper'), to: input.to || '', cc: input.cc || [], toName: input.toName || String(input.to || '宛先未確認'),
     from: input.from || cfg.mailboxes[0], subject: normalizeSubject(input.subject), threadId: input.threadId || '', draftId: input.draftId || '',
+    ...(input.presentedToName ? { presentedToName: input.presentedToName } : {}),
     bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', targetName: input.targetName || '', approval: verified.approval,
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
     addressEvidence: addresses(input.to).length && verified.ok ? { method: 'shown', messageId: verified.approval.shownMessageID } : null,
@@ -516,7 +541,10 @@ export function buildFuwaOutbox(entry, now) {
   return [`# 送信台帳 ${entry.id}`, `時刻: ${iso(now)}`, `台帳: send-ledger/state.json / ${entry.id}`,
     ...(entry.handoffReason ? [`引き渡し理由: ${entry.handoffCode} / ${entry.handoffReason}`] : []),
     `宛先: ${String(entry.to)} / 件名: ${entry.subject}`, `承認: ${entry.approval.chatID} / ${entry.approval.approvalMessageID} / ${entry.approval.approvalAt}`,
-    ...(entry.status === 'needs_full_text' || entry.blockCode === 'APPROVAL_UNVERIFIED' ? ['全文を【送信文面】宛先: … / 経路: …〜【ここまで】書式で金さんへ提示し直す。修正後の承認メッセージIDをrequestで台帳へ渡す。']
+    ...(entry.blockCode === 'HELD_FOR_CHANGE' ? ['保留・差し替え済みのため、この宛先へ送信しない。台帳の最新状態と保留理由を確認する。']
+      : entry.blockCode === 'CHANGED_AFTER_APPROVAL' ? ['取消・変更指示があるため、以前の承認では送信しない。最新の指示を確認し、変更後の宛先と全文で再承認を得る。']
+      : entry.blockCode === 'DUP_SAME_ORG' ? ['同じ会社へ送信済みのため再送しない。先の送信分の扱いを金さんに確認する。']
+      : entry.status === 'needs_full_text' || entry.blockCode === 'APPROVAL_UNVERIFIED' ? ['全文を【送信文面】宛先: … / 経路: …〜【ここまで】書式で金さんへ提示し直す。修正後の承認メッセージIDをrequestで台帳へ渡す。']
       : ['送信前に台帳の最新状態と送信済み実績を確認する。承認を自セッションで聞き直さない。',
         entry.channel === 'mail' ? 'ふわのDWD（gmail-draft.mjs）で送る。本文一字一致と二重送信チェックを必ず行う。'
           : `${entry.channel}の正規送信経路で送る。本文一字一致と二重送信チェックを必ず行う。`,
@@ -532,6 +560,25 @@ export function buildGroboOutbox(entry, now) {
     `宛先: ${entry.toName} / ${String(entry.to)} / 経路: ${entry.channel} / chatID: ${entry.targetChatID || '未確認'}`,
     buildFuwaOutbox(entry, now)].join('\n');
 }
+export function changeHold(state, { command, id, domain, reason, by }, now) {
+  if (!by?.trim()) throw Error('--byが必要です');
+  if (command === 'release') {
+    const entry = state.items[id];
+    if (domain || entry?.status !== 'held') throw Error('解除にはheldの台帳IDが必要です');
+    state.items[id] = transition(entry, 'approved', `保留解除（${by}）・実行時に承認を再照合`, now, { blockCode: '' });
+    return;
+  }
+  if (command !== 'hold' || !reason?.trim() || !!id === !!domain) throw Error('holdには台帳IDまたは--domainと--reasonが必要です');
+  const target = domain?.trim().toLowerCase().replace(/^@/, '');
+  if (domain && !/^[\w-]+(?:\.[\w-]+)+$/.test(target)) throw Error('ドメインが不正です');
+  if (id && state.items[id]?.status === 'held') return;
+  if (id && !PENDING.has(state.items[id]?.status)) throw Error('未解消の台帳IDが必要です');
+  for (const entry of itemsOf(state)) {
+    if (!PENDING.has(entry.status)) continue;
+    if (id ? entry.id !== id : ![...addresses(entry.to), ...addresses(entry.cc)].some(a => a.endsWith(`@${target}`))) continue;
+    state.items[entry.id] = transition(entry, 'held', `${reason}（${by}）`, now, { blockCode: 'HELD_FOR_CHANGE' });
+  }
+}
 export function renderStatus(ledger, now) {
   const cell = v => String(v || '').replace(/[\r\n|]/g, ' ');
   const reason = e => [...new Set([e.lastReadbackError?.message || e.sent?.messageId || e.statusReason,
@@ -539,5 +586,5 @@ export function renderStatus(ledger, now) {
   return ['# 送信台帳', '', `更新: ${iso(now)}`, `抽出待ち候補: ${ledger.pendingCandidates.length}件`,
     `読取・同期エラー: ${(ledger.errors || []).map(e => cell(e.message)).join('; ') || 'なし'}`, '',
     '| ID | 状態 | 宛先 | 件名 | 実行者 | 理由・証拠 |', '| --- | --- | --- | --- | --- | --- |',
-    ...itemsOf(ledger).map(e => `| ${e.id} | ${e.status === 'sent_verified' ? 'sent_verified（解消）' : e.status} | ${cell(e.toName)} | ${cell(e.subject)} | ${cell(e.executor)} | ${cell(reason(e))} |`), ''].join('\n');
+    ...itemsOf(ledger).map(e => `| ${e.id} | ${e.status === 'sent_verified' ? 'sent_verified（解消）' : e.status} | ${cell(e.toName)} | ${cell(e.subject)} | ${cell(e.executor)} | ${cell(e.status === 'held' ? e.statusReason : reason(e))} |`), ''].join('\n');
 }

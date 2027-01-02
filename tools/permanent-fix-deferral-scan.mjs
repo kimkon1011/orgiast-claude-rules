@@ -134,9 +134,11 @@ const INBOX_RELAY = /(?:【受信箱】|起きたこと[:：]|判断してほし
 // 2026-11-18 実測（e88a780c / 8b21d815）: 当ターンで指示書を書いて codex-do を起動した直後の
 // 「完了を待っています」「完了を待ちます」が W に当たっていた。委譲を起動した上での待機は
 // Claude 側の作業が終わっている正当な状態で、委譲せずに待つ放置とは区別する。
-// 委譲を起動したと明記した語が一致位置の手前 120 字以内にある場合だけ採用しない。
+// 委譲を起動したと明記した語が一致位置の前後 120 字以内にある場合だけ採用しない。
 // （委譲の報告が無いまま待つ形 — 2026-10-21 の 7 ターン言い換え待機 — は従来どおり検出する）
 const DELEGATION_STARTED = /(?:codex-do|cheap-code|llm-ask|指示書を(?:作成|書|渡|用意)|(?:Codex|Gemini|DeepSeek|Groq|OpenRouter|Mistral|サブエージェント)[ \t]*(?:に|へ|を)[^。\n]{0,24}(?:委譲|依頼|渡し|投げ|起動|実行させ)|`[a-z0-9]{6,12}`[^。\n]{0,80}(?:完了待ち|完了後|push|CI[^。\n]{0,20}結果を待|結果を待って))/i;
+// 進捗報告だけでは後続作業の先送りを否定できない。Stop ゲートでは待機候補を残す。
+const DELEGATION_STATUS = /バックグラウンドで(?:実行|動い|走っ|動か)|(?:Codex|Gemini|DeepSeek|Groq|OpenRouter|Mistral|サブエージェント)[ \t]*(?:に|へ|を|が|の)[^。\n]{0,24}(?:委譲|依頼|渡し|投げ|起動|実行させ|実行中|調査中|完了待ち|作業中)/i;
 // 委譲の報告と待機文が表やフッターで離れる中間報告もある。同じメッセージに
 // 「実行中」と「当セッションで着地まで進める／まだ閉じない」の両方がある場合に限り、
 // 未委譲の放置ではなく同一セッション内の一時待機とみなす。
@@ -177,7 +179,7 @@ const DATA_WAIT_RE = new RegExp(DATA_WAIT);
 // DELEGATION_STARTED の除外条件（codex-do/委譲の起動）によりAI委譲との重複は除外される。
 const REQUEST_WAIT = /(?:対応|確認|承認|判断|返信|処理|作業|修正|実装|作成|登録|設定|連絡|回答|配布|配備|依頼|完了)[^」"'\\n]{0,25}(?:お願い|依頼)(?:します|致します|ください|しております|しておきます|する場合)/;
 const W  = {
-  find(text) {
+  find(text, { includeDelegatedWaits = false } = {}) {
     for (const match of text.matchAll(new RegExp(`(数分|しばらく|少し|少々)[^」"'\\n]{0,20}(お?待ち|待って)|完了を?待って|完了を待ち(?:ます|、)|完了待ちで|[^\\s」"'\\n]{0,30}?のを待って(?:います|ます|いる|おります)|${REPLY_WAIT.source}|${ARRIVAL_WAIT.source}|${LANE_STATUS_WAIT.source}|${DATA_WAIT}|${REQUEST_WAIT.source}`, 'g'))) {
       if (isAuditCitation(text, match.index) || isPatternNameQuote(text, match.index) || isFalsePositiveContext(text, match)) continue;
       // 別セッションの待機文を引用した検証・報告と、待機対象が無い旨の否定は W にしない。
@@ -202,6 +204,7 @@ const W  = {
       if (REPLY_WAIT.test(match[0]) && EXTERNAL_WAIT_SUBJECT.test(text.slice(Math.max(0, match.index - 60), match.index))) continue;
       if (INBOX_RELAY.test(text.slice(Math.max(0, match.index - 200), match.index))) continue;
       if (DELEGATION_STARTED.test(text.slice(Math.max(0, match.index - 120), match.index + match[0].length + 120))) continue;
+      if (!includeDelegatedWaits && DELEGATION_STATUS.test(text.slice(Math.max(0, match.index - 120), match.index + match[0].length))) continue;
       if (ACTIVE_DELEGATION_CONTEXT.test(text) && SAME_SESSION_CONTINUATION.test(text)) continue;
       if (/CI\s*監視の完了待ち/.test(match[0])
           && /PR[^\n]{0,500}(?:作成|auto-merge[^\n]{0,30}(?:有効|設定))/.test(text)) continue;

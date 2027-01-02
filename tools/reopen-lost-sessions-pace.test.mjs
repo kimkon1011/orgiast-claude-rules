@@ -23,7 +23,7 @@ function fixture(t, { window = true, alive = false } = {}) {
   const options = {
     base, since, until: new Date(now).toISOString(), now: () => now,
     claudeCli: 'claude.exe', codeCli: 'code.cmd', checkCpu: false, checkIdle: false,
-    env: { APPDATA: path.join(home, 'appdata') },
+    env: { COMPUTERNAME: 'TEST-PC', USERPROFILE: home, APPDATA: path.join(home, 'appdata') },
     cpusImpl: () => [{ times: { user: 0, nice: 0, sys: 0, idle: 100, irq: 0 } }],
     checkConcurrency: () => ({ ok: true, count: 0, limit: 100 }),
     fetchImpl: async url => ({ ok: true, json: async () => ({ data: url.includes('/events?')
@@ -101,6 +101,22 @@ test('expired hold in the injected home permits launch and extension retry', asy
   assert.deepEqual(result.retriedViaExtension, ['one']);
   assert.equal(result.skipped.pace, undefined);
   assert.equal(f.calls.launches.length, 2);
+});
+
+test('000 は固定窓に向けて初回と拡張再試行の URI を各1回送る', async t => {
+  const f = fixture(t);
+  const { env } = f.options;
+  env.COMPUTERNAME = '000KIMPC';
+  const workspace = path.join(env.USERPROFILE, 'Downloads', 'CLAUDE.md配布', 'orgiast.code-workspace');
+  fs.mkdirSync(path.dirname(workspace), { recursive: true });
+  fs.writeFileSync(workspace, '{}');
+  fs.writeFileSync(path.join(f.base, 'pinned-sessions.json'), JSON.stringify({ version: 1,
+    sessions: [{ sessionId: 'one', cwd: env.USERPROFILE, title: '固定' }] }));
+  const result = await reopenLost(f.options);
+  assert.deepEqual(result.retriedViaExtension, ['one']);
+  assert.equal(f.calls.launches.filter(script => script.includes('--open-url')).length, 2);
+  assert.ok(f.calls.launches[0].includes(workspace));
+  assert.ok(f.calls.launches.at(-2).includes(workspace));
 });
 
 test('dry run under hold queries inventory without writing skip records', async t => {

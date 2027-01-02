@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isEntry } from './is-entry.mjs';
 import fs from 'node:fs';
 import { repositoryHooks, collapseHooks, effectiveHooks, runtimeManifestPath } from './hook-dispatch-registry.mjs';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +16,30 @@ const home = process.env.ORGIAST_HOME || os.homedir();
 // 2026-09-14: ~/orgiast-claude-rules が stale で新 hook(hook-budget-check) が無言で未登録になった。
 // 実行中スクリプトのツリーを基準にし、実行した版の hook を同じ版のツリーから登録する。
 const scriptRepo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// Only dedicated, automatically refreshed checkouts are eligible by default.
+function configuredAnchor() {
+  try {
+    const settings = load(path.join(home, '.claude', 'settings.json'));
+    for (const groups of Object.values(settings.hooks ?? {})) {
+      if (!Array.isArray(groups)) continue;
+      for (const group of groups) {
+        if (!Array.isArray(group?.hooks)) continue;
+        for (const hook of group.hooks) {
+          const match = /^\s*node(?:\.exe)?\s+(?:"([^"]+)"|'([^']+)'|(\S+))(?=\s|$)/i.exec(hook?.command ?? '');
+          if (!match) continue;
+          const script = match[1] || match[2] || match[3];
+          if (path.isAbsolute(script) && /[\\/]tools[\\/]hook-dispatch\.mjs$/.test(script)) {
+            return path.dirname(path.dirname(script));
+          }
+        }
+      }
+    }
+  } catch { /* 設定が読めない場合は従来の候補だけを使う */ }
+}
+
 function selectAnchor() {
   if (process.env.ORGIAST_REPO) return path.resolve(process.env.ORGIAST_REPO);
-  for (const candidate of [path.join(home, '.claude', 'nightly-repo'), path.join(home, 'orgiast-claude-rules')]) {
+  for (const candidate of [path.join(home, '.claude', 'nightly-repo'), path.join(home, 'orgiast-claude-rules'), configuredAnchor()]) {
+    if (!candidate) continue;
     try {
       const git = (...args) => execFileSync('git', ['-C', candidate, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
       const branch = git('branch', '--show-current');
@@ -39,15 +60,6 @@ function selectAnchor() {
   throw new Error(`clean な main / detached HEAD の同期 checkout がありません。自己修復: node "${path.join(scriptRepo, 'tools/onboarding-sync.mjs')}" --force`);
 }
 let repo;
-try { repo = selectAnchor(); } catch (e) { console.error(e.message); process.exit(1); }
-// Definitions and runtime must come from the selected anchor too.
-if (!process.env.ORGIAST_REPO && path.resolve(repo) !== scriptRepo) {
-  const result = (await import('node:child_process')).spawnSync(process.execPath,
-    [path.join(repo, 'tools/register-hooks.mjs'), ...process.argv.slice(2)],
-    { stdio: 'inherit', env: { ...process.env, ORGIAST_REPO: repo } });
-  process.exit(result.status ?? 1);
-}
-const geminiKey = process.env.ORGIAST_GEMINI_KEY || readGeminiKey();
 const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15);
 const skippedNames = [];
 function readGeminiKey() {
@@ -170,6 +182,25 @@ export function repairPowerShellExecutionPolicy(hooks) {
   return changed;
 }
 
+export function watchPollEnv(pc, config, env) {
+  if (!pc || !Array.isArray(config?.pcs) || !config.pcs.includes(pc)) return env;
+  const { CHOKIDAR_USEPOLLING, CHOKIDAR_INTERVAL } = config.env ?? {};
+  if (CHOKIDAR_USEPOLLING !== '1' || CHOKIDAR_INTERVAL !== '10000') return env;
+  if (env !== undefined && (!env || typeof env !== 'object' || Array.isArray(env)
+    || Object.hasOwn(env, 'CHOKIDAR_USEPOLLING') || Object.hasOwn(env, 'CHOKIDAR_INTERVAL'))) return env;
+  return { ...env, CHOKIDAR_USEPOLLING, CHOKIDAR_INTERVAL };
+}
+
+if (isEntry(import.meta.url)) {
+try { repo = selectAnchor(); } catch (e) { console.error(e.message); process.exit(1); }
+// Definitions and runtime must come from the selected anchor too.
+if (!process.env.ORGIAST_REPO && path.resolve(repo) !== scriptRepo) {
+  const result = (await import('node:child_process')).spawnSync(process.execPath,
+    [path.join(repo, 'tools/register-hooks.mjs'), ...process.argv.slice(2)],
+    { stdio: 'inherit', env: { ...process.env, ORGIAST_REPO: repo } });
+  process.exit(result.status ?? 1);
+}
+const geminiKey = process.env.ORGIAST_GEMINI_KEY || readGeminiKey();
 try {
   const settingsFile = path.join(home, '.claude', 'settings.json');
   const settingsHadBom = fs.existsSync(settingsFile) && fs.readFileSync(settingsFile, 'utf8').startsWith('\uFEFF');
@@ -217,6 +248,14 @@ try {
   if (settings.remoteControlAtStartup !== true) { settings.remoteControlAtStartup = true; added += 1; }
   // 全PC・全アカウントの応答・セッション名を日本語に固定する。途中で英語に切り替わった事故の再発防止(cr 2026-10-18)。
   if (settings.language !== 'japanese') { settings.language = 'japanese'; added += 1; }
+  if (!expectedJson) {
+    try {
+      const config = load(path.join(repo, 'config', 'claude-watch-poll.json'));
+      const { resolvePcNumber } = await import('./lib/pc-number.mjs');
+      const env = watchPollEnv(resolvePcNumber(), config, settings.env);
+      if (env !== settings.env) { settings.env = env; added += 1; }
+    } catch { /* 任意の配布設定やPC番号を取得できなくても登録は続行する */ }
+  }
   // 全PC・全アカウントの既定モデルを Opus に収束する(kim 2026-11-17「基本は Opus。簡単な作業だけ Sonnet。迷ったら Opus」)。
   // 未設定・sonnet・fable を opus に倒す。opus / opus[1m] / haiku はそのまま。
   // 軽い締め作業だけそのセッションで Sonnet を使う。次の SessionStart で既定は opus に戻る。
@@ -319,4 +358,5 @@ try {
 } catch (e) {
   console.error(`  [注意] 設定登録に失敗: ${e.message}`);
   process.exitCode = 1;
+}
 }

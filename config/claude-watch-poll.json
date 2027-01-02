@@ -1,0 +1,5 @@
+{
+  "_note": "WindowsでClaude Codeのスキル監視が待機中にCPUを占有するため、対象PCでは10秒間隔で変更を確認する。",
+  "pcs": ["000", "KimPC"],
+  "env": {"CHOKIDAR_USEPOLLING": "1", "CHOKIDAR_INTERVAL": "10000"}
+}

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
+import { launch, sessionFiles } from './lib/rc-sessions.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -342,6 +344,10 @@ test('再試行で上限継続を確認したときだけ startedAt も使う', 
   assert.equal((await f.check()).state, 'usage-wait');
 });
 
+function fakeChild(exitCode=null) {
+  return Object.assign(new EventEmitter(),{exitCode,killed:false,kill(){ this.killed=true; }});
+}
+
 function remoteFixture(t) {
   const f=fixture(t);
   const id='12345678-1234-4567-abcd-123456789012';
@@ -353,7 +359,10 @@ function remoteFixture(t) {
   const read=()=>JSON.parse(fs.readFileSync(path.join(f.home,'.claude',file),'utf8'));
   const check=options=>f.check({
     remoteProcesses:async()=>new Set(),
-    remoteStart:(...args)=>launches.push(args),
+    remoteSessionFiles:async()=>launches.map(([,args])=>({
+      sessionId:args[2],startedAt:options?.now??now,bridgeSessionId:row.rcId,
+    })),
+    remoteStart:(...args)=>{ launches.push(args); return fakeChild(0); },
     remoteApi:async()=>[{id:row.rcId,connection_status:launches.length?'connected':'disconnected'}],
     ...options,
   });
@@ -369,7 +378,11 @@ test('ログイン更新に85.5秒かかっても延長後の締切でプロセ�
     return JSON.stringify({state:'needs-login',screen:'timeout'});
   };
   const processes=t.mock.fn(async()=>new Set());
-  await check({remoteProcesses:processes,remotePollMs:100});
+  const extend=t.mock.fn();
+  await check({remoteProcesses:processes,extend,remoteSessionFiles:async()=>[{
+    sessionId:launches[0][1][2],startedAt:Date.now(),bridgeSessionId:'session_1',
+  }]});
+  assert.equal(extend.mock.callCount(),1);
   assert.equal(Date.now(),now+85500);
   assert.equal(processes.mock.callCount(),1);
   assert.equal(launches.length,1);
@@ -429,20 +442,231 @@ test('remote UUID、実在ディレクトリ、作成6時間の境界、切り�
   assert.equal(opts.cwd,f.row.cwd);
   assert.equal(opts.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,undefined);
   // claude --bg が自分で裏へ渡すので detached にしない（全体の決まり: 無条件の detached 禁止）。
-  assert.ok(!opts.detached && opts.windowsHide && opts.stdio==='ignore');
+  assert.ok(!opts.detached && opts.windowsHide);
+  assert.equal(opts.stdio,'ignore');
   assert.equal(f.read().length,4);
   assert.equal(f.read()[3].attemptedAt,at(0));
   assert.equal(f.read()[3].result,'fixed');
+  assert.equal(f.read()[3].resumedAs,f.row.id);
+  assert.equal(f.read()[3].resumedRcId,f.row.rcId);
   await f.check();
   assert.equal(f.launches.length,1);
 });
 
-test('remote 接続済みは起動しない、API障害なら記録を利用し確認不能をfailedにする',async t=>{
+const copyId='1b9eaaa8-d8c5-4567-abcd-123456789012';
+for (const connected of [false,true]) {
+  test('remote 起動コマンドが終了せず遅れて複製が出る '+(connected?'接続済み':'未接続'),async t=>{
+    t.mock.timers.enable({apis:['Date'],now});
+    const f=remoteFixture(t), child=fakeChild();
+    const r=await f.check({
+      remoteStart:(...args)=>launch(...args,()=>{
+        queueMicrotask(()=>child.emit('spawn'));
+        return child;
+      }),
+      remoteSessionFiles:sessionFiles,remotePollMs:200,remoteWaitMs:1000,
+      remoteSleep:async ms=>{
+        t.mock.timers.tick(ms);
+        if (Date.now()===now+400) f.f.save('sessions/10692.json',{
+          sessionId:copyId,bridgeSessionId:'session_X',startedAt:now,
+          cwd:f.row.cwd.replaceAll('\\','/').toUpperCase()+'/',
+        });
+      },
+      remoteApi:async()=>[{id:'cse_X',connection_status:connected?'connected':'disconnected'}],
+    });
+    const [row]=f.read();
+    assert.equal(Date.now(),now+400);
+    assert.equal(child.killed,true);
+    assert.equal(r.ladder[3].result,connected?'fixed':'started');
+    assert.equal(row.result,connected?'fixed':'launched');
+    assert.equal(row.resumedAs,copyId);
+    assert.equal(row.resumedRcId,connected?'session_X':undefined);
+    if (!connected) assert.equal(row.launchedAt,at(0));
+  });
+}
+
+// 裏のサービスが遅いと記録は数分後に出る（000 実測 12/28）。期限までに出なければ確認待ちにして見張りに任せる。
+test('remote 記録なし・不正・古い・別の作業場所は期限で確認待ちにし起動コマンドを終了',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const f=remoteFixture(t), child=fakeChild();
+  let calls=0;
+  await f.check({remoteStart:()=>child,remoteSleep:async ms=>t.mock.timers.tick(ms),
+    remoteSessionFiles:async()=>{
+      if (++calls===1) throw Error('read');
+      if (calls===2) return null;
+      return [{sessionId:copyId,cwd:f.row.cwd,startedAt:now-5001},
+        {sessionId:copyId,cwd:f.row.cwd+'-other',startedAt:now}];
+    }});
+  assert.equal(calls,30);
+  assert.equal(Date.now(),now+45000);
+  assert.equal(child.killed,true);
+  assert.equal(f.read()[0].result,'launched');
+  assert.equal(f.read()[0].resumedAs,f.row.id.toLowerCase());
+});
+
+test('remote 一部の記録が出なくても先に接続した会話を期限まで保持する',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const f=remoteFixture(t);
+  f.save([f.row,{...f.row,id:copyId,rcId:'session_2'}]);
+  await f.check({remoteWaitMs:3000,remoteSleep:async ms=>t.mock.timers.tick(ms),
+    remoteSessionFiles:async()=>Date.now()===now
+      ? [{sessionId:f.row.id,startedAt:now,bridgeSessionId:f.row.rcId}] : []});
+  assert.equal(Date.now(),now+3000);
+  assert.deepEqual(f.read().map(row=>row.result),['fixed','launched']);
+});
+
+// 裏のサービスが詰まると起動コマンドは異常終了しても会話は立ち上がる（000 実測 12/28）。記録と接続で判定する。
+test('remote 起動コマンドが異常終了しても記録が出て接続済みなら復旧',async t=>{
+  const f=remoteFixture(t), child=fakeChild();
+  await f.check({remoteStart:(...args)=>{ f.launches.push(args); return child; },
+    remoteApi:async()=>{
+      if (!f.launches.length) return [];
+      child.exitCode=1;
+      child.emit('exit',1);
+      return [{id:f.row.rcId,connection_status:'connected'}];
+    }});
+  assert.equal(f.read()[0].result,'fixed');
+  assert.equal(child.killed,false);
+});
+
+test('remote 起動直後のexit 1とspawnエラーは失敗、終了済みの子には触れない',async t=>{
+  for (const error of [true,false]) {
+    const f=remoteFixture(t), child=fakeChild();
+    await f.check({remoteStart:(...args)=>launch(...args,()=>{
+      queueMicrotask(()=>{
+        if (error) return child.emit('error',Error('spawn'));
+        child.emit('spawn');
+        child.exitCode=1;
+        child.emit('exit',1);
+      });
+      return child;
+    })});
+    assert.equal(f.read()[0].result,'failed');
+    assert.equal(child.killed,false);
+  }
+});
+
+test('remote 記録の読み込みは.jsonだけを開く',async()=>{
+  const opened=[];
+  const rows=await sessionFiles('home',undefined,{
+    readdir:async()=>['1.key','2.json','3.json.key','4.jsonl'],
+    readFile:async file=>{ opened.push(path.basename(file)); return '{}'; },
+  });
+  assert.deepEqual(opened,['2.json']);
+  assert.deepEqual(rows,[{}]);
+});
+
+test('remote 事前確認と再接続確認に各6秒かかっても接続を判定する',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const f=remoteFixture(t);
+  await f.check({remoteApi:async()=>{
+    t.mock.timers.tick(6000);
+    return f.launches.length?[{id:f.row.rcId,connection_status:'connected'}]:[];
+  },remoteSessionFiles:async()=>[{sessionId:f.row.id,startedAt:now+6000,bridgeSessionId:f.row.rcId}]});
+  assert.equal(Date.now(),now+12000);
+  assert.equal(f.read()[0].result,'fixed');
+});
+
+test('remote 復旧の残り時間が短ければ一度だけ延長、診断時は延長しない',async t=>{
+  const f=remoteFixture(t), extend=t.mock.fn();
+  await f.check({budgetMs:20000,extend,diagnoseOnly:true});
+  assert.equal(extend.mock.callCount(),0);
+  await f.check({budgetMs:20000,extend});
+  assert.equal(extend.mock.callCount(),1);
+  assert.equal(f.read()[0].result,'fixed');
+});
+
+test('remote 同じcwdで同時起動しても元IDを優先し、新しい複製を重複なく割り当てる',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  for (const exact of [false,true]) {
+    const f=remoteFixture(t);
+    const second={...f.row,id:f.row.id.slice(0,-1)+'3',rcId:'session_2'};
+    f.save([f.row,second]);
+    const a='11111111-1234-4567-abcd-123456789012', b='22222222-1234-4567-abcd-123456789012';
+    const record=(sessionId,offset)=>({sessionId,cwd:f.row.cwd,startedAt:now+offset});
+    const remoteSessionFiles=t.mock.fn(async()=>[
+      record(a,-3000),record(b,-1000),record(b,-1000),record(second.id,exact?0:-5001),
+    ]);
+    await f.check({remoteSessionFiles});
+    assert.equal(remoteSessionFiles.mock.callCount(),1);
+    assert.equal(f.launches.length,2);
+    assert.deepEqual(f.read().map(row=>row.resumedAs),[b,exact?second.id:a]);
+  }
+});
+
+test('remote 接続済みは起動しない、API障害でも起動成功は確認待ち',async t=>{
   const f=remoteFixture(t);
   assert.equal((await f.check({remoteApi:async()=>[{id:f.row.rcId,connection_status:'connected'}]})).state,'healthy');
   assert.equal(f.launches.length,0);
-  const r=await f.check({remoteApi:async()=>{throw Error();},remotePollMs:5});
+  const r=await f.check({remoteApi:async()=>{throw Error();},remotePollMs:1500});
   assert.equal(f.launches.length,1);
-  assert.equal(r.state,'failed');
+  assert.equal(r.state,'healthy');
+  assert.equal(f.read()[0].result,'launched');
+});
+
+test('remote 確認待ちは15分まで再起動せず、超過後に再試行する',async t=>{
+  t.mock.timers.enable({apis:['Date'],now});
+  const f=remoteFixture(t);
+  const opts={remoteApi:async()=>[],remotePollMs:0,allowReboot:true};
+  const r=await f.check(opts);
+  const [row]=f.read();
+  assert.equal(row.result,'launched');
+  assert.equal(row.resumedAs,f.row.id);
+  assert.equal(row.launchedAt,at(0));
+  assert.equal(r.ladder[3].result,'started');
+  assert.equal(r.state,'healthy');
+  const check=r.checks.find(c=>c.name==='Remote Control');
+  assert.equal(check.ok,true);
+  assert.match(check.detail,/接続確認待ち 1件/);
+  assert.equal(check.action,'再接続を起動 1件');
+  assert.equal(r.ladder[5].result,'blocked');
+  assert.deepEqual((await f.check(opts)).reboot,r.reboot);
+  await f.check({...opts,now:now+15*60000});
+  assert.equal(f.launches.length,1);
+  await f.check({...opts,now:now+15*60000+1});
+  assert.equal(f.launches.length,2);
+});
+
+test('remote 起動成功後に12秒の接続確認期限を迎えても起動時刻を保持する',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const f=remoteFixture(t);
+  const r=await f.check({remoteApi:async()=>{
+    if (f.launches.length) t.mock.timers.tick(12000);
+    return [];
+  }});
+  assert.equal(Date.now(),now+12000);
+  assert.equal(r.ladder[3].result,'started');
+  assert.equal(f.read()[0].result,'launched');
+  assert.equal(f.read()[0].launchedAt,at(0));
+});
+
+test('remote 起動自体が時間切れならfailed',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now});
+  const f=remoteFixture(t);
+  const r=await f.check({remoteStart:()=>{
+    t.mock.timers.tick(15001);
+    return new Promise(()=>{});
+  }});
+  assert.equal(r.ladder[3].result,'failed');
   assert.equal(f.read()[0].result,'failed');
+  assert.equal(f.read()[0].launchedAt,undefined);
+});
+
+test('remote 接続済みと確認待ちの混在はstarted、起動失敗を含めばfailed',async t=>{
+  for (const fail of [false,true]) {
+    const f=remoteFixture(t);
+    const second={...f.row,id:f.row.id.slice(0,-1)+'3',rcId:'session_2'};
+    f.save([f.row,second]);
+    let started=false;
+    const r=await f.check({allowReboot:true,remoteSessionFiles:async()=>[f.row,second].map(row=>({
+      sessionId:row.id,startedAt:now,bridgeSessionId:row.rcId,
+    })),remoteStart:(_,args)=>{
+      started=true;
+      if (fail && args[2]===second.id) throw Error('claude exit 1');
+      return fakeChild(0);
+    },remoteApi:async()=>started?[{id:f.row.rcId,connection_status:'connected'}]:[]});
+    assert.deepEqual(f.read().map(row=>row.result),['fixed',fail?'failed':'launched']);
+    assert.equal(r.ladder[3].result,fail?'failed':'started');
+    assert.equal(r.state,fail?'failed':'healthy');
+    assert.equal(r.ladder[5].result,'skipped');
+  }
 });

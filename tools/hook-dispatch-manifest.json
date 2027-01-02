@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/claude-watch-env.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/session-start-rules.mjs\"",
         "timeout": 90
       },
@@ -293,6 +299,12 @@
         "matcher": "*",
         "type": "command",
         "command": "node \"${repo}/tools/inquiry-lookup-hint.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/claude-entry-inject.mjs\"",
         "timeout": 5
       },
       {
@@ -704,7 +716,24 @@
       }
     ],
     "Stop": [
-      { "matcher": "*", "type": "command", "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"", "timeout": 15 },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/schedule-reality-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/goal-pace-gate.mjs\"",
+        "timeout": 15
+      },
       {
         "matcher": "*",
         "type": "command",

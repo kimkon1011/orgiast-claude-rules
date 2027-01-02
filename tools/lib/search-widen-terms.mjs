@@ -11,6 +11,9 @@ export const STANDARD_SEARCH_PLACES = [
   'gb-reports',
   '案件フォルダ',
   '追いかけ台帳',
+  '会議記録',
+  'マッチングサイト',
+  '案件一覧マスター',
 ];
 
 // Beeper全チャットを探したと読める語（Beeper経由の各サービス名を含む）

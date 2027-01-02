@@ -2,6 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verifyApproval, readback, readChat, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject, recipientNameTokens, isInternalRecipient, supersedeRelated } from './send-ledger.mjs';
 import { cfg, clock, scenario, approved } from '../test-fixtures/send-ledger/helpers.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadConfig } from '../send-ledger.mjs';
+import { loadConfig as loadReserveConfig } from './send-ledger-reserve.mjs';
+
+test('台帳と予約の写しはメールだけ。社外のTo・Cc・Bccが混ざれば許可しない', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-snapshot-'));
+  const file = path.join(dir, 'snapshot.json');
+  const original = process.env.ORGIAST_INTERNAL_PEOPLE_FILE;
+  process.env.ORGIAST_INTERNAL_PEOPLE_FILE = file;
+  t.after(() => {
+    if (original === undefined) delete process.env.ORGIAST_INTERNAL_PEOPLE_FILE;
+    else process.env.ORGIAST_INTERNAL_PEOPLE_FILE = original;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const member = 'assistant1@example.net', other = 'assistant2@example.net';
+  const day = age => new Date(Date.now() + 9 * 3600000 - age * 86400000).toISOString().slice(0, 10);
+  const write = age => fs.writeFileSync(file, JSON.stringify({ version: 1, listUpdatedAt: day(age), emails: [member] }));
+  write(1);
+  for (const config of [loadConfig(), loadReserveConfig()]) {
+    const check = patch => isInternalRecipient({ channel: 'mail', to: [member], ...patch }, config);
+    assert.equal(check({}), true);
+    assert.equal(check({ to: ['Fixture <ＡSSISTANT1@example.net>'] }), true);
+    assert.equal(check({ channel: 'line' }), false);
+    assert.equal(check({ channel: 'beeper' }), false);
+    assert.equal(check({ to: [other] }), false);
+    assert.equal(check({ to: [member, other] }), false);
+    assert.equal(check({ cc: [other] }), false);
+    assert.equal(check({ bcc: [other] }), false);
+    assert.equal(check({ to: [member + '.invalid'] }), false);
+  }
+  write(41);
+  assert.equal(isInternalRecipient({ channel: 'mail', to: [member] }, loadConfig()), false);
+});
 
 test('global chat readback finds an ambiguous destination using bounded excerpts, without granting approval', async () => {
   const body = '先の問い合わせを撤回し、改めて確定した条件をご案内します。\nこちらに書かれた日程で進めることを関係者にお伝えください。';

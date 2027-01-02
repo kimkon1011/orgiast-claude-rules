@@ -12,7 +12,16 @@ process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-stop-a
 
 // 「確認してください」= user-burden-gate（FORM_GATE）が block するが、classifyHandoff は manual-steps にしない。
 // 末尾の定型行で next-action-gate を pass させ、第2段だけが残る状況を作る。
-const text = 'DBの値を確認してください。\n\n次に kim がすること: なし';
+// 到達確認の記録を満たし、形式ゲート降格後に第2段だけが残る条件を保つ。
+const text = [
+  'DBの値を確認してください。',
+  '【到達経路】保存ログイン DB 結果: 無し',
+  '【到達経路】ノウハウ表 DB 結果: 無し',
+  '【到達経路】ブラウザ実地 DB 結果: 失敗',
+  '【到達経路】人のみ: 生体認証',
+  '',
+  '次に kim がすること: なし',
+].join('\n');
 
 const blockReply = JSON.stringify({
   verdict: 'block',

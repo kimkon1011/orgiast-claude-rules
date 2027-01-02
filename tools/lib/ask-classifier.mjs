@@ -12,8 +12,19 @@ import { detectPromises } from './empty-promise.mjs';
 import { credentialCardUrl } from './credential-plan.mjs';
 import { checkKimOp } from './kim-op-check.mjs';
 import { hasAiSignature } from './ai-send-evidence.mjs';
+import { evaluateHumanInputText } from './human-input-inventory.mjs';
+import { evaluateSendTimingText } from './send-timing.mjs';
+import { evaluateStopReport } from './goal-check.mjs';
 
-export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME'];
+export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME', 'HUMAN_INPUT_UNINVENTORIED', 'APPROVED_SEND_DEFERRED', 'STOP_AS_STATUS'];
+export const HUMAN_INPUT_KIND_MAP = {
+  password: 'credential',
+  otp: 'otp',
+  profile: 'profile',
+  consent: 'info',
+  approval: 'action',
+  physical: 'action',
+};
 export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'fact', 'profile', 'info', 'action', 'tool', 'promise', 'payment'];
 const KIND_NAMES = [...BLOCK_KINDS, 'ALLOWED', 'QUOTE', 'NONE'];
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -37,6 +48,8 @@ export function regexJudge(text) {
   const body = String(text ?? '');
   const signature = hasAiSignature(body);
   const items = [];
+  for (const hit of evaluateStopReport(body).violations) items.push({ sentence: hit.sentence, kind: 'STOP_AS_STATUS', need: 'action', hard: true });
+  for (const hit of evaluateSendTimingText(body).violations) items.push({ sentence: hit.sentence, kind: 'APPROVED_SEND_DEFERRED', need: 'action', hard: true });
   for (const item of detectPromises(body).empty) items.push({ sentence: item.sentence, kind: 'EMPTY_PROMISE', need: 'promise', hard: item.inDraft });
   const trimmed = body.trim();
   if (credentialService(body) || /^(?:セキュアストア|Secure Vault|Secure Store)/i.test(trimmed)) {
@@ -94,10 +107,17 @@ export function regexJudge(text) {
     }
   }
   // 「それを送って」のような文だけでは対象を特定できないときは本文を補う。
-  for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER', 'DELEGATE'].includes(item.kind)
+  for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER', 'DELEGATE', 'APPROVED_SEND_DEFERRED', 'STOP_AS_STATUS'].includes(item.kind)
     && !/設定|操作|有効化|アプリから|送信|Messenger|ログイン|貼り付け/.test(item.sentence)) item.need = inferNeed(body);
   for (const row of checkKimOp(body).findings.filter(row => row.severity === 'reject'))
     items.push({ sentence: row.quote, kind: 'ASK_KIM', need: 'action', hard: true });
+  // 本人入力への分類（状態報告の形）を検出。棚卸しタグが有効なら合格、無ければ HUMAN_INPUT_UNINVENTORIED を積む。
+  const inventoryCheck = evaluateHumanInputText(body);
+  for (const violation of inventoryCheck.violations) {
+    const sentence = violation.sentence || inventoryCheck.hits[0].context;
+    items.push({ sentence, kind: 'HUMAN_INPUT_UNINVENTORIED', need: inferNeed(sentence), hard: true });
+  }
+
   const stopped = items.find(item => item.hard && ['ASK_KIM', 'GIVEUP'].includes(item.kind) && item.need !== 'promise');
   if (stopped && !/次から[：:は]|次回から|今後.{0,30}(?:不要|ゼロ|なくな|消え)/.test(body)) {
     items.push({ sentence: stopped.sentence, kind: 'NO_NEXT_TIME', need: stopped.need, hard: true });

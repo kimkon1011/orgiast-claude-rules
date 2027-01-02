@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSyn
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 
-const folders = ['kimari', 'portable-knowhow', 'protocols', 'rules'];
+export const folders = ['kimari', 'portable-knowhow', 'protocols', 'rules'];
 const headers = {
   'X-Robots-Tag': 'noindex, nofollow',
   'Cache-Control': 'private, no-store',

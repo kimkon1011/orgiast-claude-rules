@@ -40,6 +40,7 @@
     "INDEX.md"
   ],
   "notDistributed": {
+    "booth-machine-info.html": { "reason": "X-0080 の Web 掲載用静的ページ。配布先PCの実行時参照なし" },
     "samples": { "reason": "このリポジトリの PostToolUse と単体テスト用の匿名レポート例。各PCには配布しない", "runtimeRefOk": true },
     "ledgers": { "reason": "停止条件の台帳は正本リポジトリで参照し、端末へ配布しない", "docRefOk": true },
     ".presend-verification": {
@@ -166,6 +167,9 @@
     "auto-progress-resume-*-evidence.md": {
       "reason": "セッション再開結果の検証証跡。配布先PCの実行時参照なし"
     },
+    "news-proposal-x????-*.md": {
+      "reason": "X案件のニュース提案書はレビュー用の文書で、配布先PCの実行時参照なし"
+    },
     "PROMPT-*.md": {
       "reason": "kim が他セッションへ貼る指示文。実行時参照なし"
     },
@@ -248,6 +252,15 @@
     ".pr-body-x0039.md": {
       "reason": "PR #2207 のボディファイル（X-0039 ドキュメント中心階層的AI開発）。配布先PCの実行時参照なし"
     },
+    ".pr-body-x0052.md": {
+      "reason": "PR #2339 のボディファイル（X-0052 設計はOpus実行は軽量モデル）。配布先PCの実行時参照なし"
+    },
+    ".pr-body-x0053.md": {
+      "reason": "PR #2339 のボディファイル（X-0053 完了タスクあたりコスト推定）。配布先PCの実行時参照なし"
+    },
+    ".pr-body-x0055.md": {
+      "reason": "PR #2339 のボディファイル（X-0055 エージェントトークン推定）。配布先PCの実行時参照なし"
+    },
     ".pr-body-x0042.md": {
       "reason": "PR #2128 のボディファイル。配布先PCの実行時参照なし"
     },
@@ -273,7 +286,7 @@
       "reason": "PR #2492 のボディファイル（X-0059 9ルールでAIコスト90%削減）。配布先PCの実行時参照なし"
     },
     ".pr-body-x0062.md": {
-      "reason": "PR #2290 のボディファイル（X-0062 ④プロセス手順書）。配布先PCの実行時参照なし"
+      "reason": "PR #2185 のボディファイル（X-0062 複雑度別モデルルーティング）。配布先PCの実行時参照なし"
     },
     ".pr-body-x0079.md": {
       "reason": "PR #2280 のボディファイル（X-0079 EDD設計書）。配布先PCの実行時参照なし"

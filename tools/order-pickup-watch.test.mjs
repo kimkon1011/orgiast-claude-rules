@@ -214,7 +214,7 @@ test('CLIはoutbox失敗後も他の指示を実行し、JSONと終了コード2
   fs.appendFileSync(path.join(dir, 'order-004.md'), `\n## 指示ID: ${laterId}\n後続\n`, 'utf8');
   fs.appendFileSync(path.join(dir, 'summary-004.md'), `\n${laterId} 着手済み\n`, 'utf8');
   fs.writeFileSync(path.join(dir, 'push-outbox'), 'ディレクトリを作れない状態', 'utf8');
-  const child = spawnSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', dir, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00', '--act'], { encoding: 'utf8' });
+  const child = spawnSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', dir, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00', '--act'], { windowsHide: true, encoding: 'utf8' });
   assert.equal(child.status, 2, child.stderr);
   const result = JSON.parse(child.stdout);
   assert.equal(result.ok, false);
@@ -374,7 +374,7 @@ test('元本文の全見出しレベル・字下げ・全角コロン・行内�
 });
 
 test('fixture CLIはネットワークなしでJSONを返す', () => {
-  const output = execFileSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', FIXTURE, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00'], { encoding: 'utf8' });
+  const output = execFileSync(process.execPath, [path.join(HERE, 'order-pickup-watch.mjs'), '--fixture-dir', FIXTURE, '--pcs', '004', '--now', '2026-12-12T12:16:00+09:00'], { windowsHide: true, encoding: 'utf8' });
   const result = JSON.parse(output);
   assert.equal(result.counts.unpicked, 1);
   assert.equal(result.counts.picked, 1);
@@ -770,4 +770,88 @@ test('長いIDの途中一致でpickedが誤増しない', async t => {
   fs.appendFileSync(path.join(dirBase, 'order-004.md'), append, 'utf8');
   const baseResult = await runCli(['--fixture-dir', dirBase, '--pcs', '004,011', '--now', '2026-12-12T12:16:00+09:00', '--act']);
   assert.equal(result1.counts.picked, baseResult.counts.picked);
+});
+
+const CHUNK_SIZE = 2_000_000;
+
+async function readChunked(reply) {
+  const io = await driveDeps({
+    getOrderDriveToken: async () => 'proxy-token',
+    findOrderDriveFile: async () => ({ id: 'large-file', modifiedTime: '2026-12-24T00:00:00Z' }),
+    getLocalGoogleToken: async () => null,
+    driveApi: async (_token, _url, options) => {
+      if (!options) throw Object.assign(new Error('channel gws: HTTP 413 response_too_large'), { status: 413 });
+      return reply(options.headers.Range);
+    },
+  });
+  return (await io.read('order-011.md')).text;
+}
+
+test('Drive分割読み込みで日本語の途中に境界が来ても元の本文を返す', async () => {
+  const text = 'a'.repeat(CHUNK_SIZE - 1) + '日本語';
+  const bytes = Buffer.from(text);
+  const result = await readChunked(range => {
+    const start = Number(range.match(/bytes=(\d+)/)[1]);
+    const part = bytes.subarray(start, start + CHUNK_SIZE);
+    return new Response(part, { status: 206, headers: { 'Content-Range': `bytes ${start}-${start + part.length - 1}/${bytes.length}` } });
+  });
+  assert.equal(result, text);
+});
+
+test('Drive分割読み込みの2個目で例外・HTTPエラー・全体応答なら部分データを返さない', async () => {
+  for (const status of [null, 500, 200]) {
+    await assert.rejects(readChunked(range => {
+      if (range === 'bytes=0-1999999') return new Response(Buffer.alloc(CHUNK_SIZE), { status: 206 });
+      if (!status) throw new Error('network failure');
+      return new Response('whole', { status });
+    }), status ? new RegExp(`HTTP ${status}`) : /network failure/);
+  }
+});
+
+test('Drive分割読み込みの先頭の200は全文、416は終端として扱う', async () => {
+  assert.equal(await readChunked(() => new Response('全文')), '全文');
+  const text = 'a'.repeat(CHUNK_SIZE);
+  assert.equal(await readChunked(range => range === 'bytes=0-1999999'
+    ? new Response(text, { status: 206 })
+    : new Response(null, { status: 416 })), text);
+});
+
+test('Drive分割読み込みでContent-Rangeの総サイズに満たない場合は例外', async () => {
+  await assert.rejects(readChunked(() => new Response('abc', {
+    status: 206, headers: { 'Content-Range': 'bytes 0-2/4' },
+  })), /Content-Range mismatch/);
+});
+
+test('Drive分割読み込みは20個目で終端を確認できた場合だけ全文を返す', async () => {
+  const chunk = new ArrayBuffer(CHUNK_SIZE);
+  for (const known of [false, true]) {
+    let calls = 0;
+    const result = readChunked(() => {
+      const start = calls++ * CHUNK_SIZE;
+      const headers = new Headers();
+      if (known) headers.set('Content-Range', `bytes ${start}-${start + CHUNK_SIZE - 1}/40000000`);
+      return { ok: true, status: 206, headers, arrayBuffer: async () => chunk };
+    });
+    if (known) assert.equal((await result).length, 20 * CHUNK_SIZE);
+    else await assert.rejects(result, /20 chunks/);
+    assert.equal(calls, 20);
+  }
+});
+
+test('999は受領ファイル両方が未設置なら一覧のみ、summaryがあれば受領済み、設置後は振り替える', async t => {
+  const f = deadlineFixture(t);
+  const id = '20261217-0826-999-alpha';
+  f.write('order-999.md', `## 指示 ${id}\n期限: 2026-12-17 12:00\n`);
+  const run = () => runCli([...f.args.slice(0, -1), '999,011']);
+  const result = await run();
+  assert.deepEqual(result.actions.map(a => a.type), ['list-only']);
+  assert.match(f.read('order-pickup-status.md'), /受領の記録が未設置（自動振り替え対象外）/);
+  assert.equal(fs.existsSync(path.join(f.dir, 'summary-000-append.md')), false);
+  assert.equal(fs.existsSync(path.join(f.dir, 'order-011.md')), false);
+  f.write('summary-999.md', id);
+  assert.equal((await run()).counts.picked, 1);
+  f.write('summary-999.md', '');
+  f.write('order-pickup-ack-999.json', '{}');
+  assert.equal((await run()).actions[0].type, 'reassign');
+  assert.match(f.read('order-011.md'), /999-alpha/);
 });

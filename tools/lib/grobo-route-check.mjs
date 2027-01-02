@@ -1,4 +1,7 @@
 // 事故#103（既知の能力境界を示さず振込入力を人へ渡した）の再発防止を entry-op として既存ゲートへ統合する。
+import { isUserAsk, ROUTE_LINE_PREFIX } from './grobo-user-ask.mjs';
+import { evaluatePlace } from './personal-auth-places.mjs';
+
 export const GROBO_ROUTE_TEMPLATE = `【グロボ経路】依頼済み <ID> 結果: <失敗|不可|止まった|待ち|実行中|成功> <理由>
 【グロボ経路】人のみ: <理由>`;
 
@@ -21,8 +24,6 @@ const PC_OP_PATTERNS = [
   { kind: 'screen-op', re: /(?:クリック|ボタンを押|押して|タップ|選んで|チェックを入れ|開いて)/ }
 ];
 
-const ASK_PATTERNS = /ください|下さい|いただけ|頂け|もらえ|ほしい|欲しい|お願いします|お願いいたします|お願いできますか|助かります/;
-
 // 到達確認の依頼（reach-check）。既存 kind（file-exec 等）に当たる文は従来どおりその kind に
 // なるため、ここにだけ反応する文が reach-check になる。
 // 確認して・確認しておいて・チェックして は、レビューの対象語がありアクセスの語が無い場合は
@@ -32,12 +33,6 @@ const REACH_ASK_SOFT_RE = /確認して|確認しておいて|チェックして
 const REVIEW_WORDS_RE = /文面|内容|文案|下書き|案|原稿|金額|見積|日程|宛先|表記|誤字|送ってよいか|よいか|問題ないか|間違い/;
 const ACCESS_WORDS_RE = /ログイン|入れる|開ける|アクセス|サイト|口座|画面|アプリ|残高|見られる|動く|使える/;
 
-const EXCLUDE_FULL = /不要|しません|しなくて(?:よい|大丈夫)/;
-const AI_ADDRESSED = /(?:グロボ|Claude Code|claude -p)(?:に|へ|で|：|:)/;
-const AI_USER_WORDS = /金さん|ユーザー|お手元/;
-
-// 【グロボ経路】行・【到達経路】行は記録の行であり依頼文ではないため、検出から除外する。
-const ROUTE_LINE_PREFIX = /^【(?:グロボ経路|到達経路|AI不可|代替|人の作業)】/;
 const ENTRY_OP_RE = /入れて|入力して|打ち込んで|転記して|記入して|書き込んで|貼り付けて|コピペして|振り込んで|振込を|送金して|登録して/;
 const ENTRY_COMPLETED_RE = /入れておきました|入力しました|振り込みました|振込(?:み)?ました|登録済みです/;
 
@@ -47,11 +42,7 @@ export function detectPcOpAsks(text) {
   for (const raw of sentences) {
     const s = raw.trim();
     if (!s) continue;
-    const excluded = s.match(EXCLUDE_FULL);
-    if (excluded && !ASK_PATTERNS.test(s.slice(excluded.index + excluded[0].length))) continue;
-    if (AI_ADDRESSED.test(s) && !AI_USER_WORDS.test(s)) continue;
-    if (ROUTE_LINE_PREFIX.test(s)) continue;
-    if (!ASK_PATTERNS.test(s)) continue;
+    if (!isUserAsk(s)) continue;
     let kind = null;
     for (const pat of PC_OP_PATTERNS) {
       if (pat.re.test(s)) {
@@ -346,13 +337,50 @@ function groboRouteFindings(routes) {
   return findings;
 }
 
+const CANNOT_VERIFY_RE = /確かめられません|確認できません|読めません|取得できません|見られません|開けません|返しません|返ってきません|(?:この席|こちら|Claude Code|ふわ|API|トークン|コネクタ)\s*では.*できません/;
+const RESOLVED_RE = /(?:確認できました|確かめました|判定しました)(?!か)/;
+const QUESTION_RE = /(?:ましたか|ですか|でしょうか|[?？])$|教えて/;
+const REPLY_RE = /返事の例|済んだ.*まだ|まだ.*済んだ/;
+const APPROVAL_Q_RE = /(?:よい|いい|良い|よろしい|構いません|かまいません)(?:です|でしょう)?か|しますか|進めますか|決めてください|選んでください/;
+const NEAR_SENTENCES = 3;
+
+function detectCannotVerifyAsk(text) {
+  const sentences = text.split(/\r?\n/).map(line => line.trim())
+    .filter(line => !ROUTE_LINE_PREFIX.test(line))
+    .flatMap(line => line.split(/[。！!]|(?<=[？?])/)).map(s => s.trim()).filter(Boolean);
+  const cannotIdx = sentences.flatMap((s, i) => CANNOT_VERIFY_RE.test(s) && !HUMAN_ONLY_RE.test(s)
+    && !RESOLVED_RE.test(s) && !RESOLVED_RE.test(sentences[i + 1] || '') ? [i] : []);
+  if (!cannotIdx.length) return null;
+
+  // 「できない」文の近く（前後3文）にある、状態を聞く質問だけを対象にする。
+  // 離れた段落の質問や、許可・承認を求める質問（〜してよいですか）は状態の質問ではない
+  // （2026-12-28 実データ再生で、長い報告の承認質問を12%誤検知したため）。
+  const near = i => cannotIdx.some(c => Math.abs(c - i) <= NEAR_SENTENCES);
+  const usable = (s, i) => near(i) && !APPROVAL_Q_RE.test(s) && (!REVIEW_WORDS_RE.test(s) || ACCESS_WORDS_RE.test(s));
+  const questions = sentences.map((s, i) => [s, i]).filter(([s]) => QUESTION_RE.test(s));
+  const candidates = questions.length ? questions : sentences.map((s, i) => [s, i]).filter(([s]) => REPLY_RE.test(s));
+  const hit = candidates.find(([s, i]) => usable(s, i));
+  return hit ? { kind: 'cannot-verify-ask', sentence: hit[0] } : null;
+}
+
 export function evaluateGroboRoute(text) {
   const asks = detectPcOpAsks(text);
+  const verify = detectCannotVerifyAsk(text);
+  const place = evaluatePlace(text);
+  const verifyFindings = [];
+  const routes = parseGroboRoute(text);
+  if (verify && !routes.some(r => r.status === 'human-only' || GROBO_ID_RE.test(r.raw))) {
+    verifyFindings.push({
+      code: 'GROBO_ROUTE_MISSING_VERIFY', severity: 'reject', kind: verify.kind,
+      message: 'Claude Code・ふわで確かめられない・できないことを人に聞く前に、その場でグロボの経路（グロボのブラウザで読む・担当PCの Claude Code を起動させる）を試し、本文に【グロボ経路】依頼済み <ID> 結果: … を書く。人にしかできない確認なら【グロボ経路】人のみ: <理由> を書く（R-006 の9）。',
+      sentence: verify.sentence
+    });
+  }
   if (asks.length === 0) {
-    return { ok: true, asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, entry: { asked: false, ok: true }, findings: [] };
+    const findings = [...verifyFindings, ...place.findings];
+    return { ok: !findings.some(f => f.severity === 'reject'), asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, entry: { asked: false, ok: true }, findings };
   }
 
-  const routes = parseGroboRoute(text);
   const reach = evaluateReachCheck(text);
   const entry = evaluateEntryOp(text);
   const otherAsks = asks.filter(a => a.kind !== 'reach-check' && a.kind !== 'entry-op');
@@ -377,7 +405,8 @@ export function evaluateGroboRoute(text) {
     }
   }
 
-  const ok = findings.length === 0;
+  findings.push(...verifyFindings, ...place.findings);
+  const ok = !findings.some(f => f.severity === 'reject');
   return {
     ok, asks, routes,
     reachRoutes: reach.reachRoutes,

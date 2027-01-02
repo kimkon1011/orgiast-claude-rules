@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "note": "前田建設の振込でスマホからの道筋が未実測だった事故（決まり R-1682 の7）。実測後に日時と実測者を記録する。",
+  "services": [
+    {
+      "id": "rakuten-business-nf",
+      "name": "楽天銀行 法人ビジネス口座（株式会社Next Forward）",
+      "match": ["楽天銀行", "前田建設", "防災エージェント", "NF の振込", "Next Forward"],
+      "humanOnly": ["暗証番号"],
+      "movable": [{"factor": "ワンタイムキー", "how": "楽天銀行のメール設定でワンタイム認証の送り先に AI が読めるアドレスを追加（銀行の機能・複数登録可）。採否は金さん"}],
+      "place": {"device": "PC", "appOrUrl": "楽天銀行 法人ビジネス口座（パソコン版サイト）", "screen": "振込の確認画面"},
+      "routeFromPhone": "スマホの Chrome リモート デスクトップ → 004minpaku → デスクトップ「前田建設24200円の振込画面を開く」",
+      "routeVerifiedAt": null,
+      "routeVerifiedBy": null,
+      "screenTimeout": "確認画面は約10分（004 実測 2026-12-28）・ワンタイムキーは発行から60分（公式）",
+      "sources": ["https://www.rakuten-bank.co.jp/business/app/", "https://www.rakuten-bank.co.jp/business/howto/mail/plural.html", "https://www.rakuten-bank.co.jp/business/security/measures/"]
+    },
+    {
+      "id": "paypay-bank-lahaina",
+      "name": "PayPay銀行（株式会社ラハイナ）",
+      "match": ["PayPay銀行", "ラハイナの振込"],
+      "humanOnly": ["ログイン（金さん本人）", "ワンタイムパスワード（場合により）"],
+      "movable": [],
+      "place": {"device": "未実測", "appOrUrl": "未実測", "screen": "振込"},
+      "routeFromPhone": "未実測",
+      "routeVerifiedAt": null,
+      "routeVerifiedBy": null,
+      "screenTimeout": "未実測",
+      "sources": []
+    }
+  ]
+}

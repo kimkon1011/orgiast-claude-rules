@@ -14,6 +14,6 @@ export function resolveWait(tx, id, text) {
     return;
   }
   for (const messageId of wait.messageIds) {
-    queue(tx, { type: 'edit', chatId: wait.chatId, messageId, text });
+    queue(tx, { type: 'edit', chatId: wait.chatId, ticketId: id, messageId, text });
   }
 }

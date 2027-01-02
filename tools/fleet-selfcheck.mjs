@@ -2,6 +2,7 @@
 // No subprocesses, file writes, message sends, or configuration changes.
 // POST is used only by getDriveToken for OAuth token acquisition.
 import fs from 'node:fs';
+import { readClaudeMdSource } from './lib/claude-md-source.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
@@ -75,7 +76,7 @@ export async function runSelfcheck({ home = process.env.ORGIAST_HOME || os.homed
   });
   await check('配布物 / CLAUDE.md 制作・営業ナレッジ', () => {
     const file = path.join(home, '.claude', 'CLAUDE.md');
-    const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find(line => line.includes('制作・営業ナレッジ'));
+    const line = readClaudeMdSource(file).split(/\r?\n/).find(line => line.includes('制作・営業ナレッジ'));
     if (!line) throw Error(`${file}: 制作・営業ナレッジ line missing`);
     return line;
   });

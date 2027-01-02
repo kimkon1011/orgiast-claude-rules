@@ -5,6 +5,12 @@ const os = require('node:os');
 const vm = require('node:vm');
 const path = require('node:path');
 
+// VM 内の固定設定・待機タブの履歴を実行PCのホームから分離する。
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-home-'));
+test.after(() => fs.rmSync(testHome, { recursive: true, force: true }));
+const testProcess = Object.create(process);
+testProcess.env = { ...process.env, ORGIAST_HOME: testHome, APPDATA: testHome };
+
 test('worktree ウィンドウ: 補充せず、起動時に未使用待機タブだけ閉じる（使用中は残す）', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-wt-win-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -51,7 +57,7 @@ test('worktree ウィンドウ: 補充せず、起動時に未使用待機タブ
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), {
-    module, process: { ...process, env: { ...process.env, [prefixKey]: 'KimPC' } },
+    module, process: { ...process, env: { ...testProcess.env, [prefixKey]: 'KimPC' } },
     URLSearchParams, console, clearInterval, clearTimeout, setTimeout,
     setInterval(fn, ms) { return ms === 5000 ? null : setInterval(fn, ms); },
     require(name) {
@@ -103,7 +109,7 @@ test('URI concurrency and tab title events replenish one without interactive ren
   const module = { exports: {} };
   const snapshots = [];
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), {
-    module, process, URLSearchParams, console, clearInterval, clearTimeout, setTimeout, Date,
+    module, process: testProcess, URLSearchParams, console, clearInterval, clearTimeout, setTimeout, Date,
     setInterval(fn, ms) { return ms === 5000 ? null : setInterval(fn, ms); },
     require(name) {
       if (name === 'vscode') return vscode;
@@ -157,7 +163,7 @@ function loadExtension({ onCommand, onExternal, onReadState, clock = Date }) {
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), {
-    module, process, URLSearchParams, __filename, console, clearInterval, clearTimeout, setTimeout, Date: clock,
+    module, process: testProcess, URLSearchParams, __filename, console, clearInterval, clearTimeout, setTimeout, Date: clock,
     setInterval(fn, ms) { return ms === 5000 ? null : setInterval(fn, ms); },
     require(name) {
       if (name === 'vscode') return vscode;
@@ -256,10 +262,10 @@ test('refresh closes only an owned unchanged tab, one even with concurrent reque
   assert(tabs.includes(owned[0]));
 });
 
-function loadTranscriptCheck() {
+function loadTranscriptCheck(fsImpl = fs) {
   const context = {
-    module: { exports: {} }, process, console,
-    require(name) { return name === 'vscode' ? {} : require(name); },
+    module: { exports: {} }, process: testProcess, console,
+    require(name) { return name === 'vscode' ? {} : name === 'node:fs' ? fsImpl : require(name); },
   };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), context);
@@ -378,4 +384,221 @@ test('/reopen は保存済みの ID とタイトルで対象を見つけ、閉�
   await handler.handleUri({ path: '/reopen', query: 'session=target-id' });
   assert.deepEqual(closed, [target]);
   assert.deepEqual(opened, ['vscode://anthropic.claude-code/open?session=target-id']);
+});
+
+const { readPinnedSessions, inWorkspace, findLiveSession, restorePinned } = require('./pinned.cjs');
+
+function pinnedFixture(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-pinned-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const base = path.join(home, '.claude');
+  fs.mkdirSync(path.join(base, 'sessions'), { recursive: true });
+  const config = path.join(base, 'pinned-sessions.json');
+  const pin = { sessionId: 'pin', title: '固定', cwd: path.join(home, 'project') };
+  const write = (...sessions) => fs.writeFileSync(config, '\uFEFF' + JSON.stringify({ version: 1, sessions }));
+  const registry = (pid, row) => fs.writeFileSync(path.join(base, 'sessions', pid + '.json'), JSON.stringify(row));
+  return { home, base, config, pin, write, registry };
+}
+
+test('固定設定は未作成・BOM・重複・破損を区別し、Windowsの同名別フォルダを除外', t => {
+  const { base, config, pin, write } = pinnedFixture(t);
+  assert.deepEqual(readPinnedSessions(base), []);
+  write(pin, pin);
+  assert.deepEqual(readPinnedSessions(base), [pin]);
+  for (const invalid of ['{', '{}', '{"version":1,"sessions":[{}]}']) {
+    fs.writeFileSync(config, invalid);
+    assert.throws(() => readPinnedSessions(base));
+  }
+  const roots = ['D:/other', 'C:\\Work\\Project'];
+  assert.ok(inWorkspace('c:/work/project', roots));
+  assert.ok(inWorkspace('C:/work/project/sub', roots));
+  for (const cwd of ['C:/work/project2', 'C:/work/project/../next', 'D:/work/project', 'relative']) {
+    assert.equal(inWorkspace(cwd, roots), false);
+  }
+});
+
+test('固定・1MB超の会話本文を読まない。通常の小さいファイルは従来どおり読む', t => {
+  const { home, base, pin, write } = pinnedFixture(t);
+  write(pin);
+  const dir = path.join(base, 'projects', 'one');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const id of ['pin', 'large', 'small']) fs.writeFileSync(path.join(dir, id + '.jsonl'), '');
+  fs.truncateSync(path.join(dir, 'large.jsonl'), 1024 * 1024 + 1);
+  const reads = [];
+  const check = loadTranscriptCheck({ ...fs, readFileSync(file, enc) {
+    reads.push(path.basename(file));
+    return fs.readFileSync(file, enc);
+  } });
+  assert.equal(check(home, 'pin'), true);
+  assert.equal(check(home, 'large'), true);
+  assert.equal(check(home, 'small'), false);
+  assert.deepEqual(reads, ['small.jsonl']);
+});
+
+test('同じIDの古いPIDと別IDのbridgeは無視し、生きた接続を優先する', async t => {
+  const { base, registry } = pinnedFixture(t);
+  registry(1, { sessionId: 'pin', bridgeSessionId: 'dead' });
+  registry(2, { sessionId: 'other', bridgeSessionId: 'other' });
+  const find = () => findLiveSession(base, 'pin', pid => pid !== 1);
+  assert.equal(await find(), null);
+  registry(3, { sessionId: 'pin' });
+  assert.deepEqual(await find(), { pid: 3, bridgeSessionId: null });
+  registry(4, { sessionId: 'pin', pid: 4, bridgeSessionId: 'live' });
+  assert.deepEqual(await find(), { pid: 4, bridgeSessionId: 'live' });
+});
+
+test('再起動前のPIDを除外し、起動時刻の60秒前までは許容する', async t => {
+  const { base, registry } = pinnedFixture(t);
+  const find = () => findLiveSession(base, 'pin', () => true, 100_000);
+  registry(9, { sessionId: 'pin', startedAt: 39_999, bridgeSessionId: 'old' });
+  assert.equal(await find(), null);
+  registry(9, { sessionId: 'pin', startedAt: 40_000, bridgeSessionId: 'new' });
+  assert.equal((await find()).bridgeSessionId, 'new');
+});
+
+async function simulateRestore(t, lookup, options = {}) {
+  const { base } = pinnedFixture(t);
+  const calls = [], logs = [];
+  let ms = 0;
+  const result = await restorePinned({ base, sessionId: 'pin', now: () => ms, wait: async delay => { ms += delay; },
+    find: () => lookup(ms), log: line => logs.push(line), open(uri) { calls.push([ms, uri]); return true; }, ...options });
+  const rows = fs.readFileSync(path.join(base, 'logs', 'pinned-restore.log'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(logs, rows.map(row => 'pinned: ' + JSON.stringify(row)));
+  for (const [, uri] of calls) assert.equal(uri, 'vscode://anthropic.claude-code/open?session=pin');
+  return { result, times: calls.map(([at]) => at), rows };
+}
+
+test('プロセス出現後に再送せず、4分後のbridgeで一度だけ前面化する', async t => {
+  const { result, times, rows } = await simulateRestore(t, ms =>
+    ms < 10_000 ? null : { pid: 32, bridgeSessionId: ms >= 240_000 ? 'rc' : null });
+  assert.deepEqual(times, [0, 240_000]);
+  assert.deepEqual(rows.map(row => row.event), ['open', 'foreground']);
+  assert.deepEqual(result, { at: new Date(240_000).toISOString(), sessionId: 'pin', event: 'foreground',
+    pid: 32, bridgeSessionId: 'rc', seconds: 240 });
+});
+
+test('起動後に消えたら150秒で再送し、消失を繰り返しても5回まで', async t => {
+  const { times, result } = await simulateRestore(t, ms =>
+    ms % 150_000 === 5000 ? { pid: 32, bridgeSessionId: null } : null);
+  assert.deepEqual(times, [0, 150000, 300000, 450000, 600000]);
+  assert.equal(result.event, 'process-timeout');
+  assert.equal(result.pid, null);
+});
+
+test('未起動は初回＋150秒おき4回。起動済みは送らず、いずれも15分で終了', async t => {
+  const missing = await simulateRestore(t, () => null);
+  assert.deepEqual(missing.times, [0, 150000, 300000, 450000, 600000]);
+  assert.equal(missing.result.seconds, 900);
+  assert.equal(missing.result.event, 'process-timeout');
+  const waiting = await simulateRestore(t, () => ({ pid: 42, bridgeSessionId: null }));
+  assert.deepEqual(waiting.times, []);
+  assert.equal(waiting.result.seconds, 900);
+  assert.equal(waiting.result.event, 'bridge-timeout');
+  const connected = await simulateRestore(t, () => ({ pid: 42, bridgeSessionId: 'rc' }));
+  assert.deepEqual(connected.times, [0]);
+  assert.equal(connected.result.event, 'foreground');
+});
+
+test('disposeで待機を解除し、URIの未完了中も処理を終了する', async t => {
+  const { base } = pinnedFixture(t);
+  const controller = new AbortController();
+  let calls = 0;
+  await restorePinned({ base, sessionId: 'pin', signal: controller.signal, find: () => null,
+    open() { calls++; controller.abort(); return new Promise(() => {}); }, log: assert.fail });
+  assert.equal(calls, 1);
+  assert.equal(fs.existsSync(path.join(base, 'logs', 'pinned-restore.log')), false);
+});
+
+function pinnedWindow(t, { home, root, count = 0, ids = [] }) {
+  const actions = [], logs = [], closed = [], commands = [];
+  const context = { subscriptions: [], storageUri: { fsPath: path.join(home, 'ws', 'ext') } };
+  class TabInputWebview { viewType = 'claudeVSCodePanel'; }
+  const tabs = ids.map(() => ({ input: new TabInputWebview(), label: 'Claude Code' }));
+  const vscode = {
+    TabInputWebview,
+    Uri: { parse: value => ({ value }) },
+    env: { async openExternal(uri) { actions.push(uri.value); return true; } },
+    extensions: { getExtension() { return { async activate() { actions.push('activate'); } }; } },
+    workspace: {
+      workspaceFolders: [{ uri: { fsPath: root } }],
+      onDidChangeConfiguration() { return {}; },
+      getConfiguration() { return { get: key => key === 'mobileTabs' ? count : undefined }; },
+    },
+    window: {
+      tabGroups: { all: [{ tabs }], onDidChangeTabs() { return {}; },
+        async close(tab) { closed.push(tabs.indexOf(tab)); return true; } },
+      createOutputChannel() { return { appendLine(line) { logs.push(line); } }; },
+      registerUriHandler() { return {}; },
+    },
+  };
+  const repo = path.join(home, 'repo');
+  fs.mkdirSync(path.join(repo, 'tools'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'tools', 'close-session.mjs'), '');
+  const sandbox = vm.createContext({
+    module: { exports: {} }, __filename, AbortController, setTimeout, clearTimeout, setInterval, clearInterval,
+    process: { env: { ORGIAST_HOME: home, ORGIAST_REPO: repo } },
+    require(name) {
+      if (name === 'vscode') return vscode;
+      if (name === './mobile-pool') return { ...require(name),
+        createOwnershipLease: () => ({ acquire: async () => true, release() {} }),
+        createPool: () => ({ ensure: async () => { actions.push('mobile'); } }) };
+      if (name === 'node:child_process') return { execFile(_cmd, args, _opts, cb) {
+        if (args[0].endsWith('read-tab-state.mjs')) {
+          cb(null, JSON.stringify({ tabs: ids.map((sessionId, index) =>
+            ({ group: 0, index, sessionId, title: 'Claude Code', isClaude: true })) }));
+        } else { commands.push(args[2]); cb(null, 'ok'); }
+      } };
+      return require(name);
+    },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'extension.js'), 'utf8'), sandbox);
+  const dispose = () => { for (const item of context.subscriptions.splice(0)) item.dispose?.(); };
+  t.after(dispose);
+  assert.equal(sandbox.module.exports.activate(context), undefined);
+  return { actions, logs, closed, commands, dispose, sandbox };
+}
+
+test('起動時は補充の後に固定を前面化する。補充0でも復元し、対象外の窓には送らない', async t => {
+  for (const count of [0, 1]) {
+    const { home, pin, write, registry } = pinnedFixture(t);
+    write(pin, { ...pin, sessionId: 'outside', cwd: home + '-other' });
+    registry(process.pid, { sessionId: 'pin', bridgeSessionId: 'rc' });
+    const win = pinnedWindow(t, { home, root: home, count });
+    assert.deepEqual(win.actions, ['activate']);
+    for (let i = 0; i < 100 && !win.logs.some(line => line.includes('foreground')); i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.deepEqual(win.actions, ['activate', ...(count ? ['mobile'] : []),
+      'vscode://anthropic.claude-code/open?session=pin']);
+    assert.ok(win.logs.some(line => line.includes('foreground')));
+  }
+  for (const kind of ['worktree', 'outside', 'invalid', 'disposed']) {
+    const { home, pin, config, write } = pinnedFixture(t);
+    const root = kind === 'worktree' ? path.join(home, '.claude', 'worktrees', 'w') : home;
+    write({ ...pin, cwd: kind === 'outside' ? home + '-other' : root });
+    if (kind === 'invalid') fs.writeFileSync(config, '{');
+    const win = pinnedWindow(t, { home, root });
+    if (kind === 'disposed') win.dispose();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(win.actions, kind === 'disposed' ? ['activate'] : []);
+    if (kind === 'invalid') assert.match(win.logs.join(' '), /pinned-sessions.json/);
+  }
+});
+
+test('待機の間引き・空予備の整理は固定を除外して通常の余分を閉じ、設定破損時は閉じない', async t => {
+  const { home, base, pin, write, config } = pinnedFixture(t);
+  write(pin);
+  fs.mkdirSync(path.join(base, 'projects', 'proj'), { recursive: true });
+  const win = pinnedWindow(t, { home, root: path.join(home, 'other'), ids: ['pin', 'a', 'b', 'c', 'd'] });
+  await vm.runInContext('closeExcessEmptySpares()', win.sandbox);
+  assert.deepEqual(win.commands, ['a']);
+  await vm.runInContext('mobileEnabled = true; syncTabTimes(0); for (const tab of tabAppearedAt.keys()) tabAppearedAt.set(tab, 0); trimWaitingExcess(extensionContext)', win.sandbox);
+  assert.deepEqual(win.closed, [1, 2, 3]);
+  win.closed.length = 0;
+  fs.writeFileSync(config, '{');
+  await vm.runInContext('trimWaitingExcess(extensionContext)', win.sandbox);
+  await vm.runInContext('maintainSpares()', win.sandbox);
+  assert.deepEqual(win.closed, []);
+  assert.deepEqual(win.commands, ['a']);
+  assert.deepEqual(win.actions, ['mobile']);
 });

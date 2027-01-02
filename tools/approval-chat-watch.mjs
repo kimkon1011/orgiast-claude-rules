@@ -18,6 +18,8 @@ import {
 import { longTermValue, tierOf, chasePolicy, policyForItem, formatChaseLine } from './lib/stuck-value-rank.mjs';
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
+import { checkAskSearchCoverage, formatAskSearchCoverageFindings } from './lib/ask-search-coverage.mjs';
+import { checkApprovalFulltext, formatApprovalFulltextFindings } from './lib/approval-fulltext-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
 import { checkOrderSpecInReports } from './lib/order-spec-ledger.mjs';
 import { detectJudgmentKinds, evaluateJudgment, formatJudgmentFinding } from './lib/judgment-gate.mjs';
@@ -529,11 +531,16 @@ export async function processBatch(messages, { state, now, config, reports, post
         state.formatRejectedSourceIds ||= [];
         const numbering = checkNumbering(message.text);
         const operations = checkKimOp(message.text);
-        if ((!numbering.ok || !operations.ok) && !state.formatRejectedSourceIds.includes(String(message.id))) {
+        const coverage = checkAskSearchCoverage(message.text);
+        const fulltext = checkApprovalFulltext(message.text);
+        if ((!numbering.ok || !operations.ok || !fulltext.ok || !coverage.ok) && !state.formatRejectedSourceIds.includes(String(message.id))) {
           const item = state.items[id];
-          const codes = [...numbering.findings, ...operations.findings.filter(row => row.severity === 'reject')].map(row => row.code);
+          const codes = [...numbering.findings, ...operations.findings.filter(row => row.severity === 'reject'), ...fulltext.findings].map(row => row.code);
+          codes.push(...new Set(coverage.findings.filter(row => row.severity === 'reject').map(row => row.code)));
           const reason = [!numbering.ok ? `【様式差し戻し・番号】${numbering.findings.map(row => row.code).join('・')}` : '',
-            !operations.ok ? `【様式差し戻し・金さんの操作】${operations.findings.filter(row => row.severity === 'reject').map(row => row.code).join('・')}` : ''].filter(Boolean).join('\n');
+            !operations.ok ? `【様式差し戻し・金さんの操作】${operations.findings.filter(row => row.severity === 'reject').map(row => row.code).join('・')}` : '',
+            !fulltext.ok ? formatApprovalFulltextFindings(fulltext) : '',
+            !coverage.ok ? formatAskSearchCoverageFindings(coverage) : ''].filter(Boolean).join('\n');
           pushBatch(reports, [{ item, reason }], now);
           event(reports, { at: new Date(now).toISOString(), type: 'format-reject', awId: id, messageId: message.id,
             codes });

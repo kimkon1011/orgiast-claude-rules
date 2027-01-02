@@ -228,3 +228,51 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 ## RT-39 再発防止の報告に型・横展開（数）・ゲート・カタログ・効きの確認・正本がそろっているか（R-180・R-081・R-117）
 - 週次テスト：`node --test tools/recurrence-procedure-gate.test.mjs`。不足は差し戻し、完全な報告・引用・名詞での言及は通す。書き直しの上限と記録も確認する。
 - 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `recurrence-procedure-gate` がある行を抽出し、差し戻し（block）と上限後の残存（pass_after_cap）を別々に数える。記録がなければ測定不能とする。
+
+## RT-40 できない・確かめられないことを人に聞く前に、グロボの経路を試す（R-006 の9）
+- 発端：2026-12-28、トークンが契約情報を返さないという理由で、GitHub Pro への切り替えが済んだかを代表に聞いた。グロボのブラウザで読む経路も、間接的な確認も試していなかった。検査 `grobo-route-check` はこの文を合格にし、どの hook からも呼ばれていなかった。
+- 週次テスト：`node --test tools/grobo-route-check.test.mjs tools/grobo-route-check-k098.test.mjs tools/grobo-route-check-review.test.mjs`。事故の実文（`tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md`）が reject、【グロボ経路】行つき・レビュー質問・解決済みの文が合格になることを確かめる。CLI `node tools/grobo-route-check.mjs --file tools/fixtures/grobo-route-check/bad-cannot-verify-ask.md` が exit 2。
+- 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `grobo-route-stop` がある行を数える。あわせて、代表の「グロボを使えばできたのでは」型の指摘をカイゼンの記録で日付つきで数える。記録がなければ測定不能とする。
+
+## RT-41 検査道具の未接続を検出する
+- 発端：2026-12-28、`tools/lib/grobo-route-check.mjs` は事故の文を合格にし、どの hook からも呼ばれていなかった。
+- 週次テスト：`node tools/orphan-gate-audit.mjs --json` が exit 0 になることを確かめる。
+- 効き目の数え方：毎週、許可済みを含む `orphan` の件数を記録し、推移を追う。
+
+## RT-42 グロボと bot は、Claude Code から依頼がない限り手を動かさない（必読22・R-102）
+- 発端：2026-12-30〜31、新しく作ったカフェbotが、018 の Claude Code で進める指示の仕事で、各PC・Drive・Gmail・1Password を自分で操作した。018 の検知は集計側で1か月止まっていたのに、朝報は「0件」と出していた。
+- 週次テスト：`node --test tools/grobo-direct-exec-audit.test.mjs tools/grobo-direct-report.test.mjs`。検知停止中のPCが「0件」ではなく「未確認」と出ることを確かめる。
+- 効き目の数え方：毎週、朝報の「グロボ直接実行（検知）」の違反件数をPC別に足し、検知停止の台数と並べて記録する。比べる元の値は 000 の 12/28 187件・12/29 104件・12/30 45件・12/31 101件（22:47時点）。停止中のPCは測定不能とし、0件に数えない。2027-01-31 に数え直す。
+
+## RT-43 送信中に宛先・文面が変わっても、旧版と新版の両方を送らない（事故#108・指示 20270102-0215-008-kaizen-duplicate-send）
+- 発端：2027-01-02 01:04:38 と 01:06:13、キノテック様へ同じ本文を共通窓口（ktinfo@）と木下様（kinoshita@）の2通で送った。01:02 の「過去の担当者に送って」が承認と判定され、重複の検査はアドレス単位だったため、どちらでも止まらなかった。
+- 週次テスト：`node --test tools/duplicate-send-108.test.mjs tools/send-consistency.test.mjs tools/send-unblock.test.mjs tools/send-ledger.test.mjs tools/send-approval.test.mjs`。①承認の後の宛先変更指示は EDIT_REQUEST ②同じ会社・別の宛先・同文は DUP_SAME_ORG で止める（同じスレッドの返信と別件は止めない）③送る直前の再確認で CHANGED_AFTER_APPROVAL／HELD_FOR_CHANGE ④チケットの宛先差し替えは RECIPIENT_NOT_APPROVED／INTENT_ALREADY_SENT。
+- 効き目の数え方：毎週、Gmail の送信済み（seisaku-team@・kim@・cr@）で「14日以内・同じドメイン・件名一致、かつ別スレッド・別アドレス」の組を数える。比べる元の値は 2027-01-02 の1組（#108）。2027-01-31 に数え直す。
+
+## RT-44 本人入力に分類する前に AI 側経路を棚卸しし、棚卸しの無い本人入力は出さない（事故#109・指示 20270102-1112-015-kaizen-ota-user-input-zero）
+- 発端：2026-12-30〜2027-01-02、OTA 5サイトの残り入力（Booking.com/楽天Oyado のパスワード作成、Expedia の6桁コード、Airbnb の生年月日と同意、Agoda のプロフィール項目）を担当PCの Claude Code が「本人入力」に分類し、ふわの3時間チェックが金さんへ約4日プッシュし続けた。
+- 仕組み：`config/human-input-routes.json`（本人入力の種類ごとの必須 AI 経路）、`tools/lib/human-input-inventory.mjs`（棚卸しの判定）、`tools/human-input-inventory.mjs`（CLI）、Stop ゲート `human-input-inventory-gate`（Claude Code 側）、ask-classifier の kind `HUMAN_INPUT_UNINVENTORIED`（ふわのチャット側）、`recurrence-prevention/human-input-inventory-fuwa.md`（ふわの手順）。
+- テスト方法：`node --test tools/human-input-inventory.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs` が全部 pass。事故の再現（5項目の棚卸しに ok 経路がある → 違反）、当時の文 → scan-text 違反、合格側（全経路 failed＋棚卸しタグ付き→合格）、誤検知しない（事故説明・実施済み・否定・コードフェンス）、不正な棚卸し、pushable、stop-gate-runner、CLI の exit code。
+- 週次テスト：`node --test tools/human-input-inventory.test.mjs` が pass することを確認する。
+- 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `human-input-inventory-gate` がある行を数える。比べる元の値は 2026-12-30〜2027-01-02 の本人入力プッシュ5項目×約4日。2027-01-31 に数え直す。
+
+## RT-45 承認済みの社外送信を、出どころの無い先の日時に回さない／承認済み・未送信を見回りが問題として出す（事故#110・指示 20270102-1112-015-kaizen-fujii-scheduled-send）
+- 発端：12/31の承認後、窓口営業時間を理由に1/4の予約送信とし、見回りが正常として報告し続けた。
+- 仕組み：送信時刻の出典検査、承認自動検知と台帳の未送信警告、approved-send-watch、Stop ゲートとふわのチャット判定・見回り手順。
+- テスト方法：`node --test tools/send-timing.test.mjs tools/followup-ledger.test.mjs tools/followup-check.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs tools/human-input-inventory.test.mjs`。事故再現と正当な時刻指定・事故説明の通過を確認する。
+- 週次テスト：`node --test tools/send-timing.test.mjs`。
+- 効き目の数え方：各PCの `stop-gate-runner-ledger.jsonl` の `approved-send-timing-gate` と approved-send-watch の `APPROVED_UNSENT` 件数を数える。元の値は #110 の1件・承認から約60時間先送り。2027-01-31 に数え直す。
+
+## RT-46 目標の途中停止を続行指示に変える（事故#111・R-1688）
+
+- 発端: OTA 3サイトが途中で止まり、金さんの指摘まで約2.5時間、続行指示がなかった（1件）。
+- 仕組み: goal-continue-watch が目標照合と後続IDを確認して続行指示を発行し、上限は ESCALATE。ふわの STOP_AS_STATUS と 011 の goal-gap も検知する。
+- テスト方法・週次テスト: `node --test tools/goal-check.test.mjs`。
+- 効き目: 続行指示件数、ESCALATE件数、ask-classifier の STOP_AS_STATUS 件数を集計し、2027-01-31 に数え直す。
+
+## RT-47 AI間の依頼結果は受領を確かめるまで完了にしない（R-1697）
+
+- 発端: 2027-01-02、グロボがふわへの結果を、届いたか確かめずに「送った」扱いにした（1件）。同じ夜、民泊の bot が結果を代表に運ばせた（1件）。
+- 仕組み: R-1697 の様式（送信元・宛先・依頼ID）と受領。ai-reply-receipt-check が、送信の読み戻しと受領の両方がそろったときだけ完了と判定する。送信はしない。
+- テスト方法・週次テスト: `node --test tools/ai-reply-receipt-check.test.mjs`。
+- 効き目の数え方: 人に運ばせた件と、受領を見ずに完了とした件を数える。元の値は 2027-01-02 の各1件。2027-01-31 に数え直す。

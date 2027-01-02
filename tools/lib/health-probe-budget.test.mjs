@@ -45,17 +45,45 @@ test('cycle bypasses sharing but obeys daily cap', t => {
   assert.equal(decideProbe(cycle).action, 'refuse');
   assert.equal(decideProbe({ ...o, env: { ORGIAST_HEALTH_PROBE_DAILY_CAP: '1' } }).action, 'share');
 });
-test('sharing failures does not slide last.at; expiry triggers a real reservation', t => {
+test('failed probe result causes real probe (not share) and preserves last record', t => {
   const o = fixture(t);
   recordProbeResult({ ...o, ok: false, text: 'x'.repeat(201), error: 'e'.repeat(201) });
+  const state0 = JSON.parse(fs.readFileSync(o.file));
+  assert.equal(state0.last.groq.ok, false);
+  assert.equal(state0.last.groq.at, now);
+  assert.equal(state0.last.groq.text.length, 200);
+  assert.equal(state0.last.groq.error.length, 200);
+  // Within share window: failure is NOT shared → real probe
   for (let i = 1; i <= 3; i++) {
     const d = decideProbe({ ...o, now: now + i * 60000 });
-    assert.equal(d.last.at, now);
-    assert.equal(d.last.ok, false);
-    assert.equal(d.last.text.length, 200);
-    assert.equal(d.last.error.length, 200);
+    assert.equal(d.action, 'probe');
   }
-  assert.equal(decideProbe({ ...o, now: now + 120 * 60000 }).action, 'probe');
+  // Probe count incremented, last record preserved unchanged
+  const state1 = JSON.parse(fs.readFileSync(o.file));
+  assert.equal(state1.count, 3);
+  assert.equal(state1.last.groq.ok, false);
+  assert.equal(state1.last.groq.at, now);
+  // After share window expiry: still probe (unrelated to share)
+  assert.equal(decideProbe({ ...o, now: now + 121 * 60000 }).action, 'probe');
+});
+test('直近が失敗なら share せず probe になる', t => {
+  const o = fixture(t);
+  recordProbeResult({ ...o, ok: false, text: 'FAIL' });
+  const d = decideProbe({ ...o, now: now + 30000 });
+  assert.equal(d.action, 'probe');
+  const state = JSON.parse(fs.readFileSync(o.file));
+  assert.equal(state.shared, 0);
+  assert.equal(state.count, 1);
+});
+test('直近が成功なら従来どおり share する', t => {
+  const o = fixture(t);
+  recordProbeResult({ ...o, ok: true, text: 'PONG' });
+  const d = decideProbe({ ...o, now: now + 30000 });
+  assert.equal(d.action, 'share');
+  assert.equal(d.last.ok, true);
+  const state = JSON.parse(fs.readFileSync(o.file));
+  assert.equal(state.shared, 1);
+  assert.equal(state.count, 0); // share does not consume probe count
 });
 test('cap zero disables the daily ceiling', t => {
   const o = { ...fixture(t), env: { ORGIAST_HEALTH_PROBE_DAILY_CAP: '0' } };

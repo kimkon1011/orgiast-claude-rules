@@ -90,7 +90,7 @@ test('reopenLost: worktree cwd のセッションは最初の非 worktree cwd �
   ].map(JSON.stringify).join('\n'));
   const psCalls = [];
   const result = await reopenLost({
-    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, env: { APPDATA: path.join(root, 'no-appdata') },
+    base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(root, 'no-appdata') },
     fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
     spawn: (cmd, args) => {
       if (args[0] !== 'agents') {
@@ -226,7 +226,7 @@ test('dry run uses real local mapping, paginates, never opens/writes', async t =
 
 test('opening continues after API deadline; focus precedes URI; lock released and log written', async t => {
   const base = fixture(t), calls = []; let clock = 0;
-  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: false, env: { APPDATA: path.join(base, 'no-appdata') },
+  const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', now: () => clock, checkCpu: false, checkIdle: false, env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(base, 'no-appdata') },
     fetchImpl: async url => ({ ok: true, json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] } }),
     spawn: (cmd, args) => {
       // hasCodeWindow の呼び出しはウィンドウ無し(0)を返し、calls に記録しない
@@ -593,7 +593,7 @@ test('reopenLost: ウィンドウ無し＋lastActiveWindow.workspaceIdentifier �
       : { data: [{ id: 'cse_one' }] }
   });
 
-  const env = { APPDATA: appDataDir };
+  const env = { COMPUTERNAME: '011NEXT', APPDATA: appDataDir };
 
   const result = await reopenLost({ base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false, fetchImpl, env,
     spawn: (cmd, args) => {
@@ -641,7 +641,7 @@ test('reopenLost falls back to code <cwd> with openedWith: folder when no worksp
   const base = fixture(t), psCalls = [];
   const result = await reopenLost({
     base, since, until, claudeCli: 'claude.exe', codeCli: 'C:\\code.cmd', checkCpu: false, checkIdle: false,
-    env: { APPDATA: path.join(base, 'no-appdata') },
+    env: { COMPUTERNAME: '011NEXT', APPDATA: path.join(base, 'no-appdata') },
     fetchImpl: async url => ({
       ok: true,
       json: async () => url.includes('/events?') ? { data: [exit] } : { data: [{ id: 'cse_one' }] }
@@ -2227,6 +2227,7 @@ test('RC verification paginates with a fresh deadline and rejects repeated curso
 });
 
 test('URI-only dispatch rechecks a process appearing during window detection', async t => {
+  // この既存テストは固定ワークスペースを使わない PC の動作を確認する。
   const base = fixture(t), opts = guardOptions(base);
   let windowChecked = false, uriCalls = 0;
   opts.spawn = (cmd, args) => {
@@ -2689,4 +2690,20 @@ test('acquireLock refreshes mtime via utimesSync when futimesSync fails', t => {
   assert.ok(fs.statSync(lock).mtimeMs > 0);
   release();
   assert.equal(fs.existsSync(lock), false);
+});
+
+test('固定は closed とローカル・bridge の非表示だけを無視する', async t => {
+  const local = { id: 'one', cwd: 'work', bridgeSessionId: 'cse_one', hasConversation: true };
+  const pinned = new Set(['one']), hidden = new Set(['one', 'cse_one']);
+  assert.equal(exclusion(local, pinned, new Set(), hidden, pinned), null);
+  assert.equal(exclusion(local, pinned, pinned, hidden, pinned), 'alive');
+  assert.equal(exclusion(local, new Set(), new Set(), hidden), 'archivedByUser');
+  const base = fixture(t);
+  fs.writeFileSync(path.join(base, 'pinned-sessions.json'), JSON.stringify({ version: 1, sessions: [{ sessionId: 'one', cwd: 'work', title: '固定' }] }));
+  fs.writeFileSync(path.join(base, 'closed-sessions.json'), JSON.stringify({ ids: ['one'] }));
+  const fetchImpl = async url => ({ ok: true, json: async () => ({ data: url.includes('/events?') ? [exit] : [{ id: 'cse_one' }] }) });
+  const result = await reopenLost({ base, since, until, dryRun: true, claudeCli: 'claude.exe', fetchImpl,
+    now: () => Date.parse('2026-11-07T12:00:00Z'), spawn: () => ({ status: 0, stdout: '[]' }) });
+  assert.equal(result.skipped.closed, 0);
+  assert.equal(result.candidates.length, 1);
 });

@@ -19,6 +19,9 @@
     "rules-write-gate",
     "pretooluse-line-broadcast-guard",
     "oneoff-send-gate",
-    "recurrence-procedure-gate"
+    "grobo-route-stop",
+    "human-input-inventory-gate",
+    "recurrence-procedure-gate",
+    "goal-pace-gate"
   ]
 }

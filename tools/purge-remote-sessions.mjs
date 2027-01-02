@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds } from './lib/pinned-sessions.mjs';
 import { sessionApproved } from './purge-sessions.mjs';
 
 const root = () => path.join(os.homedir(), '.claude');
@@ -37,7 +38,7 @@ export function isCandidate(session, now = Date.now()) {
   return session.status !== 'archived' && session.connection_status === 'disconnected' && Number.isFinite(last) && now - last >= IDLE;
 }
 
-export function closedUuidIndex(base = root(), deadline = Infinity) {
+export function closedUuidIndex(base = root(), deadline = Infinity, pinned = pinnedIds(base)) {
   const ids = new Set(json(path.join(base, 'closed-sessions.json'), { ids: [] }).ids ?? []);
   // 帳簿の closed/approved は、ローカルでもまだ退避中のものだけ数える（--restore で再開したら対象外）。
   const archivedClosed = new Set();
@@ -54,6 +55,7 @@ export function closedUuidIndex(base = root(), deadline = Infinity) {
         if (Date.now() >= deadline) return index;
         if (!file.isFile() || !file.name.endsWith('.jsonl')) continue;
         const id = file.name.slice(0, -6);
+        if (pinned.has(id)) continue;
         if (!ids.has(id) && !(dir === 'projects-archive' && archivedClosed.has(id))) continue;
         let fd;
         try {
@@ -86,12 +88,15 @@ export function shouldArchive(newestUuid, index) { return typeof newestUuid === 
 
 export async function purgeRemote({ dryRun = false, fetchImpl = fetch, now = Date.now(), base = root() } = {}) {
   const deadline = Date.now() + 60_000;
+  let pinned;
+  try { pinned = pinnedIds(base); }
+  catch (error) { return { skipped: 'pinned-unreadable', error: error.message }; }
   const stateFile = path.join(base, 'purge-remote-sessions-state.json');
   if (!dryRun && now - (json(stateFile).at ?? 0) < COOLDOWN) return { skipped: 'cooldown' };
   const h = headers(base);
   if (!h) return { skipped: 'no-credentials' };
   if (!dryRun) fs.writeFileSync(stateFile, JSON.stringify({ at: now }));
-  const index = closedUuidIndex(base, deadline);
+  const index = closedUuidIndex(base, deadline, pinned);
   const result = { listed: 0, targets: 0, archived: 0, failed: 0, eventsFetched: 0 };
   if (dryRun) result.titles = [];
   const signal = () => AbortSignal.timeout(Math.max(1, Math.min(10_000, deadline - Date.now())));
@@ -106,7 +111,7 @@ export async function purgeRemote({ dryRun = false, fetchImpl = fetch, now = Dat
     result.listed += (j.data ?? []).length;
     for (const s of j.data ?? []) {
       if (Date.now() >= deadline || result.eventsFetched >= 150) return { ...result, limited: true };
-      if (!isCandidate(s, now)) continue;
+      if (pinned.has(s.id) || !isCandidate(s, now)) continue;
       let uuid;
       try {
         result.eventsFetched++;
@@ -119,6 +124,8 @@ export async function purgeRemote({ dryRun = false, fetchImpl = fetch, now = Dat
       if (Date.now() >= deadline) return { ...result, limited: true };
       if (!shouldArchive(uuid, index)) continue;
       const localSessionId = index.get(uuid), title = (s.title ?? '').split('\n')[0].slice(0, 60);
+      const current = pinnedIds(base);
+      if (current.has(localSessionId) || current.has(s.id)) continue;
       result.targets++;
       if (dryRun) { result.titles.push({ title, localSessionId }); continue; }
       try {

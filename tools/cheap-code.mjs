@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
-import { providerResetUntil, providerInCooldown } from './codex-cooldown.mjs';
+import { providerResetUntil, providerInCooldown, stripNumberedLines } from './codex-cooldown.mjs';
 import {
   isUnspawnable,
   listStrippedClaudeChildEnvKeys,
@@ -98,6 +98,44 @@ export function buildChildEnv(config, key, parentEnv = process.env, { configDir 
   return env;
 }
 
+/**
+ * 2027-01-02 に委譲先が別の作業場所から本番の写しを書き換え、自動更新と衝突した事故の防止。Edit の拒否は Write にも効く。
+ */
+export function sharedCheckoutDenyArgs({ cwd, instruction, home }) {
+  const checkoutDir = path.join(home, '.claude', 'nightly-repo');
+  const normalizedCwd = path.resolve(cwd);
+
+  // cwd が写し自身またはその配下かチェック（Windows では大文字小文字無視）
+  const rel = path.relative(checkoutDir, normalizedCwd);
+  if (rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+    // 写しの内部にある
+    return [];
+  }
+  // 厳密な一致チェック（似た名前を除外）
+  if (normalizedCwd.toLowerCase() === checkoutDir.toLowerCase()) {
+    return [];
+  }
+
+  // instruction に名指しがあるか（大文字小文字無視、/ と \ の両方対応）
+  const patterns = ['.claude/nightly-repo', '.claude\\nightly-repo'];
+  const lowerInstr = instruction.toLowerCase();
+  for (const p of patterns) {
+    // \\ の二重も考慮（エスケープされたバックスラッシュ）
+    const variants = [
+      p,
+      p.replace(/\\/g, '\\\\'),
+      p.replace(/\//g, '\\/'),
+    ];
+    for (const v of variants) {
+      if (lowerInstr.includes(v.toLowerCase())) {
+        return [];
+      }
+    }
+  }
+
+  return ['--disallowedTools', 'Edit(~/.claude/nightly-repo/**)'];
+}
+
 export function readInstruction(promptFile, positional) {
   if (!promptFile) return positional.join(' ').trim();
   return fs.readFileSync(promptFile, 'utf8').trim();
@@ -107,15 +145,15 @@ export function readInstruction(promptFile, positional) {
 
 // 子プロセスの出力に「契約枠を使い切った」系の文言が含まれるかを判定する。
 export function detectUsageLimitText(text) {
-  return /usage\s+limit\s+reached|429|\[1308\]/i.test(String(text || ''));
+  return /usage\s+limit\s+reached|(?<!\d)429(?!\d)|\[1308\]/i.test(stripNumberedLines(text));
 }
 
 export function detectBillingFailure(text) {
-  const value = String(text || '');
-  if (/402|insufficient\s+balance/i.test(value)) return 402;
-  if (/401|unauthori[sz]ed|invalid api key/i.test(value)) return 401;
-  if (/403|forbidden/i.test(value)) return 403;
-  if (/429|usage\s+limit/i.test(value)) return 429;
+  const value = stripNumberedLines(text);
+  if (/(?<!\d)402(?!\d)|insufficient\s+balance/i.test(value)) return 402;
+  if (/(?<!\d)401(?!\d)|unauthori[sz]ed|invalid api key/i.test(value)) return 401;
+  if (/(?<!\d)403(?!\d)|forbidden/i.test(value)) return 403;
+  if (/(?<!\d)429(?!\d)|usage\s+limit/i.test(value)) return 429;
   return null;
 }
 
@@ -288,7 +326,7 @@ async function main(args) {
   // 実行役の子に渡す専用設定ディレクトリ。settings.json は毎回作り直す(古い deny を残さない)。
   const configDir = prepareWorkerConfigDir({ home });
   // プロンプトは stdin で渡す。CLI 引数だと Windows のコマンドライン長上限で spawn ENAMETOOLONG になる (2026-09-21 実測)。
-  const childArgs = ['-p', '--model', model];
+  const childArgs = ['-p', '--model', model, ...sharedCheckoutDenyArgs({ cwd, instruction, home })];
   if (parsed.dryRun) {
     console.log(JSON.stringify({
       provider: config.provider,

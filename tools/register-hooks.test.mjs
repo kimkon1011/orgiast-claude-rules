@@ -261,7 +261,7 @@ test('日次通知hookは新規登録せず既存の混在groupからも削除�
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登録しない', () => {
+test('手間削減hookを正しいイベントへ登録しstop-gateは登録しない', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-parity-'));
   const repo = path.resolve('.');
   const settingsFile = path.join(home, '.claude', 'settings.json');
@@ -269,7 +269,7 @@ test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登�
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   const settings = readHookSettings(settingsFile);
   const names = (event) => settings.hooks[event].flatMap((group) => group.hooks || []).map((hook) => path.basename([...String(hook.command).matchAll(/"([^"]+\.mjs)"/g)].at(-1)?.[1] || ''));
-  assert.deepEqual(['automation-first-reminder.mjs', 'credentials-reminder.mjs', 'playbook-inject.mjs'].every((name) => names('UserPromptSubmit').includes(name)), true);
+  assert.deepEqual(['automation-first-reminder.mjs', 'credentials-reminder.mjs', 'playbook-inject.mjs', 'claude-entry-inject.mjs'].every((name) => names('UserPromptSubmit').includes(name)), true);
   assert.deepEqual(['pretooluse-headless-background.mjs', 'shared-worktree-git-guard.mjs', 'pretooluse-line-broadcast-guard.mjs', 'exec-tree-edit-guard.mjs', 'pretooluse-serial-investigation.mjs', 'pipe-stage-permissions.mjs'].every((name) => names('PreToolUse').includes(name)), true);
   const cdGuard = settings.hooks.PreToolUse.find(group => group.hooks.some(hook => hook.command.includes('bash-cd-chain-guard.mjs')));
   assert.equal(cdGuard?.matcher, 'Bash');
@@ -285,7 +285,7 @@ test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登�
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('手間削減hook 8本は2回実行しても各1本のまま', () => {
+test('手間削減hookは2回実行しても各1本のまま', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-parity-idempotent-'));
   const repo = path.resolve('.');
   const settingsFile = path.join(home, '.claude', 'settings.json');
@@ -293,7 +293,7 @@ test('手間削減hook 8本は2回実行しても各1本のまま', () => {
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   const commands = Object.values(readHookSettings(settingsFile).hooks).flatMap((groups) => groups).flatMap((group) => group.hooks || []).map((hook) => String(hook.command));
-  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'pretooluse-headless-background', 'shared-worktree-git-guard', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
+  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'playbook-inject', 'claude-entry-inject', 'pretooluse-headless-background', 'shared-worktree-git-guard', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
     assert.equal(commands.filter((command) => command.includes(name)).length, 1, `${name} must be unique`);
   }
   fs.rmSync(home, { recursive: true, force: true });
@@ -442,21 +442,47 @@ test('mixed roots, wrappers and obsolete tools converge once; custom hooks survi
   assert.equal(fs.statSync(file).mtimeMs, stamp);
 });
 
+function makeAnchorRepo(repo) {
+  fs.mkdirSync(path.join(repo, 'tools'), { recursive: true });
+  for (const name of ['register-hooks.mjs', 'session-relaunch.mjs']) fs.copyFileSync(path.resolve('tools', name), path.join(repo, 'tools', name));
+  copyDispatchRegistration(repo);
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+  git('init', '-b', 'main'); git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'fixture');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return git;
+}
+
+test('dirty nightly falls back to the configured dispatcher only while its checkout is clean', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register dispatch '));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const nightly = path.join(home, '.claude/nightly-repo');
+  const active = path.join(home, 'orgiast-claude-rules-C-test');
+  makeAnchorRepo(nightly);
+  makeAnchorRepo(active);
+  fs.appendFileSync(path.join(nightly, 'tools/session-relaunch.mjs'), '\n// dirty\n');
+  const settings = path.join(home, '.claude/settings.json');
+  const command = 'node "' + path.join(active, 'tools/hook-dispatch.mjs') + '" Stop';
+  fs.writeFileSync(settings, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command }] }] } }));
+  const env = { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home };
+  delete env.ORGIAST_REPO;
+  const run = () => spawnSync(process.execPath, ['tools/register-hooks.mjs', '--hooks-only'], { env, encoding: 'utf8' });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const before = fs.readFileSync(settings, 'utf8');
+  assert.ok(before.includes(JSON.stringify(active).slice(1, -1)));
+  fs.appendFileSync(path.join(active, 'tools/session-relaunch.mjs'), '\n// dirty\n');
+  const failed = run();
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /clean な main/);
+  assert.equal(fs.readFileSync(settings, 'utf8'), before);
+});
+
 test('automatic anchor prefers clean dedicated main, rejects dirty/feature/ahead checkouts without writing settings', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-anchor-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const nightly = path.join(home, '.claude/nightly-repo'), fallback = path.join(home, 'orgiast-claude-rules');
-  const makeRepo = repo => {
-    fs.mkdirSync(path.join(repo, 'tools'), { recursive: true });
-    for (const name of ['register-hooks.mjs', 'session-relaunch.mjs']) fs.copyFileSync(path.resolve('tools', name), path.join(repo, 'tools', name));
-    copyDispatchRegistration(repo);
-    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
-    git('init', '-b', 'main'); git('add', '.');
-    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'fixture');
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    return git;
-  };
-  const git = makeRepo(nightly); makeRepo(fallback);
+  const git = makeAnchorRepo(nightly); makeAnchorRepo(fallback);
   const env = { ...process.env, ORGIAST_HOME: home }; delete env.ORGIAST_REPO;
   const run = () => spawnSync(process.execPath, ['tools/register-hooks.mjs', '--expected-json'], { env, encoding: 'utf8' });
   assert.ok(run().stdout.includes(JSON.stringify(nightly).slice(1, -1)));

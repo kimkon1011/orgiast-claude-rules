@@ -53,7 +53,7 @@ test('D3 記録付き下書き→Gmail本文の記録除去→保存記録でsen
   } });
   assert.ok(findTemaRecord(savedBody, { home }));
   const draft = { message: { threadId: 'thread', payload: { mimeType: 'text/plain', headers: [{ name: 'To', value: to }, { name: 'Subject', value: subject }], body: { data: Buffer.from(savedBody).toString('base64url') } } } };
-  const result = await sendDraft({ home, id: 'draft-record', draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), fetchImpl: async () => { posts++; return response({ id: 'sent-message', threadId: 'thread' }); } });
+  const result = await sendDraft({ home, id: 'draft-record', draft, ledger: { domains: [], addresses: [] }, getToken: async () => 'mock', acquireDedupe: async () => ({ recordSuccess() {}, release() {} }), recipientHistoryCheck: async () => ({ decision: "pass" }), premiseCheck: async () => ({ decision: "pass" }), consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), fetchImpl: async () => { posts++; return response({ id: 'sent-message', threadId: 'thread' }); } });
   assert.equal(result.sentMessageId, 'sent-message'); assert.equal(posts, 1);
 });
 test('D4 記録なしの既存下書きは送信せず理由と全文を退避する', async t => {
@@ -85,13 +85,26 @@ test('T8b Gmail直前検索で17秒前のユーザー送信を検出する', asy
   const home = temp(t), queries = [];
   const fetchImpl = async (url, init) => {
     assert.equal(init.cache, 'no-store'); assert.equal(init.headers['Cache-Control'], 'no-cache');
-    const u = new URL(url); if (u.pathname.endsWith('/messages')) { queries.push(u.searchParams.get('q')); return response({ messages: [{ id: 'user-sent' }] }); }
+    const u = new URL(url);
+    if (u.pathname.endsWith('/messages')) {
+      const q = u.searchParams.get('q');
+      assert.doesNotMatch(q, /14d/);
+      queries.push({ auth: init.headers.Authorization, q });
+      return response({ messages: [{ id: 'user-sent' }] });
+    }
     return response({ internalDate: String(Date.parse(now) - 17000), payload: { headers: [{ name: 'To', value: to }, { name: 'Subject', value: subject }, { name: 'From', value: 'kim@orgiast.jp' }] } });
   };
-  let caught; try { await assertSendConsistency(base, { home, getToken: async () => 'mock', fetchImpl, collect: async () => ({ ...base }), isGmailUnavailable: () => null }); } catch (error) { caught = error; }
+  let caught; try { await assertSendConsistency(base, { home, getToken: async ({ user }) => user, fetchImpl, collect: async () => ({ ...base }), isGmailUnavailable: () => null }); } catch (error) { caught = error; }
   const hit = caught?.findings.find(f => f.code === 'DUP_SENT_BY_USER');
   assert.ok(hit?.where.includes('kim@orgiast.jp')); assert.ok(hit.where.includes('2026-11-27T14:59:43.000Z'));
-  assert.equal(queries.length, 3); assert.ok(queries.every(q => q.includes('in:sent to:') && q.includes('after:')));
+  assert.equal(queries.length, 6);
+  const after = Date.parse(now) / 1000 - 600;
+  for (const account of ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp']) {
+    const searches = queries.filter(({ auth }) => auth === `Bearer ${account}`);
+    for (const target of [to, 'example.com']) {
+      assert.equal(searches.filter(({ q }) => q === `in:sent to:${target} after:${after}`).length, 1, `${account} → ${target}`);
+    }
+  }
   report(t, 'T8b', '17秒前のカード送信を直前検索で停止', ['DUP_SENT_BY_USER'], hit ? [hit.code] : []);
 });
 test('T8c カードのない通常送信や別件のカードで誤検出しない', async t => {

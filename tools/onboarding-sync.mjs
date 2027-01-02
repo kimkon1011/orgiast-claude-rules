@@ -3,6 +3,7 @@
 // rules-canon.mjs は syncRepository の後で動的 import する（repo更新後に新しい版を使うため）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { entryWriter } from './claude-entry-build.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -299,8 +300,49 @@ async function downloadZipRoot() {
     return { root: path.join(expanded, roots[0].name), cleanup: () => fs.rmSync(temp, { recursive: true, force: true }) };
   } catch (error) { fs.rmSync(temp, { recursive: true, force: true }); throw error; }
 }
+// ls-files --stage と ls-tree の NUL 区切り出力から通常ファイルだけを照合する。
+function fileBlobs(output) {
+  const blobs = new Map();
+  for (const record of output.split('\0')) {
+    const match = /^100(?:644|755) (?:blob )?([0-9a-f]+)(?: 0)?\t(.*)$/s.exec(record);
+    if (match) blobs.set(match[2], match[1]);
+  }
+  return blobs;
+}
+function addMatchingFiles(repo, run, zipFiles) {
+  const status = run(['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+  const { changed, untracked } = parsePorcelainZ(status);
+  const paths = [...changed].filter(rel => {
+    if (zipFiles && (!Object.hasOwn(zipFiles, rel) || untracked.has(rel))) return false;
+    // --stdin-paths は行単位。リンクや削除も対象にしない。
+    return !/[\r\n\uFFFD]/.test(rel) && fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false })?.isFile();
+  });
+  if (!paths.length) return { count: 0, staged: new Map() };
+  const index = fileBlobs(run(['ls-files', '--stage', '-z']));
+  const main = zipFiles ? new Map() : fileBlobs(run(['ls-tree', '-rz', 'origin/main']));
+  const hashes = run(['hash-object', '--stdin-paths'], {
+    input: paths.map(rel => './' + rel + '\n').join(''),
+  }).trim().split(/\s+/);
+  if (hashes.length !== paths.length) throw new Error('git hash-object の件数が不一致');
+  const matching = [];
+  const staged = new Map();
+  paths.forEach((rel, i) => {
+    if (!untracked.has(rel) && index.get(rel) === hashes[i]) matching.push(rel);
+    else if (main.get(rel) === hashes[i]) {
+      matching.push(rel);
+      staged.set(rel, hashes[i]);
+    }
+  });
+  if (matching.length) run(['--literal-pathspecs', '-c', 'core.filemode=false', 'add', '--pathspec-from-file=-', '--pathspec-file-nul'],
+    { input: matching.join('\0') + '\0' });
+  return { count: matching.length, staged };
+}
+
 export async function updateRepositoryFiles(targetRepo, options = {}) {
   const git = options.git || ((gitArgs, execOptions = {}) => execFileSync('git', gitArgs, { ...execOptions, windowsHide: true }));
+  const run = (args, opts = {}) => String(git(['-C', targetRepo, ...args], {
+    encoding: 'utf8', stdio: 'pipe', timeout: 60000, maxBuffer: 32 * 1024 * 1024, ...opts,
+  }));
   const getZipRoot = options.getZipRoot || downloadZipRoot;
   const emit = options.emit || console.log;
   const stateFile = options.fallbackStatePath || fallbackStatePath;
@@ -333,7 +375,34 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
         pullReason = `git pull 後の main 到達確認に失敗: ${oneLine(error)}`;
         emit(`[onboarding-sync] ${pullReason}。zip で更新します`);
       }
-    } catch (error) { pullReason = oneLine(error); }
+    } catch (error) {
+      pullReason = oneLine(error);
+      try {
+        if (run(['branch', '--show-current']).trim() === 'main') {
+          run([...authArgs, 'fetch', 'origin', '+main:refs/remotes/origin/main']);
+          run(['diff', '--cached', '--quiet', 'HEAD', '--']);
+          const { count, staged } = addMatchingFiles(targetRepo, run);
+          try {
+            run(['merge', '--ff-only', 'origin/main'], { timeout: 120000 });
+          } catch (mergeError) {
+            // 次回の復旧を妨げないよう、自分がステージしたままの差分だけを戻す。
+            if (staged.size) {
+              const current = fileBlobs(run(['ls-files', '--stage', '-z']));
+              const undo = [...staged.keys()].filter(rel => current.get(rel) === staged.get(rel));
+              if (undo.length) run(['--literal-pathspecs', 'restore', '--staged', '--pathspec-from-file=-', '--pathspec-file-nul'],
+                { input: undo.join('\0') + '\0' });
+            }
+            throw mergeError;
+          }
+          if (run(['rev-list', '--count', 'HEAD..origin/main']).trim() === '0') {
+            emit('[onboarding-sync] git pull 失敗後に ' + count + '件を復旧 (main 到達確認済み)');
+            return { ok: true, method: 'pull', behind: 0, excluded: [] };
+          }
+        }
+      } catch (recoveryError) {
+        emit('[onboarding-sync] git 復旧を見送り zip で更新します: ' + oneLine(recoveryError));
+      }
+    }
   }
 
   let excluded = new Set();
@@ -412,6 +481,10 @@ export async function updateRepositoryFiles(targetRepo, options = {}) {
     for (const name of distribution.files) {
       const source = path.join(archive.root, name);
       if (fs.existsSync(source) && fs.statSync(source).isFile()) changed = copyFileExcluding(source, path.join(targetRepo, name), excluded, hashes, name) || changed;
+    }
+    if (hasGit) {
+      try { addMatchingFiles(targetRepo, run, hashes); }
+      catch (error) { emit('[onboarding-sync] zip 後の改行差分を解消できません: ' + oneLine(error)); }
     }
     saveFallbackState(stateFile, hashes, options.now || new Date());
     const names = [...excluded].filter((rel) => !untrackedOutput.has(rel)).sort();
@@ -1054,15 +1127,19 @@ async function main() { try {
     if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
     const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
     const body = bodyBytes.toString('utf8');
-    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    const writer = entryWriter(target, canonicalRepo);
+    const current = writer?.source ?? (fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '');
     const result = applyOnboardingDocuments(current, body, now.toISOString().slice(0, 10));
     const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
     if (!dryRun) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
       fs.writeFileSync(rulesPath, bodyBytes);
-      if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
-      fs.writeFileSync(target, result.updated, 'utf8');
+      if (writer) writer.save(result.updated);
+      else {
+        if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
+        fs.writeFileSync(target, result.updated, 'utf8');
+      }
       try { mirrorAbsoluteRules(home, result.absoluteRules, { log }); } catch (e) { log('absolute rules mirror failed: ' + e.message); }
       save(hash, now);
       console.log('[onboarding-sync] updated CLAUDE.md (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
@@ -1110,12 +1187,18 @@ async function main() { try {
   if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
   const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
   const body = bodyBytes.toString('utf8');
-  const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+  const writer = entryWriter(target, canonicalRepo);
+  const current = writer?.source ?? (fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null);
   const result = applyOnboardingDocuments(current ?? '', body, now.toISOString().slice(0, 10));
   const absoluteRules = result.absoluteRules;
   try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
   const rulesCurrent = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath) : null;
-  if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) { save(hash, now); return; }
+  if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) {
+    // 元本文が同じでも、憲法や案内文だけが更新されることがある。
+    writer?.save();
+    save(hash, now);
+    return;
+  }
   if (dryRun) {
     console.log(`[dry-run] 対象: ${target}`);
     console.log(`[dry-run] 変更: ${result.action}`);
@@ -1124,8 +1207,11 @@ async function main() { try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
     fs.writeFileSync(rulesPath, bodyBytes);
-    if (current !== null) fs.copyFileSync(target, `${target}.bak.${now.toISOString().slice(0, 10)}-onboarding-index`);
-    fs.writeFileSync(target, result.updated, 'utf8');
+    if (writer) writer.save(result.updated);
+    else {
+      if (current !== null) fs.copyFileSync(target, `${target}.bak.${now.toISOString().slice(0, 10)}-onboarding-index`);
+      fs.writeFileSync(target, result.updated, 'utf8');
+    }
     save(hash, now);
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);

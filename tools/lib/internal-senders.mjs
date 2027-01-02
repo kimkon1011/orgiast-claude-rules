@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadInternalPeopleEmails } from './internal-people.mjs';
 
 const defaultFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'config', 'internal-senders.json');
 
-export function loadInternalSenders(home) {
+function readConfig(home) {
   let file;
   if (typeof home === 'string' && home) {
     if (home.endsWith('.json') && fs.existsSync(home)) {
@@ -24,17 +25,26 @@ export function loadInternalSenders(home) {
   }
   try {
     const raw = fs.readFileSync(file, 'utf8');
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
     return {};
   }
+}
+
+export function loadInternalSenders(home) {
+  const config = readConfig(home);
+  const people = loadInternalPeopleEmails({
+    home: typeof home === 'string' && home && !home.endsWith('.json') ? home : undefined,
+  });
+  if (!people.size) return config;
+  return { ...config, emailAddresses: [...new Set([...(config.emailAddresses ?? []), ...people])] };
 }
 
 export function isInternalBeeperChat(chatId, { home } = {}) {
   const trimmed = String(chatId ?? '').trim();
   if (!trimmed) return false;
   try {
-    const config = loadInternalSenders(home);
+    const config = readConfig(home);
     const chats = config?.beeperInternalChats;
     if (!Array.isArray(chats)) return false;
     return chats.some(row => {

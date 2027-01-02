@@ -32,7 +32,8 @@ if (args.includes('--json')) {
 } else {
   const reachFindings = result.findings.filter(f => f.code.startsWith('REACH_'));
   const entryFindings = result.findings.filter(f => f.code.startsWith('ENTRY_'));
-  const rejects = result.findings.filter(f => f.severity === 'reject' && !f.code.startsWith('REACH_') && !f.code.startsWith('ENTRY_'));
+  const placeFindings = result.findings.filter(f => f.code.startsWith('PLACE_'));
+  const rejects = result.findings.filter(f => f.severity === 'reject' && !f.code.startsWith('REACH_') && !f.code.startsWith('ENTRY_') && !f.code.startsWith('PLACE_'));
   if (rejects.length > 0) console.log('グロボ経路: 差し戻し');
   if (reachFindings.length > 0) {
     console.log('到達経路: 差し戻し');
@@ -45,6 +46,11 @@ if (args.includes('--json')) {
     const alternatives = formatAlternatives(findLimits(text));
     if (alternatives) console.log(alternatives);
     console.log(ENTRY_OP_TEMPLATE);
+  }
+  if (placeFindings.length > 0) {
+    console.log('場所: 差し戻し');
+    placeFindings.slice(0, 3).forEach(f => console.log('- ' + f.message));
+    console.log('【場所】<端末>で <アプリ・URL> → <画面>（道筋の実測: <YYYY-MM-DD HH:MM・実測者>）');
   }
   rejects.slice(0, 2).forEach(f => console.log(`- ${f.message}`));
   if (rejects.length > 0) console.log('次: グロボへ依頼して結果を書くか、人にしかできない理由を書いてください。');

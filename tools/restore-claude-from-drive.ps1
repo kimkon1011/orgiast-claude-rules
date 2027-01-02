@@ -87,6 +87,43 @@ function Restore-UnsafeNames([string]$Extracted) {
     }
   }
 }
+function Assert-EntryReferences([string]$ClaudeDir) {
+  $file = Join-Path $ClaudeDir 'CLAUDE.md'
+  if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw '必須ファイルの検証に失敗しました (CLAUDE.md)' }
+  $text = [IO.File]::ReadAllText($file)
+  if (-not $text.Contains('<!-- orgiast-claude-entry:v1 ')) { return }
+  if ($text -cnotmatch '^<!-- orgiast-claude-entry:v1 ([a-f0-9]{64}) [a-f0-9]{64} ([a-f0-9]{64}) -->\n') {
+    throw '必須ファイルの検証に失敗しました (入口の識別行)'
+  }
+  $dir = Join-Path (Join-Path $ClaudeDir 'rules-ref') $Matches[1]
+  $body = [Text.Encoding]::UTF8.GetBytes($text.Substring($Matches[0].Length))
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $digest = [BitConverter]::ToString($sha.ComputeHash($body)).Replace('-', '').ToLowerInvariant() }
+  finally { $sha.Dispose() }
+  if ($digest -cne $Matches[2]) { throw '必須ファイルの検証に失敗しました (入口本文)' }
+
+  try {
+    $map = [IO.File]::ReadAllText((Join-Path $dir 'line-map.json')) | ConvertFrom-Json -ErrorAction Stop
+    if ($map.files -isnot [array] -or $map.rows -isnot [array] -or $map.files -cnotcontains 'organization.md') {
+      throw 'line-map.json'
+    }
+    $names = [Collections.Generic.HashSet[string]]::new()
+    foreach ($name in $map.files) {
+      if ($name -isnot [string] -or $name -cnotmatch '\A[A-Za-z0-9_-]+\.md\z' -or -not $names.Add($name)) {
+        throw 'ファイル名が不正です'
+      }
+      if (-not (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)) { throw $name }
+    }
+    foreach ($row in $map.rows) {
+      if ($row.file -isnot [string] -or -not $names.Contains($row.file) -or $row.file -ceq 'organization.md') {
+        throw '行対応が不正です'
+      }
+    }
+  } catch {
+    throw "必須ファイルの検証に失敗しました (rules-ref: $_)"
+  }
+}
+
 function Backup-And-Move([string]$Source,[string]$Destination,[switch]$Directory) {
   if (-not (Test-Path -LiteralPath $Source)) { Warn ('restore-source-missing path={0}' -f $Source); return }
   if (Test-Path -LiteralPath $Destination) {
@@ -145,6 +182,8 @@ try {
   Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($localZip,$extracted)
   $sourceClaude=Join-Path $extracted '.claude';$backupHomePath=Join-Path $extracted 'home';if(-not(Test-Path $sourceClaude)-or-not(Test-Path $backupHomePath)){throw 'zip に .claude と home が揃っていません'}
   Restore-UnsafeNames $extracted
+  # 使用中のプロファイルを退避する前に、展開した入口と同じ世代が揃うことを確認する。
+  Assert-EntryReferences $sourceClaude
   Backup-And-Move $sourceClaude (Join-Path $targetProfilePath '.claude') -Directory
   $script:logFile=Join-Path $targetProfilePath '.claude\logs\restore-from-drive.log'
   foreach($name in @('.claude.json','.claude.json.backup','.gitconfig','.clasprc.json')){Backup-And-Move (Join-Path $backupHomePath $name) (Join-Path $targetProfilePath $name)}

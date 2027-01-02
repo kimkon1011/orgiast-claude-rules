@@ -90,7 +90,7 @@ test('empty successful poll records heartbeat; HTTP failure records failure; hea
   process.env.ORGIAST_HOME = home;
   t.after(() => { if (old === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = old; });
   const heartbeat = path.join(home, '.claude', 'heartbeat', 'fleet-agent.json');
-  const deps = { post: () => assert.fail('must not send'), run: () => assert.fail('must not launch'), fetch: async () => ({ ok: true, json: async () => ({ directives: [] }) }) };
+  const deps = { readFromDrive: async () => { throw Error('Drive offline'); }, post: () => assert.fail('must not send'), run: () => assert.fail('must not launch'), fetch: async () => ({ ok: true, json: async () => ({ directives: [] }) }) };
   assert.deepEqual(await fleetMain(['--health-check'], deps), { ok: true, directives: 0 });
   assert.equal(JSON.parse(fs.readFileSync(heartbeat)).ok, true);
   await assert.rejects(fleetMain(['--health-check'], { ...deps, fetch: async () => ({ ok: false, status: 503 }) }), /HTTP 503/);

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assertLedgerHost } from './send-ledger-host.mjs';
+import { loadInternalPeopleEmails } from './internal-people.mjs';
 import { emptyLedger, findLedgerApproval, renderStatus, transition } from './send-ledger.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
@@ -58,6 +59,7 @@ export function loadConfig() {
   return { ...readJson(new URL('../../config/send-ledger.json', import.meta.url)),
     ...readJson(new URL('../../config/send-approval-gate.json', import.meta.url)),
     internalRecipients: readJson(new URL('../../config/internal-senders.json', import.meta.url)),
+    internalPeopleEmails: loadInternalPeopleEmails(),
     staffAddresses: optional(new URL('../../config/staff-addresses.json', import.meta.url)) };
 }
 

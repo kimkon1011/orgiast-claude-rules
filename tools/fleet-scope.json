@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/lib/vscode-fixed-workspace.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の VS Code を固定ワークスペースに限定し、ずれを検出して戻す"
+    },
+    {
+      "path": "tools/vscode-fixed-workspace.test.mjs",
+      "scope": "fleet",
+      "step": "nightly-reload-vscode",
+      "reason": "000 の固定ワークスペース修正のテスト"
+    },
+    {
       "path": "tools/rc-stall-relay.mjs",
       "scope": "kim-only",
       "reason": "000 の Remote Control 切断監視と再接続"
@@ -20,6 +32,30 @@
       "path": "tools/register-rc-stall-relay.ps1",
       "scope": "kim-only",
       "reason": "000 の Remote Control 切断監視と再接続"
+    },
+    {
+      "path": "tools/private-rules-update.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/lib/private-rules-worktree.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-private-rules-update.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-private-rules-update.ps1",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
     },
     {
       "path": "tools/kimari-reader-sync.mjs",
@@ -178,6 +214,36 @@
       "reason": "全PCから登録・doctor・sync、PCなし行はhub 008が催促"
     },
     {
+      "path": "tools/claude-entry-readers.test.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "PC別の入口化と読み取り・書き込み保護の回帰試験"
+    },
+    {
+      "path": "tools/lib/claude-md-source.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "各PCの検査で入口が指す現行世代の本文を読み取る"
+    },
+    {
+      "path": "tools/claude-entry-build.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "同期と読み手が共用する世代検証。入口化は設定で選んだPCだけで実行"
+    },
+    {
+      "path": "tools/claude-entry-inject.mjs",
+      "scope": "fleet",
+      "step": "hook:claude-entry-inject",
+      "reason": "各PCで検証済みの入口から依頼に関係する決まりを渡す"
+    },
+    {
+      "path": "tools/lib/pc-number.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "入口化の対象PCを既存の番号判定で選択"
+    },
+    {
       "path": "tools/claude-md-block.mjs",
       "scope": "kim-only",
       "reason": "手動の一回限りツール。CLAUDE.mdへ送信前の相手発言照合ブロックをBEGIN/END付きで冪等に差し込む。同じブロックはclaude-md-preferences.md経由でテンプレートに入るためconverge配布は不要（2026-11-28）"
@@ -204,7 +270,7 @@
       "path": "tools/register-order-format-guard.ps1",
       "scope": "kim-only",
       "step": "task:order-format-guard",
-      "reason": "011と018の2台だけで5分ごとに動かす（スクリプトのValidateSetも011/018限定）。全PCで動かすとDriveのorderファイルへ同時に書いて競合するため明示登録のみ"
+      "reason": "000と018の2台だけで5分ごとに動かす（スクリプトのValidateSetも000/018限定）。全PCで動かすとDriveのorderファイルへ同時に書いて競合するため明示登録のみ"
     },
     {
       "path": "tools/register-catch-and-act.ps1",
@@ -820,6 +886,12 @@
       "reason": "kim-PCの打合せ準備と結果回収"
     },
     {
+      "path": "tools/register-knowhow-distill.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "読取位置と文書IDを保持する専用PCでのみ定期実行する"
+    },
+    {
       "path": "tools/register-comms-hub-sync.ps1",
       "scope": "kim-only",
       "step": "task:comms-hub-sync",
@@ -1129,6 +1201,11 @@
       "scope": "fleet",
       "step": "task:task-hide-guard",
       "reason": "全PCの非表示タスク実行・窓出現記録を converge で登録する"
+    },
+    {
+      "path": "tools/task-window-reset.mjs",
+      "scope": "kim-only",
+      "reason": "個別に --register する補助タスク。全PCでは既存の task:task-hide-guard を使い、重複登録しない"
     },
     {
       "path": "tools/window-spawn-watch.ps1",
@@ -2148,6 +2225,12 @@
       "reason": "drive-auth が読む制作チーム Gmail トークンリレーの実行時 import 依存"
     },
     {
+      "path": "tools/lib/fleet-directives-drive.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "fleet-agent が非公開の Drive から全PC向け指示を読むための実行時依存"
+    },
+    {
       "path": "tools/lib/drive-auth.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -3017,6 +3100,12 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/register-outbound-answer-watch.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "社外依頼の回答未回収の見張り。二重通知を避けるため000の1台だけに明示登録"
+    },
+    {
       "path": "tools/register-purchase-watch.ps1",
       "scope": "kim-only",
       "step": null,
@@ -3089,10 +3178,22 @@
       "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
     },
     {
+      "path": "tools/register-goal-continue-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの summary を読んで続行指示を出す見張りは、続行指示の重複を避けるため1台だけで登録する（事故#111）"
+    },
+    {
       "path": "tools/register-promise-watch.ps1",
       "scope": "kim-only",
       "step": null,
       "reason": "期限付きの約束の照合 Watch は二重通知を避けるため 011 の1台だけ、Peer（心拍の見張り）は 018 の1台だけに明示登録する"
+    },
+    {
+      "path": "tools/register-recurring-delivery-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "定期配送の網羅性の見張りは二重通知を避けるため台帳の担当席1台だけに登録する（K-083）"
     },
     {
       "path": "tools/register-order-backlog-watch.ps1",
@@ -3209,10 +3310,27 @@
       "reason": "board-to-github.mjs のテスト。CIで実行する"
     },
     {
+      "path": "tools/rule-audience-build.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "決まりの正本から読み手別の入口を手動で生成する。各PCへの設定は不要"
+    },
+    {
+      "path": "tools/rule-audience-build.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "読み手別の入口と正本の一致、リンク先の実在をCIで検査する"
+    },
+    {
       "path": "tools/public-kimari-scan.test.mjs",
       "scope": "kim-only",
       "step": null,
       "reason": "kimari/ と INDEX.md に名前・番号が入っていないかを CI で検査する"
+    },
+    {
+      "path": "tools/register-internal-people-refresh.ps1",
+      "scope": "kim-only",
+      "reason": "社内の相手一覧を000だけで毎月作り直す予約"
     }
   ]
 }

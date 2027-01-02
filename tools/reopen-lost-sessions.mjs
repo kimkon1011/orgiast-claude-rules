@@ -11,6 +11,8 @@ import { hostExitArchive } from './lib/host-exit-archive.mjs';
 import { pidIsSessionProcess } from './lib/process-hygiene.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds } from './lib/pinned-sessions.mjs';
+import { fixedWorkspace, isFixedWorkspacePc } from './lib/vscode-fixed-workspace.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
 import { addItem } from './kim-inbox.mjs';
 import { shouldSkipForPace } from './lib/pace-gate.mjs';
@@ -348,10 +350,12 @@ export function hasHostExit(events, since, until) {
   return events.some(e => e.event_type === 'system' && e.payload?.reason === 'host_exit'
     && Date.parse(e.created_at) >= Date.parse(since) && Date.parse(e.created_at) <= Date.parse(until));
 }
-export function exclusion(local, closed, alive, hidden) {
+export function exclusion(local, closed, alive, hidden, pinned) {
   if (!local || !local.cwd) return 'noLocal';
-  if (closed.has(local.id)) return 'closed';
-  if (hidden && (hidden.has(local.id) || (local.bridgeSessionId && hidden.has(local.bridgeSessionId)))) return 'archivedByUser';
+  if (!pinned?.has(local.id)) {
+    if (closed.has(local.id)) return 'closed';
+    if (hidden && (hidden.has(local.id) || (local.bridgeSessionId && hidden.has(local.bridgeSessionId)))) return 'archivedByUser';
+  }
   if (!local.hasConversation) return 'empty';
   if (alive.has(local.id)) return 'alive';
   return null;
@@ -957,6 +961,9 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
     if (paceGate.skip) result.skipped.pace = (result.skipped.pace ?? 0) + 1;
     return paceGate.skip;
   };
+  let pinned;
+  try { pinned = pinnedIds(base); }
+  catch (error) { result.pinnedError = error.message; }
   const initialHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
   const hiddenSessionIds = initialHidden.ids;
   if (initialHidden.error) {
@@ -1125,7 +1132,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             if (session.connection_status === 'connected') continue;
             const lastEvent = Date.parse(session.last_event_at);
             if (!Number.isFinite(lastEvent) || lastEvent < Date.parse(stateSince)) continue;
-            const reason = exclusion(local, closed, living, hiddenSessionIds);
+            const reason = exclusion(local, closed, living, hiddenSessionIds, pinned);
             if (reason) { result.skipped[reason]++; continue; }
             // 待機中の空き枠（タイトル「011｜待機中」など）は開き直さない
             const title = (session.title ?? '').trim();
@@ -1165,7 +1172,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             if (!hasHostExit(events, since, until)) continue;
             if ((session.title ?? '').includes('【閉じて可】')) { result.skipped.closable++; continue; }
             const local = locals.get(session.id);
-            const reason = exclusion(local, closed, living, hiddenSessionIds);
+            const reason = exclusion(local, closed, living, hiddenSessionIds, pinned);
             if (reason) { result.skipped[reason]++; continue; }
             // Skip user-archived sessions (closed via mobile etc.)
             if (session.status === 'archived' && !hostExitArchive(events)) { result.skipped.archivedByUser++; continue; }
@@ -1246,7 +1253,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
           const refreshed = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
           const recheckHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
           const currentHidden = recheckHidden.error ? hiddenSessionIds : recheckHidden.ids;
-          const reason = exclusion(refreshed, closedIds(base), alive(), currentHidden);
+          const reason = exclusion(refreshed, closedIds(base), alive(), currentHidden, pinned);
           if (reason) { result.skipped[reason]++; continue; }
           if (reopenCounts[candidate.id] >= 3) { result.skipped.reopenLoop++; continue; }
           if (repeatCounts[candidate.id] >= 3) { result.skipped.reopenRepeat++; continue; }
@@ -1263,12 +1270,23 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             // worktree のまま開く候補が無いときは開かずスキップ（新しい worktree ウィンドウは作らない）。
             if (!folder) { result.skipped.worktree++; continue; }
             // 開くべきターゲットを決定（ウィンドウ有無・storage.json の lastActiveWindow を考慮）
-            const launchInfo = resolveLaunchTarget({ cwd: folder, env, fsImpl, spawn });
+            const fixed = isFixedWorkspacePc(env) ? fixedWorkspace({ env, fsImpl }) : null;
+            let launchInfo;
+            if (fixed) {
+              // 既存のウィンドウ検出を行い、その間に開始されたプロセスの二重起動を防ぐ。
+              if (hasCodeWindow(spawn)) {
+                const currentBeforeFixed = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
+                if (blockedBeforeOpen(currentBeforeFixed)) continue;
+              }
+              launchInfo = { launch: 'opened-window', target: fixed, openedWith: 'workspace' };
+            } else {
+              launchInfo = resolveLaunchTarget({ cwd: folder, env, fsImpl, spawn });
+            }
             let launch = launchInfo.launch;
             let targetPath = launchInfo.target;
             let openedWith = launchInfo.openedWith;
             // 既にウィンドウを開いた後は、以降の候補は URI のみ
-            if (windowOpened && launch === 'opened-window') {
+            if (!fixed && windowOpened && launch === 'opened-window') {
               launch = 'uri-only';
               targetPath = null;
               openedWith = null;
@@ -1300,7 +1318,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               const current = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
               const lateHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
               const currentLateHidden = lateHidden.error ? hiddenSessionIds : lateHidden.ids;
-              const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden);
+              const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden, pinned);
               if (lateReason) { result.skipped[lateReason]++; continue; }
               if (blockedBeforeOpen(current)) continue;
               // A hold may have appeared while waiting for the window.
@@ -1348,13 +1366,16 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               if (retryLoad.triggered) continue;
               const current = [...localIndex(base, id).values()].find(local => local.id === id);
               const hidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
-              const reason = exclusion(current, closedIds(base), alive(), hidden.error ? hiddenSessionIds : hidden.ids);
+              const reason = exclusion(current, closedIds(base), alive(), hidden.error ? hiddenSessionIds : hidden.ids, pinned);
               if (reason) { result.skipped[reason]++; continue; }
               if (isSessionProcessRunning({ ...candidate, bridgeSessionId: current.bridgeSessionId || candidate.bridgeSessionId }, {
                 sessionsDir: path.join(base, 'sessions'), spawn, fsImpl,
               })) { result.skipped.processRunning++; continue; }
               const uri = `vscode://orgiast.next-session/reopen?session=${encodeURIComponent(id)}`;
               if (skipForPace(id)) continue;
+              if (isFixedWorkspacePc(env)) {
+                ps('& ' + quotePS(code) + ' ' + quotePS(fixedWorkspace({ env, fsImpl })), spawn);
+              }
               ps(`& ${quotePS(code)} --open-url ${quotePS(uri)}; exit $LASTEXITCODE`, spawn);
               result.retriedViaExtension.push(id);
             } catch (error) {

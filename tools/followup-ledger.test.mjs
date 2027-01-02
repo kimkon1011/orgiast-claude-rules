@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MAX_CELL_CHARS } from './lib/followup-schema.mjs';
+import { checkTema } from './lib/tema-check.mjs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import childProcess, { spawnSync } from 'node:child_process';
@@ -1519,6 +1521,72 @@ test('reviewed migration links an existing open row once, reads it back, and nev
 });
 
 
+test('セル上限は省略表示込みで45000字、絵文字を分断しない', () => {
+  const cell = task => rowToValues({ task })[FIELDS.indexOf('task')];
+  assert.equal(MAX_CELL_CHARS, 45000);
+  const exact = 'あ'.repeat(45000);
+  assert.equal(cell(exact), exact);
+  const suffix = '…（長すぎるため省略・全45001字）';
+  const cut = 45000 - suffix.length;
+  assert.equal(cell(exact + 'い'), exact.slice(0, cut) + suffix);
+  const prefix = exact.slice(0, cut - 1);
+  assert.equal(cell(prefix + '😀' + 'あ'.repeat(suffix.length)), prefix + suffix);
+});
+
+test('長い報告は手間チェック記録だけを取り出し検証結果を保つ', async () => {
+  await outcomeScenario('tema-file', async ({ dir }) => {
+    const flags = parseArgs(addArgs('sample')).flags;
+    const record = flags['tema-check'];
+    const file = path.join(dir, 'sample.md');
+    const read = text => {
+      fs.writeFileSync(file, text);
+      return rowFromArgs({ ...flags, 'tema-check': file }).temaCheck;
+    };
+    const report = '文'.repeat(200000);
+    for (const end of ['\r\n\r\n## 続き', '\n## [TEMA-CHECK]']) {
+      const saved = read(report + '\n' + record + end + report);
+      assert.equal(saved, record);
+      const validate = value => checkTema('確認してください。\n\n' + value);
+      assert.deepEqual(validate(saved), validate(record));
+    }
+    assert.equal(read(record + report).length, 5000);
+    assert.throws(() => read(report), /記録ファイルではありません.*200000字/);
+    assert.equal(read(report.slice(0, 5000)), report.slice(0, 5000));
+    assert.equal(rowFromArgs({ ...flags, 'tema-check': report }).temaCheck, report);
+  });
+});
+
+for (const status of [400, 401]) {
+  test(`sync 2行目のHTTP ${status}で後続行の処理を判定する`, async () => {
+    await outcomeScenario('sync-' + status, async ({ run, config, store }) => {
+      const sheet = fleetSheet();
+      const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+      const append = sheet.sheets.append;
+      sheet.sheets.append = async () => { throw new Error('offline'); };
+      for (const id of ['one', 'two', 'three']) {
+        assert.equal(await run(addArgs(id, { task: '確認' + id, extra: ['--store', 'sheet'] }), ctx), 3);
+      }
+      sheet.sheets.append = async (id, range, values) => {
+        if (values[0][0] === 'two') throw new Error('Sheets POST HTTP ' + status);
+        return append(id, range, values);
+      };
+      const result = await capture(() => run(['sync'], ctx));
+      assert.equal(result.code, 3);
+      const json = JSON.parse(result.output);
+      assert.deepEqual(json.failedRows.map(r => r.id), ['two']);
+      assert.deepEqual(sheet.rows.map(v => v[0]), status === 400 ? ['one', 'three'] : ['one']);
+      assert.deepEqual(store().items.filter(r => r._pendingSheet).map(r => r.id), status === 400 ? ['two'] : ['two', 'three']);
+      if (status === 400) {
+        assert.match(json.failedRows[0].message, /HTTP 400/);
+        assert.deepEqual(store().history.filter(h => h._pendingSheet).map(h => h.id), ['two']);
+      }
+      sheet.sheets.append = append;
+      assert.equal(await run(['sync'], ctx), 0);
+      assert.equal(sheet.rows.length, 3);
+    });
+  });
+}
+
 test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncでも拒否する', async () => {
   await outcomeScenario('sync-dry-dedupe', async ({ run, config, store }) => {
     const sheet = fleetSheet();
@@ -1534,10 +1602,13 @@ test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncで�
     assert.equal(await run(['sync'], ctx), 0);
     sheet.sheets.append = async () => { throw new Error('offline'); };
     assert.equal(await run(addArgs('DRY-2', { extra: ['--store', 'sheet'] }), ctx), 3);
+    assert.equal(await run(addArgs('DRY-3', { task: '別の確認', extra: ['--store', 'sheet'] }), ctx), 3);
     sheet.sheets.append = append;
     assert.equal(await run(['sync', '--dry-run'], ctx), 2);
-    assert.equal(await run(['sync'], ctx), 2);
-    assert.equal(sheet.rows.length, 1);
+    const result = await capture(() => run(['sync'], ctx));
+    assert.equal(result.code, 3);
+    assert.deepEqual(JSON.parse(result.output).failedRows.map(r => r.id), ['DRY-2']);
+    assert.deepEqual(sheet.rows.map(v => v[0]), ['DRY-1', 'DRY-3']);
   });
 });
 

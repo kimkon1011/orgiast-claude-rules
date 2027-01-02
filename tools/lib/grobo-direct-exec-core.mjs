@@ -50,23 +50,36 @@ export function mask(s) {
   return masked;
 }
 
+// 引用符内の ; は文の区切りにせず、パイプやコメントを含む行は残す。
+/** PowerShell の環境設定文（エンコーディング・エラー制御など）。classify と firstLine で共用。 */
+export const setupStatementRe = /^(?:\[Console\]\s*::\s*OutputEncoding|\$(?:OutputEncoding|ErrorActionPreference|ProgressPreference))\s*=(?:[^;'"|#`]|'[^']*'|"(?:[^`"]|`.)*"|`.)+(?:;\s*|$)/i;
+
 export function firstLine(cmd) {
-  const lines = cmd.split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed) {
-      const masked = mask(trimmed);
-      return masked.length > 200 ? masked.slice(0, 200) + '…' : masked;
+  let fallback = '';
+  let first = '';
+  for (const line of cmd.split(/\r?\n/)) {
+    first = line.trim();
+    if (!first) continue;
+    fallback ||= first;
+    let setup;
+    while ((setup = setupStatementRe.exec(first))) {
+      first = first.slice(setup[0].length);
     }
+    if (first) break;
   }
-  return '';
+  const masked = mask(first || fallback);
+  return masked.length > 200 ? masked.slice(0, 200) + '…' : masked;
 }
 
 export function classify(cmd) {
   const lines = cmd.split(/\r?\n/).map(l => l.trim()).filter(l => l);
   if (lines.length === 0) return 'direct';
-  if (lines.length >= 2) return 'direct';
-  const line = lines[0];
+  // 環境設定文（エンコーディング・エラー制御など）を除いた実コマンド行だけを評価する。
+  // 設定文だけなら違反ではなく「setup」としてカウントしない。
+  const nonSetupLines = lines.filter(l => !setupStatementRe.test(l));
+  if (nonSetupLines.length === 0) return 'setup';
+  if (nonSetupLines.length >= 2) return 'direct';
+  const line = nonSetupLines[0];
   // 4104 で分かるのは Grok Bot まで。専用ボットへの限定は依頼先で行う。
   // 不正な末尾を従来の部分一致（例: |cat REPORT.md）に通さない。
   if (/^node[ \t]+tools[\\/]claude-code-recover\.mjs/i.test(line)) {
@@ -225,7 +238,8 @@ export function morningLines({ date, pc, items, heartbeat, taskState, nowMs }) {
       lines.push(`  - 例外(急ぎ) ${jstHm(u.ts)} ${u.first}`);
     }
   } else if (allZero) {
-    lines.push(`グロボ直接実行 ${pc} ${date}: 0件`);
+    const status = hs.stale ? '未確認（検知停止中のため0件とは言えない）' : '0件';
+    lines.push(`グロボ直接実行 ${pc} ${date}: ${status}`);
   }
 
   return lines;

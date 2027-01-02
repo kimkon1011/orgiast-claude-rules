@@ -126,6 +126,7 @@ try {
     }
     $mutex = $null
     $mutexAcquired = $false
+    $restorePriority = $null
     $targetPath = $null
 
     try {
@@ -152,6 +153,17 @@ try {
         $mutexWait.Stop()
         $mutexWaitSeconds = $mutexWait.Elapsed.TotalSeconds.ToString('F3', [Globalization.CultureInfo]::InvariantCulture)
         if ($mutexAcquired) {
+            # タスクスケジューラの低優先度で同期中に他のタスクを待たせない。
+            try {
+                $syncProcess = [Diagnostics.Process]::GetCurrentProcess()
+                $priority = $syncProcess.PriorityClass
+                if ($priority -in @('BelowNormal', 'Idle')) {
+                    $syncProcess.PriorityClass = 'Normal'
+                    $restorePriority = $priority
+                }
+            } catch {
+                Write-NightlyLog '排他制御' ("warn:優先度の引き上げ失敗 " + $_.Exception.Message)
+            }
             Write-NightlyLog '排他制御' ("ok:取得 pid=" + $PID + " 待ち=" + $mutexWaitSeconds)
         }
 
@@ -374,6 +386,11 @@ try {
     } finally {
         if ($mutexAcquired -and $mutex) {
             try { $mutex.ReleaseMutex() } catch { }
+            if ($null -ne $restorePriority) {
+                try { $syncProcess.PriorityClass = $restorePriority } catch {
+                    Write-NightlyLog '排他制御' ("warn:優先度の復元失敗 " + $_.Exception.Message)
+                }
+            }
         }
         if ($mutex) { $mutex.Dispose() }
     }

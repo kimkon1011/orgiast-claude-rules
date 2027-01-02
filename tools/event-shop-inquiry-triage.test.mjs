@@ -273,6 +273,21 @@ for (const scenario of [
   });
 }
 
+test('認証ファイル探索: 明示パスの読み取りに失敗したらホーム配下を読む', async t => {
+  t.mock.method(os, 'homedir', () => '/mock-home');
+  t.mock.method(fs, 'existsSync', () => true);
+  const files = [];
+  t.mock.method(fs.promises, 'readFile', async file => {
+    files.push(file);
+    if (file === '/explicit/.env.local') throw new Error('file disappeared');
+    return 'NEXT_PUBLIC_SUPABASE_URL=https://example.invalid\nSUPABASE_SERVICE_ROLE_KEY=test-key';
+  });
+  const homeFile = path.join('/mock-home', 'event-shop', '.env.local');
+  const credentials = await loadCredentials({ EVENT_SHOP_ENV_FILE: '/explicit/.env.local' });
+  assert.deepEqual(files, ['/explicit/.env.local', homeFile]);
+  assert.deepEqual(credentials, { url: 'https://example.invalid', key: 'test-key', path: homeFile });
+});
+
 test('認証ファイル探索: 最初のファイルが空でも後続を読まない', async t => {
   t.mock.method(fs, 'existsSync', () => true);
   t.mock.method(fs.promises, 'readFile', async file => {

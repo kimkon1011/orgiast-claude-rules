@@ -7,7 +7,7 @@
 #       /reload URI を使う。20秒後も拡張ホスト PID が変わらなければ URI が旧コードに
 #       吸われたものとして、穏やかな再起動へフォールバックする。旧版の場合も SendKeys は
 #       使わず、可視 VSCode ウィンドウすべてへ WM_CLOSE を送り、全 Code プロセス終了後に
-#       code.cmd を引数なしで起動する。復元されなければ storage.json から記録したフォルダを
+#       VSCode を起動する。000 は常に固定ワークスペース。他の PC は storage.json から記録したフォルダを
 #       明示的に開く。強制終了はしない。
 #
 # 通常は日付をまたいだ Code を毎晩再起動。72時間以上経過時は busy を無視し理由を記録。
@@ -20,6 +20,10 @@
 param([switch]$DryRun, [switch]$FunctionsOnly)
 
 $ErrorActionPreference = 'Stop'
+try {
+    $OutputEncoding = [Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding = $OutputEncoding
+} catch { Write-Warning ("WARN: UTF-8 出力の設定に失敗（{0}）" -f $_.Exception.Message) }
 
 # SetThreadExecutionState flags. Decimal literals keep these UInt32 values valid in Windows PowerShell 5.1.
 $script:ES_CONTINUOUS_SYSTEM_AWAYMODE_REQUIRED = [uint32]2147483713 # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED
@@ -257,13 +261,88 @@ function Wait-Until($Condition, [int]$TimeoutSeconds) {
     return $false
 }
 
-function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
-    $handles = @(Get-VSCodeWindowHandles)
-    foreach ($handle in $handles) { [void][NightlyReloadWin32]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
-    if (-not (Wait-Until { @(Get-Process Code -ErrorAction SilentlyContinue).Count -eq 0 } 60)) {
-        Write-Log 'SKIP: VSCode が終了しなかった' | Out-Host
+function Get-FixedVSCodeWorkspace {
+    if ([string]$env:COMPUTERNAME -ine '000KIMPC') { return $null }
+    $fixed = [IO.Path]::Combine($env:USERPROFILE, 'Downloads', 'CLAUDE.md配布', 'orgiast.code-workspace')
+    if (-not (Test-Path -LiteralPath $fixed -PathType Leaf)) {
+        throw "000 の固定ワークスペースが見つかりません: $fixed"
+    }
+    return $fixed
+}
+
+function Start-FixedVSCodeWorkspace([string]$Workspace) {
+    $target = $Workspace
+    $shortcut = [IO.Path]::Combine($env:APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Orgiast VSCode Workspace.lnk')
+    if (Test-Path -LiteralPath $shortcut) {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+        $argument = ([string]$link.Arguments).Trim().Trim('"')
+        if ([IO.Path]::GetFileName([string]$link.TargetPath) -ieq 'Code.exe' -and $argument -ieq $Workspace) {
+            $target = $shortcut
+        }
+    }
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $target + '"') -WindowStyle Hidden | Out-Null
+}
+
+function Test-FixedVSCodeWindow {
+    Initialize-WindowApi
+    foreach ($handle in @(Get-VSCodeWindowHandles)) {
+        $title = [Text.StringBuilder]::new(2048)
+        [void][NightlyReloadWin32]::GetWindowText($handle, $title, $title.Capacity)
+        if ($title.ToString() -match '(^| - )orgiast \(Workspace\)( \[[^\]]*\])? - Visual Studio Code$') { return $true }
+    }
+    return $false
+}
+
+function Get-VSCodeWindowTitle($Handle) {
+    $title = [Text.StringBuilder]::new(2048)
+    [void][NightlyReloadWin32]::GetWindowText($Handle, $title, $title.Capacity)
+    return $title.ToString()
+}
+
+function Wait-VSCodeExit {
+    # Wait-Until の子スコープをまたいで、連続して窓が消えていた時間を数える。
+    $state = @{ GoneAt = $null }
+    $null = Wait-Until {
+        if (@(Get-Process Code -ErrorAction SilentlyContinue).Count -eq 0) { return $true }
+        if (@(Get-VSCodeWindowHandles).Count -gt 0) { $state.GoneAt = $null; return $false }
+        if ($null -eq $state.GoneAt) { $state.GoneAt = Get-Date }
+        return ((Get-Date) - $state.GoneAt).TotalSeconds -ge 120
+    } 300
+    $remaining = @(Get-VSCodeWindowHandles)
+    if ($remaining.Count -gt 0) {
+        $titles = @($remaining | ForEach-Object { Get-VSCodeWindowTitle $_ })
+        Write-Log ("SKIP: VSCode が終了しなかった（{0}）" -f ($titles -join ' / ')) | Out-Host
         return $false
     }
+    $processes = @(Get-Process Code -ErrorAction SilentlyContinue)
+    if ($processes.Count -gt 0) {
+        $types = @{}
+        foreach ($row in @(Get-CimInstance Win32_Process -Filter "Name = 'Code.exe'" -ErrorAction SilentlyContinue)) {
+            if ($row.CommandLine -match '--type[= ]"?([^"\s]+)') { $types[[int]$row.ProcessId] = $Matches[1] }
+        }
+        foreach ($proc in $processes) {
+            $kind = if ($types[$proc.Id]) { $types[$proc.Id] } else { '不明' }
+            Write-Log ("WARN: 窓なしで Code.exe が残存 PID={0} --type={1}。強制終了せず起動します" -f $proc.Id, $kind) | Out-Host
+        }
+    }
+    return $true
+}
+
+function Open-FixedVSCodeWorkspace($Workspace) {
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        Start-FixedVSCodeWorkspace $Workspace
+        if (Wait-Until { Test-FixedVSCodeWindow } 120) { return $true }
+    }
+    Write-Log 'WARN: VSCode の固定ワークスペースを確認できなかった' | Out-Host
+    return $false
+}
+
+function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
+    $fixedWorkspace = Get-FixedVSCodeWorkspace
+    $handles = @(Get-VSCodeWindowHandles)
+    foreach ($handle in $handles) { [void][NightlyReloadWin32]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+    if (-not (Wait-VSCodeExit)) { return $false }
+    if ($fixedWorkspace) { return (Open-FixedVSCodeWorkspace $fixedWorkspace) }
     Start-CodeCli $CodeCli
     if (-not (Wait-Until { @(Get-VSCodeWindowHandles).Count -gt 0 } 60)) {
         foreach ($target in $RestoreTargets) { Start-CodeCli $CodeCli @($target) }
@@ -292,18 +371,25 @@ function Save-ReloadSnapshot($SnapshotPath) {
     } finally { Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue }
 }
 
-function Restore-ReloadSnapshot($SnapshotPath) {
+function Restore-ReloadSnapshot($SnapshotPath, [switch]$EnsurePinned) {
     $resultPath = [IO.Path]::GetTempFileName()
     $nodeCli = Resolve-NodeCli
-    $output = (& $nodeCli (Join-Path $PSScriptRoot 'reload-snapshot.mjs') restore $SnapshotPath --out $resultPath) -join "`n"
-    $exitCode = $LASTEXITCODE
-    try { $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { $result = @{ error = $output } }
-    Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue
+    $arguments = @('restore', $SnapshotPath)
+    if ($EnsurePinned) { $arguments = @('ensure-pinned') }
+    try {
+        $output = (& $nodeCli (Join-Path $PSScriptRoot 'reload-snapshot.mjs') @arguments --out $resultPath) -join "`n"
+        $exitCode = $LASTEXITCODE
+        try { $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { $result = @{ error = $output } }
+    } finally { Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue }
     $failures = @($result.failed | Where-Object { $_ })
     $connected = @($result.connected | Where-Object { $_ }).Count
     $detail = ($failures | ForEach-Object { "{0}: {1}" -f $_.id, $_.error }) -join '; '
-    $summary = "RC-RESTORE: connected=$connected failed=$($failures.Count) $detail $($result.error)"
+    $pinned = @(@($result.connected) + $failures | Where-Object { $_.pinned } | ForEach-Object {
+        "pinned={0}:{1}:{2}:{3}" -f $_.id, $_.pid, $_.bridgeSessionId, $_.seconds
+    })
+    $summary = "RC-RESTORE: connected=$connected failed=$($failures.Count) $detail $($result.error) $($pinned -join ' ')"
     Write-Log $summary | Out-Host
+    if (-not $EnsurePinned -and $pinned.Count -gt 0) { $script:pinnedRestoreAttempted = $true }
     if ($exitCode -ne 0 -or $failures.Count -gt 0 -or $result.error) {
         & $nodeCli (Join-Path $PSScriptRoot 'notify-kim.mjs') --kind info $summary | Out-Host
         if ($LASTEXITCODE -ne 0) { Write-Log 'WARN: kim-inbox notification failed' | Out-Host }
@@ -322,16 +408,50 @@ function Get-ReloadSnapshotCount {
     finally { Remove-Item -LiteralPath $resultPath -Force -ErrorAction SilentlyContinue }
 }
 
+function Test-PinnedSessions($Base) {
+    $file = Join-Path $Base 'pinned-sessions.json'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $false }
+    $config = Get-Content -LiteralPath $file -Raw -Encoding utf8 | ConvertFrom-Json
+    if ($config.version -ne 1 -or $config.sessions -isnot [array]) { throw 'pinned-sessions.json の形式が不正です' }
+    foreach ($row in $config.sessions) {
+        if ($row.sessionId -isnot [string] -or $row.sessionId -notmatch '^[a-zA-Z0-9_-]+$' -or
+            $row.cwd -isnot [string] -or -not $row.cwd.Trim() -or $row.title -isnot [string] -or -not $row.title.Trim()) {
+            throw 'pinned-sessions.json の項目が不正です'
+        }
+    }
+    return $config.sessions.Count -gt 0
+}
+
+function Confirm-PinnedSessions($Base, [bool]$Preview, [bool]$Restored) {
+    if (-not (Test-PinnedSessions $Base)) { return }
+    if ($Preview) { Write-Log 'DRYRUN: 固定セッション確認'; return }
+    if ([string]$env:COMPUTERNAME -ieq '000KIMPC') {
+        try {
+            if (-not (Test-FixedVSCodeWindow)) {
+                $Restored = $false
+                $null = Open-FixedVSCodeWorkspace (Get-FixedVSCodeWorkspace)
+            }
+        } catch {
+            $Restored = $false
+            Write-Log ("WARN: 固定ワークスペース確認に失敗（{0}）" -f $_.Exception.Message)
+        }
+    }
+    if (-not $Restored) { Restore-ReloadSnapshot -EnsurePinned }
+}
+
 if ($FunctionsOnly) { return }
 
 $claude = Join-Path $env:USERPROFILE '.claude'
 $script:logPath = Join-Path $claude 'nightly-reload-vscode.log'
 $marker = Join-Path $claude 'nightly-reload-vscode.last'
 $activatedMarker = Join-Path $claude 'nightly-reload-vscode.ext-activated'
+$script:pinnedRestoreAttempted = $false
 
 try {
     $windowHandles = @(Get-VSCodeWindowHandles)
     if ($windowHandles.Count -eq 0) { 
+        # 000 の窓が消えた場合は保護判定や更新の有無によらず finally で起動する。
+        if ([string]$env:COMPUTERNAME -ieq '000KIMPC' -and (Test-PinnedSessions $claude)) { exit 0 }
         # VSCode ウィンドウがない場合は、最小限のセッションチェックのみ行う
         if (Test-RemoteControlProtection) { exit 0 }
         
@@ -479,5 +599,8 @@ try {
     }
 } catch {
     Write-Log ("ERROR: 再読み込み処理で例外（{0}）" -f $_.Exception.Message)
+} finally {
+    try { Confirm-PinnedSessions $claude ([bool]$DryRun) $script:pinnedRestoreAttempted }
+    catch { Write-Log ("ERROR: 固定セッション確認に失敗（{0}）" -f $_.Exception.Message) }
 }
 exit 0

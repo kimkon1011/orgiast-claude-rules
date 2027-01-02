@@ -25,6 +25,8 @@ import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
 import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
+import { findApprovedUnsent, parseSendTimeSource, validateThenActionTiming } from './lib/send-timing.mjs';
+import { readInboxForItems } from './approved-send-watch.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
   checkStatusAgainstLedger, findUnwatchedOutageRows, OPEN_STATES,
@@ -35,7 +37,7 @@ const REPO_ROOT = path.dirname(__dirname);
 const CONFIG_PATH = path.join(REPO_ROOT, 'config', 'followup-ledger.json');
 const FLEET_PC_MAP_PATH = path.join(REPO_ROOT, 'fleet-pc-map.json');
 
-import { HEADERS, FIELDS, normalizeRow, rowToValues, valuesToRow, normalizeOwnerAi } from './lib/followup-schema.mjs';
+import { HEADERS, FIELDS, normalizeRow, rowToValues, valuesToRow, normalizeOwnerAi, safePrefix } from './lib/followup-schema.mjs';
 export { HEADERS, FIELDS, normalizeRow, rowToValues, valuesToRow, normalizeOwnerAi } from './lib/followup-schema.mjs';
 
 export const STATUSES = Object.freeze([
@@ -594,6 +596,20 @@ function retryBeeperRoute(row) {
     && /^Discord取得 HTTP (400|404)$/.test(row.statusReason);
 }
 
+function readTemaFile(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (text.length <= 5000) return text.trim();
+  const marker = '[TEMA-CHECK]';
+  const pos = text.indexOf(marker);
+  if (pos < 0) throw new Error(`--tema-check: [TEMA-CHECK] がなく、手間チェックの記録ファイルではありません（全${text.length}字）`);
+  const start = text.lastIndexOf('\n', pos) + 1;
+  const next = text.indexOf(marker, pos + marker.length);
+  const nextLine = next < 0 ? -1 : text.lastIndexOf('\n', next) + 1;
+  const end = nextLine > pos ? nextLine : next < 0 ? text.length : next;
+  const record = safePrefix(text.slice(start, end), 5000);
+  return record.split(/\r?\n[ \t]*\r?\n {0,3}#{1,6}(?=[ \t]|\r?$)/m, 1)[0].trim();
+}
+
 export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG } = {}) {
   // PowerShell `--chat ''` often drops the empty arg → parseArgs sets true.
   const rawChat = flags.chat;
@@ -618,7 +634,7 @@ export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG }
   const temaArg = flags['tema-check'];
   if (temaArg && temaArg !== true) {
     const candidate = String(temaArg);
-    temaCheck = fs.existsSync(candidate) ? fs.readFileSync(candidate, 'utf8').trim() : candidate.trim();
+    temaCheck = fs.existsSync(candidate) ? readTemaFile(candidate) : candidate.trim();
   }
   if (!temaCheck) throw new Error('--tema-check <記録文字列またはファイル> が必要です。例: --tema-check "[TEMA-CHECK] 候補: ... [/TEMA-CHECK]"');
   if (flags['nudge-text-file']) {
@@ -1100,7 +1116,7 @@ async function persistHistory(ctx) {
     // A fresh add has never attempted these events. Only sync/retries need a sheet read to deduplicate.
     const { newHistory } = ctx;
     // Never send orphan events. Preserve them locally for manual review.
-    const pending = (newHistory ?? store.history.filter(h => h._pendingSheet)).filter(hasLedgerId);
+    const pending = (newHistory ?? store.history.filter(h => h._pendingSheet && !ctx.failedIds?.has(h.id))).filter(hasLedgerId);
     try {
       // loadStore already removed matches in the snapshot. For sync, only
       // recheck events appended since then, even on very large histories.
@@ -1404,26 +1420,38 @@ async function cmdSync(flags, ctxBase = {}) {
   const counts = new Map();
   for (const row of store.items) counts.set(key(row), (counts.get(key(row)) || 0) + 1);
   const duplicates = store.items.filter(row => row._pendingSheet && counts.get(key(row)) > 1).map(row => row.id);
-  if (flags['dry-run'] || duplicates.length) {
-    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, pendingHistory: store.history.filter(h => h._pendingSheet).length, heldHistory, duplicates, sheetError: loaded.sheetError || null }));
+  if (flags['dry-run']) {
+    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, pendingHistory: store.history.filter(h => h._pendingSheet).length, heldHistory, duplicates, failedRows: [], sheetError: loaded.sheetError || null }));
     return loaded.sheetError ? 3 : duplicates.length ? 2 : 0;
   }
+  const failedRows = [];
   let synced = 0;
   if (sheets && !loaded.sheetError) {
     try {
       for (const row of store.items.filter((r) => r._pendingSheet)) {
         // Re-read before each append; never overwrite an existing sheet row.
         const values = await sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
-        if (values.some(v => String(v[0]) !== row.id && key(valuesToRow(v)) === key(row))) throw new Error('同じ相手・同じ依頼が台帳にあります');
+        if (duplicates.includes(row.id) || values.some(v => String(v[0]) !== row.id && key(valuesToRow(v)) === key(row))) {
+          failedRows.push({ id: row.id, message: '同じ相手・同じ依頼が台帳にあります' });
+          continue;
+        }
         if (!values.some((v) => String(v[0]) === row.id)) {
           assertDueAt(row);
-          await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
+          const cells = rowToValues(row);
+          try {
+            await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [cells]);
+          } catch (error) {
+            const badRequest = error.status === 400 || /^(?:Sheets POST )?HTTP 400\b/.test(error.message);
+            failedRows.push({ id: row.id, message: classifySheetError(error, config).message });
+            if (!badRequest && !/^同じ相手・同じ依頼/.test(error.message)) throw error;
+            continue;
+          }
         }
         delete row._pendingSheet;
         synced++;
         saveLocalStore(store);
       }
-      const ctx = { ...loaded, storeMode: 'sheet', config };
+      const ctx = { ...loaded, storeMode: 'sheet', config, failedIds: new Set(failedRows.map(r => r.id)) };
       await persistHistory(ctx);
       loaded.sheetFailure = ctx.sheetFailure;
       if (heldHistory && !ctx.sheetFailure) {
@@ -1436,7 +1464,7 @@ async function cmdSync(flags, ctxBase = {}) {
     }
   }
   const failed = Boolean(loaded.sheetError || store.pendingSync);
-  console.log(JSON.stringify({ ok: !failed, synced, pendingRows: store.items.filter((r) => r._pendingSheet).length,
+  console.log(JSON.stringify({ ok: !failed, synced, failedRows, pendingRows: store.items.filter((r) => r._pendingSheet).length,
     pendingHistory: store.history.filter((h) => h._pendingSheet).length, heldHistory,
     ...(failed ? loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config) : {}) }));
   return failed ? 3 : 0;
@@ -1726,6 +1754,10 @@ export async function loadConditionalData(row, spec, ctx) {
   const data = { rowsById: Object.fromEntries((ctx.store?.items || []).map((r) => [r.id, r])), errors: [] };
   const kinds = new Set((spec.detect || []).map((d) => d.kind));
   const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
+  if ((spec.detect || []).some(d => d.kind === 'kim_inbox_answered' || (d.kind === 'manual_evidence' && /ki-\d{14}-[0-9a-f]{4}/.test(d.pattern || '')))) {
+    try { data.kimInbox = mock ? (readMockData().kimInbox || {}) : readInboxForItems([row], process.env.KIM_INBOX_DIR || path.join(os.homedir(), '.claude', 'kim-inbox')); }
+    catch (e) { data.errors.push(`kim-inbox: ${e.message || e}`); }
+  }
   if (kinds.has('message_match')) {
     const fetched = await getReplyAdapter(row, ctx.adapterDeps).fetchReplies(row, row.requestedAt);
     if (fetched.ok) data.messages = fetched.messages; else data.errors.push(`message: ${fetched.error}`);
@@ -1792,6 +1824,7 @@ export async function processConditionalRow(row, spec, ctx) {
       `条件: ${spec.condition}`,
       `成立の証拠: ${ev.hits.map((h) => h.evidence).join(' / ')}`,
       `次の手: ${spec.thenAction}`,
+      ...(validateThenActionTiming(spec.thenAction) ? ['注意: 上記の出典のない送信時刻は無効。承認済みなら送信前の確認を守って今すぐ送信し、読み戻す。'] : []),
       `担当AI: ${row.ownerAi}／担当PC: ${row.ownerPc || '-'}`,
       `期限: ${spec.due}${delayNote}`,
       `起動: 担当AIはこの info を読み次第、次の手を実行し followup-ledger complete --id ${row.id} --evidence <実物> で閉じる。社外送信は承認手順を守る。`,
@@ -2311,6 +2344,16 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
 
+  try {
+    const inbox = process.env.FOLLOWUP_ADAPTER === 'mock' ? (readMockData().kimInbox || {}) : readInboxForItems(store.items, process.env.KIM_INBOX_DIR || path.join(os.homedir(), '.claude', 'kim-inbox'));
+    const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'config', 'send-timing-policy.json'), 'utf8'));
+    for (const f of findApprovedUnsent({ items: store.items, inbox, now, maxLatencyHours: policy.maxLatencyHours })) {
+      const tagged = parseSendTimeSource(specOf(store.items.find(row => row.id === f.id))?.thenAction).length > 0;
+      alerts.push(tagged && f.kind === 'APPROVED_UNSENT'
+        ? `時刻指定あり・送信状況確認 ${f.hours.toFixed(1)}時間: ${f.id}（kim-inbox ${f.inboxId}）。指定原文と予約を確認する`
+        : `${f.kind === 'APPROVED_UNSENT' ? '承認済み・未送信' : '指定元のない送信延期'} ${f.hours.toFixed(1)}時間: ${f.id}（kim-inbox ${f.inboxId}）。承認済みの社外送信はその場で送る。時刻は金さん指定・先方指定のときだけ`);
+    }
+  } catch (e) { alerts.push(`承認済み送信の確認失敗: ${e.message || e}`); }
   const stalled = store.items.filter(r => r.status === '止まった'
     && (!missingRoom(r) || allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts)));
   const escalated = store.items.filter((r) => r.status === 'エスカレーション');

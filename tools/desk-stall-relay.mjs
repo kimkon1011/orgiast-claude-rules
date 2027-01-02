@@ -31,11 +31,13 @@ export const config = (() => {
 
 const minute = 60000;
 const local = t => new Date(t + 9*3600000).toISOString().slice(0,19).replace('T',' ');
-const eligible = r => r.reason === 'ログイン切れ' || r.reason === '応答なし' && r.sinceMinutes >= 15;
+const soon = 'ログイン期限間近';
+const eligible = r => r.reason === soon || r.reason === 'ログイン切れ' || r.reason === '応答なし' && r.sinceMinutes >= 15;
 const safeId = id => typeof id === 'string' && /^[\w.:~-]{1,128}$/.test(id) && redactAll(id) === id ? id : null;
 
 export function body(rows) {
-  const blocks = rows.map(({pc,reason,sinceMinutes,lastSeenAt}) => {
+  const blocks = rows.map(({pc,reason,sinceMinutes,lastSeenAt,loginExpiresAt}) => {
+    if (reason === soon) return `更新が必要なPC: ${pc}（理由: ${reason}、期限 ${local(loginExpiresAt)} 日本時間。今は動いています）\nお願い: 期限が切れる前のログインのし直しです。まず①を実行し、結果が needs-login なら②で承認してください。再起動は不要です。`;
     const last = lastSeenAt == null ? '不明' : local(new Date(lastSeenAt).getTime())+' 日本時間';
     const request = reason === 'ログイン切れ' ? 'ログイン切れです。まず①で状態を確認してください。' : pc + ' で①から進めてください。';
     return `止まっているPC: ${pc}（理由: ${reason}、${sinceMinutes ?? '不明'}分前から。最後の応答 ${last}）\nお願い: ${request}`;
@@ -71,6 +73,7 @@ export function desk(home, env = process.env) {
         (error,stdout) => {
           try {
             if (error && !Number.isInteger(error.code)) throw Error();
+            if (error && args[0]==='stalls') return accept({code:error.code});
             accept({code:error?.code ?? 0,data:JSON.parse(stdout)});
           } catch { reject(Error('窓口の応答が不正')); }
         });
@@ -78,6 +81,8 @@ export function desk(home, env = process.env) {
   }
   return {
     async stalls(signal) {
+      const result = await cmd(['stalls','--login-soon','--json'],signal);
+      if (result.code === 0) return result.data;
       const {code,data} = await cmd(['stalls','--json'],signal);
       if (code !== 0) throw Error();
       return data;
@@ -153,7 +158,9 @@ function validate(rows) {
   if (!Array.isArray(rows) || new Set(rows.map(r=>r.pc)).size !== rows.length) throw Error();
   for (const r of rows) {
     if (typeof r.pc !== 'string' || !/^\d{3}$/.test(r.pc) ||
-        !['応答なし','ログイン切れ','使用量の調整中','準備中','未導入'].includes(r.reason) ||
+        !['応答なし','ログイン切れ',soon,'使用量の調整中','準備中','未導入'].includes(r.reason) ||
+        r.reason === soon && (!Number.isSafeInteger(r.loginExpiresAt) || r.loginExpiresAt <= 0 ||
+          !Number.isFinite(new Date(r.loginExpiresAt + 9*3600000).getTime())) ||
         !(r.sinceMinutes == null || Number.isSafeInteger(r.sinceMinutes) && r.sinceMinutes >= 0) ||
         r.lastSeenAt != null && !Number.isFinite(new Date(r.lastSeenAt).getTime())) throw Error();
   }
@@ -337,14 +344,15 @@ export async function run(opts = {}) {
       try {
         fs.mkdirSync(dir,{recursive:true});
         fs.writeFileSync(join(dir,'latest-desk-stalls.md'),[new Date(now()).toISOString(),
-          ...rows.map(r=>r.pc+' '+r.reason+' '+(r.sinceMinutes??'?')+'分'),rows.length+'件'].join('\n'));
+          ...rows.map(r=>r.pc+' '+r.reason+' '+(r.reason===soon ? '期限 '+local(r.loginExpiresAt)+' 日本時間' : (r.sinceMinutes??'?')+'分')),rows.length+'件'].join('\n'));
       } catch { event('見回り用ファイルの保存失敗'); }
       try { ready=await online(); }
       catch { ready=false; event('Beeper の確認に失敗'); }
       signal.throwIfAborted();
       let claim;
       try {
-        const reply=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.map(r=>[r.pc,r.reason]))},signal);
+        // 共有側の順番取りは知らない理由を全体ごと拒否する。期限間近のPCは動いているので停止として渡さない。
+        const reply=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.filter(r=>r.reason!==soon).map(r=>[r.pc,r.reason]))},signal);
         const record=x=>x && typeof x==='object' && !Array.isArray(x);
         if (reply?.ok!==true || reply.watch!==1 || ('id' in reply &&
             (typeof reply.id!=='string' || !reply.id.trim() || !record(reply.state) ||
@@ -377,10 +385,15 @@ export async function run(opts = {}) {
     delete state.listError;
     const {pcs} = state;
     for (const pc of Object.keys(pcs)) {
-      if (!rows.some(r=>r.pc===pc)) { delete pcs[pc]; event('復旧',[pc]); }
+      const row=rows.find(r=>r.pc===pc);
+      if (!row) { delete pcs[pc]; event('復旧',[pc]); }
+      else if ((pcs[pc].reason===soon && ['ログイン切れ','応答なし'].includes(row.reason)) ||
+               (row.reason===soon && ['ログイン切れ','応答なし'].includes(pcs[pc].reason))) delete pcs[pc];
     }
     const targets = rows.filter(eligible);
-    const due = r => !pcs[r.pc]?.uncertain && (!pcs[r.pc]?.relayCount ||
+    // 更新成功後も窓口には最大10分ほど古い期限が残る。
+    const due = r => !(r.reason===soon && pcs[r.pc]?.recoveredAt != null && now()-pcs[r.pc].recoveredAt < 15*minute) &&
+      !pcs[r.pc]?.uncertain && (!pcs[r.pc]?.relayCount ||
       pcs[r.pc].relayCount < 3 && now()-pcs[r.pc].relayedAt >= 60*minute);
     if (dryRun) {
       const preview = targets.filter(due);
@@ -400,7 +413,7 @@ export async function run(opts = {}) {
       const {pc,reason,sinceMinutes} = r;
       const p = pcs[pc] ??= {reason,firstSeenAt:now(),relayedAt:null,relayCount:0,lastMessageId:null,notifiedKimAt:null};
       p.reason=reason;
-      if (p.firstRelayAt != null && p.notifiedKimAt == null && now()-p.firstRelayAt >= 30*minute) {
+      if (reason !== soon && p.firstRelayAt != null && p.notifiedKimAt == null && now()-p.firstRelayAt >= 30*minute) {
         const duration = sinceMinutes ?? Math.floor((now()-p.firstSeenAt)/minute);
         const count = p.uncertain ? `グロボへの依頼は${p.relayCount}回で、最後の送信は未確認です。` :
           `グロボへ ${p.relayCount} 回依頼しましたが、まだ戻っていません。`;
@@ -411,7 +424,7 @@ export async function run(opts = {}) {
         save();
       }
       if (!due(r)) return false;
-      if (reason !== '応答なし' || p.relayCount || p.attempted && !p.pending) return true;
+      if (reason !== '応答なし' && reason !== soon || p.relayCount || p.attempted && !p.pending) return true;
       p.attempted=true;
       save();
       await checkpoint();
@@ -432,7 +445,11 @@ export async function run(opts = {}) {
         return false;
       }
       delete p.pending;
-      if (recovered(result)) { event('復旧処理成功',[pc]); return false; }
+      if (recovered(result)) {
+        if (reason === soon) p.recoveredAt=now();
+        event('復旧処理成功',[pc]);
+        return false;
+      }
       event(result.exitCode===3 || result.state==='noack' ? '受け取りなし' : '復旧未完了',[pc]);
       return true;
     }));

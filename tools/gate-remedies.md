@@ -29,23 +29,23 @@ PreToolUse gate: 人へ自動で届く通知と定期実行を同時に新設す
 
 ## external-channel-unmonitored-gate
 
-Stop gate: 外部チャネル（LINE/Discord/Beeper）の返信待ち promise を検出し、auto-progress の監視が未登録の場合に block する。
+LINE・Discord・Beeper などで返信を待つ約束を応答文から検出する。ゲート自体は監視の登録状況を照合しない。
 
-- block されたら、返信待ちの外部チャネルに対して `auto-progress-external-check.mjs` を使った監視を事前に登録する。
-- 既に監視済みで block が誤検出の場合は、応答にその説明を加えて再送する。
+- 対象チャネルとスレッドの監視を確認し、未登録なら `tools/auto-progress-external-check.mjs` を check に指定して auto-progress に登録する。
+- 登録済みなら重複登録せず、確認した監視対象と登録結果を報告する。
 - 詳細: `docs/x-0045-missing-gates.md` 優先3「外部チャネル未監視型」
 
 ## silent-check-failure-gate
 
 Stop gate: auto-progress check の応答に障害信号（exit code 1以上／MODULE_NOT_FOUND）が含まれているのに成功を主張している場合に warn する。
 
-- warn されたら、当該 check の実ログ（Vercel/gh run view）を直接照会し、沈黙故障か否かを確認す��。
+- 対象の check の実行ログで終了コードとエラー内容を確認する。実行に失敗していたら原因を修正し、再実行の結果を確認してから報告する。
 - 本当に成功している場合は、障害信号が誤検出である根拠を応答に含める。
 - 詳細: `docs/x-0045-missing-gates.md` 優先1「見張りの沈黙故障型」
 
 ## stale-worktree-gate
 
-PreToolUse gate: 実行元の cwd が nightly-repo 以外の古い worktree/別クローンで、かつ定期ジョブ系コマンドを実行しようとしている場合に block する。
+実行元のパスが `auto-session-repo`、`wt-*`、`orgiast-main`、`Downloads/orgiast-claude-rules` に該当すると、定期ジョブ以外のコマンドも制限される。
 
 - block されたら、cwd を nightly-repo に変更して再実行する。
 - 意図的に別ツリーで実行する必要がある場合は、読み取り専用コマンド／管理操作／dry-run に限定する。
@@ -287,7 +287,7 @@ node tools/lane-doctor.mjs --probe で状態更新し、node tools/codex-do.mjs 
 
 ## settings-quality-guard
 
-effortLevel を medium/high、model を既定監督モデルに戻す。
+組織指示5番に従い、effortLevel が low・未設定なら既定の medium に戻す。high は設計・横断調査のセッションのみ。model は既定監督モデルに戻す。
 
 ## stop-gate
 
@@ -338,6 +338,10 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 - memory と ~/.claude/playbooks も参照し、成功した実測手順を優先する。
 - 該当なしの場合は検索語を明記し、検索しても意味が無い場合のみ `[PASTLOG-OK] <理由>` を書く。
 
+## schedule-reality-gate
+
+その場で作業して結果を書く。待つ場合は `待つ理由:` に続けて理由（相手の返事・定時タスク・上限の解除・営業日・承認）を書く。
+
 ## past-session-absence-gate
 
 - 過去の会話を尋ねられて「無い」と答える前に `node tools/past-session-search.mjs <語>` を実行する。
@@ -373,6 +377,10 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 
 作業や委譲の完了を待つ旨と、その完了後に行う作業を残したままターンを閉じず、当ターン内に完了まで進める。待機が不要なら、そのまま次の作業へ進めて結果まで報告する。
 
+「返信があれば〜に進めます」（REPLY_IF）で承認不要の作業を止めない。進められる作業は当ターン内で完了まで実行して結果を報告する。社外送信・削除・課金・支払い・権限変更・契約の承認手順は変えない。【kim 確認用の全文】と対象操作がある承認依頼や、操作と承認者を明記した承認待ちに続く実行は差し戻さない。「返信は不要です」は例外にならない（宣言だけで止まる形は下の ANNOUNCE_STOP が拾う）。
+
+「このまま進めます」「まず〜を確認します」等の宣言（ANNOUNCE_STOP）で応答を終えない。宣言した作業を当ターン内で実行し、結果（実データ）まで書いてから終える。
+
 コードブロック・引用行は対象外。既存 Stop runner から呼ぶため Stop hook 設定の追加登録は不要。`ORGIAST_DEFERRAL_WAIT_GATE=0` で無効化できる。既存 rollout に従い pilot PC は即時 block、他PCは配布日と初回受領から7日間の観察後に block。
 
 ## urgent-blocker-wait-gate
@@ -392,6 +400,16 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 ## no-response-gate
 
 差し戻されたら、直近の入力を読み、依頼を進めるか質問に答える。同じゲートの Stop フィードバックに対する再試行では、再度の差し戻しを行わない。
+
+## warning-without-ledger-gate
+
+警告や先送りの文とその前後1文に、実行の証拠（PR の URL、送信ID、受付番号、messageID、読み戻し・実測の値）か実体台帳の `RL-<id>` を書く。引用、コード、事故・事実・経緯の説明、質問、解決済みの報告は対象外。Stop では軽い指摘として返し、作業の実行や承認の判定には介入しない。
+
+例として `node tools/reality-ledger.mjs warn --title "受付確認" --owner 011 --probe-kind file-regex --probe "receipt.txt|受付番号[0-9]+" --done true --next "受付記録を照合する"` の出力を使う。同じ件名と担当席で更新できる。期限は `--deadline ISO`、金さんの指摘がきっかけなら `--prompted` を付ける。
+
+- `tick --dry-run` で自席の実測値・差分・次の段を確認する。通常の `tick` では履歴を保存し、担当席または振替先の指示ファイルに追記する。`list --open --json` で未完了を、`summary-line` で日次の件数を読む。
+- `file-regex` は gb-reports 内の相対パス、`url-contains` は URL を指定し、いずれも `|検索値` と `--done true`（不一致で完了なら `false`）を使う。認証 Cookie は HTTPS の担当席で `--auth-env 環境変数名` から読む。`command` は担当席で読み取り専用のコマンドを登録する。空白を含む引数は JSON 配列にし、完了条件は標準出力の完全一致、`contains:` または `regex:` を使う。秘密は引数や出力に含めない。
+- `manual-evidence` は `close RL-<id> --evidence "実物の記録"` で閉じる。本人の操作が必要なら `warn` に `--human-step --grobo-request <id> --place <画面> --step <操作> --prepared-at <ISO> --verify-probe <確認方法>` を付ける。`ready-check RL-<id>` はグロボの停止記録、場所、1〜3手、30分以内の準備、確認方法を照合する。`push RL-<id> --dry-run` はプレビュー専用。通常の push は初回だけスマホ通知キューに積み、以後はふわへの依頼案と15分の予定案を順に出す。
 
 ## unregistered-promise-gate
 
@@ -533,6 +551,12 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 - block された理由を `state.json` の該当エントリ（`blockCode`・`blockedAt`・statusReason）で確認する。
 - **GATE_BLOCKED**: メール経路が DWD でないか、下書きと承認内容が一致しない。`node tools/send-ledger.mjs status` で台帳の状態を確認し、経路・下書き・承認を修正して `node tools/send-ledger.mjs execute <id>` を再実行する。
 - **APPROVAL_UNVERIFIED**: 承認が最新の kim 発言と一致しない。承認チャットで最新のやり取りを確認し、必要なら再承認を得る。
+- **DUP_SAME_ORG** は同じ会社の別宛先への同じ用件です。先に送った分の扱いを金さんに確認し、両方に送る場合は明示の承認を得ます。
+- **HELD_FOR_CHANGE** は保留または差し替え済みです。台帳の理由を確認し、差し替え前の行からは送りません。
+- **CHANGED_AFTER_APPROVAL** は承認後の取消・修正指示です。変更後の宛先と全文を提示し直し、改めて承認を得ます。
+- 個別に保留するには `node tools/send-ledger.mjs hold <id> --reason "<理由>" --by <名前>` を実行します。
+- ドメイン宛ての未解消行をまとめて保留するには `node tools/send-ledger.mjs hold --domain <ドメイン> --reason "<理由>" --by <名前>` を実行します。
+- 保留の解除には `node tools/send-ledger.mjs release <id> --by <名前>` を使います。送信実行時に承認を再照合します。
 - **SEND_ERROR / READBACK_MISSING**: Gmail API の一時エラーまたは送信実績の読み戻しが未完了。`node tools/send-ledger.mjs status` で確認後、次の watch 実行で再試行される。
 - **ADDRESS_UNRESOLVED**: 送信先アドレスが未解決。`node tools/send-ledger.mjs set-address <id> --to <addr> --by <名前>` でアドレスを設定する。
 - **BODY_MISMATCH**: 下書きの本文・宛先・件名が承認時と異なる。下書きを承認時の内容に修正して再実行する。
@@ -547,5 +571,20 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 - 「送って」の2段階を区別する: 通常の「送って」は requiresRecheck=true（送る前にゲートを全部通し直す）。「チェックを承知で送れ」「今すぐ絶対におくれ」などの明示の上書き表現は、確認後・金さん本人のときだけ override（根拠を保存）。
 - 経路の棚卸し（`route`/`routes`）: グロボの送信カード・鍵経路のGmail・ふわのDWD・他PC・止めたAI自身の再送を `unchecked` で作る。確かめていない経路を「無い」と扱わない。可の経路が見つかったら、その場で金さんへ提示し実行に移す（数時間待たせない）。
 - 二重送信の防止: カード押下とチャット指示が重なっても各宛先1回だけ。`can-send --sent-count` で送信済みフォルダの実数を必須にする。
+- **RECIPIENT_NOT_APPROVED**（終了値2）は承認外の宛先です。変更後の宛先を含めて承認を取り直します。
+- **INTENT_ALREADY_SENT**（終了値3）は差し替え前の宛先へ送信済みです。送信済みの記録を照合し、再送の要否を金さんに確認します。
+- **CLAIM_ACTIVE**（終了値3）は同じ宛先または同じ会社へ送信中です。処理結果を確認し、再試行前に送信済みを数え直します。
 - `watch --once` は `send-ledger.mjs watch` からも1周ごとに呼ばれる（sweep）。未完チケットの放置・承認済み未送信・未確認経路の放置を chase として検出し、ふわ宛ての outbox 文を作る。
 - `status` / `report` で状態と送信報告を確認する。
+
+## recipient-history
+
+`node tools/recipient-history-check.mjs --to <宛先> --body-file <本文> --json` で履歴を再確認する。検索失敗なら対象のメールボックスと読み取り権限を確認して再実行する。候補の件名・最終日・受信履歴から今回の担当者を特定し、宛先と宛名を直す。先方指定などで窓口を使う場合は `--ack-recipient "<具体的な理由を10文字以上>"` を付ける。承認時は検索結果と例外理由を添える。
+
+## approved-send-timing-gate
+
+承認済みの送信はその場で進める。金さん・先方の時刻指定がある場合は指定原文を `[送信時刻: 金さん指定「原文」]` または `[送信時刻: 先方指定「原文」]` として添え、`node tools/approved-send-watch.mjs scan-text --file <本文>` で再検査する。
+
+## outbound-premise
+
+根拠のない条件を削るか、お客様の発言を日時・発言者とともに保存し、`--premise-source <ファイル>` を出典ごとに指定して再確認する。例外は `--ack-premise "<確認した理由を10文字以上>"` に記録する。出典や例外理由は送信時にも指定する。どちらの例外も社外送信の承認を代替しない。

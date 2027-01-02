@@ -96,3 +96,14 @@ test('既存ファイルがなければフォルダに multipart で作成し読
   assert.ok(upload.body.includes(block));
   assert.equal(mock.calls[2].url.pathname, '/drive/v3/files/created');
 });
+
+test('見出しだけなら標準化し、ID不一致・複数指示はDriveを呼ぶ前に拒否する', async () => {
+  const mock = mockDrive();
+  const heading = '## 指示 ' + orderId;
+  for (const invalid of [heading + '\n指示ID: ' + oldId, block + '\n## 指示 ' + oldId]) {
+    await assert.rejects(appendDriveOrder({ pc: '011', block: invalid, deps: mock.deps }), /ちょうど1つ/);
+  }
+  assert.equal(mock.calls.length, 0);
+  await appendDriveOrder({ pc: '011', block: heading, deps: mock.deps });
+  assert.equal(mock.body(), oldBody + '---\n' + heading + '\n指示ID: ' + orderId + '\n');
+});

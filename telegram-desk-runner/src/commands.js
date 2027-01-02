@@ -1,5 +1,5 @@
 export const runnerVersion = '2b';
-export const limits = Object.freeze({ ping:10000, status:30000, recover:90000, 'log-tail':10000, 'sync-now':600000, 'poke-runner':10000 });
+export const limits = Object.freeze({ ping:10000, status:30000, recover:150000, 'log-tail':10000, 'sync-now':600000, 'poke-runner':10000 });
 
 export function validCommand(kind, args = {}) {
   if (typeof kind !== 'string' || !Object.hasOwn(limits,kind)

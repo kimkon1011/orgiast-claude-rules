@@ -222,3 +222,12 @@ test('日次TOP3: ローカルジョブ席はスケジュールタスクの問�
   assert.equal(isLocalJobSeat('task', () => ({ status: 1 })), false);
   assert.equal(isLocalJobSeat('task', () => { throw new Error('boom'); }), false);
 });
+
+test('日次TOP3: キャッシュの有無や鮮度で配達担当を誤判定しない', () => {
+  for (const [asOf, expected] of [[null, 'never'], ['2026-09-02', 'ok'], ['2026-08-31', 'stale']]) {
+    const other = evaluateTop3Delivery(asOf, top3Now, false);
+    assert.equal(other.status, 'skip');
+    assert.doesNotMatch(other.line, /🚨/);
+    assert.equal(evaluateTop3Delivery(asOf, top3Now, true).status, expected);
+  }
+});

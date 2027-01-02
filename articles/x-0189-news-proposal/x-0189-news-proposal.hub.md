@@ -1,6 +1,11 @@
 # X-0189: AIニュース提案 — 検索結果集約
 
-> 生成日: 2026-12-27 | 状態: 初稿（記事案1の主要数値は出典確認済み） | 参照: [Zenn: Claude Code prompt cache cost analysis](https://zenn.dev/studist/articles/claude-code-prompt-cache-cost-analysis)
+> 生成日: 2026-12-27 | 状態: 記事案1 初稿完了（企画書＋アウトライン＋本文シード） | 記事案2 未着手 | 参照: [Zenn: Claude Code prompt cache cost analysis](https://zenn.dev/studist/articles/claude-code-prompt-cache-cost-analysis)
+
+## 進捗（2026-12-28 02:30 追記）
+- 記事案1（キャッシュ比較）: ✅ 企画書・初稿完了 → `x-0189-01-cache-comparison/`
+  - `article-plan.md`（企画書: ターゲットKW・タイトル候補・構成案・検証出典）
+  - `article-seed.md`（初稿: 3社比較シミュレーション4ケース・New Relic事例・実践3原則・2027年展望）
 
 ## 検索テーマ
 AI Claude, Codex, Gemini, Grok — キャッシュ, 委譲, コスト削減, 手順, 実測
@@ -129,6 +134,11 @@ AI Claude, Codex, Gemini, Grok — キャッシュ, 委譲, コスト削減, 手
 ---
 
 ## 次にやること（朝のセッションへ）
-1. 優先度1〜2の記事案について、それぞれの「企画書（intro + アウトライン）」を作成
-2. 各自の記事フォルダ（x-0189-01-cache-comparison/ など）を作成
-3. 各記事のターゲットKW・タイトル候補・構成案を固める
+~~1. 優先度1〜2の記事案について、それぞれの「企画書（intro + アウトライン）」を作成~~ → ✅ 2026-12-28 記事案1完了
+~~2. 各自の記事フォルダ（x-0189-01-cache-comparison/ など）を作成~~ → ✅ 2026-12-28
+~~3. 各記事のターゲットKW・タイトル候補・構成案を固める~~ → ✅ 2026-12-28（記事案1のみ）
+4. **記事案1の公開準備（朝セッション）**: 以下を確認・実行
+   - 出典の一次確認（記事案1はすべてもともと一次出典を使用済み）
+   - 日本語表現・読みやすさの最終ブラッシュアップ
+   - Zenn公開用のタグ・アイキャッチ画像設定
+   - 必要に応じて記事案2以降にも着手

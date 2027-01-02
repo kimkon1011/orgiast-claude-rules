@@ -31,6 +31,7 @@ export function compactMessage(message) {
     from: headerValue(message?.payload, 'from'),
     to: headerValue(message?.payload, 'to'),
     cc: headerValue(message?.payload, 'cc'),
+    rfcMessageId: headerValue(message?.payload, 'Message-ID').trim() || null,
     subject: headerValue(message?.payload, 'subject'),
     listUnsubscribe: headerValue(message?.payload, 'list-unsubscribe'),
     snippet: String(message?.snippet || '').replace(/\s+/g, ' ').trim(),
@@ -105,7 +106,7 @@ export async function searchGmail({ user, query, max = 10, withBody = false, bod
       try {
         if (skipId(stub.id)) { pending.delete(stub.id); continue; }
         const metadata = !withBody || !!shouldFetchBody;
-        let message = await gmail(token, `/messages/${stub.id}?format=${metadata ? 'metadata' : 'full'}${metadata ? '&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe' : ''}`, fetchImpl, retryOptions);
+        let message = await gmail(token, `/messages/${stub.id}?format=${metadata ? 'metadata' : 'full'}${metadata ? '&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=Message-ID' : ''}`, fetchImpl, retryOptions);
         let compact = compactMessage(message);
         if (withBody && (!shouldFetchBody || shouldFetchBody(compact))) {
           if (metadata) message = await gmail(token, `/messages/${stub.id}?format=full`, fetchImpl, retryOptions);
@@ -162,7 +163,7 @@ export function createGmailReader({ user, fetchImpl = gwsFetch, getToken = getDr
     const token = await ensureToken();
     const retryOptions = { signal, timeoutMs, sleepImpl };
     // 常に metadata で取り、その後に最後のメッセージだけ本文を取る
-    const data = await gmail(token, `/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe`, fetchImpl, retryOptions);
+    const data = await gmail(token, `/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=Message-ID`, fetchImpl, retryOptions);
     let messages = (data.messages || []).map(compactMessage);
     if (withBody && messages.length > 0) {
       const lastMsgId = data.messages?.at(-1)?.id;

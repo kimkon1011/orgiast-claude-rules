@@ -26,6 +26,10 @@ export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), 
   const keepDeny = readKeepDeny(keepDenyFile);
   if (keepDeny && !keepDeny.has(name)) return 'warn';
   const entry = manifest?.gates?.[name];
+  if (name === 'human-input-inventory-gate' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '20270102-2054-000: 本人への依頼前にグロボの停止記録を必須にする') return 'deny';
+  if (name === 'goal-pace-gate' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-11-18 kim 指示: 目標の暗黙縮小とペース放置を全PC全アカウントで停止') return 'deny';
   if (name === 'recurrence-procedure-gate' && entry?.rollout === 'deny'
     && entry.immediatePolicy === 'R-180 再発防止の手順省略を差し戻す') return 'deny';
   if (name === 'claim-gate-stop' && entry?.rollout === 'deny'

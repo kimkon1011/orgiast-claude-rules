@@ -26,7 +26,7 @@ function fixture(name) {
   return { dir, home, repo };
 }
 
-function runBootstrap(fix, target, args = [], extraEnv = {}, shell, bootstrap = script) {
+function runBootstrap(fix, target, args = [], extraEnv = {}, shell, bootstrap = script, setup = []) {
   const windowsPowerShellDir = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0`;
   const launcher = join(fix.dir, `invoke-bootstrap-${++launcherSequence}.ps1`);
   const psQuote = (value) => `'${String(value).replaceAll("'", "''")}'`;
@@ -42,6 +42,7 @@ function runBootstrap(fix, target, args = [], extraEnv = {}, shell, bootstrap = 
     "$env:ORGIAST_NIGHTLY_NO_SELF_UPDATE = '1'",
     "$env:ORGIAST_NIGHTLY_NO_GIT_FALLBACK = '1'",
     ...extraEnvLines,
+    ...setup,
     `& ${psQuote(bootstrapPath)} -Target ${psQuote(targetPath)}${shellArgument} -TargetArguments $args`,
     'exit $LASTEXITCODE',
     '',
@@ -329,11 +330,13 @@ test('self-update replaces the installed script through a same-directory tempora
 test('hidden runner derives its log name from the target script, not the bootstrap wrapper', () => {
   const source = readFileSync(hiddenRunner, 'utf8');
   assert.match(source, /For i = 1 To args\.Count - 1/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"ps1"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"mjs"/);
-  assert.match(source, /GetExtensionName\(args\(i\)\).*"js"/);
-  assert.match(source, /GetFileName\(args\(i\)\)\) <> "nightly-bootstrap\.ps1"/);
-  assert.match(source, /baseName = fso\.GetBaseName\(args\(i\)\)/);
+  const helper = source.match(/Function ScriptBaseName\(fsoRef, token\)[\s\S]*?End Function/)?.[0];
+  assert.match(helper, /ext = LCase\(fsoRef\.GetExtensionName\(token\)\)/);
+  assert.match(helper, /If ext = "ps1" Or ext = "mjs" Or ext = "js" Then/);
+  assert.match(helper, /If LCase\(fsoRef\.GetFileName\(token\)\) <> "nightly-bootstrap\.ps1" Then\s+ScriptBaseName = fsoRef\.GetBaseName\(token\)/);
+  assert.match(source, /found = ScriptBaseName\(fso, args\(i\)\)\s+If found <> "" Then Exit For/);
+  assert.match(source, /If found = "" Then\s+For i = 1 To args\.Count - 1\s+tokens = Split\([^\r\n]+args\(i\)[^\r\n]+\s+For j = 0 To UBound\(tokens\)\s+found = ScriptBaseName\(fso, tokens\(j\)\)/);
+  assert.match(source, /If found <> "" Then baseName = found/);
   assert.match(source, /baseName = fso\.GetBaseName\(exePath\)/);
   assert.doesNotMatch(source, /baseName = fso\.GetBaseName\(args\(1\)\)/);
 });
@@ -497,6 +500,33 @@ test('six concurrent runs retain every start and target-execution log line', { s
   assert.equal((log.match(/nightly-bootstrap \/ ok:開始/g) || []).length, 6, log);
   assert.equal((log.match(/対象実行 \/ ok:target\.ps1 終了コード=0/g) || []).length, 6, log);
   assert.doesNotMatch(log, /対象が見つからない/);
+});
+
+test('boosts BelowNormal during fetch and restores it before the target', { skip: process.platform !== 'win32' }, () => {
+  const fix = fixture('mutex-priority');
+  mkdirSync(join(fix.repo, '.git'));
+  const target = join(fix.dir, 'target.ps1');
+  const trace = join(fix.dir, 'priority.txt');
+  writeFileSync(target, [
+    '$priority = (Get-Process -Id $env:BOOTSTRAP_PID -ErrorAction Stop).PriorityClass',
+    'Add-Content -LiteralPath $env:PRIORITY_TRACE -Value $priority -Encoding ASCII',
+  ].join('\r\n'));
+  writeFileSync(join(fix.dir, 'git.cmd'), [
+    '@echo off',
+    'if "%~3"=="fetch" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0target.ps1"',
+    'exit /b 0',
+  ].join('\r\n'));
+  const result = runBootstrap(fix, target, [], {
+    PATH: fix.dir + String.raw`;C:\Windows\System32\WindowsPowerShell\v1.0`,
+    PRIORITY_TRACE: trace,
+  }, undefined, script, [
+    '$env:BOOTSTRAP_PID = $PID',
+    "$process = Get-Process -Id $PID",
+    "$process.PriorityClass = 'BelowNormal'",
+    "if ((Get-Process -Id $PID).PriorityClass -ne 'BelowNormal') { exit 2 }",
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readFileSync(trace, 'ascii').trim().split(/\r?\n/), ['Normal', 'BelowNormal']);
 });
 
 test('mutex timeout logs a warning and continues with the existing target', { skip: !hasPowerShell }, async () => {

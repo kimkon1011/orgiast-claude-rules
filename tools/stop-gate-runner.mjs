@@ -8,6 +8,7 @@ import { evaluatePastSessionAbsence } from './past-session-absence-gate.mjs';
 import { judgeDeliverableDriveLink, registerDeliverableCheck } from './deliverable-drive-link-gate.mjs';
 import { evaluateInvitePermissions } from './hooks/discord-invite-permission-gate.mjs';
 import { evaluateNoResponse } from './no-response-gate.mjs';
+import { evaluateGroboRoute } from './lib/grobo-route-check.mjs';
 import { applyNamedGatePolicy } from './gate-runtime.mjs';
 import os from 'node:os';
 import { evaluateProgressCron } from './progress-cron-gate.mjs';
@@ -62,6 +63,9 @@ import { judge as judgeThirdPartyNudge } from './third-party-nudge-gate.mjs';
 import { evaluateShallowAnswer } from './shallow-answer-gate.mjs';
 import { judgeTurnLanguage } from './response-language-gate.mjs';
 import { evaluateUnregisteredPromise } from './unregistered-promise-gate.mjs';
+import { evaluateWarningWithoutLedger } from './warning-without-ledger-gate.mjs';
+import { evaluateHumanInputText } from './lib/human-input-inventory.mjs';
+import { evaluateSendTimingText } from './lib/send-timing.mjs';
 import { appendStopLedger, registerStopViolation, CAP_CONTEXT, splitRepeatedGateBlocks } from './lib/stop-recheck.mjs';
 import { stripInboxSection } from './lib/inbox-section-filter.mjs';
 import { stripTrailingJournalAnswers } from './lib/strip-trailing-journal.mjs';
@@ -83,11 +87,12 @@ const home = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || proces
 // 共通の再試行上限（1ターン2回）を迂回していた専用ゲート（kim-inbox-relay・成果物リンク）にも同じターン内の上限を掛ける。
 export const SPECIAL_GATE_MAX_BLOCKS_PER_TURN = 2;
 // Warning-only: report-length, url-account, message-locator, third-party-nudge,
-// seat-name, shallow-answer, unregistered-promise; piggyback hints and the retry
+// seat-name, shallow-answer, unregistered-promise, warning-without-ledger,
+// silent-check-failure; piggyback hints and the retry
 // preface are never independent blocking reasons. Keep permission guards and
 // separately registered mail-send-approval/delete-approval/api-billing/
 // app-llm-cost/lane-repair-first gates blocking, outside this rewrite budget.
-export const LIGHT_GATES = ['report-length-gate', 'url-account-gate', 'message-locator-gate', 'third-party-nudge-gate', 'seat-name-gate', 'shallow-answer-gate', 'unregistered-promise-gate', 'silent-check-failure-gate'];
+export const LIGHT_GATES = ['report-length-gate', 'url-account-gate', 'message-locator-gate', 'third-party-nudge-gate', 'seat-name-gate', 'shallow-answer-gate', 'unregistered-promise-gate', 'silent-check-failure-gate', 'warning-without-ledger-gate'];
 export const FORM_GATES = ['handoff-quality-gate', 'manual-request-fullsteps-gate', 'manual-request-evidence-gate', 'handoff-info-guard', 'handoff-branch-coverage-gate', 'user-burden-gate', 'handoff-investigation-gate'];
 // Exempt presentation/repetition only. Permission, evidence, outstanding work and
 // other operational checks must still run on automatic periodic turns.
@@ -131,6 +136,15 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['message-locator-gate', () => { const result = judgeMessageLocator(ctx.assistantText); return result.triggered ? { decision: 'block', reason: messageLocatorReason(result.missing, result.line), code: 'MSG-LOCATOR' } : { decision: 'pass' }; }],
     ['decision-research-gate', () => { const result = judgeDecisionResearch(ctx.assistantText); return result.triggered ? { decision: 'block', reason: decisionResearchReason(result.missing), code: 'RESEARCH-FIRST' } : { decision: 'pass' }; }],
     ['unverified-checkable-fact-gate', () => evaluateUnverifiedCheckable({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw })],
+    ['grobo-route-stop', () => {
+      // 受信箱も対象。途中経過や書き直し前の依頼は含めない。
+      const rejects = evaluateGroboRoute(ctx.finalText ?? ctx.assistantText).findings.filter(f => f.severity === 'reject');
+      if (!rejects.length) return { decision: 'pass' };
+      return {
+        decision: 'block', reasonCodes: rejects.map(f => f.code),
+        reason: rejects.map(f => `${f.message}\n該当文: ${[...f.sentence].slice(0, 80).join('')}`).join('\n')
+      };
+    }],
     ['user-task-delegation', () => { const result = judgeUserTaskDelegation(ctx.assistantText); return result.triggered ? { decision: 'block', reason: userTaskDelegationReason(result.missing), code: 'USER-TASK-DELEGATION' } : { decision: 'pass' }; }],
     ['negative-claim-gate', () => { const result = evaluateNegativeClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && configuredMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
     ['external-state-claim-gate', () => { const result = evaluateExternalStateClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && externalStateMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
@@ -158,6 +172,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['urgent-blocker-wait-gate', () => judgeUrgentBlockerWait(ctx.assistantText, { sessionId: ctx.sessionId, home: home() })],
     ['third-party-nudge-gate', () => judgeThirdPartyNudge(ctx.assistantText)],
     ['unregistered-promise-gate', () => evaluateUnregisteredPromise(ctx.assistantText, { sessionId: ctx.sessionId, transcriptRaw: ctx.transcriptRaw, home: home() })],
+    ['warning-without-ledger-gate', () => evaluateWarningWithoutLedger(ctx.assistantText)],
     ['external-channel-unmonitored-gate', () => evaluateExternalChannelPromise(ctx.assistantText)],
     ['progress-cron-gate', () => evaluateProgressCron(ctx.input, { home: home() })],
     ['next-action-gate', () => judgeNextAction(ctx.assistantText, ctx.transcriptRaw, { ...ctx.input, session_id: ctx.sessionId }, { turnText: ctx.turnText })],
@@ -166,13 +181,31 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['substitute-capability-gate', () => judgeSubstituteCapability(ctx.assistantText)],
     ['session-close-target-gate', () => judgeLaunchTarget(ctx.assistantText, blocks(currentTurnEntries(ctx.transcriptRaw), 'tool_use'))],
     ['doc-link-drive-guard', () => { const hits = findLocalDocLinks(ctx.assistantText); if (hits.length) return { decision: 'block', reason: formatDocLink(hits), code: 'DOC-LINK' }; const bare = findBareLocalDocPaths(ctx.assistantText); return bare.length ? { decision: 'block', reason: formatBarePathMessage(bare), code: 'DOC-LINK' } : { decision: 'pass' }; }],
+    ['approved-send-timing-gate', () => {
+      if (process.env.APPROVED_SEND_TIMING_GATE === 'off' || !evaluateSendTimingText(ctx.finalText ?? ctx.assistantText).violations.length) return { decision: 'pass' };
+      return { decision: 'block', code: 'APPROVED-SEND-TIMING', reason: '承認済みの社外送信を先の日時に回していないか。承認を受けたらその場で送る。時刻を決めたのが金さん・先方なら [送信時刻: 金さん指定「原文」] / [送信時刻: 先方指定「原文」] を付ける' };
+    }],
+    ['human-input-inventory-gate', () => {
+      if (process.env.HUMAN_INPUT_INVENTORY_GATE === 'off') return { decision: 'pass' };
+      const text = ctx.finalText ?? ctx.assistantText;
+      const result = evaluateHumanInputText(text);
+      if (!result.detected || !result.violations.length) return { decision: 'pass' };
+      return {
+        decision: 'block',
+        reason: `実行できないと判明した時点で node tools/grobo-request.mjs --send --case <案件ID> --body-file <本文> を実行。送信済みなら --check-reply <id> で返答を確認。本人入力の棚卸しは node tools/human-input-inventory.mjs new … → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
+        code: 'HUMAN-INPUT-INVENTORY',
+      };
+    }],
   ];
   const results = [];
   const errors = [];
   for (const [name, evaluate] of gates) {
     if (name === 'handoff-audit-gate' || (unchangedPeriodicReport && PERIODIC_REPORT_GATES.has(name))) continue;
     try { const result = await evaluate(); if (['block', 'warn'].includes(result?.decision)) results.push({ name, ...result }); }
-    catch { errors.push(`error:${name}`); }
+    catch (error) {
+      errors.push(`error:${name}`);
+      if (name === 'grobo-route-stop') process.stderr.write(`[${name}] ${String(error.message || error).replace(/[\r\n]+/g, ' ')}\n`);
+    }
   }
   const audit = unchangedPeriodicReport
     ? { decision: 'pass', record: { skipped: 'unchanged-periodic-report', evidence: 'unchanged-periodic-report' } }
@@ -354,13 +387,18 @@ async function runOtherGates(input, context, auditOptions = {}) {
   }
   const transcriptTurnText = currentTurnAssistantText(context.raw);
   const turnText = transcriptTurnText.includes(assistantText) ? transcriptTurnText : [transcriptTurnText, assistantText].filter(Boolean).join('\n\n');
-  const evaluated = await evaluateGates({ input, assistantText: gateText, turnText: stripInboxSection(turnText), humanText: context.humanText, lastUserPrompt: context.lastUserPrompt, transcriptRaw: context.raw, sessionId }, auditOptions);
+  const evaluated = await evaluateGates({ input, finalText: assistantText, assistantText: gateText, turnText: stripInboxSection(turnText), humanText: context.humanText, lastUserPrompt: context.lastUserPrompt, transcriptRaw: context.raw, sessionId }, auditOptions);
   const audit = evaluated.audit;
   const warnings = [];
   const effective = [];
+  const repeatedGates = [];
   const policyResults = await Promise.all(evaluated.results.map(result => applyNamedGatePolicy(result.name, result, { home: home(), retry: () => evaluated.retry(result.name), ...auditOptions.policyOptions })));
   for (const value of policyResults) {
-    if (value.decision === 'block') effective.push(value);
+    if (value.decision === 'block' && value.name === 'grobo-route-stop'
+      && splitRepeatedGateBlocks({ input, gates: [value.name], home: home(), now: auditOptions.now }).repeated.length) {
+      repeatedGates.push(value.name);
+      warnings.push(`${value.name}（同じターンのため警告のみ）: ${value.reason}`);
+    } else if (value.decision === 'block') effective.push(value);
     else if (value.decision === 'warn') warnings.push(`${value.name}: ${value.reason}`);
   }
   const handoffKind = classifyHandoff(assistantText);
@@ -383,9 +421,11 @@ async function runOtherGates(input, context, auditOptions = {}) {
   const reasonCodes = [...new Set(evaluated.results.flatMap(codesFor)), ...evaluated.errors];
   // Watch registration is repaired by the runner, never charged to the rewrite budget.
   const retryResults = evaluated.results.filter(result => codesFor(result).some(code => !WATCH_REGISTRATION_CODES.has(code)));
+  // 同じ本文の再試行で警告へ移したゲートも署名に残す。署名が変わると
+  // registerStopViolation が別 hook の同時実行とみなし、再試行を数えない。
   const retryBlockedBy = retryResults.map(({ name }) => name);
   const retryReasonCodes = retryResults.flatMap(codesFor).filter(code => !WATCH_REGISTRATION_CODES.has(code));
-  const cap = retryBlockedBy.length ? registerStopViolation({ input, assistantText, blockedBy: retryBlockedBy, reasonCodes: retryReasonCodes, home: home() }) : { retryCap: false, sameTextRetries: 0 };
+  const cap = retryBlockedBy.length ? registerStopViolation({ input, assistantText, blockedBy: retryBlockedBy.concat(repeatedGates), reasonCodes: retryReasonCodes, home: home() }) : { retryCap: false, sameTextRetries: 0 };
   // Keep the caller-facing verdict compatible; the ledger records the new
   // operational outcome separately so nightly metrics can count it.
   let verdict = cap.retryCap ? 'retry-cap' : retryBlockedBy.length ? 'block' : 'pass';

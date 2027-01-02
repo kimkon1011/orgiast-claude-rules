@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { headingOrderId } from './order-poll-standard.mjs';
+import { orderLines, readOrders } from './lib/order-parse.mjs';
 import { isEntry } from './is-entry.mjs';
 import { getOrderDriveToken, findOrderDriveFile, appendDriveOrder } from './lib/drive-order-append.mjs';
 import { driveApi, getLocalGoogleToken } from './lib/drive-auth.mjs';
@@ -42,7 +42,6 @@ function deadlineFromText(text, placedAt) {
 }
 
 export function parseOrderEntries(text) {
-  const lines = text.split(/\r\n|\r|\n/);
   const entries = new Map();
   let current = null;
   let pendingHeading = '';
@@ -70,11 +69,7 @@ export function parseOrderEntries(text) {
     }
     current = null;
   };
-  for (const line of lines) {
-    // 標準パーサーを唯一のID判定器にしつつ、通知語が見出しの先頭に付く旧書式も
-    // 通知語だけ除いて同じ判定器へ通す。
-    const id = headingOrderId(line) ?? headingOrderId(line.replace(/^(\s*#{1,6}\s+)(追記|補足|復元)\s+/, '$1'));
-    const isHeading = /^\s*#{1,6}\s/.test(line);
+  for (const { line, id, isHeading } of orderLines(text, { notices: true })) {
     if (id) {
       if (current?.id === id) {
         current.lines.push(line);
@@ -221,6 +216,10 @@ function graceMinutes({ placedAt, deadline }, minutes) {
 
 export function classifyEntry(entry, options) {
   const result = classifyPickup(entry, options);
+  if (options.recordsMissing && result.exit !== 'done') {
+    return { state: 'waiting', exit: 'none', actionPlan: { type: 'list-only' },
+      recordsMissing: true, reason: '受領の記録が未設置（自動振り替え対象外）' };
+  }
   if (Number.isFinite(entry.deadline) || result.exit === 'done') return result;
   const excluded = entry.id.includes('-inbound-')
     || options.now - entry.placedAt > (options.config.actionLookbackHours ?? 24) * 60 * MINUTE;
@@ -376,7 +375,7 @@ export function fixtureDeps(dir, injected = {}) {
     async append(pc, block) {
       if (injected.append) return injected.append(pc, block);
       const file = path.join(dir, `order-${pc}.md`);
-      const orderId = block.match(/^指示ID\s*[:：]\s*([A-Za-z0-9._-]+)/m)?.[1];
+      const orderId = readOrders(block)[0]?.id;
       fs.mkdirSync(path.dirname(file), { recursive: true });
       if (orderId && fs.existsSync(file) && parseOrderEntries(fs.readFileSync(file, 'utf8')).some(entry => entry.id === orderId)) {
         throw new Error(`指示ID ${orderId} は既に存在する`);
@@ -457,28 +456,30 @@ async function readDriveFileChunked(baseUrl, file, { api, token }) {
   const CHUNK_SIZE = 2_000_000; // 2MB per chunk (under 2.8MB proxy limit)
   const chunks = [];
   let offset = 0;
-  for (let attempt = 0; attempt < 20; attempt++) { // Max 20 chunks = 40MB
+  let total;
+  for (let attempt = 0; ; attempt++) {
+    if (attempt === 20) throw new Error('Chunked read exceeded 20 chunks');
     const end = offset + CHUNK_SIZE - 1;
     const range = `bytes=${offset}-${end}`;
-    let res;
-    try {
-      res = await api(token, baseUrl, { headers: { Range: range } });
-    } catch (error) {
-      if (offset === 0) throw error;
-      break; // Partial data is better than nothing
+    const res = await api(token, baseUrl, { headers: { Range: range } });
+    if (res.status !== 416 && (!res.ok || (offset > 0 && res.status === 200))) {
+      throw new Error(`Chunked read failed at byte ${offset}: HTTP ${res.status}`);
     }
-    if (!res.ok) {
-      if (res.status === 416) break; // Range not satisfiable = EOF
-      if (offset === 0) throw new Error(`Chunked read failed: HTTP ${res.status}`);
-      break;
+    const size = res.headers?.get?.('content-range')?.match(/\/(\d+)$/);
+    if (size) {
+      if (total !== undefined && total !== Number(size[1])) throw new Error('Content-Range total changed');
+      total = Number(size[1]);
     }
-    const text = await res.text();
-    chunks.push(text);
-    // 200 = full content (file fits in one chunk), 206 = partial content
-    if (text.length === 0 || res.status !== 206) break;
-    offset += CHUNK_SIZE;
+    if (res.status === 416) break;
+    const chunk = Buffer.from(await res.arrayBuffer());
+    chunks.push(chunk);
+    offset += chunk.length;
+    if (res.status === 200 || chunk.length < CHUNK_SIZE || (total !== undefined && offset >= total)) break;
   }
-  return { text: chunks.join(''), modifiedMs: Date.parse(file.modifiedTime) };
+  if (total !== undefined && offset !== total) {
+    throw new Error(`Content-Range mismatch: expected ${total} bytes, received ${offset}`);
+  }
+  return { text: Buffer.concat(chunks).toString('utf8'), modifiedMs: Date.parse(file.modifiedTime) };
 }
 
 function nextId(entry, pc, actions, reassign) {
@@ -500,7 +501,7 @@ function explanationLine(row) {
 async function appendExplanations(rows, now, state, io) {
   const pending = new Map();
   for (const row of rows) {
-    if (state.explained[row.id] || ['picked', 'resolved', 'notice', 'done-unrecorded'].includes(row.state)) continue;
+    if (row.recordsMissing || state.explained[row.id] || ['picked', 'resolved', 'notice', 'done-unrecorded'].includes(row.state)) continue;
     if (row.actionPlan?.type === 'takeover-request' || reachedDeadlineThreshold(row, now)) pending.set(row.id, explanationLine(row));
   }
   if (!pending.size) return;
@@ -599,7 +600,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
       const evidence = doneOn ? 'summary' : (['summary', 'done-unrecorded', 'launched'].find(kind => records.includes(kind)) ?? null);
       const skippedPast = entries.filter(other => other.kind === 'task' && other.placedAt > entry.placedAt
         && ['summary', 'done-unrecorded'].includes(evidenceById.get(other.id))).sort((a, b) => a.placedAt - b.placedAt)[0] ?? null;
-      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc, usageByPc, doneOn };
+      const options = { now, recordsMissing: latestByPc[pc].missing && ackRead.missing, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc, usageByPc, doneOn };
       // 振り替え先は state に影響しない。全PCの件数が揃ってから行動を決める。
       const classification = classifyEntry(entry, options);
       if (['unpicked', 'unpicked-overdue', 'backlog', 'launched'].includes(classification.state)) pendingByPc[pc]++;

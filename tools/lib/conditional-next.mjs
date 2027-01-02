@@ -3,7 +3,8 @@
 // 新規ファイルにした理由: followup-ledger.mjs は2000行超で、判定ロジックを単体テストするため分離。
 // 評価は LLM を使わない（正規表現・件数・状態の機械判定のみ）。
 
-export const DETECT_KINDS = Object.freeze(['message_match', 'calendar_event', 'gmail_thread', 'ledger_complete', 'manual_evidence', 'route_ok']);
+import { validateThenActionTiming } from './send-timing.mjs';
+export const DETECT_KINDS = Object.freeze(['message_match', 'calendar_event', 'gmail_thread', 'ledger_complete', 'manual_evidence', 'route_ok', 'kim_inbox_answered']);
 export const COND_STATES = Object.freeze(['待機中', '条件成立→起動待ち', '起動済み', '期限切れ', '曖昧で差戻し', '完了']);
 export const OPEN_STATES = Object.freeze(['待機中', '条件成立→起動待ち']);
 
@@ -48,6 +49,10 @@ export function validateSpec(input = {}) {
       if (re.test('')) errors.push(`パターンが空文字に一致する（曖昧）: "${p}"`);
     } catch { errors.push(`パターンが正規表現として不正: "${p}"`); }
   }
+  const inboxId = condition.match(/ki-\d{14}-[0-9a-f]{4}/)?.[0];
+  if (inboxId && !detects.some(d => d.kind === 'kim_inbox_answered' && d.pattern === inboxId)) errors.push(`承認は kim_inbox_answered:${inboxId} で自動検知する`);
+  const timingError = validateThenActionTiming(thenAction);
+  if (timingError) errors.push(timingError);
   const mode = String(input.mode || 'all');
   if (!['all', 'any'].includes(mode)) errors.push(`--mode は all か any: ${mode}`);
   return { ok: errors.length === 0, errors, detects, mode };
@@ -113,6 +118,12 @@ export function evaluateDetect(d, data = {}) {
   if (d.kind === 'ledger_complete') {
     const row = data.rowsById?.[d.pattern];
     return row && row.status === '完了' ? { met: true, at: row.updatedAt || '', evidence: `ledger ${d.pattern} 完了` } : { met: false };
+  }
+  if (d.kind === 'kim_inbox_answered' || d.kind === 'manual_evidence') {
+    const id = String(d.pattern || '').match(/ki-\d{14}-[0-9a-f]{4}/)?.[0];
+    const item = data.kimInbox?.[id];
+    if (item?.status === 'answered') return { met: true, at: item.answeredAt || '', evidence: `kim-inbox ${id} answered` };
+    if (d.kind === 'kim_inbox_answered') return { met: false };
   }
   if (d.kind === 'manual_evidence') {
     return data.manualEvidence ? { met: true, at: '', evidence: `manual: ${String(data.manualEvidence).slice(0, 80)}` } : { met: false };

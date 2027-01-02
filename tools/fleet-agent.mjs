@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { automationModel } from './lib/automation-model.mjs';
 import fs from 'node:fs';
+import { readClaudeMdParts } from './lib/claude-md-source.mjs';
 import { writeJson } from './lib/stuck-dialog-state.mjs';
 import { launchAudit } from './unattended-job-audit.mjs';
 import { codexAuthStatus } from './codex-auth-status.mjs';
@@ -16,6 +17,7 @@ import { redactForShare } from './lib/share-secrets.mjs';
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { evaluateClaudeSeatGuard, syncGbOffloadFlags } from './lib/claude-seat-guard.mjs';
 import { recordRun } from './lib/change-gate.mjs';
+import { readFromDrive as driveRead, readConfig as driveReadConfig } from './lib/fleet-directives-drive.mjs';
 import { fetchRulesFile } from './lib/rules-repo-fetch.mjs';
 
 const ALLOWED_KINDS = new Set(['status', 'prompt', 'enable-auto-session', 'run']);
@@ -120,16 +122,32 @@ export function sharedMemoryStatus(home) {
     const note = fs.readFileSync(path.join(dir, 'MEMORY.md'), 'utf8').slice(0, 1200);
     result.kimNote = note.includes('kim 本人が操作') ? true : note.includes('このPCの user は別人') ? false : null;
   } catch {}
+  const file = path.join(home, '.claude', 'CLAUDE.md');
+  const memory = '~/.claude/shared-memory/MEMORY.md';
   try {
-    result.referenced = fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8').includes('@~/.claude/shared-memory/MEMORY.md');
-  } catch {}
+    const { current, source, organization, generation } = readClaudeMdParts(file);
+    // 既存の referenced は毎回読み込まれる @ 指定だけを表す。
+    result.referenced = current.includes('@' + memory);
+    if (generation) {
+      // 入口の @ 指定は除外する。参照先に保存された旧 @ 指定は自動取り込みされない。
+      result.explicitReference = current.replaceAll('@' + memory, '').includes(memory)
+        || source.includes(memory) || organization.includes(memory);
+    }
+  } catch (error) {
+    if (error.code === 'ENOENT' && error.path === file) return result;
+    result.explicitReference = null;
+    // 手編集や参照欠落で復元できなくても、実際の @ 指定は引き続き報告する。
+    try { result.referenced = fs.readFileSync(file, 'utf8').includes('@' + memory); } catch {}
+  }
   return result;
 }
 
 function formatMemoryLine(sharedMemory) {
-  if (!sharedMemory.found) return 'memory=未受信（~/.claude/shared-memory/.state.json なし）';
+  const explicit = sharedMemory.explicitReference;
+  const detail = explicit === undefined ? '' : ` / 自動取り込み=${sharedMemory.referenced ? 'yes' : 'no'} / 明示参照=${explicit === null ? '読取失敗' : explicit ? 'yes' : 'no'}`;
+  if (!sharedMemory.found) return 'memory=未受信（~/.claude/shared-memory/.state.json なし）' + detail;
   const kimNote = sharedMemory.kimNote === null ? '不明' : sharedMemory.kimNote ? 'yes' : 'no';
-  return `memory=共有${sharedMemory.count}件 / 世代=${sharedMemory.generatedAt} / user=kim注記=${kimNote} / CLAUDE.md参照=${sharedMemory.referenced ? 'yes' : 'no'}`;
+  return `memory=共有${sharedMemory.count}件 / 世代=${sharedMemory.generatedAt} / user=kim注記=${kimNote} / CLAUDE.md参照=${sharedMemory.referenced ? 'yes' : 'no'}${detail}`;
 }
 
 function fitStatusLines({ header, hostLine, codexLine, repoLine, memoryLine, guardLine, jobStatus, syncLine, todoLine }) {
@@ -381,30 +399,105 @@ export async function main(argv = process.argv.slice(2), dependencies = {}) {
     (dependencies.auditLaunch || launchAudit)({ home, platform, intervalHours: 24 });
   }
   let payload;
+  let driveSource = false;
+  let httpSource = false;
+  let driveFailReason = '';
+  const driveConfig = driveReadConfig({ home, repoDir: repo });
   try {
-    if (process.env.ORGIAST_FLEET_DIRECTIVES_URL || dependencies.fetch) {
-      // 環境変数でURL指定時、またはテストで dependencies.fetch が渡されたときは従来のfetch
-      const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
-      const separator = base.includes('?') ? '&' : '?';
-      const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
-      if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
-      payload = await response.json();
-    } else {
-      // 既定: rules-repo-fetch で認証付き取得
-      const doFetchRules = dependencies.fetchRulesFile || fetchRulesFile;
-      const result = await doFetchRules(DIRECTIVES_PATH, { ref: 'main', repoPath: false });
-      if (!result.ok) throw new Error(`fleet directives fetch failed: ${result.reason}`);
-      payload = JSON.parse(result.content);
+    // 移行期間: Drive とリポジトリの両方を読み、id で重ね合わせる（同じ id は Drive 側を優先）
+    // どちらか片方が読めなくても、読めた方で続ける。
+
+    // 1. Drive を試す
+    let drivePayload = null;
+    if (driveConfig?.driveFileId) {
+      try {
+        const driveResult = await (dependencies.readFromDrive || driveRead)({ home, repoDir: repo, fetchImpl: dependencies.fetch, getToken: dependencies.getDriveToken });
+        if (!Array.isArray(driveResult?.data?.directives)) throw new Error('fleet directives: missing directives array');
+        drivePayload = driveResult.data;
+        driveSource = true;
+      } catch (driveError) {
+        driveFailReason = driveError.message?.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]').replace(/\b[0-9a-fA-F]{20,}\b/g, '[KEY]').slice(0, 120) || 'unknown';
+        console.error(`fleet-agent: Drive read failed (${driveFailReason}), continuing with HTTP`);
+      }
     }
+
+    // 2. リポジトリからも取得する
+    let httpPayload = null;
+    try {
+      if (process.env.ORGIAST_FLEET_DIRECTIVES_URL || dependencies.fetch) {
+        // 環境変数でURL指定時、またはテストで dependencies.fetch が渡されたときは従来のfetch
+        const base = process.env.ORGIAST_FLEET_DIRECTIVES_URL || 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
+        const separator = base.includes('?') ? '&' : '?';
+        const response = await (dependencies.fetch || fetch)(`${base}${separator}cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error(`fleet directives HTTP ${response.status}`);
+        httpPayload = await response.json();
+      } else {
+        // 既定: rules-repo-fetch で認証付き取得
+        const doFetchRules = dependencies.fetchRulesFile || fetchRulesFile;
+        const result = await doFetchRules(DIRECTIVES_PATH, { ref: 'main', repoPath: false });
+        if (!result.ok) throw new Error(`fleet directives fetch failed: ${result.reason}`);
+        httpPayload = JSON.parse(result.content);
+      }
+      if (!Array.isArray(httpPayload?.directives)) throw new Error('fleet directives: missing directives array');
+      httpSource = true;
+    } catch (httpError) {
+      if (!driveSource) throw httpError;
+      httpPayload = null;
+      console.error(`fleet-agent: HTTP read failed (${redactSecrets(httpError.message)})`);
+    }
+
+    // 3. 重ね合わせ
+    const mergedDirectives = [];
+    const seenIds = new Set();
+
+    // Drive 側を優先（同じ id は Drive が勝つ）
+    if (drivePayload && Array.isArray(drivePayload.directives)) {
+      for (const d of drivePayload.directives) {
+        if (d && typeof d.id === 'string') {
+          mergedDirectives.push(d);
+          seenIds.add(d.id);
+        }
+      }
+    }
+
+    // HTTP 側（Drive に無い id だけ追加）
+    if (httpPayload && Array.isArray(httpPayload.directives)) {
+      for (const d of httpPayload.directives) {
+        if (d && typeof d.id === 'string' && !seenIds.has(d.id)) {
+          mergedDirectives.push(d);
+          seenIds.add(d.id);
+        }
+      }
+    }
+
+    payload = { ...(drivePayload || httpPayload), directives: mergedDirectives };
+    // version 情報を引き継ぐ（両方あれば Drive 優先）
+    if (drivePayload?.version == null && httpPayload?.version != null) {
+      payload.version = httpPayload.version;
+    }
+
     if (!Array.isArray(payload?.directives)) throw new Error('fleet directives: missing directives array');
+
+    // 4. ハートビートの source 判定
+    let source;
+    if (driveSource && httpSource) source = 'drive+http';
+    else if (driveSource) source = 'drive';
+    else if (httpSource && driveConfig?.driveFileId) source = 'http-fallback';
+    else if (httpSource) source = 'http';
+    else source = 'unknown';
+
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: true, cycleMinutes: 15,
-      phase: 'poll', directives: payload.directives.length,
+      source,
+      ...(driveFailReason ? { driveFailReason } : {}),
+      directives: payload.directives.length,
     });
   } catch (error) {
     if (!dryRun) writeJson(path.join(claudeDir, 'heartbeat', 'fleet-agent.json'), {
       job: 'fleet-agent', finishedAt: new Date().toISOString(), ok: false, cycleMinutes: 15,
-      phase: 'poll', error: redactSecrets(String(error?.message || error)),
+      source: driveSource && httpSource ? 'drive+http' : driveSource ? 'drive' : httpSource && driveConfig?.driveFileId ? 'http-fallback' : httpSource ? 'http' : 'unknown',
+      ...(driveFailReason ? { driveFailReason } : {}),
+      error: redactSecrets(String(error?.message || error)),
     });
     if (healthCheck) throw error;
     return [];

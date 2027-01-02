@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { readState, scopeRoots, projectDirs, vscodeDir } from './session-cap.mjs';
 import { isEntry } from './is-entry.mjs';
+import { pinnedIds, isPinned } from './lib/pinned-sessions.mjs';
 import { parseJsonLoose, readJsonFile } from './lib/json-read.mjs';
 
 const MINUTE = 60_000;
@@ -129,9 +130,10 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
   };
   const stateFile = path.join(vscodeUserDir, 'globalStorage/state.vscdb');
   if (!fs.existsSync(vscodeUserDir) || !fs.existsSync(stateFile)) { log('skip: VS Code state missing'); return 0; }
-  let hidden, dirs, pids, cmdlines, bySession;
+  let hidden, dirs, pids, cmdlines, bySession, pinned;
   const skippedSessionFiles = new Set();
   try {
+    pinned = pinnedIds(base);
     hidden = new Set(readState(stateFile).hiddenSessionIds || []);
     dirs = projectDirs(base, scopeRoots(vscodeUserDir, home));
     ({ pids, cmdlines } = await processes());
@@ -144,7 +146,10 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
   }
   const rows = [];
   for (const dir of dirs) for (const entry of entries(dir)) {
-    if (!entry.isFile() || !entry.name.endsWith('.jsonl') || hidden.has(entry.name.slice(0, -6))) continue;
+    if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
+    const id = entry.name.slice(0, -6);
+    if (pinned.has(id)) { rows.push({ id, inter: true }); continue; }
+    if (hidden.has(id)) continue;
     const row = inspect(path.join(dir, entry.name), now, cmdlines);
     row.procs = bySession.get(row.id) || []; row.busy = isBusy(row.procs, now);
     rows.push(row);
@@ -160,11 +165,13 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
       // kill 直前にも status と更新時刻を読み直す。
       const fresh = sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [];
       if (isBusy(fresh, now)) { row.busy = true; skippedBusy++; continue; }
+      if (isPinned(row.id, base)) continue;
       for (const p of fresh) { await kill(p.pid); killed++; }
       if (fresh.length) await setTimeout(4000);
       if (isBusy(sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [], now)) { row.busy = true; skippedBusy++; continue; }
       const stat = fs.statSync(row.file);
       if (stat.size !== row.size || stat.mtimeMs !== row.mtime) throw new Error('changed-during-scan');
+      if (isPinned(row.id, base)) continue;
       moveSession(row, base, now); row.archived = true; moved++;
     } catch (e) { failed++; log(`move fail ${row.id} ${e.code || e.message}`); }
   }

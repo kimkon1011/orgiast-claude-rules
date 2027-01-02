@@ -9,8 +9,33 @@ import { validApprovalMarker } from './lib/send-approval.mjs';
 import { assertContextApproved, textHash, writeContextMarker } from './lib/send-context.mjs';
 import { classifyMessage, fetchHistory, labelHistory, loadInternalSenders, main as realMain, matchBeeperInternalChat, parseKimApprovedNote, resolveKimApprovedRecipient, runLlm } from './send-context-check.mjs';
 const main = (argv, deps = {}) => realMain(argv, { preSendCheck: async () => ({ ok: true, findings: [] }), ...deps });
+process.env.ORGIAST_INTERNAL_PEOPLE_FILE = path.join(os.tmpdir(), 'no-context-snapshot-' + process.pid, 'missing.json');
 
 const tmp = t => { const p=fs.mkdtempSync(path.join(os.tmpdir(),'send-context-')); t.after(()=>fs.rmSync(p,{recursive:true,force:true})); return p; };
+test('写しのメールはGmailだけで許可し、別人・混在宛先・チャットには適用しない', async t => {
+  const dir = tmp(t);
+  const original = process.env.ORGIAST_INTERNAL_PEOPLE_FILE;
+  t.after(() => { process.env.ORGIAST_INTERNAL_PEOPLE_FILE = original; });
+  const file = path.join(dir, 'snapshot.json');
+  process.env.ORGIAST_INTERNAL_PEOPLE_FILE = file;
+  const email = 'assistant1@example.net';
+  fs.writeFileSync(file, JSON.stringify({ version: 1, listUpdatedAt: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), emails: [email] }));
+  const config = path.join(dir, 'config.json');
+  fs.writeFileSync(config, JSON.stringify({ emailAddresses: ['fixed@example.net'],
+    beeperInternalChats: [{ chatId: 'fixture-chat', email: 'fixed@example.net' }, { chatId: 'other-chat', email }] }));
+  const opts = { internalSenders: loadInternalSenders(config), getBeeperChat: async () => null };
+  const allowed = async (channel, target) => (await resolveKimApprovedRecipient(channel, target, opts)).allowed;
+  assert.equal(await allowed('gmail', 'Fixture <ASSISTANT1@example.net>'), true);
+  assert.equal(await allowed('gmail', 'Fixture <assistant2@example.net>'), false);
+  assert.equal(await allowed('gmail', email + ', customer@example.net'), false);
+  for (const channel of ['line', 'beeper']) {
+    assert.equal(await allowed(channel, 'fixture-chat'), true);
+    assert.equal(await allowed(channel, 'other-chat'), false);
+    assert.equal(await allowed(channel, email), false);
+    assert.equal(await allowed(channel, 'fixed@example.net'), true);
+  }
+});
+
 test('LINE履歴は実テーブルの列名を使って整形する', async t => {
   const home=tmp(t); fs.mkdirSync(path.join(home,'.claude')); fs.writeFileSync(path.join(home,'.claude','line-send.env'),'LINE_CHANNEL_ACCESS_TOKEN=test\nSUPABASE_URL=https://example.supabase.co\nSUPABASE_SERVICE_ROLE_KEY=test\n');
   let requested='';
@@ -603,3 +628,20 @@ for (const [channel, input, expected, approved] of [
     if (approved) assert.equal(validApprovalMarker(expected, { home }).ok, true);
   });
 }
+
+test('伏せ字を履歴取得前に止め、通常の注記では照合後にマーカーを作る', async t => {
+  const home = tmp(t), file = path.join(home, 'body.txt');
+  const args = ['--channel', 'discord', '--target', 'dm', '--text-file', file];
+  let reads = 0;
+  const deps = { home, fetchHistory: async () => { reads++; return { target: 'dm', messages: [] }; },
+    runLlm: () => ({ ok: true, reason: 'OK', warnings: [] }) };
+  fs.writeFileSync(file, 'URLは {WEBHOOK_URL}');
+  assert.equal(await main(args, deps), 2);
+  assert.equal(reads, 0);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'send-context-checks')), false);
+  const text = '送料は500円(別途請求)です。';
+  fs.writeFileSync(file, text);
+  assert.equal(await main(args, deps), 0);
+  assert.equal(reads, 1);
+  assert.equal((await assertContextApproved({ channel: 'discord', target: 'dm', text, home, getLatest: async () => null })).reason, 'OK');
+});

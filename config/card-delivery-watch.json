@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "graceHours": 2,
+  "kimChats": [
+    "!Ep7cuzVgYq9LtPfOWU1T:beeper.local",
+    "!6nlIf8Hew06eh3kJFxkA:beeper.local",
+    "!YwWznACGzuXQ7e5dcBjZ:beeper.local"
+  ],
+  "groboChats": [
+    "!wrinhfRUHrfLAwlhg7wV:beeper.local"
+  ]
+}

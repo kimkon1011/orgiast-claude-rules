@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { entryWriter } from './claude-entry-build.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -155,15 +156,22 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   const assignment = original ? OSAKA_ASSIGNMENT_RULE + '\n' : '';
   const entryNotice = relative => entryPoints.includes(relative.replaceAll('\\', '/')) ? supplement + assignment : '';
   const changed = [], pending = [], distributed = [], kept = [];
+  const entryPath = '.claude/CLAUDE.md';
+  const isEntryPath = relative => path.posix.normalize(relative.replaceAll('\\', '/')) === entryPath;
+  const writer = !only || only.some(isEntryPath) ? entryWriter(path.join(home, entryPath), repo) : null;
+  if (writer && writer.save(writer.source, RULES_NOTICE + entryNotice(entryPath), preview)) {
+    changed.push(entryPath);
+  }
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
-    if (only) continue;
+    if (only || (writer && isEntryPath(relative))) continue;
     const file = path.join(home, relative);
     if (fs.existsSync(file)) continue;
     if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, noticeFor('', file) + entryNotice(relative), { flag: 'wx' }); }
     changed.push(relative);
   }
   for (const relative of only || localSources(home)) {
+    if (writer && isEntryPath(relative)) continue;
     if (relative.split(/[\\/]/).some(part => /^(?:archive|backups?|\.memory-body-backup.*)$/i.test(part))) {
       pending.push(relative); continue;
     }

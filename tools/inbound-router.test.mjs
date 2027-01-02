@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { classifyExclusion } from './lib/inbound-exclude.mjs';
 import { makeRuntimeDeps, buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
+
+test('アサイングループの募集メールだけを差出人と件名の組み合わせで除外する', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const from = 'assing@orgiast.jp';
+  const subject = '【2027年3月・茨城県】学会ブース設営のお仕事のご案内｜オージャスト';
+  assert.equal(isGmailNoise({ from, subject }, actual), true);
+  assert.equal(isGmailNoise({ from: '"株式会社オージャスト アサイングループ" <ASSING@orgiast.jp>', subject }, actual), true);
+  assert.equal(isGmailNoise({ from, subject: '【ご相談】来月の人員について' }, actual), false);
+  assert.equal(isGmailNoise({ from: 'partner@example.com', subject }, actual), false);
+  assert.equal(isGmailNoise({ from: 'passing@orgiast.jp', subject }, actual), false);
+  assert.equal(isGmailNoise({ from, subject }, {}), false);
+});
 
 const NOW = Date.parse('2026-11-23T06:10:00.000Z');
 const config = {
@@ -25,6 +38,58 @@ const baseDeps = overrides => ({
   searchGmail: async () => ({ messages: [] }), classify: async () => '{"route":"unknown"}', sendFleet: async () => ({ id: 'mail-1', method: 'fleet-mail' }), launchLocal: async () => ({ id: 'local-1', method: 'local-hidden' }), statusFleet: async () => 'done', statusLocal: async () => 'done', ...overrides
 });
 const options = home => ({ home, stateFile: path.join(home, '.claude', 'inbound-router', 'state.json'), config, now: NOW, dryRun: true });
+
+test('AI廃人部だけ本人・全員への言及がない投稿を除外し、対応済みを優先する', () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const chatId = '!MVWhzPFb9CA9uTB5z2E2:beeper.local';
+  const item = { chatId, text: 'これは雑談の例文です' };
+  assert.deepEqual(classifyExclusion(item, { config }), { exclude: true, category: 'notification', reason: '雑談グループで本人への言及なし' });
+  assert.equal(classifyExclusion({ chatId }, { config }).category, 'notification');
+  for (const text of ['キムさん、例文です', '@全員 例文です']) {
+    assert.equal(classifyExclusion({ chatId, text }, { config }).exclude, false);
+  }
+  assert.equal(classifyExclusion({ chatId, body: 'Hi KIMKON!' }, { config }).exclude, false);
+  assert.equal(classifyExclusion({ ...item, chatId: chatId + '2' }, { config }).exclude, false);
+  assert.equal(classifyExclusion({ body: item.text }, { config }).exclude, false);
+  assert.equal(classifyExclusion(item, { config, laterSelfReply: () => true }).category, 'handled');
+  for (const group of [{ chatId }, { chatId, mentions: [] }]) {
+    assert.equal(classifyExclusion(item, { config: { ...config, quietGroups: [group] } }).exclude, false);
+  }
+});
+
+test('AI廃人部の雑談は収集時に除外し、配送も unknown も作らない', async () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const timestamp = new Date(NOW).toISOString();
+  const result = await collectNew({ state, config, since: NOW - 3600_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => [{ accountID: 'human', network: 'LINE' }],
+    listChats: async () => ({ items: [{ id: '!MVWhzPFb9CA9uTB5z2E2:beeper.local', accountID: 'human', network: 'LINE', lastActivity: timestamp }], hasMore: false }),
+    listMessages: async () => ({ items: [{ id: 'chat', timestamp, text: 'これは雑談の例文です' }], hasMore: false })
+  }) });
+  assert.deepEqual([...result.exclusions.values()], ['notification']);
+  assert.deepEqual(result.items, []);
+  assert.deepEqual(state.dispatches, []);
+  assert.deepEqual(state.unknown, []);
+});
+
+test('自動通知5件を除外し、同じ差出人の入金・承認・予定・警報・決済失敗は残す', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const demand = 'demand_systeminfo@n-techno.co.jp';
+  const bank = 'customer2@cc.paypay-bank.co.jp';
+  const invoice = 'invoice+statements@supabase.com';
+  for (const [from, subject] of [
+    [demand, '昨日の電気レポート'], [demand, 'スマートクロックメール'],
+    [bank, '【Ｖｉｓａデビット】ご利用代金お引き落としのお知らせ'],
+    [invoice, 'Payment received for Supabase'], ['support@subline.jp', 'ポイントがオートチャージされました']
+  ]) {
+    assert.equal(isGmailNoise({ from, subject }, actual), true, subject);
+    assert.equal(isGmailNoise({ from: 'x' + from, subject }, actual), false, subject);
+  }
+  for (const [from, subject] of [
+    [bank, '振込入金のご連絡'], [bank, '［ＢＡ−ＰＬＵＳ］ＷＥＢ総振承認依頼のお知らせ'], [bank, '引落予定のご案内'],
+    [demand, 'デマンド警報のお知らせ'], [invoice, 'Your payment failed']
+  ]) assert.equal(isGmailNoise({ from, subject }, actual), false, subject);
+});
 
 test('実設定は learning と discord-existing 以外を @rules-repo にする', () => {
   const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
@@ -847,7 +912,7 @@ test('Beeperの後続自社発言と直前の本文付き重複を除外し、�
   assert.deepEqual(sent.map(item => item.id), ['new-text', 'standalone-image']);
   const state = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
   assert.deepEqual(state.excluded.daily[jstDate], {
-    'self-sent': 1, handled: 1, notification: 0, 'sticker-image-empty': 1,
+    'self-sent': 1, handled: 1, notification: 0, 'sticker-image-empty': 1, 'duplicate-mailbox': 0,
   });
   assert.deepEqual(state.excluded.recent.map(x => x.category), ['handled', 'self-sent', 'sticker-image-empty']);
 });
@@ -979,6 +1044,8 @@ test('旧 state にラベル付き state を統合しアーカイブする', asy
   fs.mkdirSync(incomingDir, { recursive: true });
   fs.writeFileSync(legacy, JSON.stringify({
     ...initialState(),
+    lastDeliveredText: { a: NOW, b: NOW - 1 },
+    mailIds: { x: { mailbox: 'kim', at: NOW - 1 } },
     seen: { a: NOW - 1, both: NOW - 2, newerLegacy: NOW },
     sources: { beeper: NOW - 100, 'gmail:kim@orgiast.jp': NOW - 20 },
     threadRoutes: { both: 'learning' },
@@ -989,6 +1056,8 @@ test('旧 state にラベル付き state を統合しアーカイブする', asy
   }));
   fs.writeFileSync(source, JSON.stringify({
     ...initialState(),
+    lastDeliveredText: { a: NOW - 1, b: NOW },
+    mailIds: { x: { mailbox: 'team', at: NOW } },
     seen: { b: NOW, both: NOW - 1, newerLegacy: NOW - 1 },
     sources: { beeper: NOW - 50, 'gmail:kim@orgiast.jp': NOW - 30 },
     threadRoutes: { both: 'sales', new: 'sales' },
@@ -1013,6 +1082,8 @@ test('旧 state にラベル付き state を統合しアーカイブする', asy
   assert.equal(JSON.parse(fs.readFileSync(log, 'utf8')).mergedSeatState, source);
   assert.deepEqual(fs.readdirSync(incomingDir), ['state.json.merged-202611231510']);
   const merged = JSON.parse(fs.readFileSync(legacy));
+  assert.deepEqual(merged.lastDeliveredText, { a: NOW, b: NOW });
+  assert.deepEqual(merged.mailIds, { x: { mailbox: 'team', at: NOW } });
   assert.deepEqual(merged.seen, { a: NOW - 1, both: NOW - 1, newerLegacy: NOW, b: NOW });
   assert.deepEqual(merged.sources, { beeper: NOW - 50, 'gmail:kim@orgiast.jp': NOW - 20 });
   assert.deepEqual(merged.threadRoutes, { both: 'learning', new: 'sales' });
@@ -1097,4 +1168,90 @@ test('classify は glm を呼ばず設定順にモデルを固定し、全停止
   }));
   assert.throws(() => classify({ text: '' }, config), /llm_failed/);
   assert.equal(calls().length, 2);
+});
+
+const mailBatch = (state, kim, team, until = NOW) => collectNew({
+  state, config, since: NOW - 60000, until, deps: baseDeps({
+    searchGmail: async ({ user }) => ({ messages: user.startsWith('kim@') ? kim : team }),
+  }),
+});
+const mailCopy = (id, rfcMessageId, labels = []) => inboxMessage(id, NOW, { rfcMessageId, labels });
+
+test('同じ箱の再送は残し、別の箱の同一IDだけを実行回をまたいで除外する', async () => {
+  const state = initialState();
+  delete state.mailIds;
+  state.excluded.daily[jstDate] = { notification: 1 };
+  const first = await mailBatch(state, [mailCopy('a', '<x>')], [mailCopy('b', '<x>')]);
+  assert.equal(first.counts.gmail, 1);
+  assert.deepEqual([...first.exclusions.values()], ['duplicate-mailbox']);
+  assert.equal(state.excluded.daily[jstDate]['duplicate-mailbox'], 1);
+  const next = await mailBatch(state, [mailCopy('c', '<x>')], [mailCopy('d', '<x>')], NOW + 1000);
+  assert.deepEqual(next.items.map(i => i.id), ['c']);
+  assert.deepEqual([...next.exclusions.values()], ['duplicate-mailbox']);
+});
+
+test('同文でもID違い・IDなし・片方だけ通知なら別の箱へ配送する', async () => {
+  const state = initialState();
+  const result = await mailBatch(state,
+    [mailCopy('a', '<a>'), mailCopy('b'), mailCopy('c', '<c>', ['CATEGORY_PROMOTIONS'])],
+    [mailCopy('d', '<d>'), mailCopy('e'), mailCopy('f', '<c>')]);
+  assert.deepEqual(result.items.map(i => i.id), ['a', 'b', 'd', 'e', 'f']);
+  assert.deepEqual([...result.exclusions.values()], ['notification']);
+  assert.deepEqual(Object.keys(state.mailIds), ['<a>', '<d>', '<c>']);
+});
+
+test('別の実行回でも同じ人の60秒以内の画像だけを除外する', async () => {
+  const opts = { ...options(temp()), dryRun: false, config: {
+    ...testOrderConfig, sources: { beeper: { mode: 'on' } },
+  } };
+  const sent = [];
+  const batch = (now, items) => run({ ...opts, now }, baseDeps({
+    listChats: async () => ({ items: [{ id: 'chat', title: '石井塾', lastActivity: now }] }),
+    listMessages: async () => ({ items }),
+    sendOrder: async payload => { sent.push(...payload.body); return { id: 'order-' + now, method: 'order' }; },
+  }));
+  await batch(NOW, [message('text', 'お願いします')]);
+  await batch(NOW + 62000, [
+    message('image', '[画像]', NOW + 48000),
+    message('other', '[画像]', NOW + 49000, { senderName: 'Other' }),
+    message('late', '[画像]', NOW + 61000),
+  ]);
+  assert.deepEqual(sent.map(i => i.id), ['text', 'other', 'late']);
+  assert.equal(JSON.parse(fs.readFileSync(opts.stateFile)).excluded.daily[jstDate]['sticker-image-empty'], 1);
+});
+
+test('古いstateと保持期限の境界', () => {
+  const state = initialState();
+  delete state.lastDeliveredText;
+  delete state.mailIds;
+  cleanupState(state, NOW);
+  state.lastDeliveredText = { old: NOW - 3600001, keep: NOW - 3600000 };
+  state.mailIds = { old: { at: NOW - 14 * 86400000 - 1 }, keep: { at: NOW - 14 * 86400000 } };
+  cleanupState(state, NOW);
+  assert.deepEqual(Object.keys(state.lastDeliveredText), ['keep']);
+  assert.deepEqual(Object.keys(state.mailIds), ['keep']);
+});
+
+test('MakeLeapsの郵送レポートとDiscordの通話通知だけを除外する', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url)));
+  const from = 'notice@makeleaps.com';
+  assert.equal(isGmailNoise({ from, subject: '郵送ポイントの利用状況レポート' }, actual), true);
+  assert.equal(isGmailNoise({ from, subject: '請求書が届きました' }, actual), false);
+  const call = '(X started a call. Use the Discord app to answer.)';
+  const result = await collectNew({ state: initialState(), config, since: NOW - 60000, until: NOW, deps: baseDeps({
+    listChats: async () => ({ items: [{ id: 'chat', lastActivity: NOW }] }),
+    listMessages: async () => ({ items: [message('call', call), message('text', '資料送りました ' + call), message('after', call + ' 確認願います')] }),
+  }) });
+  assert.deepEqual(result.items.map(i => i.id), ['text', 'after']);
+  assert.deepEqual([...result.exclusions.values()], ['notification']);
+});
+
+test('shadowで先に読んだ同じメールも本配送を止めない', async () => {
+  const state = initialState();
+  const sources = { 'gmail:kim@orgiast.jp': { mode: 'shadow' }, 'gmail:seisaku-team@orgiast.jp': { mode: 'on' } };
+  const result = await collectNew({ state, config: { ...config, sources }, since: NOW - 60000, until: NOW,
+    deps: baseDeps({ searchGmail: async ({ user }) => ({ messages: [mailCopy(user, '<x>')] }) }),
+  });
+  assert.equal(result.counts.gmail, 2);
+  assert.equal(state.mailIds['<x>'].mailbox, 'seisaku-team@orgiast.jp');
 });

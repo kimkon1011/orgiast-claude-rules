@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { buildAppended, extractIds, verifyAppend } from '../order-append.mjs';
+import { buildAppended, knownIds, prepareOrder, verifyAppend } from '../order-append.mjs';
 import { checkEffortMax } from './effort-utils.mjs';
 import { DRIVE_SCOPE, driveApi, getDriveToken } from './drive-auth.mjs';
 
@@ -30,9 +30,9 @@ export async function findOrderDriveFile({ name, token, deps = {} }) {
 }
 
 export async function appendDriveOrder({ pc, block, deps = {}, effortCheckOff } = {}) {
-  const ids = extractIds(block);
-  if (ids.length !== 1) throw new Error(`新指示には「指示ID:」がちょうど1つ必要(検出 ${ids.length})`);
-  const [orderId] = ids;
+  const prepared = prepareOrder(block);
+  block = prepared.block;
+  const { orderId } = prepared;
   const effort = checkEffortMax(block);
   if (!effort.ok && !effortCheckOff) throw new Error(`effort 未指定: ${effort.reason}`);
   if (!effort.ok && effortCheckOff) {
@@ -49,7 +49,7 @@ export async function appendDriveOrder({ pc, block, deps = {}, effortCheckOff } 
   if (fileId) {
     const response = await download(fileId);
     before = await response.text();
-    if (extractIds(before).includes(orderId)) throw new Error(`指示ID ${orderId} は既に存在する`);
+    if (knownIds(before).includes(orderId)) throw new Error(`指示ID ${orderId} は既に存在する`);
     const etag = response.headers?.get('etag');
     await api(token, `${uploadUrl}/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true`, {
       method: 'PATCH',

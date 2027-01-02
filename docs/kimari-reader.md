@@ -32,14 +32,16 @@ Windows の `OrgiastKimariReaderSync` は 000（kim-PC）限定。登録は監�
 node tools/kimari-reader-sync.mjs --json
 ```
 
-予定の確認には `node tools/kimari-reader-sync.mjs --dry-run` を使う。JSON に結果と終了コードを出し、生成物・公開記録の更新、公開、HTTP 確認、受信箱への通知を行わない。
+予定の確認には `node tools/kimari-reader-sync.mjs --dry-run` を使う。JSON に結果と終了コードを出し、生成物・公開記録・同期待ちの記録の更新、公開、HTTP 確認、受信箱への通知を行わない。
 
-- 入力は上記の nightly-repo（`--repo` で変更可能）。HEAD とローカルの origin/main が違えば「同期待ち」で終了する。fetch・pull は別の同期処理に任せる。未追跡の Markdown も生成対象なので、専用の作業ツリーを使う。
+- 入力は上記の nightly-repo（`--repo` で変更可能）。HEAD がローカルの origin/main と同一か、その祖先なら処理を進める。fetch・pull は別の同期処理に任せる。
+- HEAD が origin/main に含まれない場合、前回公開したコミットより古い場合、掲載対象に未コミットの変更がある場合は「同期待ち」とする。掲載対象の未追跡ファイルや Git の無視対象ファイルも含む。旧形式の公開記録にコミットがなければ前回との履歴比較は省く。
 - 名簿は `KIMARI_READER_MASK_FILE`、未設定なら `%USERPROFILE%\.claude\private\kimari-reader-mask.json` が必須。合言葉の控えは同じ private フォルダの `kimari-reader-key.txt` に置き、Vercel の本番環境変数 `READER_KEY` と揃える。
 - 出力先は `%USERPROFILE%\.claude\telegram-desk\reader-site`（`--out` で変更可能）。事前に .vercel で kimkon-s-projects / orgiast-kimari-reader に関連付けておく。公開するのは middleware を含む出力フォルダ全体。引き継ぎ用の HANDOVER.md は public の外に生成する。
 - 出力先の隣に `reader-site.lock` と `reader-site-deploy.json` を置く。出力先を変更した場合もフォルダ名にそれぞれ `.lock` と `-deploy.json` を付ける。実行中は重複起動を見送り、30分を超えたロックは回収する。
-- 生成物に変更がなく、前回確認済みの hash と一致する場合だけ公開を省略する。公開記録には hash、時刻、デプロイ先 URL、確認結果を保存する。公開後は合言葉付きの目次が 200、直接の /INDEX.md が 404 か確認する。確認が済んでいない場合は次回再試行する。
-- 正常・同期待ち・実行中・変更なしは終了 0、名簿なしは 2、公開後確認失敗は 3、その他の失敗は 1。失敗時は kim-inbox に info を1件送る。確認失敗時はすでに公開されているため、直アクセスの制限と合言葉の設定を点検する。
+- 生成物に変更がなく、前回確認済みの hash と一致する場合だけ公開を省略する。公開記録には hash、公開時の HEAD、時刻、デプロイ先 URL、確認結果を保存する。公開後は合言葉付きの目次が 200、直接の /INDEX.md が 404 か確認する。確認が済んでいない場合は次回再試行する。
+- 正常・同期待ち・実行中・変更なしは終了 0、名簿なしは 2、公開後確認失敗は 3、その他の失敗は 1。Git の履歴や変更の確認に失敗した場合も終了 1。確認失敗時はすでに公開されているため、直アクセスの制限と合言葉の設定を点検する。
+- 同期待ちの開始時刻は出力先の隣の `reader-site-wait.json` に保存し、同期条件を満たしたら消す。3時間を超えて待ち続けた場合と失敗時は kim-inbox に info を送る。`reader-site-notify.json` に種類別の最終通知時刻を保存し、同じ種類の通知は6時間に1回までとする。
 
 ## 手動での配布確認
 

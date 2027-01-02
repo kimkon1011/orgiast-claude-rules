@@ -10,6 +10,7 @@ import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { EVENTS, defaultRepo, describeHook, readDispatchManifest, tokens, isDispatcher } from './hook-dispatch-registry.mjs';
 import { acknowledgeRecovery, journalPrompt, markJournal } from './prompt-journal.mjs';
 import { dedupeContext } from './lib/context-dedupe.mjs';
+import { redactForShare } from './lib/share-secrets.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
 import { isScheduledWake, recordScheduledWake } from './lib/inbox-display-policy.mjs';
@@ -30,13 +31,89 @@ export function parseOutput(stdout) {
   }
   return null;
 }
+const entryHook = 'claude-entry-inject.mjs';
+const promptLimit = 9500;
+
+function pruneAndCount(dir, suffix, now, ttlMs) {
+  let active = 0;
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith(suffix)) continue;
+    const file = path.join(dir, name);
+    try {
+      const age = now - fs.statSync(file).mtimeMs;
+      if (age > ttlMs || age < -60000) fs.unlinkSync(file);
+      else active++;
+    } catch {}
+  }
+  return active;
+}
+
+function promptContexts(items, home = process.env.ORGIAST_HOME || os.homedir()) {
+  // Move only the rules (at most 7000 characters), never reorder decisions or warnings.
+  items.sort((a, b) => Number(b.name === entryHook) - Number(a.name === entryHook));
+  const size = () => items.reduce((n, item) => n + 1 + item.text.length, -1);
+  let total = size();
+  if (total > promptLimit) {
+    items = items.filter(({ text, dedupe }) => !dedupe || dedupeContext(text, { ...dedupe, record: false }));
+    total = size();
+  }
+  if (total > promptLimit) {
+    const dir = path.resolve(home, '.claude', 'state', 'hook-context');
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      pruneAndCount(dir, '.txt', Date.now(), 86400000);
+    } catch { /* Report write failures per hook below. */ }
+    const nextFile = () => path.join(dir, randomUUID() + '.txt');
+    const write = (file, value) => fs.writeFileSync(file, value, { flag: 'wx', mode: 0o600 });
+    const index = nextFile();
+    const pointer = '続きは Read ' + index;
+    let indexed = total + 1 + pointer.length;
+    for (const item of [...items].sort((a, b) => b.text.length - a.text.length)) {
+      if (total <= promptLimit) break;
+      if (item.name === entryHook) continue;
+      const file = nextFile();
+      const name = redactForShare(item.name).replace(/\s+/g, ' ').slice(0, 80);
+      const safe = redactForShare(item.text);
+      const lead = safe.trimStart().slice(0, 64).replace(/\s+/g, ' ').trimEnd();
+      const notice = `[${name}] ${lead}… 続きは Read ${file}`;
+      // A large fan-out may leave less room than the absolute paths alone need.
+      if (notice.length >= item.text.length && indexed <= promptLimit) break;
+      try {
+        write(file, safe);
+        item.notice = notice;
+        item.brief = `[${name}] ${lead.slice(0, 16)}…`;
+      } catch { item.brief = item.notice = `[${name}] 省略（保存失敗）`; }
+      total += item.notice.length - item.text.length;
+      indexed -= item.text.length + 1;
+    }
+    if (total > promptLimit) {
+      const spilled = items.filter(item => item.notice);
+      let link = pointer;
+      try { write(index, spilled.map(item => item.notice).join('\n')); }
+      catch { link = '省略した出力の一覧を保存できませんでした'; }
+      for (const item of spilled) {
+        item.notice = indexed + item.brief.length + 1 <= promptLimit ? item.brief : '';
+        if (item.notice) indexed += item.notice.length + 1;
+      }
+      items.push({ text: link });
+    }
+  }
+  return items.map(({ text, notice, dedupe }) => notice ?? (dedupe ? dedupeContext(text, dedupe) : text)).filter(Boolean);
+}
+
 export function mergeResults(event, results, { home, sessionId } = {}) {
   const reasons = [], contexts = [], messages = [];
   let permission, updatedInput, continueValue, stopReason, sessionTitle, legacyBlock = false;
   for (const [index, result] of results.entries()) {
     const addContext = text => {
-      const fresh = result.name !== 'lost-prompt-context.mjs' && ['PostToolUse', 'UserPromptSubmit'].includes(event)
-        ? dedupeContext(text, { home, sessionId, source: `dispatch:${result.name || index}` }) : text;
+      // Session-wide hashes survive compact, but the injected rules may no longer be visible.
+      const dedupe = !['lost-prompt-context.mjs', entryHook].includes(result.name) && sessionId
+        ? { home, sessionId, source: `dispatch:${result.name || index}` } : null;
+      if (event === 'UserPromptSubmit') {
+        contexts.push({ name: result.name || `hook-${index}`, text: String(text), dedupe });
+        return;
+      }
+      const fresh = event === 'PostToolUse' && dedupe ? dedupeContext(text, dedupe) : text;
       if (fresh) contexts.push(fresh);
     };
     if ((result.timedOut && !(result.name === 'kim-inbox.mjs' && result.contextComplete)) || result.skipped || ![0, 2].includes(result.status)) continue;
@@ -69,7 +146,8 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
     if (Object.keys(specific).length > 1) payload.hookSpecificOutput = specific;
   } else {
     if (reasons.length && ['Stop', 'UserPromptSubmit', 'PostToolUse'].includes(event)) Object.assign(payload, { decision: 'block', reason: reasons.join('\n') });
-    if (contexts.length && event !== 'Stop') payload.hookSpecificOutput = { hookEventName: event, additionalContext: contexts.join('\n') };
+    const parts = event === 'UserPromptSubmit' ? promptContexts(contexts, home) : contexts;
+    if (parts.length && event !== 'Stop') payload.hookSpecificOutput = { hookEventName: event, additionalContext: parts.join('\n') };
     if (sessionTitle) payload.hookSpecificOutput = { ...payload.hookSpecificOutput, hookEventName: event, sessionTitle };
   }
   if (messages.length) payload.systemMessage = messages.join('\n');
@@ -87,15 +165,7 @@ export function acquireLoadLease(home, { now = Date.now(), free = os.freemem(), 
     fs.mkdirSync(dir, { recursive: true });
     lease = path.join(dir, `${process.pid}-${randomUUID()}.lock`);
     fs.writeFileSync(lease, String(now), { flag: 'wx' });
-    for (const name of fs.readdirSync(dir)) {
-      if (!name.endsWith('.lock')) continue;
-      const file = path.join(dir, name);
-      try {
-        const age = now - fs.statSync(file).mtimeMs;
-        if (age > ttlMs || age < -60000) fs.unlinkSync(file);
-        else active++;
-      } catch {}
-    }
+    active = pruneAndCount(dir, '.lock', now, ttlMs);
   } catch {}
   return { overloaded: active > maxActive || free < Math.max(512 * 1024 ** 2, total * 0.06), active,
     release() { if (lease) { try { fs.unlinkSync(lease); } catch {} } } };

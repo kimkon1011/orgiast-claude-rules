@@ -184,7 +184,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command '$p=Join-Path $env:TEMP '
 | onboarding-sync.mjs | 1日1回（差分がある時だけ） | GitHubの最新ルール（ONBOARDING.md / tools / skills）を取得し、差分をマーカーでマージ |
 | setup --converge | セッション開始時 | 共通の許可ルール（allow-rules.json）・hook登録を自動反映 |
 | claude-cost-reporter.mjs | 日次 | 当月概算コスト（PC名・$合計・モデル別内訳のみ）をDiscordへ自己申告。$150超で「注意」／$300超で「警告」／Fable5検出で「警告」 |
-| settings-quality-guard.mjs | 設定変更時・セッション開始時 | effortLevelがlowにされたらmediumへ自動復元 |
+| settings-quality-guard.mjs | 設定変更時・セッション開始時 | effortLevel の low への変更を拒否し、開始時に low・未設定を medium に復元 |
 | fable-session-guard.mjs / model-agent-guard.mjs | 常時 | Fableの用途制限（監督のみ・planIncluded判定）を自動監視 |
 | interaction-loop.mjs | 夜間 | 「何回・なぜ手入力させられたか」をローカル計測（外部送信なし） |
 | tool-adoption-check.mjs | 日次 | 配布物（tools/等）が最新版と一致しているかを自動点検 |
@@ -304,7 +304,7 @@ PowerShell(Get-ScheduledTask -TaskName *)
 | 設定項目 | 既定値・自動化の状態 | 手作業が必要になる場合 |
 |---|---|---|
 | permission mode（安全確認の厳しさ） | 既定 bypassPermissions＝Claudeが操作のたびに確認を求めずに実行するモード（禁止リスト＋hookの2層で危険操作は止める、2026-09-17 kim決定）。設定ファイルに自動で入る。起動時に英語の警告「Bypass Permissions mode」が出たら「Yes, I accept」を選ぶ（本人の同意操作） | 個別PCで従来のautoモードを維持したい場合のみ、環境変数 `ORGIAST_KEEP_PERMISSION_MODE=1` を手動設定（何が変わるか：安全確認の頻度が上がり、Claudeの自動実行が遅くなる代わりに人の目が増える） |
-| effortLevel（思考の深さ） | 既定 medium固定。lowへの変更は自動でブロック・復元される（2026-09-17 kim改定） | 設計・横断調査のセッションだけ一時的にhighへ、Claudeが自分で切替可能。ユーザー操作は不要 |
+| effortLevel（思考の深さ） | 組織指示5番により既定は medium。low 禁止。high は設計・横断調査のセッションのみ | 既存の high は選択理由を判別できないため自動変更しない |
 | Fable5の利用 | fable-policy.jsonのplanIncludedで判定。監督（設計・指示・レビュー）のみ許可、実装・量産は禁止。hookが自動監視 | プラン変更時、支出レポートで金額を再確認するのは管理者（kim）のみの作業 |
 
 ## 6. パソコンごとの最終チェックリスト
@@ -317,7 +317,7 @@ PowerShell(Get-ScheduledTask -TaskName *)
 | 2 | 自動取込が届いている（4.3の3点） | Claudeに「配布状態を確認して」と聞けば自動で3点チェックして報告する |
 | 3 | 許可ルール15行が入っている（Aは了承者のみ） | /permissionsの「ALLOW」一覧に15行（Aの了承がない場合は6行）が表示される |
 | 4 | permission modeがbypassPermissions | ~/.claude/settings.jsonのpermissions.defaultModeが"bypassPermissions" |
-| 5 | effortLevelがmedium | 同ファイルの"effortLevel": "medium" |
+| 5 | effortLevel の既定が medium | 同ファイルの "effortLevel": "medium" |
 | 6 | 日次コスト自己申告が届いている | Discordに当月コストの自己申告メッセージが日次で届く |
 | 7 | keyserve 鍵が配備されている（案件同期・秘匿値取得に必須） | `node <repo>\tools\keyserve-status.mjs` が「認証経路: primary / HTTP 200」。「未設定」なら手順5.5で配備する（未登録だと case-handoff が HTTP 401 になる） |
 
@@ -344,7 +344,7 @@ PowerShell(Get-ScheduledTask -TaskName *)
 
 - 許可ルール15行の内容・手順文言：既存Doc「Claude Code 許可設定の追加手順（全PC共通）」（Drive ID 1mMFbwpDvMZtvqY89oIMzOLKIZdzD2aVPvq4dH5DtJ_w、2026-09-28作成）をそのまま統合。日付が最新かつ唯一の情報源のため採用。
 - permission mode既定bypassPermissions：ONBOARDING.md §1.14（2026-09-17 kim決定）。実機 `C:\Users\uers\.claude\settings.json` のpermissions.defaultModeが実際に"bypassPermissions"であることと一致（2026-09-28時点で確認）。
-- effortLevel既定medium・low禁止：ONBOARDING.md §1.13.1（2026-09-17 kim改定）。実機settings.jsonの"effortLevel": "medium"と一致。
+- effortLevel 既定 medium・low 禁止・high は設計・横断調査のセッションのみ：[決まり R-162](kimari/R-162.md)（§1.13.1）。
 - 自動取込・setup --converge・onboarding-syncの挙動：ONBOARDING.md §3.0〜3.0.5。
 - 「allowルールはsetup --convergeで入り、既に配布済みツール（~/orgiast-main/tools/*.mjs等）はwildcard許可済みで個別追加不要」というmemory（index/devtools.md「allowルールはsettings.json直編集でなくsetup --converge…（2026-09-17実測）」）と、「15行は手作業でUI追加」という既存Doc（2026-09-28）は矛盾ではなく役割分担と判断した：setup --convergeが自動でカバーするのはtools/配下のwildcard許可のみで、本番反映系コマンド（clasp/vercelの直接実行）と一部の確認コマンドはwildcard対象外のため、既存Docの手作業手順（日付が新しい・実際にUI操作が必要と明記）をそのまま採用した。
 - Fable5用途制限：ONBOARDING.md §1.16（2026-09-03改定）。

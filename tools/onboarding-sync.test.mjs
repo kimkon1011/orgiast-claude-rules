@@ -509,13 +509,13 @@ test('two zip fallback runs do not rewrite already-current files', async () => {
 
 test('two fallback runs do not mistake previous zip output for human changes', async () => {
   const f = repositoryFixture();
-  let run = 0;
+  let afterFirstRun = false;
   const git = (args) => {
     if (args.includes('pull')) throw new Error('diverged');
-    if (args.includes('fetch')) return '';
-    return run++ === 0 ? '' : ' M tools/changed.mjs\0?? tools/added.mjs\0';
+    return afterFirstRun && args.includes('status') ? ' M tools/changed.mjs\0?? tools/added.mjs\0' : '';
   };
   const first = await updateRepositoryFiles(f.repo, fallbackOptions(f, git));
+  afterFirstRun = true;
   fs.writeFileSync(path.join(f.archive, 'tools', 'changed.mjs'), 'newer');
   const second = await updateRepositoryFiles(f.repo, fallbackOptions(f, git));
   assert.equal(first.excluded.length, 0); assert.equal(second.excluded.length, 0);

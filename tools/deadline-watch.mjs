@@ -71,6 +71,7 @@ function completionKeys(rows) {
 }
 function recentCheck(check, today) {
   if (!['open', 'unknown'].includes(check?.status)) return;
+  if (check.status === 'open' && (typeof check.quote !== 'string' || !check.quote.trim())) return;
   const age = daysUntil(String(check.at).slice(0, 10), today);
   if (age >= 0 && age < 7) return check;
 }
@@ -85,7 +86,7 @@ export function evaluate(row, today, config = DEFAULT_CONFIG, check) {
   const overdue = eligible && remainingDays < 0;
   const waiting = overdue && !row.readOnly && !alwaysNotify.has(row.kind) && check?.status !== 'open';
   const completionNote = !overdue || waiting ? '' : check?.status === 'open'
-    ? `未完了: ${String(check.reason || '').slice(0, 80)}` : check ? '完了の記録は自動照合で見つかっていません' : '未照合';
+    ? `未完了: ${String(check.reason || '').slice(0, 80)}（原文「${check.quote.slice(0, 60)}」）` : check ? '完了の記録は自動照合で見つかっていません' : '未照合';
   return { ...(overdue ? { waiting, completionNote } : {}), due, remainingDays, startBy: plan?.startBy || null, startDays, leadDays: plan?.totalDays ?? null, method: plan?.method || null,
     startOverdue: !!plan && startDays < 0,
     stage: eligible && (remainingDays < 0 || stages.includes(remainingDays) || startAlert),

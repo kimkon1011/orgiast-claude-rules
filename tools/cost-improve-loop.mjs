@@ -1060,7 +1060,8 @@ export function runAutoCodexIsolated({ acts, specFile, dryRun = false, repoPath,
       return;
     }
     if (res.status !== 0) { fail('Codex execution failed', res); return; }
-    const diff = spawnSync('git', ['-C', tempTree, 'diff', '--stat'], { windowsHide: true, encoding: 'utf8' });
+    // 作成直後の専用 worktree が基準。後段の git add -A が拾う未追跡・ステージ済みも含める。
+    const diff = spawnSync('git', ['-C', tempTree, 'status', '--porcelain', '--untracked-files=normal'], { windowsHide: true, encoding: 'utf8' });
     if (diff.status !== 0 || !String(diff.stdout || '').trim()) { fail('変更なし', diff); return; }
     const tests = spawnSync(process.execPath, ['--test', 'tools/*.test.mjs'], { windowsHide: true, cwd: tempTree, shell: false, encoding: 'utf8', timeout: 600_000 });
     if (tests.error || tests.signal || tests.status !== 0) { fail('verification tests failed', tests); return; }

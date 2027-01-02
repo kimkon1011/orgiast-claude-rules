@@ -210,9 +210,16 @@ export function sortLeads(leads) {
 export async function loadCredentials(env = process.env) {
   const candidates = [env.EVENT_SHOP_ENV_FILE, path.join(os.homedir(), 'event-shop', '.env.local'), 'D:/Claude/event-shop/.env.local'].filter(Boolean);
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, path: candidates[0] };
-  const filePath = candidates.find(candidate => fs.existsSync(candidate));
+  let filePath;
   let contents = '';
-  try { if (filePath) contents = await fs.promises.readFile(filePath, 'utf8'); } catch { /* Missing credentials must not block session startup. */ }
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      contents = await fs.promises.readFile(candidate, 'utf8');
+      filePath = candidate;
+      break;
+    } catch { /* Try the next location if the file could not be read. */ }
+  }
   const values = {};
   for (const line of contents.split(/\r?\n/)) {
     const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);

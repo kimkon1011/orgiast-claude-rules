@@ -3,11 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { scanAskCards } from './lib/personal-ask-card-watch.mjs';
+import { loadPlaces } from './lib/personal-auth-places.mjs';
 import { parseOrders } from './order-poll-standard.mjs';
 import { findRepeats, readResolved } from './remedy-repeat-guard.mjs';
 import { isEntry } from './is-entry.mjs';
 import { safeOrderId } from './order-pickup-ack.mjs';
 import { driveDeps, fixtureDeps, formatJst, parseOrderEntries, pickedEvidence } from './order-pickup-watch.mjs';
+import { parseCards, judgeDelivery } from './lib/card-delivery-watch.mjs';
 
 const MINUTE = 60_000;
 const STATE = 'order-backlog-state.json';
@@ -121,7 +124,7 @@ async function measure(pc, io, previous, now) {
   }
   const state = { alert, lastAlertAt, lastExecAt, observedDoneAt };
   if (ack?.done || previous?.seenDone) state.seenDone = [...seenDone];
-  return { row, line, state, needsAction, orders: parseOrders(order.text ?? '') };
+  return { row, line, state, needsAction, summary, orders: parseOrders(order.text ?? '') };
 }
 
 function renderStatus(pcs, now) {
@@ -144,6 +147,63 @@ function renderStatus(pcs, now) {
   return lines.join('\n') + '\n';
 }
 
+function limitedSearch(searchCards, fixture) {
+  let count = 0;
+  let expired = false;
+  const deadline = performance.now() + 45_000;
+  const timeout = new Error('検索時間上限（45秒）');
+  const search = searchCards ?? (async query => {
+    if (fixture) throw new Error('fixtureで検索未指定');
+    const { searchMessages } = await import('./beeper-api.mjs');
+    if (performance.now() >= deadline) throw timeout;
+    return searchMessages(query, { limit: 20 });
+  });
+  return async query => {
+    if (count >= 30) throw new Error('検索回数上限（30回）');
+    const remaining = deadline - performance.now();
+    if (expired || remaining <= 0) throw timeout;
+    count++;
+    let timer;
+    try {
+      const limit = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          expired = true;
+          reject(timeout);
+        }, Math.ceil(remaining));
+      });
+      return await Promise.race([search(query), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+async function checkDelivery(summaries, now, searchCards, fixture) {
+  const settings = JSON.parse(fs.readFileSync(new URL('../config/card-delivery-watch.json', import.meta.url), 'utf8'));
+  if (!settings.enabled) return { undelivered: [], notes: ['- 未検査: 設定で無効'] };
+  const cards = [];
+  const notes = [];
+  for (const { pc, summary } of summaries) {
+    if (summary.unreadable || summary.missing) {
+      notes.push(`- 未検査: ${pc}（報告ファイル取得不可）`);
+      continue;
+    }
+    const parsed = parseCards({ pc, text: summary.text });
+    for (const card of parsed) {
+      if (!card.closed && card.audience && card.issuedAt === null) {
+        notes.push(`- 未検査: ${pc} ${card.id}（発行日時不明）`);
+      }
+      cards.push(card);
+    }
+  }
+  const result = await judgeDelivery({ cards, now, search: limitedSearch(searchCards, fixture),
+    kimChats: settings.kimChats, groboChats: settings.groboChats, graceMs: settings.graceHours * 60 * MINUTE });
+  for (const { pc, id, reason } of result.unchecked) {
+    notes.push(`- 未検査: ${pc} ${id}（${reason.replace(/[\r\n]+/g, ' ')}）`);
+  }
+  return { undelivered: result.undelivered, notes };
+}
+
 export async function runCli(args = process.argv.slice(2), injected = {}) {
   const { values } = parseArgs({ args, options: {
     'dry-run': { type: 'boolean' }, 'fixture-dir': { type: 'string' }, 'summary-file': { type: 'string' },
@@ -160,8 +220,24 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
   const orders = [];
   const lines = [];
   let needsAction = false;
+  const askCards = [];
+  const file = values['summary-file'] ?? path.join(process.env.USERPROFILE || os.homedir(), 'gb-reports', 'summary-000.md');
+  let notificationLines;
+  function hasNotification(prefix) {
+    if (!notificationLines) {
+      try { notificationLines = fs.readFileSync(file, 'utf8').split('\n'); }
+      catch { notificationLines = []; }
+    }
+    return notificationLines.some(line => line.startsWith(prefix));
+  }
+  const previousCards = new Set(state.askCardKeys);
+  const cardKeys = new Set();
+  const scanned = new Set();
+  let places = injected.places;
+  const summaries = [];
   for (const pc of targets) {
     const result = await measure(pc, io, state.pcs[pc], now);
+    summaries.push({ pc, summary: result.summary });
     pcs.push(result.row);
     orders.push(...result.orders);
     state.pcs[pc] = result.state;
@@ -169,7 +245,28 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
       lines.push(result.line);
       if (result.needsAction) needsAction = true;
     }
+    if (result.summary.unreadable || result.summary.missing) continue;
+    try {
+      places ??= loadPlaces();
+      const { findings } = scanAskCards({ pc, text: result.summary.text, now, places });
+      scanned.add(pc);
+      for (const card of findings) {
+        askCards.push(card);
+        if (cardKeys.has(card.key)) continue;
+        const prefix = `- 金さんへの依頼の様式違反（R-1682）: ${pc} ${card.label} — `;
+        if (!previousCards.has(card.key) || !hasNotification(prefix)) {
+          lines.push(`${prefix}${card.codes.join('+')}。金さんへ渡さず、担当PCが道筋を実測して【場所】行つきで出し直す`);
+        }
+        cardKeys.add(card.key);
+      }
+    } catch (error) {
+      lines.push(`- 依頼様式の走査に失敗: ${pc} ${error?.message ?? String(error)}`);
+    }
   }
+  for (const key of previousCards) {
+    if (!scanned.has(key.split('/')[0])) cardKeys.add(key);
+  }
+  state.askCardKeys = [...cardKeys];
   // Driveから取得済みの全PC分をまとめ、宛先を変えた再依頼も検出する。
   const repeats = findRepeats(orders, { now, resolved: readResolved() });
   const previous = new Set(state.repeatKeys);
@@ -181,12 +278,46 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
     if (!previous.has(key)) lines.push(line);
     return line;
   });
+  let delivery;
+  try {
+    delivery = await checkDelivery(summaries, now, injected.searchCards, values['fixture-dir'] !== undefined);
+  } catch (error) {
+    delivery = { undelivered: [], notes: [`- 未検査: 配達確認に失敗（${error.message}）`] };
+  }
   let appended = false;
   if (!values['dry-run']) {
     const details = repeatLines.length ? '\n' + repeatLines.join('\n') + '\n' : '';
-    await io.write('order-backlog-status.md', renderStatus(pcs, now) + details);
+    const cardStatus = [
+      `## 金さんへ渡してはいけない依頼（R-1682・現在 ${askCards.length} 件）`,
+      ...askCards.map(card => `- ${card.pc} ${card.label}: ${card.messages.join('／')}`),
+      ...[...targets].filter(pc => !scanned.has(pc)).map(pc => `- 未検査: ${pc}`),
+    ];
+    const deliveryStatus = [`## 書いたのに届いていないカード（R-1684・現在 ${delivery.undelivered.length} 件）`];
+    const label = '書いたのに届いていないカード（R-1684）';
+    const day = 24 * 60 * MINUTE;
+    const notified = { ...state.cardDelivery?.notified };
+    for (const key of Object.keys(notified)) {
+      if (now - notified[key] >= day) delete notified[key];
+    }
+    const seen = new Set();
+    for (const card of delivery.undelivered) {
+      const { pc, id, key } = card;
+      const audience = card.audience === 'kim' ? '金さん宛' : 'グロボ宛';
+      const note = card.mentionedOnly ? '・IDの言及だけで本文は未達' : '';
+      const detail = `${audience}・発行から${card.ageHours}時間・次の担当=カードを書いた${pc}${note}`;
+      deliveryStatus.push(`- ${pc} ${id}: ${detail}`);
+      const prefix = `- ${label}: ${pc} ${id} — `;
+      if (!seen.has(key) && (notified[key] === undefined || !hasNotification(prefix))) {
+        lines.push(`${prefix}${detail}。書いた席が届けて、届いた時刻を記録する`);
+        notified[key] = now;
+      }
+      seen.add(key);
+    }
+    state.cardDelivery = { notified };
+    delete state.undeliveredCards;
+    const sections = [...cardStatus, ...deliveryStatus, ...delivery.notes];
+    await io.write('order-backlog-status.md', renderStatus(pcs, now) + details + '\n' + sections.join('\n') + '\n');
     if (lines.length) {
-      const file = values['summary-file'] ?? path.join(process.env.USERPROFILE || os.homedir(), 'gb-reports', 'summary-000.md');
       const header = `## 指示滞留アラート ${formatJst(now)}（order-backlog-watch）`;
       if (needsAction) {
         lines.push('- 対応のお願い（ふわ）: 該当PCのポーラーと実行中セッションを確認し、回収物を先に回すか別PCへ振り替える');
@@ -197,7 +328,7 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
     }
     await io.write(STATE, JSON.stringify(state, null, 2) + '\n');
   }
-  return { ok: true, measuredAt, pcs, appended, repeats };
+  return { ok: true, measuredAt, pcs, appended, repeats, askCards };
 }
 
 if (isEntry(import.meta.url)) {

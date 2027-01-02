@@ -1,5 +1,10 @@
 {
   "_note": "安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと。2026-12-11 追加: ふわ (Muse) が Max プランになり定額で相当量が使えるため、作業量あたりのコストは現行AIの中で最安級。ふわを有力な振り分け先として組み込む)。2026-12-24 Gemini 402(billing)継続中: 最終成功12/8、以降620件のhttp_402。provider-cooldown + routing-overrides で制御中。復旧には AI Studio (seisaku-team@orgiast.jp) での残高・自動チャージ設定確認が必要",
+  "billingProbeStop": {
+    "_note": "自動チャージのない前払いレーンは残高切れ（402）確定後、168時間ごとに再確認する。入金後は node tools/lane-doctor.mjs --probe --provider gemini --recheck で手動確認できる。疎通の実測成功でのみ再開する。",
+    "providers": ["gemini"],
+    "recheckHours": 168
+  },
   "categories": {
     "classification": {
       "_note": "2026-12-17 使用量監査: glm 成功0件2日連続のため除外。成功0件レーンは autoStop で自動停止",
@@ -84,33 +89,46 @@
     "implement": {
       "lane": "codex"
     },
+    "booth_design": {
+      "lane": "claude",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "_note": "X-0199 意匠・構造判断。品質低下が許容されず修正コストが高いため現行モデル（Opus）固定。定型ジョブと分離"
+    },
+    "booth_routine": {
+      "lane": "llm-ask",
+      "provider": "deepseek",
+      "model": "deepseek/deepseek-v4-flash",
+      "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
+      "_note": "X-0199 定型ジョブ（チェックリスト化・表記ゆれ直し・資料要約）。オープンウェイト。品質は checklist で担保"
+    },
     "booth_planning": {
       "lane": "llm-ask",
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 ブース企画（企画エージェント）。単純テキストは安価モデルへ"
+      "_note": "X-0178 ブース企画（企画エージェント）。単純テキストは安価モデルへ。X-0199 により複雑な企画は booth_design へ分離予定"
     },
     "booth_design_verify": {
       "lane": "llm-ask",
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 デザイン検証。複雑な検証はfallbackの高性能モデルへ"
+      "_note": "X-0178 デザイン検証。複雑な検証はfallbackの高性能モデルへ。X-0199 移行後は booth_design へ統合予定"
     },
     "booth_estimate": {
       "lane": "llm-ask",
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 見積エージェント。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す"
+      "_note": "X-0178 見積エージェント。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す。X-0199 定型ジョブ分類: 部材単価の転記部分は booth_routine、見積総括は booth_design"
     },
     "booth_proposal": {
       "lane": "llm-ask",
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 最終提案統合。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す"
+      "_note": "X-0178 最終提案統合。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す。X-0199 定型ジョブ分類: フォーマット整形部分は booth_routine、提案全体の構成判断は booth_design"
     },
     "general": {
       "lane": "llm-ask",
@@ -152,7 +170,13 @@
         "match": ["社外", "送信", "承認", "請求", "契約", "支払"] },
       { "category": "implement", "route": "claude",
         "reason": "実装・調査案件のためClaudeが設計しCodexへ委譲（安いAI単独では不可）",
-        "match": ["実装", "修正", "直して", "組み込", "デプロイ", "テスト", "調査", "原因", "監査"] }
+        "match": ["実装", "修正", "直して", "組み込", "デプロイ", "テスト", "調査", "原因", "監査"] },
+      { "category": "booth_design", "route": "claude",
+        "reason": "X-0199 意匠・構造判断。品質低下が許容されず修正コストが高いため現行モデル固定",
+        "match": ["ブースデザイン", "レイアウト決定", "意匠検討", "コンセプト策定", "素材選定", "法規適合"] },
+      { "category": "booth_routine", "route": "cheap",
+        "reason": "X-0199 定型ジョブ。チェックリストで品質担保。オープンウェイト",
+        "match": ["部材リスト転記", "表記ゆれ修正", "資料要約", "チェックリスト実行", "フォーマット変換"] }
     ]
   },
   "lanes": {

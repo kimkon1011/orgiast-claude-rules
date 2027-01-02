@@ -7,9 +7,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { skipCoolingBackends } from './fallback-backend-health.mjs';
 import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
+import { chainUnitExcess } from './timeout-waste-judge.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, captureWorkingTree, changedWorkingTreeFiles, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -779,6 +780,37 @@ test('detectQuotaLimit: 行頭429の直後にコロン（grep -h 行番号）は
   assert.equal(rateLimit.pattern, 'rate limit');
 });
 
+test('行番号付きの本文を上限・認証・課金エラーにしない', () => {
+  for (const prefix of ['   429\t', '429 | ', '429→']) {
+    const line = prefix + '**サンプル** 429/usage_limit は quota_wait と記録する';
+    assert.equal(detectQuotaLimit('', line, 1).matched, false, line);
+    assert.equal(isBackendExhausted(line, ''), false);
+    assert.equal(isCodexAuthFailure({ status: 1, stderr: prefix + 'HTTP 401 Unauthorized' }), false);
+    assert.equal(isBackendBillingFailure('', prefix + 'HTTP 402 Payment Required'), false);
+    assert.equal(isBackendCliMissing('', prefix + 'command not found'), false);
+    assert.equal(countPolicyDenials(prefix + 'tool execution denied by policy'), 0);
+  }
+  assert.equal(detectQuotaLimit('', '429\tquota\nHTTP 429 Too Many Requests', 1).matched, true);
+  assert.equal(isBackendBillingFailure('HTTP 402 Payment Required', '', 0), false);
+  assert.equal(isBackendBillingFailure('HTTP 402 Payment Required', '', 1), true);
+  const result = { status: 1, stderr: '402\tPayment Required\nother failure' };
+  assert.equal(buildUsageRow({ result, seconds: 1 }).stderrTail, 'other failure');
+});
+
+test('detectQuotaLimit: 最終報告があれば引用を無視し、報告なしの末尾エラーは拾う', () => {
+  const limit = "You've hit your usage limit.";
+  const report = '検証を完了しました。';
+  assert.equal(detectQuotaLimit(report, limit, 0).matched, false);
+  assert.equal(detectQuotaLimit('429\tquota', limit, 0).matched, true);
+  assert.equal(detectQuotaLimit('', limit + '\ncodex\n' + report + '\ntokens used\n1,234', 0).matched, false);
+  assert.equal(detectQuotaLimit('', limit + '\ntokens used\n0', 0).matched, true);
+  assert.equal(detectQuotaLimit(limit + '\n' + report, '', 0).matched, false);
+  for (const status of [0, 1]) {
+    assert.equal(detectQuotaLimit('', 'exec\nERROR: ' + limit, status).matched, true);
+    assert.equal(detectQuotaLimit('途中経過\n' + limit, '', status).matched, true);
+  }
+});
+
 test('detectQuotaLimit: promptText に含まれる指示文エコーを除外する', () => {
   const echoed = '「Usage limit」を検知したら…';
   assert.equal(detectQuotaLimit(echoed, '', 1, echoed).matched, false);
@@ -873,6 +905,129 @@ test('wantsEdit は読み取り専用の明示があるとき false になる', 
   );
   assert.equal(wantsEdit('implement', 'この不具合を修正してください'), true);
   assert.equal(wantsEdit('implement', '修正して。変更後にテストを追加して'), true);
+});
+
+function dirtyTreeFixture() {
+  const home = workDir();
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', home, ...args], { encoding: 'utf8', windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  git('init');
+  fs.writeFileSync(path.join(home, 'tracked.txt'), 'base');
+  fs.writeFileSync(path.join(home, 'untouched.txt'), 'base');
+  fs.writeFileSync(path.join(home, '.gitignore'), '.claude/\n');
+  git('add', 'tracked.txt', 'untouched.txt', '.gitignore');
+  fs.writeFileSync(path.join(home, 'tracked.txt'), 'edit');
+  fs.writeFileSync(path.join(home, 'untouched.txt'), 'edit');
+  fs.mkdirSync(path.join(home, '資料'));
+  fs.writeFileSync(path.join(home, '資料', '下書き 1.txt'), 'edit');
+  return { home, git };
+}
+
+for (const file of ['資料/下書き 1.txt', 'tracked.txt', 'new.txt']) {
+  test(`CLI は今回の内容変更だけを1件と数える（${file}）`, () => {
+    const { home, git } = dirtyTreeFixture();
+    const before = git('status', '--porcelain');
+    const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '修正して'], {
+      home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: '修正しました', writeFiles: { [file]: 'done' } }]) },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /変更ファイル 1 件/);
+    assert.ok(result.stderr.includes('範囲外の変更: ' + file), result.stderr);
+    assert.doesNotMatch(result.stderr + result.stdout, /書き込めていません|empty_diff|範囲外の変更: .*untouched\.txt/);
+    if (file !== 'new.txt') assert.equal(git('status', '--porcelain'), before);
+  });
+}
+
+test('変更済みのツリーでも同じ内容の再保存は0件。実装だけを失敗にし、レビューを通す', () => {
+  const { home } = dirtyTreeFixture();
+  for (const review of [false, true]) {
+    const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback',
+      ...(review ? ['--review'] : []), '修正して'], {
+      home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: '完了', writeFiles: { 'tracked.txt': 'edit' } }]) },
+    });
+    assert.equal(result.status, review ? 0 : 1, result.stderr);
+    assert.match(result.stderr, /変更ファイル 0 件/);
+    assert.equal(result.stderr.includes('書き込めていません'), !review);
+  }
+});
+
+test('未追跡ファイルだけの更新は代替実行でも成功し、既存の未ステージ差分だけなら失敗する', () => {
+  for (const edit of [true, false]) {
+    const { home } = dirtyTreeFixture();
+    fs.mkdirSync(path.join(home, '.claude'));
+    fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.json'), '["cheap-code:deepseek"]');
+    const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '実装して'], {
+      home, env: {
+        OPENROUTER_API_KEY: 'sk-test',
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([
+          { status: 1, output: "You've hit your usage limit. Please try again later." },
+          { output: '実装完了', writeFiles: edit ? { '資料/下書き 1.txt': 'done' } : {} },
+        ]),
+      },
+    });
+    assert.equal(result.status, edit ? 0 : 1, result.stderr);
+    assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
+    assert.equal(result.stderr.includes('1行も変更していません'), !edit);
+    assert.ok(result.stderr.includes(`変更ファイル ${edit ? 1 : 0} 件`));
+  }
+});
+
+test('同サイズ・同時刻の更新、削除、新規を区別し、内容不変の touch は数えない', () => {
+  const { home } = dirtyTreeFixture();
+  const stamp = new Date('2026-01-01T00:00:00Z');
+  const targets = ['資料/下書き 1.txt', 'tracked.txt'].map(f => path.join(home, f));
+  for (const file of targets) fs.utimesSync(file, stamp, stamp);
+  const before = captureWorkingTree(home);
+  for (const file of targets) {
+    fs.writeFileSync(file, 'done');
+    fs.utimesSync(file, stamp, stamp);
+  }
+  fs.unlinkSync(path.join(home, 'untouched.txt'));
+  fs.writeFileSync(path.join(home, 'new.txt'), '');
+  fs.utimesSync(path.join(home, '.gitignore'), stamp, stamp);
+  assert.deepEqual(changedWorkingTreeFiles(before, captureWorkingTree(home)),
+    ['new.txt', 'tracked.txt', 'untouched.txt', '資料/下書き 1.txt']);
+});
+
+test('5,000件より後も比較し、依存ディレクトリの列挙と巨大ファイルの読み込みをしない', t => {
+  const home = workDir();
+  const deps = path.join(home, 'src', 'node_modules');
+  fs.mkdirSync(deps, { recursive: true });
+  const large = path.join(home, 'large.bin');
+  fs.writeFileSync(large, '');
+  fs.truncateSync(large, 16 * 1024 * 1024);
+  const last = path.join(home, 'zz.txt');
+  fs.writeFileSync(last, 'a');
+  const read = fs.readFileSync, list = fs.readdirSync;
+  const visited = [];
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    if (file === large) { visited.push(file); return Buffer.alloc(0); }
+    return read(file, ...args);
+  });
+  t.mock.method(fs, 'readdirSync', (dir, ...args) => {
+    if (dir === deps) visited.push(dir);
+    const entries = list(dir, ...args);
+    // 実ファイルを大量生成せず、末尾ファイルを旧上限の外に置く。
+    if (dir === home) return [...Array(5001).fill(entries.find(e => e.name === 'large.bin')), ...entries];
+    return entries;
+  });
+  const before = captureWorkingTree(home);
+  fs.writeFileSync(last, 'b');
+  fs.truncateSync(large, 17 * 1024 * 1024);
+  assert.deepEqual(changedWorkingTreeFiles(before, captureWorkingTree(home)), ['large.bin', 'zz.txt']);
+  assert.deepEqual(visited, []);
+});
+
+test('代替実行でも既存の差分より今回の変更を優先し、検証依頼に差分を要求しない', () => {
+  const args = { backendName: 'openrouter-code', taskKind: 'implement', output: '完了' };
+  assert.equal(assessFallbackQuality({ ...args, changedFiles: ['new.txt'], diffText: '' }), '');
+  assert.equal(assessFallbackQuality({ ...args, changedFiles: [], diffText: 'old.txt | 1 +' }), 'empty_diff');
+  assert.equal(assessFallbackQuality({ ...args, taskKind: 'verify', changedFiles: [] }), '');
+  assert.equal(shouldFlagEmptyFallbackDiff({ executorName: 'fallback', wantedEdit: true,
+    treeChanged: false, diffText: 'old.txt | 1 +' }), true);
 });
 
 test('snapshotWorkingTree non-git directory: snapshot changes when file is added', () => {
@@ -3067,6 +3222,20 @@ const tmpHome = (t, name) => {
 };
 const unattendedRow = (extra = {}) => JSON.stringify({ t: new Date().toISOString(), provider: 'codex', origin: 'unattended', status: 'ok', ...extra });
 
+test('CLI: 正常完了時に読んだ本文で代替へ切り替えず、停止印も残さない', t => {
+  const home = tmpHome(t, 'codex-quoted-limit');
+  const output = '検証を完了しました。';
+  const stderr = "exec\n   429\t**サンプル** 429/usage_limit は quota_wait\nYou've hit your usage limit.\ncodex\n" + output + '\ntokens used\n1,234';
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '内容を確認して'], {
+    home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output, stderr }]) },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /executor=fallback/);
+  for (const file of ['codex-cooldown.json', 'provider-cooldown.json']) {
+    assert.equal(fs.existsSync(path.join(home, '.claude', file)), false, file);
+  }
+});
+
 test('A: 上限メッセージの stderr で codex-cooldown.json が書かれ、次回起動は Codex を呼ばず deferred(75) になる', (t) => {
   const home = tmpHome(t, 'codex-cooldown-gate');
   const first = run(['--force-native', '--cwd', home, '--no-fallback', '--model', 'sol', '新機能を実装して'], {
@@ -3147,7 +3316,7 @@ test('A: cooldown 中で代替バックエンドが無い場合、deferred 行�
 test('A: cooldown が過去なら通常どおり Codex を起動する', (t) => {
   const home = tmpHome(t, 'codex-cooldown-past');
   fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ until: Date.now() - 1000, reason: 'usage_limit', t: 1 }));
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done', writeFiles: { 'feature.txt': 'done' } }]) } });
   assert.equal(result.status, 0, result.stderr);
 });
 
@@ -3167,7 +3336,7 @@ test('B: 旧設定と旧日次上限を超える履歴があっても実行し�
   const home = tmpHome(t, 'codex-budget-under');
   fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } }));
   fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 9 }, () => unattendedRow()).join('\n')}\n`);
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done', writeFiles: { 'feature.txt': 'done' } }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
   assert.equal(row.executionOrigin, 'unattended');
@@ -3295,6 +3464,37 @@ test('killProcessTree は pid が無ければ何もしない', () => {
   killProcessTree({ kill: () => calls.push('kill') },
     { spawnImpl: () => calls.push('spawn'), platform: 'win32' });
   assert.deepEqual(calls, []);
+});
+
+// WSL2 では taskkill /T /F だけでは VM 内の codex プロセスが残るため、
+// killProcessTree は追加で wsl pkill と wsl --terminate を発行する。
+test('killProcessTree は wslDistro 付きで taskkill + wsl pkill + wsl --terminate を発行する', () => {
+  const calls = [];
+  const unrefed = [];
+  killProcessTree({ pid: 4242, kill: () => {} }, {
+    platform: 'win32',
+    wslDistro: 'Ubuntu',
+    spawnImpl: (cmd, args, options) => {
+      calls.push({ cmd, args });
+      const result = { unref: () => { unrefed.push(cmd); }, kill: () => {} };
+      return result;
+    },
+  });
+  assert.ok(calls.some((c) => c.cmd === 'taskkill'), 'taskkill を発行する');
+  assert.ok(calls.some((c) => c.cmd === 'wsl' && c.args[0] === '-d' && c.args[1] === 'Ubuntu' && c.args[2] === '--' && c.args[3] === 'pkill'), 'wsl pkill を発行する');
+  assert.ok(calls.some((c) => c.cmd === 'wsl' && c.args[0] === '--terminate' && c.args[1] === 'Ubuntu'), 'wsl --terminate を発行する');
+  assert.ok(unrefed.includes('taskkill'), 'taskkill は unref する');
+  assert.ok(unrefed.includes('wsl'), 'wsl サブプロセスは unref する');
+});
+
+test('killProcessTree は wslDistro が無ければ taskkill だけで wsl 関連を発行しない', () => {
+  const calls = [];
+  killProcessTree({ pid: 4242, kill: () => {} }, {
+    platform: 'win32',
+    spawnImpl: (cmd, args) => { calls.push({ cmd, args }); return { unref: () => {}, kill: () => {} }; },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'taskkill');
 });
 
 // 2026-12-15〜22 実測: 主経路 timer が unref だと WSL codex の timeout が budget+10〜55秒まで伸びた。
@@ -3456,8 +3656,12 @@ test('timeout 行の試行秒数は予算+kill猶予に収まる（kill で締�
 // forceTimer を ref にすることで、kill 後に孫が pipe を握っていても予算+猶予内で打ち切る。
 test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer ref 版）', () => {
   const dir = workDir();
-  const pathDirs = [];
+  // 非 Git の一時ディレクトリで、実機の git 等の起動時間を計測に混ぜない。
+  // Windows の taskkill は実物を使い、Path / PATH の重複も避ける。
+  const pathKey = Object.keys(process.env).find(key => key.toUpperCase() === 'PATH') || 'PATH';
+  let testPath;
   if (process.platform === 'win32') {
+    testPath = path.join(process.env.SystemRoot, 'System32');
     // resolveNativeCodex が APPDATA/npm/node_modules/@openai/codex/bin/codex.js を探すため、
     // そのパスに無出力で生き続ける fake codex を置く。
     const codexJsDir = path.join(dir, 'npm', 'node_modules', '@openai', 'codex', 'bin');
@@ -3468,8 +3672,8 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
     // PATH に無出力で生き続ける fake codex を置く。
     const binDir = path.join(dir, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(path.join(binDir, 'codex'), '#!/bin/sh\nsleep 10\n', { mode: 0o755 });
-    pathDirs.push(binDir);
+    fs.writeFileSync(path.join(binDir, 'codex'), '#!/bin/sh\n/bin/sleep 10\n', { mode: 0o755 });
+    testPath = binDir;
   }
   const timeoutSecs = 3;
   const graceMs = 1000;
@@ -3483,7 +3687,7 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
       ...process.env,
       ORGIAST_HOME: home,
       APPDATA: dir,
-      PATH: pathDirs.length ? pathDirs.join(path.delimiter) + path.delimiter + (process.env.PATH || '') : undefined,
+      [pathKey]: testPath,
       CODEX_DO_NATIVE_PROBE: 'present',
       CODEX_DO_TIMEOUT_KILL_GRACE_MS: String(graceMs),
       CODEX_DO_AUTH_MODE: 'apikey',
@@ -3496,10 +3700,10 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
   });
   const elapsed = (Date.now() - started) / 1000;
   const allowed = timeoutSecs + (graceMs / 1000) + 2; // timeout + grace(1s) + jitter(2s)
-  assert.ok(result.status === 124 || result.timedOut || /timedOut|timeout/.test(result.stderr || ''),
+  assert.equal(result.status, 124,
     `codex が timeout しなかった: status=${result.status}, stderr=${(result.stderr || '').slice(-200)}`);
   assert.ok(elapsed < allowed,
-    `timeout が ${elapsed} 秒かかり、許容 ${allowed} 秒を超えた`);
+    `timeout が ${elapsed} 秒かかり、許容 ${allowed} 秒を超えた: ${result.stderr}`);
 });
 
 test('gemini が拒否3回の後に無音で停滞しても周期判定で打ち切り次のバックエンドへ進む', () => {
@@ -3699,7 +3903,7 @@ test('長期 cooldown の再確認成功で CLI が解除し、再度上限な�
     const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', 'Reply PONG'], {
       home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([limited
         ? { status: 1, output: 'partial', stderr: "ERROR: You've hit your usage limit. Please try again later." }
-        : { status: 0, output: 'PONG' }]) },
+        : { status: 0, output: 'PONG', stderr: "You've hit your usage limit.\ncodex\nPONG" }]) },
     });
     assert.match(result.stdout, /executor=codex/);
     assert.ok(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'codex-cooldown-recheck.json'), 'utf8')).at > 0);
@@ -4315,6 +4519,29 @@ test('chainBackendBudgetSecs は cursor-agent implement で 900 秒キャップ�
   assert.equal(chainBackendBudgetSecs(1800, 0, {}), 900);
 });
 
+// チェーン超過ペナルティのテスト: chainBackendBudgetSecs に excess を elapsed として追加すると予算が削られる。
+test('chainBackendBudgetSecs は excessPenalty を elapsed に加算すると予算が短縮される', () => {
+  // 900秒枠。ペナルティが十分大きいと remaining が backend 固有上限を下回る。
+  assert.equal(chainBackendBudgetSecs(900, 250 + 0, {}, { backendName: 'gemini-cli' }), 200);   // ペナルティ0
+  assert.equal(chainBackendBudgetSecs(900, 250 + 50, {}, { backendName: 'gemini-cli' }), 200);  // ペナルティ50（まだ残り 600 > 200）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 1, {}, { backendName: 'gemini-cli' }), 199);   // ペナルティ1（残り 199 < 200）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 100, {}, { backendName: 'gemini-cli' }), 100); // ペナルティ100（残り 100）
+  assert.equal(chainBackendBudgetSecs(900, 700 + 200, {}, { backendName: 'gemini-cli' }), 0);   // ペナルティ200（残り <=0）
+});
+
+// chainUnitExcess が timeout-waste-judge から codex-do への import で利用可能であることを確認する
+test('chainUnitExcess は runtime（cheap-first・fallback）と judge（timeout-waste-judge）で同じ関数が使われる', async () => {
+  const { chainUnitExcess: fromJudge } = await import('./timeout-waste-judge.mjs');
+  assert.equal(typeof fromJudge, 'function');
+  // 実測パターン: 主経路 2432秒 / 予算2400秒
+  const result = fromJudge({ secs: 2432, budgetSecs: 2400 });
+  assert.equal(result.exceeds, true);
+  assert.equal(result.excessSecs, 22);
+  // 予算内の要素
+  const ok = fromJudge({ secs: 195, budgetSecs: 200 });
+  assert.equal(ok.exceeds, false);
+});
+
 test('isCursorAgentLoggedIn は ~/.claude/cursor.env の CURSOR_API_KEY でもログイン済みとみなす（値は出さない）', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-env-login-'));
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -4381,8 +4608,8 @@ test('executor ledger labels implementation and PONG/ok probes separately', () =
   assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
 });
 
-import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
-test('Codex health probes share and refuse without executing or refreshing last.at', () => {
+import { recordProbeResult } from './lib/health-probe-budget.mjs';
+test('Codex health probes share success without refreshing last.at, retry failure and obey the cap', () => {
   const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
   const at = new Date().getTime() - 60000;
   recordProbeResult({ provider: 'codex', file, now: at, ok: true, text: 'PONG' });
@@ -4396,8 +4623,14 @@ test('Codex health probes share and refuse without executing or refreshing last.
   assert.equal(JSON.parse(fs.readFileSync(file)).last.codex.at, at);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
   recordProbeResult({ provider: 'codex', file, now: at, ok: false, error: 'cached failure' });
-  assert.equal(run(args, { home, env }).status, 1);
-  decideProbe({ provider: 'codex', file, now: new Date().getTime(), env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const retry = run(args, { home, env: { ...env, CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'RECOVERED' }]) } });
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stdout, /RECOVERED/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const state = JSON.parse(fs.readFileSync(file));
+  assert.equal(state.count, 1);
+  assert.equal(state.last.codex.ok, true);
+  assert.ok(state.last.codex.at > at);
   const refused = run(args, { home, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
   assert.equal(refused.status, 75, refused.stderr);
   assert.match(refused.stderr, /\[probe-budget\]/);

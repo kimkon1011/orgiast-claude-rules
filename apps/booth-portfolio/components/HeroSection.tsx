@@ -3,6 +3,7 @@ export function HeroSection() {
     <section className="hero" id="top" aria-labelledby="hero-title">
       <div className="hero-grid" aria-hidden="true" />
       <div className="hero-copy">
+        <p className="hero-one-liner">展示会ブース制作・イベント運営を、出展企業向けに設計から施工まで提供する</p>
         <p className="eyebrow"><span>EXHIBITION BOOTH DESIGN</span><span>OSAKA / TOKYO</span></p>
         <h1 id="hero-title">東京・大阪の展示会ブース制作 | 株式会社オージャスト</h1>
         <p className="hero-description">企画・デザインから施工、現場運営まで。<br />ブランドの魅力が伝わる展示会ブースを、ワンストップでつくります。</p>

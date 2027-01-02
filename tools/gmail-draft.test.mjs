@@ -8,7 +8,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { loadConfig as loadAttachmentConfig } from './lib/confidential-attachment.mjs';
 import {
   GMAIL_COMPOSE_SCOPE, DEFAULT_USER, buildRawMessage, buildForwardRaw, guardRecipients,
-  renderChatDisplay, classifyTokenError, probeScopes, createDraft, deleteDraft, runCli,
+  renderChatDisplay, classifyTokenError, probeScopes, createDraft, deleteDraft, runCli, sendDraft,
   assertGmailBodySendable, updateDraft, mintDwdToken,
 } from './gmail-draft.mjs';
 
@@ -142,6 +142,7 @@ async function cli(argv, overrides = {}) {
   let calls = 0;
   let tokens = 0;
   const code = await runCli({ argv, deps: {
+    searchImpl: async () => ({ messages: [] }),
     consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }),
     preSendCheck: async () => ({ ok: true, findings: [] }),
     stdout: text => output.push(text), loadLedger: () => ledger,
@@ -1170,7 +1171,10 @@ test('update は body-file・指定user・宛先・件名・CCをPUTで置換し
   });
   assert.equal(result.code, 0);
   assert.deepEqual(requests, [['https://gmail.googleapis.com/gmail/v1/users/me/drafts/r-draft', 'PUT']]);
-  assert.deepEqual(JSON.parse(result.output[0]), { action: 'update-draft', user: 'shared@orgiast.jp', ok: true, boothCcAdded: 'satou@orgiast.jp', id: 'r-draft', messageId: 'new-message', threadId: 'thread' });
+  const { recipientHistory, outboundPremise, ...report } = JSON.parse(result.output[0]);
+  assert.equal(recipientHistory.decision, 'pass');
+  assert.equal(outboundPremise.decision, 'pass');
+  assert.deepEqual(report, { action: 'update-draft', user: 'shared@orgiast.jp', ok: true, boothCcAdded: 'satou@orgiast.jp', id: 'r-draft', messageId: 'new-message', threadId: 'thread' });
 });
 
 test('update は内部宛と差し戻し本文とHUMAN-ONLYタグを認証前に拒否', async () => {
@@ -1263,4 +1267,56 @@ test('--send は社外顧客への質問を差し戻しと誤検知しない', a
   });
   assert.equal(result.code, 0);
   assert.equal(JSON.parse(result.output.at(-1)).sentMessageId, 'sent-external');
+});
+
+test('社外宛の履歴と前提を確認してから drafts/send を呼ぶ', async () => {
+  const urls = [];
+  const pass = async () => ({ decision: 'pass' });
+  const block = async () => ({ decision: 'block', reason: '要修正' });
+  const options = {
+    id: 'draft', ledger, getToken: async () => 'mock', consistencyCheck: pass, cleanup: pass,
+    draft: { message: { payload: { headers: [{ name: 'To', value: input.to }], body: { data: Buffer.from(input.body).toString('base64url') } } } },
+    acquireDedupe: async () => ({ recordSuccess() {}, release() {} }),
+    fetchImpl: async url => { urls.push(url); return response({ id: 'sent', threadId: 't' }); },
+    recipientHistoryCheck: pass, premiseCheck: pass,
+  };
+  await assert.rejects(sendDraft({ ...options, recipientHistoryCheck: block }), { errorKind: 'recipient_history', message: '要修正' });
+  await assert.rejects(sendDraft({ ...options, premiseCheck: block }), { errorKind: 'outbound_premise' });
+  assert.deepEqual(urls, []);
+  await sendDraft(options);
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /drafts\/send$/);
+});
+
+test('作成・更新・dry-run は警告して両結果を JSON に残す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'history-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const op of [[], ['--update', 'draft'], ['--dry-run']]) {
+    const warnings = [];
+    const r = await cli([...op, ...args, '--json'], { home, stderr: s => warnings.push(s),
+      getToken: async () => 'mock', fetchImpl: async () => response({ id: 'draft' }),
+      searchImpl: async () => { throw Error('offline'); },
+    });
+    assert.equal(r.code, 0, r.output.join());
+    const report = JSON.parse(r.output[0]);
+    assert.equal(report.recipientHistory.decision, 'block');
+    assert.equal(report.outboundPremise.decision, 'pass');
+    assert.match(warnings[0], /⚠ 送信時に止まります/);
+  }
+});
+
+test('dry-run は出典をすべて読み込み、例外の理由を別々に記録する', async () => {
+  const ackRecipient = '相手先の指定で共通窓口へ連絡します';
+  const ackPremise = '先ほどお客様から電話で確認しました';
+  const r = await cli(['--to', 'info@kinotec.example', '--body', '別日でも可能です。', '--subject', '日程',
+    '--premise-source', 'first', '--premise-source', 'second', '--ack-recipient', ackRecipient,
+    '--ack-premise', ackPremise, '--dry-run', '--json'], {
+    searchImpl: async () => ({ messages: [{ from: '木下 <kinoshita@kinotec.example>' }] }),
+    readFile: file => file + 'の本文',
+    judge: async (_, __, prompt) => JSON.stringify({ verdict: /firstの本文.*secondの本文/s.test(prompt) ? 'STOP' : 'PASS' }),
+  });
+  assert.equal(r.code, 0);
+  const report = JSON.parse(r.output[0]);
+  assert.equal(report.recipientHistory.acknowledged, ackRecipient);
+  assert.equal(report.outboundPremise.acknowledged, ackPremise);
 });

@@ -32,7 +32,7 @@ const exclusionCounts = () => Object.fromEntries(EXCLUSION_CATEGORIES.map(catego
 function rememberExclusion(state, now, item, category) {
   const excluded = state.excluded ??= { daily: {}, recent: [] };
   const today = excluded.daily[jstTime(now).slice(0, 10)] ??= exclusionCounts();
-  today[category]++;
+  today[category] = (today[category] ?? 0) + 1;
   excluded.recent.push({ itemKey: itemKey(item), category });
   if (excluded.recent.length > 200) excluded.recent.shift();
 }
@@ -49,12 +49,14 @@ const threadKey = i => {
   if (i.kind === 'gmail' && i.threadId) return `gmail:${i.mailbox}:${i.threadId}`;
   return `item:${itemKey(i)}`;
 };
-export const initialState = () => ({ version: 1, sources: {}, seen: {}, threadRoutes: {}, dispatches: [], unknown: [], digests: {}, excluded: { daily: {}, recent: [] } });
+export const initialState = () => ({ version: 1, sources: {}, seen: {}, mailIds: {}, lastDeliveredText: {}, threadRoutes: {}, dispatches: [], unknown: [], digests: {}, excluded: { daily: {}, recent: [] } });
 
 function mergeSeatState(state, incoming) {
-  for (const field of ['seen', 'sources']) {
+  for (const field of ['seen', 'sources', 'lastDeliveredText', 'mailIds']) {
+    state[field] ??= {};
+    const timestamp = value => ts(field === 'mailIds' ? value.at : value);
     for (const [key, value] of Object.entries(incoming[field] ?? {})) {
-      if (!Object.hasOwn(state[field], key) || ts(value) > ts(state[field][key])) {
+      if (!Object.hasOwn(state[field], key) || timestamp(value) > timestamp(state[field][key])) {
         state[field][key] = value;
       }
     }
@@ -111,6 +113,13 @@ export function cleanupState(state, now) {
     }
   }
 
+  for (const [id, entry] of Object.entries(state.mailIds ?? {})) {
+    if (entry.at < fourteenDaysAgo) delete state.mailIds[id];
+  }
+  for (const [key, time] of Object.entries(state.lastDeliveredText ?? {})) {
+    if (time < now - 3600_000) delete state.lastDeliveredText[key];
+  }
+
   for (const date of Object.keys(state.excluded?.daily ?? {})) {
     if (date < jstTime(fourteenDaysAgo).slice(0, 10)) delete state.excluded.daily[date];
   }
@@ -155,6 +164,10 @@ export function isGmailNoise(m, config) {
   if (!!m.listUnsubscribe) return true;
   if (/(^|[<@._+-])(no-?reply|noreply|do-?not-?reply)/i.test(from)) return true;
   if (labels.some(x => x === 'CATEGORY_PROMOTIONS' || x === 'CATEGORY_SOCIAL')) return true;
+  const address = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim();
+  if ((config.noiseSenderSubjectPairs || []).some(({ sender, subjectIncludes }) =>
+    sender && subjectIncludes && address === sender.toLowerCase() && subject.includes(subjectIncludes)
+  )) return true;
   const senders = config.noiseSenders || [];
   if (senders.some(p => new RegExp(p, 'i').test(from))) return true;
   const subjects = config.noiseSubjects || [];
@@ -230,7 +243,7 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
         stop(); const result = await deps.searchGmail({ user: mailbox, query: `after:${Math.floor((from - 60_000) / 1000)} -in:chats -in:spam -in:trash`, max: 100, pageToken, withBody: true, bodyLimit: 12000, concurrency: 5, skipId: id => !!state.seen[`${source}:${id}`] });
         for (const m of result.messages || []) {
           const at = Number(m.internalDate) || Date.parse(m.date); if (!Number.isFinite(at) || at < from - 60_000 || at > until) continue;
-          add({ kind: 'gmail', source, id: m.id, mailbox, threadId: m.threadId, title: m.subject || '',
+          add({ kind: 'gmail', source, id: m.id, mailbox, rfcMessageId: m.rfcMessageId || null, threadId: m.threadId, title: m.subject || '',
             sender: m.from || '', to: m.to || '', cc: m.cc || '', labels: m.labels, listUnsubscribe: m.listUnsubscribe,
             time: new Date(at).toISOString(), text: String(m.body || m.snippet || '') });
         }
@@ -241,15 +254,22 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
       state.sources[source] = until;
     } catch (e) { failures.push({ source, code: safeCode(e) }); }
   }
+  const shadowMailIds = Object.create(null);
   for (const item of read) {
     const result = classifyExclusion(item, {
       config,
       laterSelfReply: row => (latestSelf.get(threadKey(row)) ?? -Infinity) > Date.parse(row.time),
       isNotification: row => row.kind === 'gmail'
         ? isGmailNoise({ ...row, from: row.sender, subject: row.title }, config)
-        : /^Missed voice call$/i.test(row.text.trim()),
+        : /^(?:Missed voice call|\([^()\r\n]+ started a call\. Use the Discord app to answer\.\))$/i.test(row.text.trim()),
     });
-    const category = result.category;
+    let category = result.category;
+    if (!category && item.kind === 'gmail' && item.rfcMessageId) {
+      const ids = modeOf(sources, item.source) === 'shadow' ? shadowMailIds : (state.mailIds ??= {});
+      const id = item.rfcMessageId;
+      if (Object.hasOwn(ids, id) && ids[id].mailbox !== item.mailbox) category = 'duplicate-mailbox';
+      else ids[id] = { mailbox: item.mailbox, at: until };
+    }
     if (category) {
       exclusions.set(item, category);
       rememberExclusion(state, until, item, category);
@@ -725,8 +745,8 @@ function loadCases(home, root, config) {
   });
 }
 
-function excludeAdjacentAttachments(routed, collected, state, now, config) {
-  const prior = new Map();
+function excludeAdjacentAttachments(routed, collected, state, now, config, saved = state.lastDeliveredText ??= {}) {
+  const prior = new Map(Object.entries(saved));
   const delivered = new Set(Object.values(routed.groups).flat());
   const items = [...routed.routesByItem.keys()].filter(item => item.chatId && item.sender)
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
@@ -743,6 +763,7 @@ function excludeAdjacentAttachments(routed, collected, state, now, config) {
       collected.counts[item.kind]--;
     } else if (delivered.has(item) && hasMessageText(item)) {
       prior.set(key, time);
+      saved[key] = Math.max(saved[key] ?? 0, time);
     }
   }
   routed.unknown = routed.unknown.filter(item => !collected.exclusions.has(item));
@@ -903,7 +924,7 @@ export async function run(options = {}, injected = {}) {
       state: { threadRoutes: { ...state.threadRoutes } },
     });
     excludeAdjacentAttachments(routed, collected, state, now, config);
-    excludeAdjacentAttachments(shadow, collected, state, now, config);
+    excludeAdjacentAttachments(shadow, collected, state, now, config, {});
     if (!options.dryRun) writeShadowLog(dir, now, collected.read.filter(isShadow), collected, shadow, cases, config);
     const generalRoutes = Object.keys(config.routes).filter(route => !config.routes[route].caseId);
     for (const item of routed.unknown) state.unknown.push({ id: itemKey(item), item, candidates: generalRoutes, time: item.time });

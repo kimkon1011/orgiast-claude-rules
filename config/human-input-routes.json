@@ -1,0 +1,85 @@
+{
+  "password": [
+    {
+      "id": "ai-generate-and-record",
+      "description": "AI が強いパスワードを生成し、所定のドキュメント／保管庫に記録。前例：ラハイナ楽天パスワード記録"
+    },
+    {
+      "id": "credential-plan",
+      "description": "tools/credential-plan.mjs の段取り表"
+    },
+    {
+      "id": "saved-login",
+      "description": "1Password だけ（R-1674：試すのは1回。入れないときは他の保存ログインを試さず1Passwordを直す）"
+    },
+    {
+      "id": "mail-reset",
+      "description": "AI が読める受信箱での再設定"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
+    }
+  ],
+  "otp": [
+    {
+      "id": "delivery-mailbox",
+      "description": "届き先の Gmail/DWD・作業中ブラウザのメールボックス"
+    },
+    {
+      "id": "sms-relay",
+      "description": "Beeper の Google Messages"
+    },
+    {
+      "id": "resend",
+      "description": "再送して AI が受け取る"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
+    }
+  ],
+  "profile": [
+    {
+      "id": "company-info",
+      "description": "社内マニュアル会社情報 p1438・各社の会社情報ページ"
+    },
+    {
+      "id": "representative-record",
+      "description": "代表者の記録・過去の申込書"
+    },
+    {
+      "id": "past-forms",
+      "description": "過去に同じ値を入れた記録・Drive 全文検索"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
+    }
+  ],
+  "consent": [
+    {
+      "id": "delegated-scope",
+      "description": "その作業の委任範囲に含まれるか。支払い・契約締結・審査申請の送信は対象外で、それらは approval に分類し直す"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
+    }
+  ],
+  "approval": [],
+  "physical": [
+    {
+      "id": "sms-relay",
+      "description": "Beeper の Google Messages"
+    },
+    {
+      "id": "grobo",
+      "description": "グロボのブラウザ経路"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
+    }
+  ]
+}

@@ -390,3 +390,18 @@ test('overlapping closed and remote archive retains closed global DB protection'
   const result = f.run('--dry-run');
   assert.equal(result.sessions.length, 0); assert.equal(result.protected, 1);
 });
+
+test('固定は closed・approved・remote でも退避せず、破損中も restore は通す', t => {
+  const f = fixture(t);
+  const ids = ['closed', 'approved', 'remote'];
+  for (const id of ids) f.session(id, [msg('user', '依頼'), msg('assistant', 'このセッション: アーカイブしてよい')]);
+  f.session('ordinary', []);
+  f.put('closed-sessions.json', JSON.stringify({ ids: ['closed'] }));
+  f.put('remote-archived-sessions.json', JSON.stringify({ ids: [{ sessionId: 'remote', projectId: 'project', archivedAt: new Date(now - minute).toISOString() }] }));
+  f.put('pinned-sessions.json', '{');
+  assert.equal(f.run().skipped, 'pinned-unreadable');
+  f.put('pinned-sessions.json', JSON.stringify({ version: 1, sessions: ids.map(sessionId => ({ sessionId, cwd: f.home, title: '固定' })) }));
+  assert.deepEqual(f.run().sessions.map(row => row.sessionId), ['ordinary']);
+  f.put('pinned-sessions.json', '{');
+  assert.equal(f.run('--restore', 'ordinary').restored, 'ordinary');
+});

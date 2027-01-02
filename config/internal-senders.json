@@ -115,6 +115,11 @@
       "chatId": "!E6muTjvPesGnUsnUQSdR:beeper.local",
       "name": "なっちゃん（野村那津子）",
       "source": "config/staff-locations.json の nomura-natsuko（株式会社オージャスト・大阪市東成区）"
+    },
+    {
+      "chatId": "!sIoFUQ8Fyy80Am93VoWW:beeper.local",
+      "name": "倉庫×プロデューサー（Discordグループ）",
+      "note": "2027-01-01 実測: 参加者8名すべてオージャスト社内（河原木智恵・佐藤優奈・大平沙織・白川絵美・百瀬・澤田武・金功勇・Claudecode(cr@)）。社外者0"
     }
   ]
 }

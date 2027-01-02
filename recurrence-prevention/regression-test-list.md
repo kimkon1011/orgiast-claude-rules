@@ -248,3 +248,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2027-01-02 01:04:38 と 01:06:13、キノテック様へ同じ本文を共通窓口（ktinfo@）と木下様（kinoshita@）の2通で送った。01:02 の「過去の担当者に送って」が承認と判定され、重複の検査はアドレス単位だったため、どちらでも止まらなかった。
 - 週次テスト：`node --test tools/duplicate-send-108.test.mjs tools/send-consistency.test.mjs tools/send-unblock.test.mjs tools/send-ledger.test.mjs tools/send-approval.test.mjs`。①承認の後の宛先変更指示は EDIT_REQUEST ②同じ会社・別の宛先・同文は DUP_SAME_ORG で止める（同じスレッドの返信と別件は止めない）③送る直前の再確認で CHANGED_AFTER_APPROVAL／HELD_FOR_CHANGE ④チケットの宛先差し替えは RECIPIENT_NOT_APPROVED／INTENT_ALREADY_SENT。
 - 効き目の数え方：毎週、Gmail の送信済み（seisaku-team@・kim@・cr@）で「14日以内・同じドメイン・件名一致、かつ別スレッド・別アドレス」の組を数える。比べる元の値は 2027-01-02 の1組（#108）。2027-01-31 に数え直す。
+
+## RT-44 本人入力に分類する前に AI 側経路を棚卸しし、棚卸しの無い本人入力は出さない（事故#109・指示 20270102-1112-015-kaizen-ota-user-input-zero）
+- 発端：2026-12-30〜2027-01-02、OTA 5サイトの残り入力（Booking.com/楽天Oyado のパスワード作成、Expedia の6桁コード、Airbnb の生年月日と同意、Agoda のプロフィール項目）を担当PCの Claude Code が「本人入力」に分類し、ふわの3時間チェックが金さんへ約4日プッシュし続けた。
+- 仕組み：`config/human-input-routes.json`（本人入力の種類ごとの必須 AI 経路）、`tools/lib/human-input-inventory.mjs`（棚卸しの判定）、`tools/human-input-inventory.mjs`（CLI）、Stop ゲート `human-input-inventory-gate`（Claude Code 側）、ask-classifier の kind `HUMAN_INPUT_UNINVENTORIED`（ふわのチャット側）、`recurrence-prevention/human-input-inventory-fuwa.md`（ふわの手順）。
+- テスト方法：`node --test tools/human-input-inventory.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs` が全部 pass。事故の再現（5項目の棚卸しに ok 経路がある → 違反）、当時の文 → scan-text 違反、合格側（全経路 failed＋棚卸しタグ付き→合格）、誤検知しない（事故説明・実施済み・否定・コードフェンス）、不正な棚卸し、pushable、stop-gate-runner、CLI の exit code。
+- 週次テスト：`node --test tools/human-input-inventory.test.mjs` が pass することを確認する。
+- 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `human-input-inventory-gate` がある行を数える。比べる元の値は 2026-12-30〜2027-01-02 の本人入力プッシュ5項目×約4日。2027-01-31 に数え直す。

@@ -14,6 +14,7 @@ export function scopedApproval(approvals, chatID, scope = 'ai-ask-interceptor') 
 
 export function buildReturnText(entries) {
   return [REPLY_HEADER, ...entries.map(({ row, resolution }) => {
+    if (row.kinds.includes('HUMAN_INPUT_UNINVENTORIED')) return '本人入力に分類する前に、担当PCが AI 側経路を棚卸しします。棚卸しの記録がある項目だけを金さんへ出します。';
     if (row.kinds.includes('CLAIM_GATE')) return redactSecrets(buildClaimNotice({ ...row, decision: 'BLOCK' }));
     const planRoute = resolution?.routes?.find(route => route.id === 'credential-plan');
     const planFirst = planRoute && planRoute.status !== 'found' ? '1. 先に段取り表を作る（credential-plan）。続いて既存の順序：' : '';

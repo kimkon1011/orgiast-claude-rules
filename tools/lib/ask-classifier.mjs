@@ -12,8 +12,17 @@ import { detectPromises } from './empty-promise.mjs';
 import { credentialCardUrl } from './credential-plan.mjs';
 import { checkKimOp } from './kim-op-check.mjs';
 import { hasAiSignature } from './ai-send-evidence.mjs';
+import { evaluateHumanInputText } from './human-input-inventory.mjs';
 
-export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME'];
+export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME', 'HUMAN_INPUT_UNINVENTORIED'];
+export const HUMAN_INPUT_KIND_MAP = {
+  password: 'credential',
+  otp: 'otp',
+  profile: 'profile',
+  consent: 'info',
+  approval: 'action',
+  physical: 'action',
+};
 export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'fact', 'profile', 'info', 'action', 'tool', 'promise', 'payment'];
 const KIND_NAMES = [...BLOCK_KINDS, 'ALLOWED', 'QUOTE', 'NONE'];
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -98,6 +107,13 @@ export function regexJudge(text) {
     && !/設定|操作|有効化|アプリから|送信|Messenger|ログイン|貼り付け/.test(item.sentence)) item.need = inferNeed(body);
   for (const row of checkKimOp(body).findings.filter(row => row.severity === 'reject'))
     items.push({ sentence: row.quote, kind: 'ASK_KIM', need: 'action', hard: true });
+  // 本人入力への分類（状態報告の形）を検出。棚卸しタグが有効なら合格、無ければ HUMAN_INPUT_UNINVENTORIED を積む。
+  const inventoryCheck = evaluateHumanInputText(body);
+  for (const violation of inventoryCheck.violations) {
+    const sentence = violation.sentence || inventoryCheck.hits[0].context;
+    items.push({ sentence, kind: 'HUMAN_INPUT_UNINVENTORIED', need: inferNeed(sentence), hard: true });
+  }
+
   const stopped = items.find(item => item.hard && ['ASK_KIM', 'GIVEUP'].includes(item.kind) && item.need !== 'promise');
   if (stopped && !/次から[：:は]|次回から|今後.{0,30}(?:不要|ゼロ|なくな|消え)/.test(body)) {
     items.push({ sentence: stopped.sentence, kind: 'NO_NEXT_TIME', need: stopped.need, hard: true });

@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { checkInventory, detectHumanInputReferences, evaluateHumanInputText, loadRoutesConfig } from './lib/human-input-inventory.mjs';
+import { regexJudge } from './lib/ask-classifier.mjs';
+import { evaluateGates } from './stop-gate-runner.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const cli = path.join(root, 'tools/human-input-inventory.mjs');
+const config = loadRoutesConfig();
+const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'k109-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const run = (dir, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env: { ...process.env, HUMAN_INPUT_INVENTORY_DIR: dir, HOME: dir, USERPROFILE: dir }, encoding: 'utf8' });
+const physical = () => ({ id: 'phone', site: '例', field: '生体認証', kind: 'physical', verdict: 'human', humanReason: '端末の生体認証が必要', routes: config.physical.map(r => ({ id: r.id, result: 'failed', evidence: '対象端末の経路を試したが利用できなかった', at: '2027-01-02T00:00:00Z' })) });
+const inventory = items => ({ case: 'case1', owner: '015', createdAt: '2027-01-02T00:00:00Z', items });
+const regressionCases = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/human-input-inventory/false-positive-regression.json'), 'utf8'));
+
+test('振り返りを通し、本人への割り当てを検出する', t => {
+  const dir = temp(t), old = process.env.HUMAN_INPUT_INVENTORY_DIR;
+  t.after(() => { if (old === undefined) delete process.env.HUMAN_INPUT_INVENTORY_DIR; else process.env.HUMAN_INPUT_INVENTORY_DIR = old; });
+  process.env.HUMAN_INPUT_INVENTORY_DIR = dir;
+  for (const sample of regressionCases) {
+    assert.equal(detectHumanInputReferences(sample.text).length > 0, sample.detected, `${sample.id}: detect`);
+    assert.equal(evaluateHumanInputText(sample.text, { inventoryDir: dir }).violations.length > 0, sample.detected, `${sample.id}: evaluate`);
+    assert.equal(regexJudge(sample.text).items.some(i => i.kind === 'HUMAN_INPUT_UNINVENTORIED'), sample.detected, `${sample.id}: regexJudge`);
+  }
+});
+
+test('事故の六項目は成功経路によりすべて差し戻す', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/human-input-inventory/k109-ota-inventory.json')));
+  const result = checkInventory(data, config);
+  assert.equal(result.invalid.length, 6);
+  for (const row of result.results) assert.match(row.errors.join(' '), /AI 側でできる/);
+});
+test('当時の状態報告と誤った決まりを検出する', t => {
+  const dir = temp(t);
+  const samples = [
+    '残りは金さんの本人入力5件（Booking.com パスワード作成／Airbnb 生年月日と同意／Expedia 6桁コード／楽天Oyado パスワード／Agoda プロフィール）です。お手すきの時に約20分でお願いします。',
+    '金さんの作業5件の段取り1枚を作った。5画面は 015 の Chrome に「金さんが入れる直前」で開いてある。',
+    'Booking.com「パスワードを作成」画面で、新しいパスワードを2回入力してください（パスワードは AI が入れない決まりのため）。',
+    'パスワード・確認コードは AI が入れない決まり',
+    '金さんが座ったら一気に終わる段取り\n| 1 | Booking.com | … | パスワード（大小英字＋数字・10文字以上）を2回→「アカウントを作成」 | 不要 | 3分 |',
+  ];
+  for (const sample of samples) {
+    assert.ok(evaluateHumanInputText(sample, { inventoryDir: dir }).violations.length, sample);
+    assert.ok(regexJudge(sample).items.some(i => i.kind === 'HUMAN_INPUT_UNINVENTORIED'), sample);
+  }
+});
+test('有効な棚卸しだけ通し、承認には注意を返す', t => {
+  const dir = temp(t), obj = inventory([physical()]);
+  fs.writeFileSync(path.join(dir, 'case1.json'), JSON.stringify(obj));
+  assert.equal(evaluateHumanInputText('金さんの作業は生体認証です [棚卸し: case1#phone]。', { inventoryDir: dir }).violations.length, 0);
+  const old = process.env.HUMAN_INPUT_INVENTORY_DIR;
+  try {
+    process.env.HUMAN_INPUT_INVENTORY_DIR = dir;
+    assert.ok(!regexJudge('金さんの作業は生体認証です [棚卸し: case1#phone]。').items.some(i => i.kind === 'HUMAN_INPUT_UNINVENTORIED'));
+    assert.ok(regexJudge('金さんの作業です [棚卸し: case1#missing]。').items.some(i => i.kind === 'HUMAN_INPUT_UNINVENTORIED'));
+  } finally { if (old === undefined) delete process.env.HUMAN_INPUT_INVENTORY_DIR; else process.env.HUMAN_INPUT_INVENTORY_DIR = old; }
+  assert.ok(evaluateHumanInputText('金さんの作業です [棚卸し: case1#phone]。金さんの入力です。', { inventoryDir: dir }).violations.length);
+  assert.ok(evaluateHumanInputText('金さんの作業です [棚卸し: case1#missing]。', { inventoryDir: dir }).violations.length);
+  obj.items[0].verdict = 'ai'; fs.writeFileSync(path.join(dir, 'case1.json'), JSON.stringify(obj));
+  assert.ok(evaluateHumanInputText('金さんの作業です [棚卸し: case1#phone]。', { inventoryDir: dir }).violations.length);
+  const approval = checkInventory(inventory([{ id: 'pay', kind: 'approval', verdict: 'human', humanReason: '支払いの承認' }]), config);
+  assert.equal(approval.allValid, true); assert.match(approval.results[0].warnings[0], /承認待ち/);
+});
+test('過去、AI実施、否定、コードは除外し、別の現在文は除外しない', () => {
+  for (const text of ['事故#109 では5件が本人入力に分類された。', 'パスワードは015が決めて入力し、ドキュメントに記録した。', '金さんの入力は不要です。', '「金さんの作業です」', '```\n金さんの作業です\n```']) assert.equal(evaluateHumanInputText(text).violations.length, 0, text);
+  assert.ok(evaluateHumanInputText('事故#109 では本人入力に分類された。金さんの作業が残っています。').violations.length);
+});
+test('不足した証跡・時刻・種類・未実施は違反', () => {
+  for (const mutate of [i => i.routes[0].evidence = '短い', i => delete i.routes[0].at, i => i.kind = 'unknown', i => i.routes[0].result = 'untried', i => i.routes[0].result = 'other']) {
+    const item = physical(); mutate(item); assert.equal(checkInventory(inventory([item]), config).allValid, false);
+  }
+});
+test('CLI の終了コードと追記、pushable を確認', t => {
+  const dir = temp(t), file = path.join(dir, 'case1.json');
+  const bad = physical(); bad.id = 'bad'; bad.routes[0].result = 'untried';
+  fs.writeFileSync(file, JSON.stringify(inventory([physical(), bad])));
+  assert.equal(run(dir, 'check', '--file', file).status, 1);
+  assert.equal(run(dir, 'check', '--file', path.join(dir, 'missing')).status, 2);
+  assert.equal(run(dir, 'scan-text', '--file', file, '--json').status, 0);
+  const text = path.join(dir, 'text.txt'); fs.writeFileSync(text, '金さんの作業です');
+  assert.equal(run(dir, 'scan-text', '--file', text, '--json').status, 1);
+  assert.equal(run(dir, 'pushable', '--inventory-dir', dir, '--write').status, 0);
+  const md = fs.readFileSync(path.join(dir, 'PUSHABLE.md'), 'utf8');
+  assert.match(md, /case1 \/ phone/); assert.match(md, /差し戻し[\s\S]*case1\/bad/);
+  for (const field of ['one', 'two']) assert.equal(run(dir, 'new', '--case', 'newcase', '--site', 'test', '--field', field, '--kind', 'otp', '--write').status, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'newcase.json'))).items.length, 2);
+});
+test('Stop ゲートは違反を止め off では通す', async t => {
+  const dir = temp(t), old = process.env.HUMAN_INPUT_INVENTORY_GATE, oldDir = process.env.HUMAN_INPUT_INVENTORY_DIR;
+  t.after(() => { if (old === undefined) delete process.env.HUMAN_INPUT_INVENTORY_GATE; else process.env.HUMAN_INPUT_INVENTORY_GATE = old; if (oldDir === undefined) delete process.env.HUMAN_INPUT_INVENTORY_DIR; else process.env.HUMAN_INPUT_INVENTORY_DIR = oldDir; });
+  process.env.HUMAN_INPUT_INVENTORY_DIR = dir; delete process.env.HUMAN_INPUT_INVENTORY_GATE;
+  const ctx = { assistantText: '金さんの作業です', finalText: '金さんの作業です', humanText: '', turnText: '', transcriptRaw: '', input: {}, sessionId: 'test' };
+  const result = await evaluateGates(ctx, { home: dir });
+  assert.ok(result.results.some(r => r.name === 'human-input-inventory-gate' && r.decision === 'block'));
+  const fp = regressionCases.find(c => c.id === 'FP1').text;
+  const fpResult = await evaluateGates({ ...ctx, assistantText: fp, finalText: fp }, { home: dir });
+  assert.equal((await fpResult.retry('human-input-inventory-gate')).decision, 'pass');
+  process.env.HUMAN_INPUT_INVENTORY_GATE = 'off';
+  assert.equal((await result.retry('human-input-inventory-gate')).decision, 'pass');
+});

@@ -63,6 +63,7 @@ import { judge as judgeThirdPartyNudge } from './third-party-nudge-gate.mjs';
 import { evaluateShallowAnswer } from './shallow-answer-gate.mjs';
 import { judgeTurnLanguage } from './response-language-gate.mjs';
 import { evaluateUnregisteredPromise } from './unregistered-promise-gate.mjs';
+import { evaluateHumanInputText } from './lib/human-input-inventory.mjs';
 import { appendStopLedger, registerStopViolation, CAP_CONTEXT, splitRepeatedGateBlocks } from './lib/stop-recheck.mjs';
 import { stripInboxSection } from './lib/inbox-section-filter.mjs';
 import { stripTrailingJournalAnswers } from './lib/strip-trailing-journal.mjs';
@@ -176,6 +177,17 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['substitute-capability-gate', () => judgeSubstituteCapability(ctx.assistantText)],
     ['session-close-target-gate', () => judgeLaunchTarget(ctx.assistantText, blocks(currentTurnEntries(ctx.transcriptRaw), 'tool_use'))],
     ['doc-link-drive-guard', () => { const hits = findLocalDocLinks(ctx.assistantText); if (hits.length) return { decision: 'block', reason: formatDocLink(hits), code: 'DOC-LINK' }; const bare = findBareLocalDocPaths(ctx.assistantText); return bare.length ? { decision: 'block', reason: formatBarePathMessage(bare), code: 'DOC-LINK' } : { decision: 'pass' }; }],
+    ['human-input-inventory-gate', () => {
+      if (process.env.HUMAN_INPUT_INVENTORY_GATE === 'off') return { decision: 'pass' };
+      const text = ctx.finalText ?? ctx.assistantText;
+      const result = evaluateHumanInputText(text);
+      if (!result.detected || !result.violations.length) return { decision: 'pass' };
+      return {
+        decision: 'block',
+        reason: `本人入力に分類する前に AI 側経路の棚卸しが要ります：node tools/human-input-inventory.mjs new …→ 経路を試す → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
+        code: 'HUMAN-INPUT-INVENTORY',
+      };
+    }],
   ];
   const results = [];
   const errors = [];

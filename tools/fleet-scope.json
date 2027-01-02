@@ -58,6 +58,24 @@
       "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
     },
     {
+      "path": "tools/unregistered-requests.mjs",
+      "scope": "kim-only",
+      "step": "task:unregistered-requests",
+      "reason": "受付を通らない依頼の点検は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-unregistered-requests.mjs",
+      "scope": "kim-only",
+      "step": "task:unregistered-requests",
+      "reason": "受付を通らない依頼の点検は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-unregistered-requests.ps1",
+      "scope": "kim-only",
+      "step": "task:unregistered-requests",
+      "reason": "受付を通らない依頼の点検は 000 でのみ実行する"
+    },
+    {
       "path": "tools/kimari-reader-sync.mjs",
       "scope": "kim-only",
       "step": "task:kimari-reader-sync",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Beeper の直接依頼を点検する。書き込み先はローカルの報告と既出記録だけ。
+// Beeper の直接依頼を点検する。書き込み先はローカルの報告、既出記録、実行状況だけ。
 import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
@@ -325,14 +325,39 @@ function loadState(file) {
   return state;
 }
 
+function lastSuccess(file) {
+  try {
+    const at = readJson(file)?.lastSuccessAt;
+    // 前回のファイルからは、自分で出力した形式の日時だけを引き継ぐ。
+    if (typeof at === 'string' && Number.isFinite(Date.parse(at)) && toIsoJst(at) === at) return at;
+  } catch { /* 実行状況が壊れていても点検を続ける */ }
+  return null;
+}
+
 export async function runCli(argv = process.argv.slice(2), {
-  dir = process.env.GB_REPORTS_DIR || reports, api = beeper, router, now = Date.now(),
-  ledger = readLedger, tickets = readTickets, log = console.log,
+  dir = process.env.GB_REPORTS_DIR || reports, now = Date.now(), ...options
 } = {}) {
+  const folder = join(dir, 'unregistered-requests');
+  const file = join(folder, 'run-status.json');
+  let result = '中止', counts = null;
+  try {
+    counts = await inspect(argv, folder, now, options);
+    result = counts.未確認の情報源 ? '一部未確認' : '成功';
+    return counts.未確認の情報源 ? 2 : 0;
+  } finally {
+    try {
+      const runAt = toIsoJst(now);
+      writeAtomic(file, { runAt, result, counts, lastSuccessAt: result === '成功' ? runAt : lastSuccess(file) });
+    } catch { /* 実行状況の保存失敗で点検の終了コードや元の例外を変えない */ }
+  }
+}
+
+async function inspect(argv, folder, now, {
+  api = beeper, router, ledger = readLedger, tickets = readTickets, log = console.log,
+}) {
   const { values } = parseArgs({ args: argv, options: { hours: { type: 'string', default: '48' } } });
   const since = now - Number(values.hours) * 3600_000;
   if (!Number.isFinite(since) || since >= now) throw Error('--hours には正の時間を指定してください');
-  const folder = join(dir, 'unregistered-requests');
   const file = join(folder, 'state.json');
   const state = loadState(file);
   const failures = [], warnings = [];
@@ -408,10 +433,11 @@ export async function runCli(argv = process.argv.slice(2), {
   if (!failures.length) lines.push('なし');
   writeAtomic(join(folder, 'latest.md'), lines.join('\n') + '\n');
   writeAtomic(file, state);
-  const counts = Object.entries(groups).filter(([, entries]) => !failures.length || entries.length)
-    .map(([kind, entries]) => kind + entries.length + '件');
-  log([...counts, '続きの指示' + continuations + '件', '未確認の情報源' + failures.length + '件'].join('　'));
-  return failures.length ? 2 : 0;
+  const counts = Object.fromEntries(Object.entries(groups).map(([kind, entries]) => [kind, entries.length]));
+  const summary = Object.entries(counts).filter(([, count]) => !failures.length || count)
+    .map(([kind, count]) => kind + count + '件');
+  log([...summary, '続きの指示' + continuations + '件', '未確認の情報源' + failures.length + '件'].join('　'));
+  return { ...counts, 続きの指示: continuations, 未確認の情報源: failures.length };
 }
 
 if (isEntry(import.meta.url)) {

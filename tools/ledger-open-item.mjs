@@ -367,6 +367,9 @@ export function openItem(item, { existingRows = [], runAdd, dryRun = false, orig
   if (typeof runAdd === 'function') {
     runAdd(args);
   } else {
+    if (process.env.NODE_TEST_CONTEXT !== undefined) {
+      throw new Error('テスト中に本番台帳へ書こうとしました。runAdd を渡してください');
+    }
     spawnSync(process.execPath, [path.join(REPO_ROOT, 'tools/followup-ledger.mjs'), ...args], {
       encoding: 'utf8', windowsHide: true, timeout: 30_000, env: process.env,
     });

@@ -14,6 +14,7 @@ import {
   sortViolationsBySeverity,
   verifyPreviousActions,
   readLedgerCounts,
+  resolveEffectiveLogPath,
   atomicWrite,
   buildCombinedCodexSpec,
   main as mainImpl,
@@ -89,6 +90,48 @@ function cleanTempDir(dir) {
 }
 
 const NOW = new Date('2026-09-06T12:00:00Z');
+
+test('resolveEffectiveLogPath は書けるプライマリログを返す', () => {
+  const home = createTempDir();
+  const claudeDir = path.join(home, '.claude');
+  assert.equal(resolveEffectiveLogPath(claudeDir), path.join(claudeDir, 'logs', 'cost-improve-loop.log'));
+  cleanTempDir(home);
+});
+
+test('resolveEffectiveLogPath はロックされたログを飛ばし、書ける最新の退避先を選ぶ', () => {
+  const claudeDir = path.join('C:', 'fake-home', '.claude');
+  const logDir = path.join(claudeDir, 'logs');
+  const primary = 'cost-improve-loop.log';
+  const older = 'cost-improve-loop.locked-20261122-010000-old1.log';
+  const newer = 'cost-improve-loop.locked-20261122-020000-new2.log';
+  const locked = new Set([primary]);
+  const attempts = [];
+  const fsOps = {
+    mkdirSync() {},
+    appendFileSync(file) {
+      const name = path.basename(file);
+      attempts.push(name);
+      if (locked.has(name)) throw Object.assign(new Error('resource busy'), { code: 'EBUSY' });
+    },
+    readdirSync() { return [older, newer, 'unrelated.log']; }
+  };
+
+  assert.equal(resolveEffectiveLogPath(claudeDir, fsOps), path.join(logDir, newer));
+  assert.deepEqual(attempts, [primary, newer]);
+
+  locked.add(newer);
+  attempts.length = 0;
+  assert.equal(resolveEffectiveLogPath(claudeDir, fsOps), path.join(logDir, older));
+  assert.deepEqual(attempts, [primary, newer, older]);
+
+  locked.add(older);
+  attempts.length = 0;
+  const fresh = resolveEffectiveLogPath(claudeDir, fsOps);
+  assert.deepEqual(attempts, [primary, newer, older]);
+  assert.equal(path.dirname(fresh), logDir);
+  assert.match(path.basename(fresh), /^cost-improve-loop\.locked-\d{8}-\d{6}-[a-zA-Z0-9]+\.log$/);
+  assert.ok(!locked.has(path.basename(fresh)));
+});
 
 test('strict percent and date parsing rejects ambiguous or impossible values', () => {
   assert.equal(parsePercent('0'), 0); assert.equal(parsePercent('1'), 1); assert.equal(parsePercent('50%'), .5);

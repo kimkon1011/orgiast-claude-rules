@@ -84,7 +84,26 @@ async function preflight(chatID, file) {
   requireValue(code === 0, '送信前照合で停止。pre-send-reply-check.mjs で照合してください');
 }
 
-function relay(record, text, spawn) {
+async function relay(record, text, { spawn, dir, seat }) {
+  const { isFleetHub, resolveFleetLabel } = await import('./fleet-mail.mjs');
+  const label = seat ?? (process.env.REPORTER_LABEL || resolveFleetLabel(os.homedir()));
+  // --from は依頼元の表示用。実行席の判定には使わない。
+  if (!isFleetHub(label, process.env)) {
+    const jst = new Date(Date.parse(record.createdAt) + 9 * hour).toISOString();
+    const stamp = jst.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+    const stem = `order-fuwa-from-${record.from}-${stamp}-grobo-${record.case}`;
+    let relayFile = stem + '.md';
+    const body = 'ふわへ：次の本文をグロボ本体（Grok Bot チャット）へそのまま送り、送った時刻とグロボの返答（できた／止まった段）を、このファイルの末尾に `送信: <ISO時刻>` `返答: <done|stopped> <内容>` の形で書いてください。送る前に Grok Bot チャットの直近を見て、同じ依頼が届いていれば送らないでください。送信前照合と承認のルールを守ってください。\n\n---\n\n' + text + '\n';
+    const write = name => fs.writeFileSync(path.join(path.dirname(dir), name), body, { flag: 'wx', mode: 0o600 });
+    try { write(relayFile); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      // 同じ分に同一案件の別依頼が来ても先の依頼・返答を上書きしない。
+      relayFile = stem + '-' + record.id + '.md';
+      write(relayFile);
+    }
+    return { ...record, route: 'fuwa-file', relayFile, status: 'relayed', relayLines: body.split('\n').length - 1 };
+  }
   const file = path.join(os.tmpdir(), record.id + '.txt');
   const body = '次の本文を Grok Bot チャットへ送り、messageID と返答を gb-reports/grobo-requests/' + record.id + '.json に書く\n'
     + '000 のローカル Beeper で宛先を一意に特定し、送信前照合・承認・重複確認を行う。既存の記録に chatID も追記し、秘密は残さない。\n\n' + text;
@@ -104,8 +123,9 @@ function relay(record, text, spawn) {
   }
 }
 
-async function send(opts, { dir, api, config, now, spawn, check }) {
-  const from = opts.from ?? process.env.COMPUTERNAME ?? os.hostname();
+async function send(opts, deps) {
+  const { dir, api, config, now, check } = deps;
+  const from = opts.from ?? process.env.REPORTER_LABEL ?? process.env.COMPUTERNAME ?? os.hostname();
   requireValue(/^[\w-]+$/.test(opts.case || '') && opts['body-file'] && /^[\w.-]+$/.test(from),
     '--case <案件ID> --body-file <本文> [--from <席>] が必要です');
   const file = opts['body-file'];
@@ -133,14 +153,14 @@ async function send(opts, { dir, api, config, now, spawn, check }) {
       await check(record.chatID, file);
     } catch (error) {
       if (!offline(error) && !(error.code === 'BEEPER_ERROR' && (!error.status || error.status >= 500))) throw error;
-      result = relay(record, text, spawn);
+      result = await relay(record, text, deps);
     }
     if (!result) {
       let receipt;
       try {
         receipt = await api.sendMessage(record.chatID, text);
       } catch (error) {
-        if (offline(error)) result = relay(record, text, spawn);
+        if (offline(error)) result = await relay(record, text, deps);
         else if ((error.code === 'BEEPER_ERROR' && (!error.status || error.status >= 500)) || error instanceof SyntaxError) {
           uncertain = true;
           const history = await api.listMessages(record.chatID, { limit: 50 });
@@ -169,6 +189,20 @@ function offline(error) {
 }
 
 async function checkReply(record, api, dir) {
+  if (open(record) && record.route === 'fuwa-file') {
+    requireValue(/^order-fuwa-from-[\w.-]+\.md$/.test(record.relayFile), '不正な中継ファイル名');
+    const lines = fs.readFileSync(path.join(path.dirname(dir), record.relayFile), 'utf8').split(/\r?\n/);
+    // 本文中の書式例を返答として扱わない。
+    for (const line of lines.slice(record.relayLines).reverse()) {
+      const match = /^返答:\s*(done|stopped)\s+(.+)$/.exec(line.trim());
+      if (!match) continue;
+      const current = readRequest(record.id, dir);
+      if (!open(current)) return current;
+      const note = sensitive(match[2]) ? '[非表示]' : match[2];
+      return save(dir, { ...current, status: match[1], reply: { note } });
+    }
+    return record;
+  }
   if (!open(record) || !record.chatID || !record.messageID) return record;
   const messages = [];
   for await (const items of pages(opts => api.listMessages(record.chatID, opts))) {
@@ -217,7 +251,7 @@ export async function main(args, deps = {}) {
   const api = deps.api ?? await import('./beeper-api.mjs');
   if (opts['check-reply']) return checkReply(readRequest(opts['check-reply'], dir), api, dir);
   const config = deps.config ?? JSON.parse(fs.readFileSync(new URL('../config/grobo-request.json', import.meta.url), 'utf8'));
-  return send(opts, { dir, api, config, now: deps.now ?? Date.now(), spawn: deps.spawn ?? spawnSync, check: deps.check ?? preflight });
+  return send(opts, { dir, api, config, seat: deps.seat, now: deps.now ?? Date.now(), spawn: deps.spawn ?? spawnSync, check: deps.check ?? preflight });
 }
 
 if (isEntry(import.meta.url)) {

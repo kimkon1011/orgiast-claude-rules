@@ -7,14 +7,16 @@ import { main } from './grobo-request.mjs';
 import { readRequest } from './lib/grobo-request-store.mjs';
 
 function fixture(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grobo-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const reports = fs.mkdtempSync(path.join(os.tmpdir(), 'grobo-'));
+  t.after(() => fs.rmSync(reports, { recursive: true, force: true }));
+  const dir = path.join(reports, 'grobo-requests');
+  fs.mkdirSync(dir);
   const file = path.join(dir, 'request.txt');
   const text = 'ログイン画面の操作をお願いします。';
   fs.writeFileSync(file, text);
   const calls = [];
   const deps = {
-    dir, now: Date.parse('2027-01-02T00:00:00Z'), config: { groboChat: '' },
+    dir, seat: '011', now: Date.parse('2027-01-02T00:00:00Z'), config: { groboChat: '' },
     api: {
       listChats: async () => ({ items: [{ id: 'chat1', network: 'Grok Bot' }, { id: 'other', title: 'Grok Bot' }] }),
       sendMessage: async (id, body) => { calls.push(['send', id, body]); return { pendingMessageID: 'msg1' }; },
@@ -67,8 +69,57 @@ test('チャット0件・複数・ページ欠落ならどちらの経路でも�
   assert.deepEqual(calls, []);
 });
 
-test('不通時は000へ緊急の代理送信。CLIの受付IDを確認し一時本文は残さない', async t => {
+function offlineFixture(t) {
+  const f = fixture(t);
+  f.deps.api.listChats = async () => { throw Object.assign(new Error(), { code: 'BEEPER_DOWN' }); };
+  return f;
+}
+
+test('非ハブ席の不通時は fleet-mail を呼ばず gb-reports に依頼を一度だけ書く', async t => {
+  const { send, dir, text, calls } = offlineFixture(t);
+  const r = await send();
+  assert.equal(r.route, 'fuwa-file');
+  assert.equal(r.status, 'relayed');
+  assert.equal(r.relayFile, 'order-fuwa-from-004-20270102-0900-grobo-case1.md');
+  const body = fs.readFileSync(path.join(path.dirname(dir), r.relayFile), 'utf8');
+  assert.match(body, /ふわへ：.*Grok Bot.*同じ依頼/);
+  assert.ok(body.endsWith('---\n\n' + text + '\n'));
+  assert.equal((await send()).duplicate, true);
+  assert.deepEqual(calls, []);
+});
+
+test('同じ分の同一案件でも別本文は別ファイルで受け付ける', async t => {
+  const { send, dir, file, text } = offlineFixture(t);
+  const first = await send();
+  fs.writeFileSync(file, '別の操作です');
+  const second = await send();
+  assert.notEqual(first.relayFile, second.relayFile);
+  assert.ok(fs.readFileSync(path.join(path.dirname(dir), first.relayFile), 'utf8').endsWith(text + '\n'));
+});
+
+test('本文中に返答例があっても送信時刻だけの追記なら relayed のまま', async t => {
+  const { send, run, dir, file } = offlineFixture(t);
+  fs.appendFileSync(file, '\n返答: done 記入例');
+  const r = await send();
+  fs.appendFileSync(path.join(path.dirname(dir), r.relayFile), '送信: 2027-01-02T00:01:00Z\n');
+  assert.deepEqual(await run('--check-reply', r.id), r);
+});
+
+for (const status of ['stopped', 'done']) {
+  test('ふわの追記を読み取り保存する ' + status, async t => {
+    const { send, run, dir } = offlineFixture(t);
+    const r = await send();
+    fs.appendFileSync(path.join(path.dirname(dir), r.relayFile), '返答: ' + status + ' 端末認証\r\n');
+    const result = await run('--check-reply', r.id);
+    assert.equal(result.status, status);
+    assert.equal(result.reply.note, '端末認証');
+    assert.deepEqual(readRequest(r.id, dir), result);
+  });
+}
+
+test('ハブ席の不通時は000へ緊急の代理送信。CLIの受付IDを確認し一時本文は残さない', async t => {
   const { deps, send, run, text, dir } = fixture(t);
+  deps.seat = 'kim-PC';
   deps.api.listChats = async () => { throw Object.assign(new Error('offline'), { code: 'BEEPER_DOWN' }); };
   let file, prompt;
   deps.spawn = (cmd, args) => {
@@ -151,8 +202,7 @@ test('送信時の接続失敗は代理に回し、応答だけ失われた場�
   const { deps, send, text } = fixture(t);
   deps.config.groboChat = 'fixed';
   deps.api.sendMessage = async () => { throw Object.assign(new Error(), { code: 'BEEPER_DOWN' }); };
-  deps.spawn = () => ({ status: 0, stdout: '送信済み: mail-123-abc' });
-  assert.equal((await send('20270102')).status, 'relayed');
+  assert.equal((await send('20270102')).route, 'fuwa-file');
   deps.api.sendMessage = async () => { throw Object.assign(new Error(), { code: 'BEEPER_ERROR', status: 0 }); };
   deps.api.listMessages = async () => ({ items: [{ isSender: true, id: 'found', timestamp: deps.now, text }] });
   assert.equal((await send()).messageID, 'found');

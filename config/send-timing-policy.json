@@ -1,0 +1,5 @@
+{
+  "maxLatencyHours": 2,
+  "sources": ["kim", "counterparty"],
+  "incident": 110
+}

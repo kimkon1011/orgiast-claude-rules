@@ -14,6 +14,7 @@ export function scopedApproval(approvals, chatID, scope = 'ai-ask-interceptor') 
 
 export function buildReturnText(entries) {
   return [REPLY_HEADER, ...entries.map(({ row, resolution }) => {
+    if (row.kinds.includes('APPROVED_SEND_DEFERRED')) return '承認済みの送信が先の日時の予約に入っています。担当PCが今すぐ送ります。時刻を金さん・先方が指定した場合だけ、その原文を付けて残します。';
     if (row.kinds.includes('HUMAN_INPUT_UNINVENTORIED')) return '本人入力に分類する前に、担当PCが AI 側経路を棚卸しします。棚卸しの記録がある項目だけを金さんへ出します。';
     if (row.kinds.includes('CLAIM_GATE')) return redactSecrets(buildClaimNotice({ ...row, decision: 'BLOCK' }));
     const planRoute = resolution?.routes?.find(route => route.id === 'credential-plan');

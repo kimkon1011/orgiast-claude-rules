@@ -25,6 +25,8 @@ import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
 import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
+import { findApprovedUnsent, parseSendTimeSource, validateThenActionTiming } from './lib/send-timing.mjs';
+import { readInboxForItems } from './approved-send-watch.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
   checkStatusAgainstLedger, findUnwatchedOutageRows, OPEN_STATES,
@@ -1752,6 +1754,10 @@ export async function loadConditionalData(row, spec, ctx) {
   const data = { rowsById: Object.fromEntries((ctx.store?.items || []).map((r) => [r.id, r])), errors: [] };
   const kinds = new Set((spec.detect || []).map((d) => d.kind));
   const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
+  if ((spec.detect || []).some(d => d.kind === 'kim_inbox_answered' || (d.kind === 'manual_evidence' && /ki-\d{14}-[0-9a-f]{4}/.test(d.pattern || '')))) {
+    try { data.kimInbox = mock ? (readMockData().kimInbox || {}) : readInboxForItems([row], process.env.KIM_INBOX_DIR || path.join(os.homedir(), '.claude', 'kim-inbox')); }
+    catch (e) { data.errors.push(`kim-inbox: ${e.message || e}`); }
+  }
   if (kinds.has('message_match')) {
     const fetched = await getReplyAdapter(row, ctx.adapterDeps).fetchReplies(row, row.requestedAt);
     if (fetched.ok) data.messages = fetched.messages; else data.errors.push(`message: ${fetched.error}`);
@@ -1818,6 +1824,7 @@ export async function processConditionalRow(row, spec, ctx) {
       `条件: ${spec.condition}`,
       `成立の証拠: ${ev.hits.map((h) => h.evidence).join(' / ')}`,
       `次の手: ${spec.thenAction}`,
+      ...(validateThenActionTiming(spec.thenAction) ? ['注意: 上記の出典のない送信時刻は無効。承認済みなら送信前の確認を守って今すぐ送信し、読み戻す。'] : []),
       `担当AI: ${row.ownerAi}／担当PC: ${row.ownerPc || '-'}`,
       `期限: ${spec.due}${delayNote}`,
       `起動: 担当AIはこの info を読み次第、次の手を実行し followup-ledger complete --id ${row.id} --evidence <実物> で閉じる。社外送信は承認手順を守る。`,
@@ -2337,6 +2344,16 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
 
+  try {
+    const inbox = process.env.FOLLOWUP_ADAPTER === 'mock' ? (readMockData().kimInbox || {}) : readInboxForItems(store.items, process.env.KIM_INBOX_DIR || path.join(os.homedir(), '.claude', 'kim-inbox'));
+    const policy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'config', 'send-timing-policy.json'), 'utf8'));
+    for (const f of findApprovedUnsent({ items: store.items, inbox, now, maxLatencyHours: policy.maxLatencyHours })) {
+      const tagged = parseSendTimeSource(specOf(store.items.find(row => row.id === f.id))?.thenAction).length > 0;
+      alerts.push(tagged && f.kind === 'APPROVED_UNSENT'
+        ? `時刻指定あり・送信状況確認 ${f.hours.toFixed(1)}時間: ${f.id}（kim-inbox ${f.inboxId}）。指定原文と予約を確認する`
+        : `${f.kind === 'APPROVED_UNSENT' ? '承認済み・未送信' : '指定元のない送信延期'} ${f.hours.toFixed(1)}時間: ${f.id}（kim-inbox ${f.inboxId}）。承認済みの社外送信はその場で送る。時刻は金さん指定・先方指定のときだけ`);
+    }
+  } catch (e) { alerts.push(`承認済み送信の確認失敗: ${e.message || e}`); }
   const stalled = store.items.filter(r => r.status === '止まった'
     && (!missingRoom(r) || allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts)));
   const escalated = store.items.filter((r) => r.status === 'エスカレーション');

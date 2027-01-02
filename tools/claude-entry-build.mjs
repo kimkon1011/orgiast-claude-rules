@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { resolvePcNumber } from './lib/pc-number.mjs';
+import { pcSelected } from './lib/pc-number.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -163,20 +163,10 @@ export function buildEntry(source, constitution, { organization = '', backup = h
   return result;
 }
 
-// tools/lib/pc-number.mjs の titleLabel と同じ書式。
-const titleLabel = /^[A-Za-z][A-Za-z0-9-]{1,15}$/;
-
 export function entryEnabled(repo = root, { env, hostname } = {}) {
   try {
     const config = JSON.parse(read(path.join(repo, 'config/claude-entry.json')));
-    const { enabled = false, pcs = [] } = config;
-    if (typeof enabled !== 'boolean' || !Array.isArray(pcs) || !pcs.every(pc =>
-      typeof pc === 'string' ? /^\d{3}$/.test(pc) || titleLabel.test(pc)
-        : Number.isInteger(pc) && pc >= 0 && pc <= 999)) return false;
-    if (enabled || !pcs.length) return enabled;
-    const pc = resolvePcNumber({ env, hostname, mapPath: path.join(repo, 'fleet-pc-map.json') });
-    if (titleLabel.test(pc)) return pcs.includes(pc);
-    return /^\d{1,3}$/.test(pc) && pcs.some(value => Number(value) === Number(pc));
+    return pcSelected(config, { env, hostname, mapPath: path.join(repo, 'fleet-pc-map.json') });
   } catch { return false; }
 }
 

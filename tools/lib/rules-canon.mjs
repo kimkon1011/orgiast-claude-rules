@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { entryWriter } from '../claude-entry-build.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -74,12 +75,13 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
     const result=convergeRuleNotices({home,repo,preview:!apply});
     return {ok:true,pc,partial:result.pending.length>0,preservedFeedback:result.pending,mode:apply?'apply':'dry-run',...result};
   }
-  let master;
+  let master, writer;
+  const currentFile = path.join(home, '.claude/CLAUDE.md');
   try {
     master = read(repo, 'RULES-MASTER.md');
     const archived = read(repo, `${ARCHIVE}/${pc}/CLAUDE.md`);
-    const currentFile = path.join(home, '.claude/CLAUDE.md');
-    const current = fs.existsSync(currentFile) ? fs.readFileSync(currentFile, 'utf8') : '';
+    writer = entryWriter(currentFile, repo);
+    const current = writer?.source ?? (fs.existsSync(currentFile) ? fs.readFileSync(currentFile, 'utf8') : '');
     if (current && current !== pointer(home) && redactSource(current) !== archived) throw new Error('source changed after archive');
   }
   catch { return { ok: false, exitCode: 2, pc, reason: 'origin/main の正本またはPCアーカイブ未確認', changed: [] }; }
@@ -99,6 +101,10 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
   const changed = [];
   for (const p of [...entries, ...mirrors]) {
     const body = /[\\/]memory[\\/]/.test(p) ? MEMORY_NOTICE + '\n' : pointer(home);
+    if (writer && p === currentFile) {
+      if (writer.save(writer.source, body, !apply)) changed.push(p);
+      continue;
+    }
     if (fs.existsSync(p) && fs.readFileSync(p, 'utf8') === body) continue;
     changed.push(p);
     if (apply) {

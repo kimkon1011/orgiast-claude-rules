@@ -3,6 +3,7 @@
 // rules-canon.mjs は syncRepository の後で動的 import する（repo更新後に新しい版を使うため）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { entryWriter } from './claude-entry-build.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -1054,15 +1055,19 @@ async function main() { try {
     if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
     const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
     const body = bodyBytes.toString('utf8');
-    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    const writer = entryWriter(target, canonicalRepo);
+    const current = writer?.source ?? (fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '');
     const result = applyOnboardingDocuments(current, body, now.toISOString().slice(0, 10));
     const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
     if (!dryRun) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
       fs.writeFileSync(rulesPath, bodyBytes);
-      if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
-      fs.writeFileSync(target, result.updated, 'utf8');
+      if (writer) writer.save(result.updated);
+      else {
+        if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
+        fs.writeFileSync(target, result.updated, 'utf8');
+      }
       try { mirrorAbsoluteRules(home, result.absoluteRules, { log }); } catch (e) { log('absolute rules mirror failed: ' + e.message); }
       save(hash, now);
       console.log('[onboarding-sync] updated CLAUDE.md (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
@@ -1110,7 +1115,8 @@ async function main() { try {
   if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
   const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
   const body = bodyBytes.toString('utf8');
-  const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+  const writer = entryWriter(target, canonicalRepo);
+  const current = writer?.source ?? (fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null);
   const result = applyOnboardingDocuments(current ?? '', body, now.toISOString().slice(0, 10));
   const absoluteRules = result.absoluteRules;
   try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
@@ -1124,8 +1130,11 @@ async function main() { try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
     fs.writeFileSync(rulesPath, bodyBytes);
-    if (current !== null) fs.copyFileSync(target, `${target}.bak.${now.toISOString().slice(0, 10)}-onboarding-index`);
-    fs.writeFileSync(target, result.updated, 'utf8');
+    if (writer) writer.save(result.updated);
+    else {
+      if (current !== null) fs.copyFileSync(target, `${target}.bak.${now.toISOString().slice(0, 10)}-onboarding-index`);
+      fs.writeFileSync(target, result.updated, 'utf8');
+    }
     save(hash, now);
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);

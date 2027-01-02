@@ -190,6 +190,11 @@
       "reason": "全PCから登録・doctor・sync、PCなし行はhub 008が催促"
     },
     {
+      "path": "tools/claude-entry-build.mjs",
+      "scope": "kim-only",
+      "reason": "入口の試験用。既定で無効。全PCへの適用・定期実行は行わない"
+    },
+    {
       "path": "tools/claude-md-block.mjs",
       "scope": "kim-only",
       "reason": "手動の一回限りツール。CLAUDE.mdへ送信前の相手発言照合ブロックをBEGIN/END付きで冪等に差し込む。同じブロックはclaude-md-preferences.md経由でテンプレートに入るためconverge配布は不要（2026-11-28）"

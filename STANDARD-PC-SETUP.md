@@ -119,6 +119,8 @@ Claude は5秒ごとに `gh auth status` / `~/.clasprc.json` / `npx -y vercel wh
 | clasp でブラウザが開かない、localhost が ERR_CONNECTION_REFUSED になる | login-services.ps1 が URL を抽出して開き直す。古いタブは閉じてよいと本人に1行で伝える |
 | 許可ルールを /permissions で入れるよう求められている気がする | 手順7のツールで Claude が入れる。本人には頼まない |
 | case-handoff（案件同期）や秘匿値取得が HTTP 401 になる／`keyserve-status` が「未設定」 | このPCが keyserve 未登録。手順5.5 で primary を持つPC（kim-PC 等）に enroll トークンを発行してもらい、1行コマンドで配備する。未登録PC単独では直せない（2026-11-04 DELL席で実測） |
+| 手順1が「共通ルール一式のダウンロード」で進まない、または zip の展開で `Cannot find path` が大量に出る | PowerShell 5.1 の進捗表示の遅さと260文字のパス制限が原因。PowerShell 7 で `pwsh -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; & '<保存先>\install-orgiast.ps1' -NoOllama -NoReboot -NonInteractive"` を実行する。`gemini-cli` の MCP 登録だけ失敗した場合は `claude mcp add-json -s user` で補う（2026-12-24 PC 019 で実測） |
+| `llm-ask.mjs` が「--category は必須です」や「本日の従量上限に達したため停止」で止まる | 疎通確認にも `--category classification --no-fallback` を付ける（`health_probe` は前回結果の共有で、実呼び出しにならないことがある）。従量上限は全プロバイダ共通の安全装置なので、承認なしに引き上げない（2026-12-24 PC 019 で実測） |
 
 ### 手順7 許可ルール15行（下記5.3）は Claude Code が追加する（本人に /permissions を操作させない）
 

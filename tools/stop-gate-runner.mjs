@@ -189,7 +189,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
       if (!result.detected || !result.violations.length) return { decision: 'pass' };
       return {
         decision: 'block',
-        reason: `本人入力に分類する前に AI 側経路の棚卸しが要ります：node tools/human-input-inventory.mjs new …→ 経路を試す → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
+        reason: `実行できないと判明した時点で node tools/grobo-request.mjs --send --case <案件ID> --body-file <本文> を実行。送信済みなら --check-reply <id> で返答を確認。本人入力の棚卸しは node tools/human-input-inventory.mjs new … → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
         code: 'HUMAN-INPUT-INVENTORY',
       };
     }],

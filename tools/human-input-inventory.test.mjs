@@ -7,14 +7,24 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkInventory, detectHumanInputReferences, evaluateHumanInputText, loadRoutesConfig } from './lib/human-input-inventory.mjs';
 import { regexJudge } from './lib/ask-classifier.mjs';
-import { evaluateGates } from './stop-gate-runner.mjs';
+import { run as runStop, applyStopRunnerPolicy, evaluateGates } from './stop-gate-runner.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cli = path.join(root, 'tools/human-input-inventory.mjs');
 const config = loadRoutesConfig();
 const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'k109-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 const run = (dir, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env: { ...process.env, HUMAN_INPUT_INVENTORY_DIR: dir, HOME: dir, USERPROFILE: dir }, encoding: 'utf8' });
-const physical = () => ({ id: 'phone', site: '例', field: '生体認証', kind: 'physical', verdict: 'human', humanReason: '端末の生体認証が必要', routes: config.physical.map(r => ({ id: r.id, result: 'failed', evidence: '対象端末の経路を試したが利用できなかった', at: '2027-01-02T00:00:00Z' })) });
+function useRequestDir(t, dir) {
+  const old = process.env.GROBO_REQUEST_DIR;
+  t.after(() => { if (old === undefined) delete process.env.GROBO_REQUEST_DIR; else process.env.GROBO_REQUEST_DIR = old; });
+  process.env.GROBO_REQUEST_DIR = dir;
+}
+function writeRequest(dir, status, caseId = 'case1') {
+  fs.writeFileSync(path.join(dir, 'req1.json'), JSON.stringify({ id: 'req1', case: caseId, status }));
+}
+const route = r => ({ id: r.id, result: 'failed', at: '2027-01-02T00:00:00Z',
+  evidence: r.id === 'grobo-request' ? 'grobo-request:req1' : '対象端末の経路を試したが利用できなかった' });
+const physical = () => ({ id: 'phone', site: '例', field: '生体認証', kind: 'physical', verdict: 'human', humanReason: '端末の生体認証が必要', routes: config.physical.map(route) });
 const inventory = items => ({ case: 'case1', owner: '015', createdAt: '2027-01-02T00:00:00Z', items });
 const regressionCases = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/human-input-inventory/false-positive-regression.json'), 'utf8'));
 
@@ -51,6 +61,7 @@ test('当時の状態報告と誤った決まりを検出する', t => {
 });
 test('有効な棚卸しだけ通し、承認には注意を返す', t => {
   const dir = temp(t), obj = inventory([physical()]);
+  useRequestDir(t, dir); writeRequest(dir, 'stopped');
   fs.writeFileSync(path.join(dir, 'case1.json'), JSON.stringify(obj));
   assert.equal(evaluateHumanInputText('金さんの作業は生体認証です [棚卸し: case1#phone]。', { inventoryDir: dir }).violations.length, 0);
   const old = process.env.HUMAN_INPUT_INVENTORY_DIR;
@@ -77,6 +88,7 @@ test('不足した証跡・時刻・種類・未実施は違反', () => {
 });
 test('CLI の終了コードと追記、pushable を確認', t => {
   const dir = temp(t), file = path.join(dir, 'case1.json');
+  useRequestDir(t, dir); writeRequest(dir, 'stopped');
   const bad = physical(); bad.id = 'bad'; bad.routes[0].result = 'untried';
   fs.writeFileSync(file, JSON.stringify(inventory([physical(), bad])));
   assert.equal(run(dir, 'check', '--file', file).status, 1);
@@ -102,4 +114,76 @@ test('Stop ゲートは違反を止め off では通す', async t => {
   assert.equal((await fpResult.retry('human-input-inventory-gate')).decision, 'pass');
   process.env.HUMAN_INPUT_INVENTORY_GATE = 'off';
   assert.equal((await result.retry('human-input-inventory-gate')).decision, 'pass');
+});
+
+test('全5種類でグロボ依頼の実記録が必須。承認とAI完結は従来どおり', t => {
+  const dir = temp(t);
+  useRequestDir(t, dir);
+  for (const kind of ['password', 'otp', 'profile', 'consent', 'physical']) {
+    const item = { ...physical(), kind, routes: config[kind].map(route) };
+    const grobo = item.routes.find(r => r.id === 'grobo-request');
+    const check = () => checkInventory(inventory([item]), config);
+    const error = () => check().invalid[0].errors.join(' ');
+    grobo.result = 'unavailable';
+    assert.match(error(), /グロボへの依頼を出さずに使えないと判断しています/);
+    grobo.result = 'failed';
+    grobo.evidence = '実際には依頼していない任意の長文';
+    assert.match(error(), /grobo-request:<id>/);
+    grobo.evidence = '記録は grobo-request:missing';
+    assert.match(error(), /依頼記録を確認できません/);
+    grobo.evidence = '記録は grobo-request:req1';
+    for (const status of ['sent', 'relayed', 'replied', 'done']) {
+      writeRequest(dir, status);
+      assert.match(error(), ['sent', 'relayed'].includes(status) ? /グロボの返答待ち。本人への依頼はまだ出さない/ : /stopped/);
+    }
+    writeRequest(dir, 'stopped', 'another');
+    assert.match(error(), /案件が一致しません/);
+    writeRequest(dir, 'stopped');
+    assert.ok(check().allValid, kind);
+    item.routes = item.routes.filter(r => r !== grobo);
+    assert.match(error(), /未棚卸し：grobo-request/);
+    item.verdict = 'ai';
+    assert.ok(check().allValid);
+  }
+});
+
+test('実行不能の新しい表現を検出し、引用・事故説明・分類の議論は通す', () => {
+  const samples = ['AIではログインできない', 'AIがログインできない', 'needs-login',
+    '本人の認証が要る', '本人の操作が要る', '金さんのリモート操作'];
+  for (const verb of ['実行', '操作', 'ログイン']) {
+    for (const subject of ['では', 'が', 'は']) samples.push('Claude Code' + subject + verb + 'できない');
+  }
+  for (const text of samples) {
+    assert.equal(detectHumanInputReferences(text).length, 1, text);
+    assert.equal(evaluateHumanInputText(text).violations[0].code, 'NO_INVENTORY_TAG');
+    for (const past of ['「' + text + '」と報告された。', '事故の説明：' + text + '。', text + 'という分類を検討。']) {
+      assert.equal(detectHumanInputReferences(past).length, 0, past);
+    }
+  }
+  assert.equal(detectHumanInputReferences('金さんのリモート操作は不要です。').length, 0);
+});
+
+test('共通の本番設定でも未依頼を止め、停止記録がある本人操作・承認・引用は妨げない', async t => {
+  const home = temp(t);
+  useRequestDir(t, home);
+  for (const [key, value] of Object.entries({ ORGIAST_HOME: home, HUMAN_INPUT_INVENTORY_DIR: home, HUMAN_INPUT_INVENTORY_GATE: 'on' })) {
+    const previous = process.env[key];
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    process.env[key] = value;
+  }
+  const options = { mode: 'off', policyOptions: { home, hostname: 'fresh-PC',
+    keepDenyFile: path.join(root, 'config/gate-keep-deny.json'), notify: async () => ({ delivered: 'mock' }), refresh: async () => {} } };
+  const check = async (id, text) => applyStopRunnerPolicy(await runStop({ session_id: id, assistant_text: text },
+    { assistantText: text, humanText: '', raw: '' }, options), options);
+  const denied = await check('missing', 'Claude Codeではログインできない。');
+  assert.equal(denied.decision, 'block');
+  assert.match(denied.reason, /grobo-request\.mjs --send/);
+  fs.writeFileSync(path.join(home, 'case1.json'), JSON.stringify(inventory([physical()])));
+  const request = '本人の操作が要る [棚卸し: case1#phone]。';
+  writeRequest(home, 'sent');
+  assert.equal((await check('waiting', request)).decision, 'block');
+  writeRequest(home, 'stopped');
+  for (const [id, text] of [['valid', request], ['approval', '支払いは金さんの承認待ちです。'], ['quote', '「本人の操作が要る」という分類を調べた。']]) {
+    assert.notEqual((await check(id, text)).decision, 'block', id);
+  }
 });

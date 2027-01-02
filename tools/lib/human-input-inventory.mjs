@@ -1,3 +1,4 @@
+import { readRequest } from './grobo-request-store.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,12 +31,24 @@ export function detectHumanInputReferences(text) {
       || /AI\s*(?:が|は|では)\s*(?:入れない|入力できない).{0,20}(?:ため|ので|決まり)/.test(unquoted)
       || /(?:パスワード|コード|生年月日|同意|プロフィール|確認コード).*(?:本人入力です|本人入力。|金さんの作業です|金さんが入れます)[。.!！?？]?$/.test(unquoted);
     if (!strong && /分類|棚卸し|関門|真因|なぜ|設計|再発|事故|RT-|ゲート|検出|思い込|プッシュしない|出さない|0件|ゼロ|なし|無し/.test(unquoted)) continue;
-    const match = /本人入力|本人の入力|金さんの入力|金さんが入れる|金さんの作業|金さんがすること|金さんが座ったら|AI\s*(?:が|は|では)\s*(?:入れない|入力できない)|ご本人の操作が必要/.exec(unquoted);
+    const match = /本人入力|本人の入力|金さんの入力|金さんが入れる|金さんの作業|金さんがすること|金さんが座ったら|AI\s*(?:が|は|では)\s*(?:入れない|入力できない)|ご本人の操作が必要|Claude\s*Code\s*(?:では|が|は)\s*(?:実行|操作|ログイン)できない|AI\s*(?:では|が)\s*ログインできない|\bneeds-login\b|本人の(?:認証|操作)が要る|金さんのリモート操作(?!は不要|が不要|は必要ありません)/i.exec(unquoted);
     if (match) hits.push({ match: match[0], context: sentence, sentence });
   }
   return hits;
 }
-export function checkInventoryItem(item, config) {
+function checkGroboRequest(route, caseId) {
+  if (route.result !== 'failed') return 'グロボへの依頼を出さずに使えないと判断しています。tools/grobo-request.mjs --send で依頼を出してください';
+  const refs = [...String(route.evidence ?? '').matchAll(/grobo-request:([\w-]+)(?![\w./\\-])/g)];
+  if (refs.length !== 1) return 'evidence に grobo-request:<id> を1つ記載してください';
+  let record;
+  try { record = readRequest(refs[0][1]); }
+  catch { return 'グロボへの依頼記録を確認できません'; }
+  if (caseId && record.case !== caseId) return 'グロボへの依頼記録の案件が一致しません';
+  if (['sent', 'relayed'].includes(record.status)) return 'グロボの返答待ち。本人への依頼はまだ出さない';
+  if (record.status !== 'stopped') return 'グロボが止まった段の記録（stopped）が必要です';
+}
+
+export function checkInventoryItem(item, config, caseId) {
   const errors = [], warnings = [];
   if (!item || typeof item !== 'object') return { valid: false, errors: ['項目が不正です'], warnings, verdict: null };
   if (!Object.hasOwn(config, item.kind)) errors.push(`未知の種類: ${item.kind}`);
@@ -52,6 +65,10 @@ export function checkInventoryItem(item, config) {
     const matches = entries.filter(r => r?.id === required.id);
     if (matches.length !== 1) { errors.push(`未棚卸し：${required.id}`); continue; }
     const r = matches[0];
+    if (required.id === 'grobo-request' && r.result !== 'ok') {
+      const error = checkGroboRequest(r, caseId);
+      if (error) errors.push(error);
+    }
     if (r.result === 'ok') { errors.push(`AI 側でできる：${required.id}`); continue; }
     if (!['failed', 'unavailable'].includes(r.result)) { errors.push(`未棚卸し：${required.id}`); continue; }
     if (typeof r.evidence !== 'string' || r.evidence.trim().length < 10) errors.push(`経路 ${required.id}: evidence が10文字未満か不足`);
@@ -61,7 +78,7 @@ export function checkInventoryItem(item, config) {
 }
 export function checkInventory(inventory, routesConfig) {
   if (!inventory || typeof inventory !== 'object' || !Array.isArray(inventory.items) || !inventory.items.length) throw new Error('items は空でない配列が必要です');
-  const results = inventory.items.map(item => ({ item, ...checkInventoryItem(item, routesConfig) }));
+  const results = inventory.items.map(item => ({ item, ...checkInventoryItem(item, routesConfig, inventory.case) }));
   const aiOk = results.filter(r => r.valid && r.verdict === 'ai');
   const humanOk = results.filter(r => r.valid && r.verdict === 'human');
   const invalid = results.filter(r => !r.valid);
@@ -80,7 +97,7 @@ export function evaluateHumanInputText(text, { inventoryDir, routesConfig } = {}
         if (inventory.case !== tag.caseId || !Array.isArray(inventory.items)) throw new Error('case または items が不正');
         const matches = inventory.items.filter(i => i.id === tag.itemId);
         if (matches.length !== 1) throw new Error('項目が存在しないか重複');
-        const result = checkInventoryItem(matches[0], config);
+        const result = checkInventoryItem(matches[0], config, tag.caseId);
         if (!result.valid || result.verdict !== 'human') throw new Error(result.errors.join('; ') || 'verdict が human ではありません');
       } catch (error) { violations.push({ code: 'INVALID_INVENTORY', tag, sentence: hit.sentence, reason: error.message }); }
     }

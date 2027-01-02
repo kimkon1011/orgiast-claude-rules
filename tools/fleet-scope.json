@@ -1268,6 +1268,12 @@
       "reason": "全PCの無人ジョブ自動監査"
     },
     {
+      "path": "tools/register-schedule-push-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "金さんの時刻指定の予定を通知するため、000 だけで登録し、他の PC からの重複通知を防ぐ"
+    },
+    {
       "path": "tools/register-schedule-sync-task.ps1",
       "scope": "kim-only",
       "step": null,

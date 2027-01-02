@@ -34,6 +34,30 @@
       "reason": "000 の Remote Control 切断監視と再接続"
     },
     {
+      "path": "tools/private-rules-update.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/lib/private-rules-worktree.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-private-rules-update.mjs",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
+      "path": "tools/register-private-rules-update.ps1",
+      "scope": "kim-only",
+      "step": "task:private-rules-update",
+      "reason": "作戦ボードから非公開の決まりへの反映は 000 でのみ実行する"
+    },
+    {
       "path": "tools/kimari-reader-sync.mjs",
       "scope": "kim-only",
       "step": "task:kimari-reader-sync",

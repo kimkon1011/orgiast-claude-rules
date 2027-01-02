@@ -116,7 +116,7 @@ export async function syncPrivateRules(options = {}) {
   let current, lastSuccessAt = null, result;
   try {
     directory(base);
-    const relative = path.relative(fs.realpathSync(options.repo ?? publicRepo), fs.realpathSync(base));
+    const relative = path.relative(fs.realpathSync.native(options.repo ?? publicRepo), fs.realpathSync.native(base));
     if (!path.isAbsolute(relative) && !relative.startsWith('..' + path.sep)) throw Error();
   } catch { return { ok: false, reason: 'unsafe-copy-location' }; }
   cleanupStaleTemps(base);

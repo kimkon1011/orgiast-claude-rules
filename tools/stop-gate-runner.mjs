@@ -190,9 +190,10 @@ export async function evaluateGates(ctx, auditOptions = {}) {
       const text = ctx.finalText ?? ctx.assistantText;
       const result = evaluateHumanInputText(text);
       if (!result.detected || !result.violations.length) return { decision: 'pass' };
+      const routes = result.violations.find(v => v.routes)?.routes;
       return {
         decision: 'block',
-        reason: `実行できないと判明した時点で node tools/grobo-request.mjs --send --case <案件ID> --body-file <本文> を実行。送信済みなら --check-reply <id> で返答を確認。本人入力の棚卸しは node tools/human-input-inventory.mjs new … → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
+        reason: (routes ? routes + '\n' : '') + `実行できないと判明した時点で node tools/grobo-request.mjs --send --case <案件ID> --body-file <本文> を実行。送信済みなら --check-reply <id> で返答を確認。本人入力の棚卸しは node tools/human-input-inventory.mjs new … → check。棚卸し済みなら [棚卸し: case#item] を付ける`,
         code: 'HUMAN-INPUT-INVENTORY',
       };
     }],

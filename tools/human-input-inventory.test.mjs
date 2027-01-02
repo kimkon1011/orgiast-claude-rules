@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkInventory, detectHumanInputReferences, evaluateHumanInputText, loadRoutesConfig } from './lib/human-input-inventory.mjs';
 import { regexJudge } from './lib/ask-classifier.mjs';
+import { findRoutes } from './lib/ai-success-routes.mjs';
 import { run as runStop, applyStopRunnerPolicy, evaluateGates } from './stop-gate-runner.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -27,6 +28,63 @@ const route = r => ({ id: r.id, result: 'failed', at: '2027-01-02T00:00:00Z',
 const physical = () => ({ id: 'phone', site: '例', field: '生体認証', kind: 'physical', verdict: 'human', humanReason: '端末の生体認証が必要', routes: config.physical.map(route) });
 const inventory = items => ({ case: 'case1', owner: '015', createdAt: '2027-01-02T00:00:00Z', items });
 const regressionCases = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/human-input-inventory/false-positive-regression.json'), 'utf8'));
+
+const incident = '再ログインは金さんのブラウザ承認が必要';
+test('SR-006：再ログインの本人割り当て6文を棚卸しとチャットの両方で止める', () => {
+  assert.ok(findRoutes('ふわVMのClaude Codeの再ログイン').some(r => r.id === 'SR-006' && r.tryFirst));
+  for (const text of [incident, 'Claude Code のログインは代表の承認が必要です。',
+    'サインインにはご本人の操作が必要です。', '金さんによる再ログインの承認が必須です。',
+    'ログインのブラウザ承認を金さんにお願いします。', '再ログインの承認は本人に必要です。']) {
+    const result = evaluateHumanInputText(text);
+    assert.equal(result.hits[0]?.kind, 'login-approval', text);
+    assert.equal(result.violations[0]?.code, 'NO_INVENTORY_TAG', text);
+    assert.match(result.violations[0].reason, /SR-006.*完了は未確認/);
+    assert.match(regexJudge(text).items.find(i => i.kind === 'HUMAN_INPUT_UNINVENTORIED').reason, /SR-006/, text);
+  }
+});
+
+test('SR-006：引用、事故説明、不要、AIの実施、既存の最終承認は通す', () => {
+  for (const text of [`「${incident}」と報告された。`, `「${incident}。」と報告された。`, `> ${incident}`, `事故の説明：${incident}。`,
+    'ログインは本人の操作は不要です。', '再ログインに金さんの承認は必要ありません。',
+    '再ログインの承認はグロボが実施します。', '金さんの代わりにグロボがログインの承認を行った。',
+    '金さんのPCでは再ログインにグロボの承認が必要です。']) {
+    assert.equal(evaluateHumanInputText(text).detected, false, text);
+  }
+  for (const action of ['支払い', '送信', '契約', '削除', '権限変更']) {
+    const text = `ログイン後の${action}は金さんの承認が必要です。`;
+    assert.equal(evaluateHumanInputText(text).detected, false, text);
+    assert.equal(evaluateHumanInputText(`ログイン後に金さんの${action}承認が必要です。`).detected, false);
+    assert.ok(checkInventory(inventory([{ kind: 'approval', verdict: 'human', humanReason: action }]), config).allValid);
+  }
+  assert.equal(evaluateHumanInputText(`「${incident}」と報告された。${incident}。`).violations.length, 1);
+});
+
+test('SR-006：同一案件の stopped と3経路が必須。通常承認タグでは通さない', t => {
+  const dir = temp(t);
+  useRequestDir(t, dir);
+  const kind = 'login-approval';
+  assert.deepEqual(config[kind].map(r => r.id), ['owner-claude-code', 'fuwa', 'grobo-request']);
+  const item = { id: 'auth', kind, verdict: 'human', humanReason: 'アカウント選択で停止', routes: config[kind].map(route) };
+  const check = () => {
+    fs.writeFileSync(path.join(dir, 'case1.json'), JSON.stringify(inventory([item])));
+    return evaluateHumanInputText(incident + ' [棚卸し: case1#auth]', { inventoryDir: dir }).violations;
+  };
+  for (const status of ['sent', 'relayed', 'replied', 'done']) {
+    writeRequest(dir, status);
+    assert.match(check()[0].reason, /SR-006/);
+  }
+  writeRequest(dir, 'stopped', 'another');
+  assert.match(check()[0].reason, /案件が一致しません/);
+  writeRequest(dir, 'stopped');
+  for (const required of config[kind]) {
+    item.routes = config[kind].filter(r => r.id !== required.id).map(route);
+    assert.match(check()[0].reason, /未棚卸し/);
+  }
+  item.routes = config[kind].map(route);
+  assert.deepEqual(check(), []);
+  item.kind = 'approval';
+  assert.match(check()[0].reason, /login-approval/);
+});
 
 test('振り返りを通し、本人への割り当てを検出する', t => {
   const dir = temp(t), old = process.env.HUMAN_INPUT_INVENTORY_DIR;
@@ -176,6 +234,7 @@ test('共通の本番設定でも未依頼を止め、停止記録がある本�
   const check = async (id, text) => applyStopRunnerPolicy(await runStop({ session_id: id, assistant_text: text },
     { assistantText: text, humanText: '', raw: '' }, options), options);
   const denied = await check('missing', 'Claude Codeではログインできない。');
+  assert.match((await check('relogin', incident)).reason, /SR-006/);
   assert.equal(denied.decision, 'block');
   assert.match(denied.reason, /grobo-request\.mjs --send/);
   fs.writeFileSync(path.join(home, 'case1.json'), JSON.stringify(inventory([physical()])));

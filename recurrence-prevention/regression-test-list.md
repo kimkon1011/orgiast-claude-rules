@@ -276,3 +276,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 仕組み: R-1697 の様式（送信元・宛先・依頼ID）と受領。ai-reply-receipt-check が、送信の読み戻しと受領の両方がそろったときだけ完了と判定する。送信はしない。
 - テスト方法・週次テスト: `node --test tools/ai-reply-receipt-check.test.mjs`。
 - 効き目の数え方: 人に運ばせた件と、受領を見ずに完了とした件を数える。元の値は 2027-01-02 の各1件。2027-01-31 に数え直す。
+
+## RT-48 再ログインの承認を本人に割り当てる前に SR-006 を試す（指示 20270102-2052-000-kaizen-relogin-grobo-route）
+- 発端：2026-12-28〜2027-01-02 の日次報告で「再ログインは金さんのブラウザ承認が必要」が6回通り、ふわVMの4アカウントが期限直前まで残った。
+- 仕組み：成功経路 SR-006 とマップ49、`config/claude-auth-accounts.json`、`tools/claude-auth-sweep.mjs`、本人入力の棚卸しと ask-classifier の `login-approval`、[ふわの手順](relogin-route-fuwa.md)。
+- テスト方法：`node --test tools/human-input-inventory.test.mjs tools/claude-auth-sweep.test.mjs tools/ai-ask-interceptor.test.mjs tools/lib/user-burden-preflight.test.mjs`。原文を含む6文と通常承認タグによるすり抜けを止める。3経路と同一案件の停止記録、引用・事故説明・不要・通常承認の通過、期限別の更新・取得失敗・送信指定を確認する。
+- 週次テスト：`node --test tools/human-input-inventory.test.mjs tools/claude-auth-sweep.test.mjs`。起動、更新、依頼はテスト用の関数に置き換える。
+- 効き目の数え方：毎週、日次報告で停止記録のない本人割り当てと、7日以内で到達段・時刻の記載が欠けた行を数える。元の本人割り当ては6回。2027-01-31 に数え直す。

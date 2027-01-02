@@ -68,6 +68,20 @@
     }
   ],
   "approval": [],
+  "login-approval": [
+    {
+      "id": "owner-claude-code",
+      "description": "担当が対象の CLAUDE_CONFIG_DIR で claude auth login --claudeai を起動し、期限を再確認"
+    },
+    {
+      "id": "fuwa",
+      "description": "ふわが対象アカウントを照合し、グロボへ承認を取り次ぐ"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボは本人・組織が一致する既存ブラウザで承認ボタンまで。止まった段を記録"
+    }
+  ],
   "physical": [
     {
       "id": "sms-relay",

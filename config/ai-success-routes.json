@@ -63,6 +63,20 @@
       "observedAt": "2026-12-31",
       "result": "グロボで口座振替登録を実行できた（代表の申告 2026-12-31）。グロボは 2026-12-21 振込10件、2026-12-24 ペイジー3件も完了",
       "tryFirst": true
+    },
+    {
+      "id": "SR-006",
+      "boardRef": "指示 20270102-2052-000-kaizen-relogin-grobo-route",
+      "service": "Claude Code の再ログイン（各PC・ふわVMの全アカウント）",
+      "match": ["再ログイン", "claude auth login", "ログイン期限", "ログインの承認", "ブラウザ承認", "Claude Codeのログイン", "OAuth session expired"],
+      "kinds": ["login-approval"],
+      "route": "担当（各PCの Claude Code、ふわVM はふわ）が CLAUDE_CONFIG_DIR を指定して claude auth login --claudeai を起動。ふわ経由で承認URLをグロボへ渡し、既存ブラウザで本人・組織が一致するときだけ承認ボタンまで。担当が同じ設定で claude auth status --json の期限を読み戻す",
+      "aiCanDo": "起動、承認ボタン、期限の確認。入力欄・アカウント選択・本人や組織の不一致や不明時は操作を止める",
+      "humanOnly": "グロボが停止を記録したアカウント選択・パスワード・認証コードの該当する1操作",
+      "observedAt": "2027-01-02",
+      "completed": false,
+      "result": "手順は AGENTS.md で承認済み（グロボは承認ボタンまで）。2027-01-02 ふわが4アカウントで実行しグロボ着手応答まで確認、完了は未確認",
+      "tryFirst": true
     }
   ]
 }

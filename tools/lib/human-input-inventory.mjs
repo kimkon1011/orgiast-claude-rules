@@ -1,4 +1,5 @@
 import { readRequest } from './grobo-request-store.mjs';
+import { findRoutes, formatRoutes } from './ai-success-routes.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shared = 'G:\\.shortcut-targets-by-id\\1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi\\gb-reports\\human-input-inventory';
-export const KNOWN_KINDS = ['password', 'otp', 'profile', 'consent', 'approval', 'physical'];
+export const KNOWN_KINDS = ['password', 'otp', 'profile', 'consent', 'approval', 'login-approval', 'physical'];
 export function loadRoutesConfig() { return JSON.parse(fs.readFileSync(path.join(root, 'config/human-input-routes.json'), 'utf8')); }
 export function resolveInventoryDir({ env = process.env, home = os.homedir() } = {}) {
   return env.HUMAN_INPUT_INVENTORY_DIR || (fs.existsSync(shared) ? shared : path.join(home, 'gb-reports', 'human-input-inventory'));
@@ -14,6 +15,21 @@ export function resolveInventoryDir({ env = process.env, home = os.homedir() } =
 export function extractInventoryTags(text) {
   return [...String(text).matchAll(/\[棚卸し:\s*([^\s\]#]+)#([^\s\]#]+)\]/g)].map(m => ({ caseId: m[1], itemId: m[2] }));
 }
+// ログイン操作の割り当てだけを拾う。ログイン後の決済などは従来の承認。
+function loginAssignment(text) {
+  const s = text.replace(/“[^”]*”|"[^"]*"|`[^`]*`/g, '').replace(/\s/g, '');
+  if (/^(?:>|引用|原文)|[「『“"]|事故|という(?:誤り|報告|分類)|と(?:書いた|書いていた|誤認)/.test(s)) return false;
+  const scope = s.split(/(?:支払い?|決済|送信|振込|契約|削除|権限)(?:変更)?(?:の|を|に|は|が|承認)(?!ための?再?ログイン)/)[0];
+  if (!/ログイン|サインイン|claudeauthlogin/i.test(scope)) return false;
+  if (/不要|必要(?:では|は)?(?:ない|ありません)|要らない|求めない|依頼しない|お願いしません/.test(scope)) return false;
+  const person = /(?:金さん|代表(?:本人)?|ご?本人)(?:自身)?(?:による|に|が|の|で|は|へ)(?!代わり)/;
+  const action = /(?:承認|操作)(?:ボタン)?(?:を押す|していただく|する)?(?:こと)?(?:が|は|を|も)?(?:必要|必須|要る|お願い|してください|待ち|頼む|依頼)/;
+  const assigned = person.exec(scope);
+  if (assigned && action.test(scope.slice(assigned.index).split(/グロボ|ふわ|担当者/)[0])) return true;
+  return /(?:承認|操作)(?:ボタン)?(?:を|は|が)(?:金さん|代表|ご?本人)(?:に|が|の|で|へ)(?:お願い|必要|必須|依頼|行う|押す|担当|操作)/.test(scope)
+    || /(?:金さん|代表|ご?本人).{0,24}(?:承認|操作)(?:ボタンを押して|して)(?:ください|いただ|もら)/.test(scope);
+}
+
 export function detectHumanInputReferences(text) {
   const clean = String(text ?? '').replace(/```[\s\S]*?(?:```|$)/g, ' ');
   const hits = [];
@@ -24,6 +40,10 @@ export function detectHumanInputReferences(text) {
     if (/(?:AI|015)\s*が.{0,20}(?:入力|実施|実行)(?:し(?:ます|た|ている)|する)/.test(sentence) && !/(?:本人入力|金さんの作業|本人の操作が必要)/.test(sentence)) continue;
     if (/^[「『].*[」』](?:$|[。.!！?？]|という|と(?:報告|説明|記載|書かれて))/s.test(sentence)) continue;
     const unquoted = sentence.replace(/「[^」]*」|『[^』]*』|\[棚卸し:\s*[^\]]+\]/g, '');
+    if (loginAssignment(unquoted)) {
+      hits.push({ kind: 'login-approval', match: unquoted.trim(), context: sentence, sentence });
+      continue;
+    }
     const assignments = [...unquoted.matchAll(/本人入力|本人の入力|金さんの入力|金さんの作業/g)];
     const counts = [...unquoted.matchAll(/[1-9]\d*\s*件/g)];
     const strong = assignments.some(a => counts.some(c => Math.max(a.index, c.index) - Math.min(a.index + a[0].length, c.index + c[0].length) <= 12))
@@ -89,7 +109,10 @@ export function evaluateHumanInputText(text, { inventoryDir, routesConfig } = {}
   const hits = detectHumanInputReferences(text), tags = extractInventoryTags(text), violations = [];
   for (const hit of hits) {
     const localTags = extractInventoryTags(hit.sentence);
-    if (!localTags.length) { violations.push({ code: 'NO_INVENTORY_TAG', reason: '本人入力に分類する前に AI 側経路の棚卸しが要ります', sentence: hit.sentence }); continue; }
+    const routes = hit.kind === 'login-approval' ? formatRoutes(findRoutes(hit.sentence, { kind: hit.kind })) : '';
+    const advice = routes ? { routes } : {};
+    const reason = message => routes ? message + '\n' + routes : message;
+    if (!localTags.length) { violations.push({ code: 'NO_INVENTORY_TAG', ...advice, reason: reason('本人入力に分類する前に AI 側経路の棚卸しが要ります'), sentence: hit.sentence }); continue; }
     for (const tag of localTags) {
       try {
         if (!/^[\w-]+$/.test(tag.caseId) || !/^[\w-]+$/.test(tag.itemId)) throw new Error('タグの形式が不正');
@@ -97,9 +120,10 @@ export function evaluateHumanInputText(text, { inventoryDir, routesConfig } = {}
         if (inventory.case !== tag.caseId || !Array.isArray(inventory.items)) throw new Error('case または items が不正');
         const matches = inventory.items.filter(i => i.id === tag.itemId);
         if (matches.length !== 1) throw new Error('項目が存在しないか重複');
+        if (hit.kind && matches[0].kind !== hit.kind) throw new Error(`棚卸しの種類は ${hit.kind} が必要です`);
         const result = checkInventoryItem(matches[0], config, tag.caseId);
         if (!result.valid || result.verdict !== 'human') throw new Error(result.errors.join('; ') || 'verdict が human ではありません');
-      } catch (error) { violations.push({ code: 'INVALID_INVENTORY', tag, sentence: hit.sentence, reason: error.message }); }
+      } catch (error) { violations.push({ code: 'INVALID_INVENTORY', tag, ...advice, sentence: hit.sentence, reason: reason(error.message) }); }
     }
   }
   return { detected: !!hits.length, hits, tags, violations };

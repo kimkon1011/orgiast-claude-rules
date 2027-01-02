@@ -195,6 +195,13 @@ test('usage-limit 表記が無い text は +5h のフォールバック', () => 
   assert.equal(until - now, 5 * 60 * 60 * 1000);
 });
 
+test('行番号付きの引用で停止せず、別行の実際のエラーを拾う', () => {
+  const quoted = '  429\tUsage limit reached\n402 | insufficient balance\n401→Unauthorized\n403\tForbidden';
+  assert.equal(detectUsageLimitText(quoted), false);
+  assert.equal(detectBillingFailure(quoted), null);
+  assert.equal(detectBillingFailure(quoted + '\nHTTP 429 Too Many Requests'), 429);
+});
+
 test('detectUsageLimitText は Usage limit reached / 429 / [1308] を検知する', () => {
   assert.equal(detectUsageLimitText('429 [1308] Usage limit reached for 5 hour'), true);
   assert.equal(detectUsageLimitText('HTTP 429 too many requests'), true);

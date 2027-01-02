@@ -23,7 +23,7 @@ import { isEntry } from './is-entry.mjs';
 import { chainUnitExcess } from './timeout-waste-judge.mjs';
 import { executorExitStatus } from './executor-status.mjs';
 import { verifyExternalWork } from './codex-work-evidence.mjs';
-import { parseCodexResetUntil, providerCooldownMs, writeCodexCooldown } from './codex-cooldown.mjs';
+import { parseCodexResetUntil, providerCooldownMs, stripNumberedLines, writeCodexCooldown } from './codex-cooldown.mjs';
 import { classifyTaskKind, CODEX_KINDS, TASK_KINDS } from './lib/task-kind.mjs';
 import { isCursorLongTimeoutKind, shouldPreferCursorAgent } from './lib/cursor-default-lane.mjs';
 import { isCursorUsageHalted } from './lib/cursor-usage-pace.mjs';
@@ -404,15 +404,20 @@ export function normalizeQuotes(text) {
   return String(text || '').replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, '"');
 }
 export function detectQuotaLimit(stdout, stderr, exitStatus = null, promptText = '') {
-  void exitStatus;
   const stdoutText = normalizeQuotes(stdout);
   const prompt = normalizeQuotes(promptText);
-  // 出力の空/パース状態を分類。codex_empty_output 診断で使う。
-  void parseCodexOutput(stdoutText);
-  const sources = [
+  let sources = [
     { text: stdoutText, offset: 0 },
     { text: normalizeQuotes(stderr), offset: stdoutText.length + 1 },
   ];
+  // codex exec は最終報告を stdout、作業ログを stderr に出す。上限でも exit 0 の
+  // 実例があるため、成功時は報告の末尾（報告なしなら stderr 末尾）だけを確認する。
+  if (exitStatus === 0) {
+    const source = parseCodexOutput(stripNumberedLines(stdoutText)).status === 'no_output' ? sources[1] : sources[0];
+    const body = source.text.trimEnd().replace(/(?:^|\n)tokens used\s+[\d,]+$/i, '').trimEnd();
+    const start = body.lastIndexOf('\n') + 1;
+    sources = [{ text: body.slice(start), offset: source.offset + start }];
+  }
   const prefixed = /^\s*(?:\[[^\]]*\]\s*)?(?:ERROR|Error|error|WARN(?:ING)?)\s*[:\-]?\s*(You(?:['’]ve| have) hit your usage limit|Usage limit (?:reached|exceeded)|Rate limit (?:reached|exceeded)|Too many requests|Upgrade to Pro)/;
   // ChatGPT 認証の codex は You’ve(U+2019) を出す（2026-10-10 nishi-PC 3回再現: 半角 ' だけだと上限を検出できず cooldown も代替切替も起きなかった）。
   const raw = /^(You['’]ve hit your usage limit|Too many requests)/i;
@@ -436,7 +441,7 @@ export function detectQuotaLimit(stdout, stderr, exitStatus = null, promptText =
           : 'Upgrade to Pro';
       } else if ((match = trimmed.match(raw))) {
         pattern = /usage/i.test(match[1]) ? "You've hit your usage limit" : 'too many requests';
-      } else if (status429.test(line) && /(?:too many requests|rate|limit|quota)/i.test(line)) {
+      } else if (status429.test(line) && /(?:too many requests|rate|limit|quota)/i.test(stripNumberedLines(line))) {
         match = line.match(/(?:HTTP\s*)?429\b/i);
         pattern = '429';
       }
@@ -459,7 +464,7 @@ export function detectQuotaLimit(stdout, stderr, exitStatus = null, promptText =
 // delegation-health の emptyOutputReason（provider:codex 向け）とは異なり、cheap-code/
 // fallback の出力(exit status + stderr のみ、launched 情報無し)から最小の語彙で分類する。
 export function classifyEmptyOutput(output, stderr, exitStatus) {
-  const combined = normalizeQuotes(`${output || ''}\n${stderr || ''}`);
+  const combined = normalizeQuotes(stripNumberedLines(`${output || ''}\n${stderr || ''}`));
   const status = Number(exitStatus);
   // 終了コード 0 かつ出力空 → 純粋な empty_output
   if (Number.isFinite(status) && status === 0 && !String(output || '').trim()) return 'empty_output';
@@ -480,7 +485,7 @@ export function classifyEmptyOutput(output, stderr, exitStatus) {
 // `Missing bearer or basic authentication` で exit 1 になり、フォールバック条件
 // (usage limit / launch 不可 / Astra 昇格失敗)のどれにも当たらず委譲が死んでいた。
 export function detectCodexAuthFailure(output, stderr, promptText = '') {
-  const text = normalizeQuotes(`${output || ''}\n${stderr || ''}`);
+  const text = normalizeQuotes(stripNumberedLines(`${output || ''}\n${stderr || ''}`));
   const prompt = normalizeQuotes(promptText);
   const patterns = [
     /401\s+Unauthorized/i,
@@ -1554,7 +1559,7 @@ function isHttpStatusCodeLine(line, code) {
 // 無料枠の上限(429 / rate limit / quota / insufficient / Request too large / 413)に
 // 当たった時に次のバックエンドへ落とすための判定。
 export function isBackendExhausted(output, stderr) {
-  const merged = `${output || ''}\n${stderr || ''}`;
+  const merged = stripNumberedLines(`${output || ''}\n${stderr || ''}`);
   const lower = merged.toLowerCase();
   const patterns = ['rate limit', 'rate-limited', 'quota', 'insufficient', 'prepayment credits are depleted', 'payment required', 'request too large', 'クールダウン中', 'cooldown'];
   if (patterns.some((p) => lower.includes(p))) return true;
@@ -1562,17 +1567,18 @@ export function isBackendExhausted(output, stderr) {
   return merged.split(/\r?\n/).some((line) => isHttpStatusCodeLine(line, '429') || isHttpStatusCodeLine(line, '413'));
 }
 
-export function isBackendBillingFailure(output, stderr) {
+export function isBackendBillingFailure(output, stderr, exitStatus) {
+  if (exitStatus === 0) return false;
   // 語マッチは stderr のみ（stdout の生成本文で誤判定しないようにする）。
   // HTTP ステータス行（401/402/403）は output・stderr 両方で判定する。
-  const stderrOnly = `${stderr || ''}`;
-  const merged = `${output || ''}\n${stderr || ''}`;
+  const stderrOnly = stripNumberedLines(stderr);
+  const merged = `${stripNumberedLines(output)}\n${stderrOnly}`;
   return /prepayment credits are depleted|payment required|insufficient\s+balance|invalid api key|unauthori[sz]ed|forbidden/i.test(stderrOnly)
     || merged.split(/\r?\n/).some((line) => ['401', '402', '403'].some((code) => isHttpStatusCodeLine(line, code)));
 }
 
 export function isBackendCliMissing(output, stderr) {
-  const merged = `${output || ''}\n${stderr || ''}`;
+  const merged = stripNumberedLines(`${output || ''}\n${stderr || ''}`);
   if (/not recognized as an internal or external command|内部コマンドまたは外部コマンド|command not found|\/bin\/sh: .*: not found/i.test(merged)) return true;
   if (/^\s*['"]?[^\s:'"]+['"]?\s*:\s*not found\s*$/im.test(merged)) return true;
   // 素の ENOENT はアプリのビルドエラーにも現れる。spawn 失敗の文言と同時に出た時だけ拾う。
@@ -1588,7 +1594,7 @@ export const POLICY_STALL_MIN_DENIALS = 3;
 export const POLICY_DENIAL_PATTERN = /tool execution denied by policy|resolves outside the allowed workspace directories|ignored by configured ignore patterns/gi;
 
 export function countPolicyDenials(text) {
-  return typeof text === 'string' ? (text.match(POLICY_DENIAL_PATTERN) || []).length : 0;
+  return typeof text === 'string' ? (stripNumberedLines(text).match(POLICY_DENIAL_PATTERN) || []).length : 0;
 }
 
 // 実時間待ちのテストを避けるため、閾値秒と再評価間隔は環境変数で注入できる（正の数だけ採用）。
@@ -1734,7 +1740,7 @@ export function buildUsageRow({
   // stderr は空のままなので、放っておくと台帳からは「codex が走って何も出さなかった」と区別できない
   // （2026-10-04 診断: 直近24hの codex out=0 のうち3件がこの形）。spawnError として必ず残す。
   const spawnError = result?.error ? String(result.error.message ?? result.error).replace(/\s+/g, ' ').trim().slice(-200) : '';
-  const backendTail = String(result?.stderr || spawnError || '').replace(/\s+/g, ' ').trim().slice(-160);
+  const backendTail = stripNumberedLines(result?.stderr || spawnError).replace(/\s+/g, ' ').trim().slice(-160);
   const stderrTail = [reason, backendTail].filter(Boolean).join(' | ').slice(-200);
   return {
     t: now.toISOString(), ...usageCategory({ category: codexCategory(kind, promptText), caller: 'codex-do' }), provider, model,
@@ -1761,7 +1767,7 @@ export function buildUsageRow({
 // 再確認で Codex 自体が正常終了した時だけ古い封鎖を解除する。
 export function clearCooldownAfterRecheck({ home, recheck, result, quotaMatched, log = console.error }) {
   if (!recheck || result?.status !== 0 || result.timedOut || result.launched === false || quotaMatched
-    || isUsageLimitText(`${result.output || ''}\n${result.stderr || ''}`)) return false;
+    || detectQuotaLimit(result.output, result.stderr, result.status).matched) return false;
   fs.rmSync(claudeFile(home, 'codex-cooldown.json'), { force: true });
   log('[codex-do] cooldown を期限前の生存確認で解除');
   return true;
@@ -2217,7 +2223,7 @@ function execute(command, commandArgs, options = {}) {
       : null;
     firstOutputTimer?.unref?.();
     const abortBillingIfNeeded = () => {
-      if (abortedReason || options.abortOnBillingFailure !== true || !isBackendBillingFailure(output, stderr)) return;
+      if (abortedReason || options.abortOnBillingFailure !== true || !isBackendBillingFailure('', stderr)) return;
       console.error(`\n[codex-do] ${command} の課金停止応答を検出したため待たずに停止します`);
       abortChild('billing');
     };
@@ -2423,7 +2429,7 @@ async function tryCheapFirstFallback() {
     lastResult = res;
     if (res.status === null) res.status = 1;
     const cliMissing = isBackendCliMissing(res.output, `${res.stderr || ''}\n${res.error?.message || ''}`);
-    const billingFailure = isBackendBillingFailure(res.output, res.stderr);
+    const billingFailure = isBackendBillingFailure(res.output, res.stderr, res.status);
     if (backend.name === 'gemini-cli' && billingFailure) rememberProviderBillingFailure(home, 'gemini');
     if ((backend.name === 'deepseek' || backend.name === 'cheap-code:deepseek') && billingFailure) rememberProviderBillingFailure(home, 'openrouter');
     const exhausted = isBackendExhausted(res.output, res.stderr) || (backend.kind === 'cheap-code' && res.status === 3);
@@ -2803,7 +2809,7 @@ if (quotaCheck.matched && selectedLane.slug !== ASTRA) {
   // Sol/既定モデルの上限: 次回以降の起動を保留にするため codex-cooldown.json を書く。
   // 本文に上限メッセージ(You've hit your usage limit)がある時だけ。解析できなければ24時間後だが、
   // writeCodexCooldownFile が 5 時間を上限に丸める(週次リセット等の遠い until でレーンが無音で死ぬのを防ぐ)。
-  const limitText = normalizeQuotes(`${result?.output || ''}\n${result?.stderr || ''}`);
+  const limitText = quotaCheck.snippet;
   if (isUsageLimitText(limitText)) {
     try { writeCodexCooldownFile(claudeFile(home, 'codex-cooldown.json'), parseUsageLimitUntil(limitText)); } catch {}
   }
@@ -3017,7 +3023,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         }
         const spawnFailed = originalStatus === null;
         const cliMissing = isBackendCliMissing(result.output, `${result.stderr || ''}\n${result.error?.message || ''}`);
-        const billingFailure = isBackendBillingFailure(result.output, result.stderr);
+        const billingFailure = isBackendBillingFailure(result.output, result.stderr, result.status);
         if (backend.name === 'gemini-cli' && billingFailure) rememberProviderBillingFailure(home, 'gemini');
         if ((backend.name === 'deepseek' || backend.name === 'cheap-code:deepseek') && billingFailure) rememberProviderBillingFailure(home, 'openrouter');
         const exhausted = isBackendExhausted(result.output, result.stderr)

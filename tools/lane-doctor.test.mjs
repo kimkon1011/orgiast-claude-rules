@@ -618,6 +618,18 @@ test('質問順は安いレーンが先で、Gemini は同列の受け皿とし�
   assert.ok(!r.askOrder.includes('claude'));
 });
 
+test('probe で読んだ行番号付きの本文を停止理由にしない', async t => {
+  const home = fixture(t);
+  const text = '  429\tusage_limit\n402 | HTTP 402 insufficient balance\n401→HTTP 401 Unauthorized\n404\tHTTP 404 No endpoints found\nother failure';
+  assert.doesNotMatch(nativeWriteProbeResult({ code: 1, text }, false).text, /usage_limit/);
+  fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'),
+    JSON.stringify({ provider: 'codex', t: now - 1000, status: 'error', stderr: text }));
+  const result = await laneDoctorProbe({ home, now, platform: 'linux', providers: ['codex'],
+    probe: async () => ({ code: 1, text }), notify: async () => ({ delivered: 'test' }) });
+  assert.equal(result.lanes.codex.reason, 'probe_failed');
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'provider-cooldown.json')), false);
+});
+
 test('Codex probe rejects Gemini 402 chain output, genuine direct 402 remains billing', async t => {
   for (const [text, extra, expected] of [
     ['[codex-do] cheap-first: Gemini HTTP 402 insufficient balance', {}, 'probe_inconclusive'],

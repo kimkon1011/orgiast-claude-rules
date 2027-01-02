@@ -20,8 +20,13 @@ function defaultCooldownFile() {
   return path.join(home, '.claude', 'provider-cooldown.json');
 }
 
+// cat -n / nl / Read の行番号と本文は、HTTP 応答や再開時刻の根拠にしない。
+export function stripNumberedLines(text) {
+  return String(text || '').replace(/^[ \t]*\d+ *(?:\t|\||→).*$/gm, '');
+}
+
 export function parseCodexResetUntil(output, now = Date.now()) {
-  const text = String(output || '');
+  const text = stripNumberedLines(output);
   const fallback = () => now + HOUR_MS;
   const valid = (timestamp) => Number.isFinite(timestamp) && timestamp - now <= MAX_RESET_MS;
   const relative = text.match(/(?:try\s+again|retry|resets?|available|wait)\s+(?:in|after)\s+(?:(\d+)\s*(?:h|hours?))?\s*(?:(\d+)\s*(?:m|minutes?))?(?=\b|$)/i)
@@ -141,7 +146,7 @@ export function providerCooldownMs(provider = 'codex', now = Date.now(), cooldow
 // usage_limit 系の本文から provider の再開時刻を返す(parseCodexResetUntil を再利用)。
 // 「reset at 日時」等の構造化された表記を解釈できた時だけその時刻を使い、取れなければ fallbackMs(既定5h)にする。
 export function providerResetUntil(text, now = Date.now(), fallbackMs = 5 * 60 * 60 * 1000) {
-  const body = String(text ?? '');
+  const body = stripNumberedLines(text);
   const hasStructuredReset = /(?:reset\w*|retry|try\s+again|available|wait)\s+(?:(?:at\s+)?(?:\d{4}-\d{2}-\d{2}[ T])?\d{1,2}:\d{2}|(?:in|after)\s+\d+)|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|(?:\d+h\s*\d+m|\d+\s*(?:hours?|minutes?))\s+(?:remaining|left)/i.test(body);
   const numericDate = body.match(/\b\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?/i);
   if (numericDate) {

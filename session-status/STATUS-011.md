@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2027-01-02 14:06 JST
+# session-status  PC=011  host=011NEXT  updated 2027-01-02 15:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 518
+- 案件数: 522
 
 - 011・.claude・停止・最終更新 12/25 15:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -35,7 +35,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 01/02 14:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 01/02 15:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -447,13 +447,17 @@
 - 011・order-011-20270102-0900-fuwa-patrol-000-to011-r1・完了・000のポーラーとDrive同期の実状態を判定し、summary-011.md（Drive）に元IDと再発行IDの両方で記録して読み戻し済み・期限2027-01-02 15:00 JST（達成）・次:なし（000/ふわ側で、期限切れの overdue-chase 2件を resolved にするか判断）
 - 011・order-011-20270102-0902-011-rule-ai-fuwa-naming・完了・決まり R-1681（AIふわ表記）を1683行目に登録、版案82・業務の目次3行と版案79を更新し読み戻し済み、summary-011 に記録・期限なし・次:なし
 - 011・order-011-20270102-0903-000-kaizen-maeda-recurring-ask-to011-r1・完了（011 の担当分）／他の担当の作業待ちが2件・設計（design.md）・決まり R-1682（1684行・列F「照合 有効」）・照合の PR #4782（2027-01-02 10:51 JST マージ・4a864242）・summary-011 への記録はすべて完了。残りはふわの試験（期限 1/3 18:00）と、004 による 004minpaku の道筋の実測・期限2027-01-03 18:00・次:gb-reports/personal-auth-place-trial-fuwa.md が出たら、grobo-route-check に通して結果を summary-011 の本件節に並べる。金さんの判断（楽天銀行のワンタイムキーの送り先の追加・暗証番号を保管庫へ）は最終まとめで提示済み
+- 011・order-011-20270102-0910-014-assign-scope-sasagawa-yamaguchi-to011-r1・完了・アサイン依頼シート・0105成果物シート・summary・追跡台帳のどこにも、笹川さん・山口さんへの共有をもとにした登録がなく、訂正は不要だった・期限なし（元の期限 2027-01-02 18:00 より前に完了）・次:なし
 - 011・order-011-20270102-1105-000-kaizen-overdue-left-and-grobo-route-to011-・完了（011 の担当分）／他の担当の作業待ちが2件・設計（design.md）・決まり R-1684（1686行）・R-1685（1687行）の登録と読み戻し・ふわの試験依頼・summary-011 への記録はすべて完了。残りはふわの試験（期限 1/3 18:00）と、004 側の期限チェック表への欄の追加・届いた記録の見張り（R-1684 の6）・期限2027-01-03 18:00・次:gb-reports/r1684-r1685-trial-fuwa.md が出たら、合否を summary-011 の本件節に並べる。能力表 config/ai-capability-limits.json への2行の追加を Codex で PR にする
 - 011・order-011-20270102-1106-000-kaizen-deficit-left-to011-r1・完了（011 の担当分）／ふわの試験待ち・設計（design.md）・決まり R-1687（1689行）の登録と読み戻し・黒字化の台帳の作成（Drive）・ふわの試験依頼（Drive）・summary-011 への記録はすべて完了。0903・1105 の試験依頼が Drive に届いていなかったのも上げ直した・期限2027-01-03 18:00・次:gb-reports/r1687-trial-fuwa.md が出たら合否を summary-011 の本件節に並べる
 - 011・order-011-20270102-1114-000-kosho-eikyo-kirihanashi-to011-r1・完了・R-1686 登録・目次と版の更新（読み戻し済み）、recover のディスク警告は PR #4793（automerge）・期限なし・次:なし（PR #4793 は CI 緑で自動マージ。000 での検知は次回の recover の記録で確認）
 - 011・order-011-20270102-1140-000-kaizen-goal-referenced-stop-to011-r1・進行中・決まり R-1688 の登録（作戦ボード 1690行）と、ふわへの試験依頼（Drive）は済み。照合の実装（Codex・worktree C:\Users\kimko\.claude\wt-goal-gap-20270102・ブランチ feat/goal-gap-20270102）が実行中・期限2027-01-03 18:00・次:codex-run.log／codex-out.txt を見る → 監督が node --test を再実行 → push・PR（automerge）→ マージ後に R-1688 の列F に PR 番号を書く → summary-011 に完了報告（元ID・再発行IDの両方）→ DONE.txt
 - 011・order-011-20270102-1145-000-kaizen-approval-fulltext-presentation-to01・進行中・決まり R-1689 の登録とふわの試験依頼は済んだ。Codex による関門の実装（PR）は 13:58 に起動済み・実行中。セッションは文脈の上限で区切った・期限2027-01-02 18:00（元の指示）／ふわの試験は 2027-01-03 18:00・次:work/codex-run.log と PR を確かめ、テストの結果を読み戻す。R-1689 の列F に PR 番号を入れる。完了したら summary-011 に完了報告（元ID・再発行IDの両方）と DONE.txt
 - 011・order-011-20270102-1149-000-d-kirihanashi-to011-r1・完了・元指示 20270102-1149-000-d-kirihanashi は 000 が 12:54 JST に完了済み（AW-000-9e9515c4）。011 は代行不要・期限なし・次:なし（summary-000.md の Drive 同期が 10:23 で止まっている点だけ 000 側で確認）
-- 011・order-011-20270102-1150-000-kaizen-hearing-self-search-to011-r1・停止・最終更新 01/02 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20270102-1150-000-kaizen-hearing-self-search-to011-r1・進行中・設計（design.md）・決まり R-1690 の登録（作戦ボード1692行・目次4行・読み戻し済み）・ふわへの試験依頼・summary-011 の途中報告は済んだ。関門の実装は Codex が実行中（14:18 起動・worktree C:/wt011hss・ブランチ kaizen/ask-search-coverage-20270102）。セッションは・期限2027-01-02 18:00（元の指示）／ふわの試験は 2027-01-03 18:00・次:`gh pr list --head kaizen/ask-search-coverage-20270102` で PR を探す（無ければ git -C C:/wt011hss log と status で進み具合を見る。codex-run.log は出力先がずれて作られていない）→ 監督が node --test と eval を再実行 → PR に au
+- 011・order-011-20270102-1155-000-kaizen-represent-after-search-to011-r1・進行中・設計と決まり R-1691 の登録は済んだ。関門 represent-after-search-check を Codex が実装中（C:/wt011ras・ブランチ kaizen/represent-after-search-20270102・log work/codex-run.log）・期限2027-01-02 18:00（ふわの試験は 2027-01-03 18:00）・次:codex-run.log と PR を確かめ、Windows でテストを再実行し、R-1691 の列F に PR 番号を書き、summary-011 に結果を記録する
+- 011・order-011-20270102-1200-000-kaizen-hearing-self-search-addendum-to011-・完了・20270102-1200 の追記は 1150 の代行（design.md・R-1690）で合わせて設計済み・期限なし・次:なし（関門の PR・テスト結果の読み戻しは 1150 側の残り）
+- 011・order-011-20270102-1215-000-kaizen-hearing-self-search-addendum2-to011・完了・20270102-1215 の追記は 1150 の代行（design.md・R-1690）で合わせて設計済み・期限なし・次:なし（関門の PR・テスト結果の読み戻しは 1150 側の残り）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -508,8 +512,8 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 01/02 14:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・watch-heartbeat・停止・最終更新 01/02 14:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 01/02 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・watch-heartbeat・停止・最終更新 01/02 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
-import { isRequest, readLedger, readTickets, runCli } from './unregistered-requests.mjs';
+import { deskClient, isRequest, readLedger, readTickets, runCli } from './unregistered-requests.mjs';
 
 const now = Date.parse('2030-03-01T12:00:00Z');
 const page = (items, oldestCursor) => ({ items, hasMore: !!oldestCursor, oldestCursor });
@@ -109,7 +109,7 @@ test('Beeper、受付の複数ページを読み、カーソルが進まなけ�
   await assert.rejects(readTickets({ call: async () => ({ ok: false, rows: [], hasMore: false }) }));
 });
 
-test('受付の既存クライアントに渡すのは票の読み取りだけ。設定なしと空の応答を区別', async t => {
+test('受付には票の読み取りだけを送る。設定なしと空の応答を区別', async t => {
   const { dir } = fixture(t);
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -122,6 +122,42 @@ test('受付の既存クライアントに渡すのは票の読み取りだけ�
     'WORKER_URL=https://localhost/api/worker\nRUNNER_SECRET=mock\n');
   assert.deepEqual(await readTickets({ home: dir }), []);
   assert.deepEqual(calls, [{ op: 'changes', since: null }]);
+});
+
+test('受付は changes 以外と不正な接続先を送信前に拒否し、外部の中止も反映する', async t => {
+  const { dir } = fixture(t);
+  fs.mkdirSync(join(dir, '.claude'));
+  const client = origin => {
+    fs.writeFileSync(join(dir, '.claude', 'telegram-desk-runner.env'),
+      'WORKER_URL=' + origin + '/api/worker\nRUNNER_SECRET=mock\n');
+    return deskClient(dir);
+  };
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
+  for (const origin of ['http://', 'https://user@', 'https://:pass@'].map(start => start + 'desk.invalid')) {
+    assert.throws(() => client(origin), { message: '形式不正' });
+  }
+  const call = client('https://desk.invalid');
+  for (const op of ['wake', 'cmd', 'attachment', undefined]) {
+    await assert.rejects(call(op), { message: '拒否' });
+  }
+  await assert.rejects(call('changes', { toJSON: () => ({ op: 'wake' }) }), { message: '拒否' });
+  await assert.rejects(call('changes', {}, AbortSignal.abort()), { message: '時間切れ' });
+  assert.equal(fetchMock.mock.callCount(), 0);
+
+  const timeout = t.mock.method(AbortSignal, 'timeout');
+  const controller = new AbortController();
+  await call('changes', { op: 'wake', since: null }, controller.signal);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [10_000]);
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url.href, 'https://desk.invalid/api/worker');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.headers['content-type'], 'application/json');
+  assert.deepEqual(JSON.parse(options.body), { since: null, op: 'changes' });
+  assert.equal(options.signal.aborted, false);
+  controller.abort();
+  assert.equal(options.signal.aborted, true);
 });
 
 const validRows = count => Array.from({ length: count }, (_, i) => ({ id: 'sample-' + i, task: '別の作業' }));
@@ -309,13 +345,16 @@ test('分割設定で作業役の鍵を優先し、空ならランナーの鍵�
   const detail = 'https://desk.invalid/ example-worker example-runner 秘密のエラー本文';
   for (const [reply, expected] of [
     [() => new Response(detail, { status: 403 }), '拒否'],
+    [() => new Response(detail, { status: 503 }), '通信'],
     [() => new Response(detail), '形式不正'],
     [() => Response.json({ rows: [] }), '形式不正'],
     [() => { throw new DOMException(detail, 'TimeoutError'); }, '時間切れ'],
     [() => { throw Error(detail); }, '通信'],
   ]) {
     respond = reply;
+    const before = auth.length;
     const result = await run({ tickets });
+    assert.equal(auth.length, before + 1);
     assert.equal(result.code, 2);
     assert.equal(section(result.report, '取得できなかった情報源'), '- 受付票　未確認（' + expected + '）');
     assert.doesNotMatch(result.report + result.output + fs.readFileSync(state, 'utf8'), /desk\.invalid|example-worker|example-runner|秘密のエラー本文/);

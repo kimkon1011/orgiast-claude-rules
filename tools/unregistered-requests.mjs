@@ -126,8 +126,7 @@ export async function readLedger({ config = loadConfig(), sheets, createClient: 
   return result.store.items.filter(row => row._sheetRow && !row._pendingSheet).concat(malformed);
 }
 
-async function deskClient(home) {
-  const { createClient } = await import('../telegram-desk-runner/runner/client.mjs');
+export function deskClient(home) {
   const env = {};
   for (const file of ['telegram-desk-runner.env', 'telegram-desk.env']) {
     const path = join(home, '.claude', file);
@@ -137,34 +136,39 @@ async function deskClient(home) {
   }
   const secret = env.WORKER_SECRET || env.RUNNER_SECRET;
   if (!secret || !env.WORKER_URL?.endsWith('/api/worker')) throw new ReadFailure('形式不正');
-  // changes は通信エラーと JSON エラーを同じ例外に丸める。元の値は持ち出さない。
-  let failure;
-  async function fetchChanges(...args) {
-    try {
-      const response = await fetch(...args);
-      if (!response.ok) {
-        failure = new ReadFailure(reason(response));
-        return response;
-      }
-      const data = await response.json();
-      return { ok: true, json: async () => data };
-    } catch (error) {
-      failure = new ReadFailure(reason(error));
-      throw failure;
-    }
-  }
-  let call;
-  try { call = createClient({ endpoint: env.WORKER_URL, secret, fetch: fetchChanges }); }
+  let url;
+  try { url = new URL(env.WORKER_URL); }
   catch { throw new ReadFailure('形式不正'); }
-  return async (...args) => {
-    try { return await call(...args); }
-    catch (error) { throw failure ?? new ReadFailure(reason(error)); }
+  if (url.protocol !== 'https:' || url.username || url.password) throw new ReadFailure('形式不正');
+
+  return async (op, args = {}, signal) => {
+    if (op !== 'changes') throw new ReadFailure('拒否');
+    try {
+      signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(10_000);
+      const body = { ...args, op };
+      // JSON.stringify のフックによる操作の差し替えも防ぐ。
+      if (typeof body.toJSON === 'function') throw new ReadFailure('拒否');
+      const response = await fetch(url, {
+        method: 'POST', body: JSON.stringify(body), redirect: 'error',
+        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+        headers: { authorization: 'Bearer ' + secret, 'content-type': 'application/json' },
+      });
+      if (!response.ok) {
+        const failure = new ReadFailure(reason(response));
+        try { await response.body?.cancel(); } catch { /* HTTP の分類を優先 */ }
+        throw failure;
+      }
+      return await response.json();
+    } catch (error) {
+      throw new ReadFailure(reason(error));
+    }
   };
 }
 
 // 受付ランナーと同じ読み取り操作。途中のページが欠けたら全件取得とは扱わない。
 export async function readTickets({ home = process.env.ORGIAST_HOME || os.homedir(), call } = {}) {
-  call ??= await deskClient(home);
+  call ??= deskClient(home);
   const rows = [], visited = new Set();
   const signal = AbortSignal.timeout(60_000);
   let since = null;

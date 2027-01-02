@@ -1,4 +1,7 @@
 // 事故#103（既知の能力境界を示さず振込入力を人へ渡した）の再発防止を entry-op として既存ゲートへ統合する。
+import { isUserAsk, ROUTE_LINE_PREFIX } from './grobo-user-ask.mjs';
+import { evaluatePlace } from './personal-auth-places.mjs';
+
 export const GROBO_ROUTE_TEMPLATE = `【グロボ経路】依頼済み <ID> 結果: <失敗|不可|止まった|待ち|実行中|成功> <理由>
 【グロボ経路】人のみ: <理由>`;
 
@@ -21,8 +24,6 @@ const PC_OP_PATTERNS = [
   { kind: 'screen-op', re: /(?:クリック|ボタンを押|押して|タップ|選んで|チェックを入れ|開いて)/ }
 ];
 
-const ASK_PATTERNS = /ください|下さい|いただけ|頂け|もらえ|ほしい|欲しい|お願いします|お願いいたします|お願いできますか|助かります/;
-
 // 到達確認の依頼（reach-check）。既存 kind（file-exec 等）に当たる文は従来どおりその kind に
 // なるため、ここにだけ反応する文が reach-check になる。
 // 確認して・確認しておいて・チェックして は、レビューの対象語がありアクセスの語が無い場合は
@@ -32,12 +33,6 @@ const REACH_ASK_SOFT_RE = /確認して|確認しておいて|チェックして
 const REVIEW_WORDS_RE = /文面|内容|文案|下書き|案|原稿|金額|見積|日程|宛先|表記|誤字|送ってよいか|よいか|問題ないか|間違い/;
 const ACCESS_WORDS_RE = /ログイン|入れる|開ける|アクセス|サイト|口座|画面|アプリ|残高|見られる|動く|使える/;
 
-const EXCLUDE_FULL = /不要|しません|しなくて(?:よい|大丈夫)/;
-const AI_ADDRESSED = /(?:グロボ|Claude Code|claude -p)(?:に|へ|で|：|:)/;
-const AI_USER_WORDS = /金さん|ユーザー|お手元/;
-
-// 【グロボ経路】行・【到達経路】行は記録の行であり依頼文ではないため、検出から除外する。
-const ROUTE_LINE_PREFIX = /^【(?:グロボ経路|到達経路|AI不可|代替|人の作業)】/;
 const ENTRY_OP_RE = /入れて|入力して|打ち込んで|転記して|記入して|書き込んで|貼り付けて|コピペして|振り込んで|振込を|送金して|登録して/;
 const ENTRY_COMPLETED_RE = /入れておきました|入力しました|振り込みました|振込(?:み)?ました|登録済みです/;
 
@@ -47,11 +42,7 @@ export function detectPcOpAsks(text) {
   for (const raw of sentences) {
     const s = raw.trim();
     if (!s) continue;
-    const excluded = s.match(EXCLUDE_FULL);
-    if (excluded && !ASK_PATTERNS.test(s.slice(excluded.index + excluded[0].length))) continue;
-    if (AI_ADDRESSED.test(s) && !AI_USER_WORDS.test(s)) continue;
-    if (ROUTE_LINE_PREFIX.test(s)) continue;
-    if (!ASK_PATTERNS.test(s)) continue;
+    if (!isUserAsk(s)) continue;
     let kind = null;
     for (const pat of PC_OP_PATTERNS) {
       if (pat.re.test(s)) {
@@ -375,6 +366,7 @@ function detectCannotVerifyAsk(text) {
 export function evaluateGroboRoute(text) {
   const asks = detectPcOpAsks(text);
   const verify = detectCannotVerifyAsk(text);
+  const place = evaluatePlace(text);
   const verifyFindings = [];
   const routes = parseGroboRoute(text);
   if (verify && !routes.some(r => r.status === 'human-only' || GROBO_ID_RE.test(r.raw))) {
@@ -385,7 +377,8 @@ export function evaluateGroboRoute(text) {
     });
   }
   if (asks.length === 0) {
-    return { ok: !verifyFindings.length, asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, entry: { asked: false, ok: true }, findings: verifyFindings };
+    const findings = [...verifyFindings, ...place.findings];
+    return { ok: !findings.some(f => f.severity === 'reject'), asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, entry: { asked: false, ok: true }, findings };
   }
 
   const reach = evaluateReachCheck(text);
@@ -412,8 +405,8 @@ export function evaluateGroboRoute(text) {
     }
   }
 
-  findings.push(...verifyFindings);
-  const ok = findings.length === 0;
+  findings.push(...verifyFindings, ...place.findings);
+  const ok = !findings.some(f => f.severity === 'reject');
   return {
     ok, asks, routes,
     reachRoutes: reach.reachRoutes,

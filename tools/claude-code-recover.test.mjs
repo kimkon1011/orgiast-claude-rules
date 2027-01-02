@@ -26,11 +26,17 @@ function fixture(t, pc = '000') {
   const calls = [], starts = [];
   const f = {
     tasks, home, save, calls, starts, auth: { loggedIn: true, expiresAt: at(5000), email, secret },
-    worker: 'alive', counts: '0\t0', hold: () => save('claude-pace-hold.json', { hold: true, until: at(60), reason: secret }),
+    worker: 'alive', counts: '0\t0', diskWarningResult: [],
+    hold: () => save('claude-pace-hold.json', { hold: true, until: at(60), reason: secret }),
     check: (options = {}) => recover({
       now, home, platform: 'win32', env: { COMPUTERNAME: pc + 'PC', ANTHROPIC_API_KEY: secret, OTHER_SECRET: secret },
       disk: () => ({ bavail: 2, bsize: 2 ** 30 }),
       async run(file, args, settings) {
+        if (file === 'powershell.exe' && args[3]?.includes('Get-WinEvent')) {
+          assert.equal(settings.timeout, 8000);
+          if (f.diskWarningResult instanceof Error) throw f.diskWarningResult;
+          return JSON.stringify(f.diskWarningResult);
+        }
         calls.push({ file, args, settings });
         if (file === process.execPath && args[0]?.endsWith('claude-login-renew.mjs') && f.renew) return f.renew();
         if (file === 'claude') return JSON.stringify(f.auth);
@@ -239,6 +245,7 @@ test('60秒の全体制限を仮想時計で確認。応答なしでも後続の
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
   const signals = [];
   const pending = f.check({ run: (file, args, { signal }) => {
+    if (args[3]?.includes('Get-WinEvent')) return '[]';
     signals.push(signal);
     return new Promise(() => {});
   } });
@@ -255,6 +262,7 @@ test('非Windowsは診断のみ skipped 0', async t => {
   const f = fixture(t);
   const r = await f.check({ platform: 'linux' });
   assert.equal(r.state, 'skipped');
+  assert.ok(!r.checks.some(c => c.name === 'ディスクの警告'));
   assert.equal(codes[r.state], 0);
   assert.deepEqual(f.calls.map(c => c.file), ['claude', 'git']);
 });
@@ -264,6 +272,7 @@ test('全体の残り時間が起動コマンドの上限より短ければそ�
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
   let startTimeout, aborted = false;
   const pending = f.check({ budgetMs: 37_000, run(file, args, { timeout, signal, env }) {
+    if (args[3]?.includes('Get-WinEvent')) return '[]';
     if (env.RECOVER_START) {
       startTimeout = timeout;
       signal.addEventListener('abort', () => { aborted = true; });
@@ -649,6 +658,54 @@ test('remote 起動自体が時間切れならfailed',async t=>{
   assert.equal(r.ladder[3].result,'failed');
   assert.equal(f.read()[0].result,'failed');
   assert.equal(f.read()[0].launchedAt,undefined);
+});
+
+test('ディスクの警告 0件ならok:true', async t => {
+  const f = fixture(t);
+  f.diskWarningResult = [];
+  const r = await f.check();
+  assert.equal(r.state, 'healthy');
+  const diskCheck = r.checks.find(c => c.name === 'ディスクの警告');
+  assert.ok(diskCheck);
+  assert.equal(diskCheck.ok, true);
+  assert.equal(diskCheck.detail, '直近24時間 0件');
+  assert.equal(diskCheck.action, null);
+});
+
+const warning = { Id:7, ProviderName:'disk', Count:3, Latest:at(-30), Device:'\\Device\\Harddisk1\\DR1' };
+
+test('ディスクの警告は表示だけで復旧判定を変えない', async t => {
+  const f = fixture(t);
+  const base = await f.check();
+  f.diskWarningResult = [warning];
+  const r = await f.check();
+  const check = r.checks.find(c => c.name === 'ディスクの警告');
+  assert.equal(check.ok, false);
+  assert.equal(check.action, null);
+  assert.ok(check.detail.includes('Id7 ×3（' + warning.Latest + '・' + warning.Device + '・disk）'));
+  assert.match(check.detail, /R-1686/);
+  assert.equal(r.state, base.state);
+  assert.equal(codes[r.state], codes[base.state]);
+});
+
+test('ディスクの警告の照会失敗でも復旧判定を変えない', async t => {
+  const f = fixture(t);
+  const base = await f.check();
+  f.diskWarningResult = Error('timeout');
+  const r = await f.check();
+  assert.equal(r.state, base.state);
+  assert.deepEqual(r.checks.find(c => c.name === 'ディスクの警告'),
+    { name:'ディスクの警告', ok:true, detail:'確認失敗', action:null });
+});
+
+test('ディスクの警告はboot時のログイン更新を妨げない', async t => {
+  const f = fixture(t, '008');
+  f.auth.loginExpiresAt = at(60);
+  f.renew = () => JSON.stringify({ state:'fixed', loginExpiresAt:at(5000) });
+  f.diskWarningResult = [warning];
+  const r = await f.check({ boot:true, apps:async () => [{ status:'起動済み' }] });
+  assert.equal(r.state, 'fixed');
+  assert.equal(r.checks.find(c => c.name === 'ディスクの警告').ok, false);
 });
 
 test('remote 接続済みと確認待ちの混在はstarted、起動失敗を含めばfailed',async t=>{

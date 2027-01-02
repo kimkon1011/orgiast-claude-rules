@@ -2,6 +2,7 @@
 
 **置き場**:
 - **入口**: この INDEX.md（業務の目次）
+- **読む人・AI別の入口**: [ふわ](kimari/for-fuwa.md)、[グロボ](kimari/for-grobo.md)、[Claude Code・特定PC](kimari/for-claude-code.md)、[人向け](kimari/for-people.md)
 - **決まりの正本**: `kimari/`（R-番号ごとのファイル）
 - **手順書の正本**: `portable-knowhow/`（公開・鍵不要）
 

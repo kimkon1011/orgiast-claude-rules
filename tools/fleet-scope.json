@@ -3250,6 +3250,18 @@
       "reason": "board-to-github.mjs のテスト。CIで実行する"
     },
     {
+      "path": "tools/rule-audience-build.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "決まりの正本から読み手別の入口を手動で生成する。各PCへの設定は不要"
+    },
+    {
+      "path": "tools/rule-audience-build.test.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "読み手別の入口と正本の一致、リンク先の実在をCIで検査する"
+    },
+    {
       "path": "tools/public-kimari-scan.test.mjs",
       "scope": "kim-only",
       "step": null,

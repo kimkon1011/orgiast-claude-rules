@@ -47,6 +47,7 @@
     "108": { "label": "送信中の宛先変更で同じ依頼メールが旧宛先と新宛先の2通送られた", "covers": [{ "type": "test", "path": "tools/duplicate-send-108.test.mjs" }, { "type": "test", "path": "tools/send-consistency.test.mjs" }, { "type": "rt", "id": "RT-43" }] },
     "109": { "label": "OTA の本人入力を AI 側経路の棚卸し無しで分類し金さんへ4日プッシュ", "covers": [{ "type": "test", "path": "tools/human-input-inventory.test.mjs" }, { "type": "fixture", "path": "tools/fixtures/human-input-inventory/cases.json", "ids": ["K109"] }, { "type": "rt", "id": "RT-44" }] },
     "110": { "label": "承認済み返信の予約送信流用", "covers": [{ "type": "fixture", "path": "tools/fixtures/send-timing/cases.json", "ids": ["K110-report", "K110-watch", "K110-status", "K110-periodic"] }, { "type": "test", "path": "tools/send-timing.test.mjs" }, { "type": "rt", "id": "RT-45" }] },
-    "111": { "label": "目標の途中停止を状態だけで報告", "covers": [{ "type": "test", "path": "tools/goal-check.test.mjs" }, { "type": "rt", "id": "RT-46" }] }
+    "111": { "label": "目標の途中停止を状態だけで報告", "covers": [{ "type": "test", "path": "tools/goal-check.test.mjs" }, { "type": "rt", "id": "RT-46" }] },
+    "113": { "label": "AIからの依頼の結果を受領を確かめず送った扱いにした", "covers": [{ "type": "test", "path": "tools/ai-reply-receipt-check.test.mjs" }, { "type": "rt", "id": "RT-47" }] }
   }
 }

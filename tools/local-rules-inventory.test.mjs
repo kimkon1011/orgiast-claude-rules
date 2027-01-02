@@ -209,10 +209,26 @@ test('対象外の閉じない引用符は無視する', t => {
   assert.deepEqual(rows.map(i => i.class), ['local-only']);
 });
 
-test('対象行の引用符不整合と列不足だけをエラーにする', t => {
+test('切れた引用符を fallback 復元し、列不足だけエラーにする', t => {
   const rows = taskRows(t, task('Orgiast-A'), task('Orgiast-B').slice(0, -1) + planted,
     'PC-01,Orgiast-C,待機,昨日,' + planted, task('Orgiast-D'));
-  assert.deepEqual(rows.map(i => i.class), ['local-only', 'error', 'error', 'local-only']);
+  assert.deepEqual(rows.map(i => i.class), ['local-only', 'local-only', 'error', 'local-only']);
+  assert.equal(rows[1].truncated, true);
+});
+
+test('実行するタスク内の引用符不整合を fallback で復元し truncated を付ける', t => {
+  // 実物: 長いコマンドは途中で切られ、最後の " が閉じない（引用符が奇数）。
+  // taskFields では列が足りなくなるので、","  で分け直して読む。
+  const broken = `"PC-01","\\Orgiast-X","待機","昨日","node "a.mjs" arg1 "arg2",""`;
+  const rows = taskRows(t, task('Orgiast-A'), broken);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].truncated, undefined);
+  assert.equal(rows[0].class, 'local-only');
+  assert.equal(rows[1].name, '\\Orgiast-X');
+  assert.equal(rows[1].truncated, true);
+  assert.equal(rows[1].status, '待機');
+  assert.equal(rows[1].lastRun, '昨日');
+  assert.match(rows[1].command, /a\.mjs/);
 });
 
 test('直下の作業コピーはフォルダごとに数え、起点が重なっても中を調べない', t => {

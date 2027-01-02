@@ -6,7 +6,7 @@ import { checkDrafts, parsePromises } from './event-draft-check.mjs';
 
 // CLI でもこのファイルをそのまま summary として読める形にする。
 const draft = `
-【下書き5】HWJ／宛先：a@x.com／CC: b@y.com, team@x.com／送る条件: 承認後
+【下書き5】HWJ／宛先：a@x.com／CC: b@y.com, team@x.com／送る条件: 承認後／出典：Gmail 1a2bb58dc6ab5c46 12/28 澤崎様メール
 件名：Re: 【要確認】2月5日（金）株式会社オージャスト
 拝啓
 合計金額は、税別3,793,520円、税込4,172,872円です。
@@ -93,6 +93,33 @@ test('終端欠落でも次の下書きと混ぜず、対象ゼロは成功さ�
   assert.throws(() => check(text, { only: '99' }));
 });
 
+test('送る条件に相対表現を含むとエラー、本文の同上は対象外', () => {
+  for (const condition of ['同左', '同上', '同前', '上に同じ', '前に同じ', '条件は同左（承認後）']) {
+    assert.equal(errors('承認後', condition), '送る条件が相対の書き方（同左など）です。条件をそのまま書いてください');
+  }
+  assert.equal(errors('拝啓', '拝啓\n会場は同上です。'), '');
+});
+
+test('出典があれば必須指定でも通る', () => {
+  assert.deepEqual(check(draft.replace('出典：', '出典: '), { requireSource: true }),
+    { drafts: 1, errors: [], warns: [] });
+});
+
+const withoutSource = `
+【下書き6】宛先：a@x.com／送る条件：承認後
+件名：会場のご案内
+株式会社オージャスト
+【ここまで】
+`;
+
+test('出典なし・空欄は通常は警告のみ、必須指定でエラー', () => {
+  const issues = [{ id: '6', message: '見出しに出典（宛先アドレスをどこで知ったか）がありません' }];
+  for (const text of [withoutSource, withoutSource.replace('承認後', '承認後／出典：　')]) {
+    assert.deepEqual(check(text), { drafts: 1, errors: [], warns: issues });
+    assert.deepEqual(check(text, { requireSource: true }), { drafts: 1, errors: issues, warns: [] });
+  }
+});
+
 test('CLI 終了コードとJSON', () => {
   const cli = (...args) => spawnSync(process.execPath, [
     fileURLToPath(new URL('./event-draft-check.mjs', import.meta.url)), ...args,
@@ -101,6 +128,12 @@ test('CLI 終了コードとJSON', () => {
   const ok = cli(...args, '--json');
   assert.equal(ok.status, 0, ok.stderr);
   assert.deepEqual(JSON.parse(ok.stdout), { drafts: 1, errors: [], warns: [] });
+  assert.equal(cli(...args, '--require-source').status, 0);
+  const missing = ['--file', fileURLToPath(import.meta.url), '--only', '6'];
+  assert.equal(cli(...missing).status, 0);
+  const strict = cli(...missing, '--require-source');
+  assert.equal(strict.status, 1);
+  assert.match(strict.stdout, /\[error\] 下書き6: 見出しに出典/);
   const fail = cli(...args, '--require-cc', 'missing@example.org');
   assert.equal(fail.status, 1);
   assert.match(fail.stdout, /\[error\] 下書き5: CC/);

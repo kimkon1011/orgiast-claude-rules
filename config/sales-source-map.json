@@ -1,0 +1,69 @@
+[
+  {
+    "id": "proni",
+    "name": "アイミツ（PRONI）",
+    "table": "proni_leads",
+    "timestamp": "scraped_at",
+    "filters": {},
+    "primary": "imitsu.jp マイページ",
+    "jobs": [{ "repo": "kimkon1011/aujust-sales-automation", "workflow": "proni-sync.yml" }],
+    "frequency": "毎日06:30",
+    "maxHours": 30
+  },
+  {
+    "id": "proni_messages",
+    "name": "アイミツのメッセージ",
+    "table": "channel_messages",
+    "relatedTables": ["proni_message_drafts"],
+    "timestamp": "created_at",
+    "filters": { "channel": "eq.proni" },
+    "primary": "imitsu.jp メッセージ",
+    "jobs": [{ "repo": "kimkon1011/aujust-sales-automation", "workflow": "proni-messages.yml" }],
+    "frequency": "月〜土07:00",
+    "maxHours": 54
+  },
+  {
+    "id": "gmail",
+    "name": "メール（seisaku-team@ ほか）",
+    "table": "channel_messages",
+    "timestamp": "created_at",
+    "filters": { "channel": "ilike.gmail*" },
+    "primary": "Gmail",
+    "jobs": [
+      { "repo": "kimkon1011/aujust-sales-automation", "workflow": null, "pgCron": "aujust-gmail-poll", "frequency": "10分ごと" },
+      { "repo": "kimkon1011/aujust-sales-automation", "workflow": "nightly-data-sync.yml", "role": "関連台帳の同期" }
+    ],
+    "frequency": "毎日",
+    "maxHours": 30
+  },
+  {
+    "id": "deals",
+    "name": "案件一覧マスター",
+    "table": "deals",
+    "timestamp": "updated_at",
+    "filters": { "system_of_record": "eq.sheet" },
+    "primary": "案件一覧マスター（シート）",
+    "jobs": [
+      { "repo": "kimkon1011/aujust-sales-automation", "workflow": "sheets-sync.yml" },
+      { "repo": "kimkon1011/aujust-sales-automation", "workflow": "case-intake.yml" }
+    ],
+    "frequency": "毎時",
+    "maxHours": 3
+  },
+  {
+    "id": "line",
+    "name": "LINE",
+    "table": "channel_messages",
+    "timestamp": "created_at",
+    "filters": { "channel": "eq.line" },
+    "primary": "LINE グループ",
+    "jobs": [{ "repo": "kimkon1011/aujust-sales-automation", "workflow": null, "webhook": "/api/webhook/line" }],
+    "frequency": "随時",
+    "maxHours": 30
+  },
+  {
+    "id": "tldv",
+    "name": "会議（tl;dv）",
+    "primary": "tl;dv"
+  }
+]

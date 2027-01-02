@@ -207,3 +207,9 @@ test('送信時の接続失敗は代理に回し、応答だけ失われた場�
   deps.api.listMessages = async () => ({ items: [{ isSender: true, id: 'found', timestamp: deps.now, text }] });
   assert.equal((await send()).messageID, 'found');
 });
+
+test('既定の設定で宛先が空でない', async t => {
+  const config = JSON.parse(fs.readFileSync(new URL('../config/grobo-request.json', import.meta.url), 'utf8'));
+  assert.notEqual(config.groboChat, '');
+  assert.equal(config.groboChat, '!wrinhfRUHrfLAwlhg7wV:beeper.local');
+});

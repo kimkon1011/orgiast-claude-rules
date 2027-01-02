@@ -421,6 +421,112 @@ test('11:32型の文案は同じ投稿を再処理しても全文の差し戻し
   assert.deepEqual(args.state.formatRejectedSourceIds, [message.id]);
 });
 
+const representLabel = '【差し戻し・結果を反映して出し直し R-1691】';
+const findingReport = { id: 'search', chatID: 'batch-chat', fromKim: false, ts: '2026-12-15T08:05:00+09:00',
+  text: 'メールを調べた結果、午前の搬入は可能です。' };
+
+function representScenario({ maxCalls = 10, grace = 10 } = {}) {
+  const reports = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-represent-'));
+  const item = openItem('AW-SEARCH', { deadlineAt: null });
+  const state = seededState([item]);
+  const prompts = [];
+  const llm = async prompt => {
+    prompts.push(prompt);
+    if (prompt.includes('前提・材料')) return { match: prompt.includes('搬入') };
+    if (prompt.includes('再提示された')) return { match: prompt.includes('最新の搬入案') };
+    return { match: false };
+  };
+  const config = { ...CONFIG, representGraceMinutes: grace };
+  const engine = limit => createDecisionEngine({ config, llm, llm2: llm, maxCalls: limit });
+  const decisions = engine(maxCalls);
+  const run = (minutes, messages, judge = decisions) => processBatch(messages, {
+    state, config, reports, now: Date.parse(findingReport.ts) + minutes * 60000, deps: { decisions: judge, premiseJudge: null },
+  });
+  const file = path.join(reports, 'push-outbox', 'approval-chat-2026-12-15.md');
+  const outbox = () => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  return { reports, item, state, prompts, run, outbox, engine };
+}
+
+test('R-1691 関連する結果から10分で1回だけ出し直しを促す。次の取得ページに発言がなくても動く', async () => {
+  const s = representScenario();
+  await s.run(0, [findingReport]);
+  await s.run(9, []);
+  assert.equal(s.outbox(), '');
+  assert.equal((await s.run(10, [])).posts, 0);
+  await s.run(15, [findingReport]);
+  assert.equal(s.outbox().split(representLabel).length - 1, 1);
+  assert.deepEqual(s.item.representPushedFor, ['search']);
+  assert.equal(s.prompts.length, 1);
+});
+
+test('R-1691 5分後または猶予ちょうどに同じ承認待ちを出し直せば促さない', async () => {
+  for (const minutes of [5, 10]) {
+    const s = representScenario();
+    await s.run(0, [findingReport]);
+    const reply = { ...findingReport, id: 'again', ts: new Date(Date.parse(findingReport.ts) + minutes * 60000).toISOString(), text: '最新の搬入案です。' };
+    await s.run(minutes, [reply]);
+    await s.run(15, [findingReport, reply]);
+    assert.equal(s.outbox(), '');
+    assert.equal(s.prompts.filter(prompt => prompt.includes('再提示された')).length, 1);
+  }
+});
+
+test('R-1691 別チャット・金さん・開始以前・結果以外は照合せず、別件の調査も通知しない', async () => {
+  const s = representScenario();
+  await s.run(12, [{ ...findingReport, id: 'kim', fromKim: true }, { ...findingReport, id: 'other', chatID: 'elsewhere' },
+    { ...findingReport, id: 'early', ts: s.item.firstSeenAt }, { ...findingReport, id: 'done', text: '送信しました。' },
+    { ...findingReport, id: 'different', text: '検索した結果、会議は明日です。' }]);
+  assert.equal(s.prompts.length, 1);
+  assert.equal(s.outbox(), '');
+});
+
+test('R-1691 上限でsameAskを保留したら再試行し、猶予後の出し直しは期限内としない', async () => {
+  const s = representScenario({ maxCalls: 1, grace: 6 });
+  await s.run(8, [findingReport, { ...findingReport, id: 'unrelated', text: '別件の文案です。', ts: '2026-12-15T08:08:00+09:00' },
+    { ...findingReport, id: 'late', text: '最新の搬入案です。', ts: '2026-12-15T08:12:00+09:00' }]);
+  assert.equal(s.outbox(), '');
+  assert.equal(s.prompts.length, 1);
+  await s.run(9, [], s.engine(2));
+  assert.equal(s.prompts.length, 2);
+  assert.ok(s.outbox().includes(representLabel));
+});
+
+test('R-1691 承認依頼の様式違反は1回だけ記録し、同じ発言で時間差の二重通知を出さない', async () => {
+  const s = representScenario();
+  const message = { ...findingReport, text: '調べた結果、搬入の文案は変更なしです。承認をお願いします。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  await s.run(0, [message], decisions);
+  await s.run(12, [message], decisions);
+  const events = fs.readFileSync(path.join(s.reports, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'format-reject' && row.codes.includes('REPRESENT_MISSING')).length, 1);
+  assert.equal(s.outbox().split(representLabel).length - 1, 1);
+  assert.ok(s.outbox().includes(representLabel + 'REPRESENT_MISSING: '));
+});
+
+test('R-1691 既存案件だけを再提示した場合も参照だけの版を1回差し戻す', async () => {
+  const s = representScenario();
+  const message = { ...findingReport, text: '調べた結果、承認待ちの文案は変更なしです。旧版は無効。\n【反映】時刻は同じです。\n【出し直し】前の案のままです。' };
+  const decisions = { ...fakeDecisions(), async sameAsk() { return { match: true }; },
+    async analyze() { return { ...askVerdict, items: [{ ...askVerdict.items[0], isRepush: true }] }; } };
+  await s.run(0, [message], decisions);
+  await s.run(12, [message], decisions);
+  assert.equal(Object.keys(s.state.items).length, 1);
+  assert.equal(s.outbox().split(representLabel + 'REPRESENT_POINTER_ONLY: ').length - 1, 1);
+});
+
+test('R-1691 同じ返信の最新版は照合し、案件別・報告別に一度だけ通知する', async () => {
+  const s = representScenario();
+  s.state.items['AW-SECOND'] = openItem('AW-SECOND', { deadlineAt: null });
+  const report = { ...findingReport, text: '搬入を調べた結果です。\n【出し直し】最新の搬入案です。\n【反映】時刻を修正。\nhttps://docs.google.com/document/d/fixture/edit' };
+  await s.run(11, [report]);
+  assert.equal(s.outbox(), '');
+  const next = ['second', 'third'].map((id, i) => ({ ...findingReport, id, ts: '2026-12-15T08:2' + i + ':00+09:00' }));
+  await s.run(30, next);
+  await s.run(32, next);
+  assert.equal(s.outbox().split(representLabel).length - 1, 4);
+  for (const item of Object.values(s.state.items)) assert.deepEqual(item.representPushedFor, ['second', 'third']);
+});
+
 test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

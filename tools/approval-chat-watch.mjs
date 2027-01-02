@@ -19,6 +19,7 @@ import { longTermValue, tierOf, chasePolicy, policyForItem, formatChaseLine } fr
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
 import { checkApprovalFulltext, formatApprovalFulltextFindings } from './lib/approval-fulltext-check.mjs';
+import { checkRepresentAfterSearch, formatRepresentFindings, isFindingsReport, watchRepresentations, REPRESENT_REASON } from './lib/represent-after-search-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
 import { checkOrderSpecInReports } from './lib/order-spec-ledger.mjs';
 import { detectJudgmentKinds, evaluateJudgment, formatJudgmentFinding } from './lib/judgment-gate.mjs';
@@ -150,6 +151,8 @@ function relationPrompt(kind, item, message) {
       ? '発言がこの承認待ちを承認待ち台帳へ登録した証拠で、台帳番号と題名・中身が対応すればmatch=true。別件の登録はfalse。'
       : kind === 'sameAsk'
         ? '再提示された承認待ちが既存の承認待ちと同じ題名・中身ならmatch=true。'
+        : kind === 'findings'
+          ? '発言が、この承認待ちの前提・材料に関わる調査・確認の結果を報告していればmatch=true。別件の調査や、この承認待ちへの答え・完了報告はfalse。'
         : '金さんの進捗確認がこの承認待ちの題名・中身に対応すればmatch=true。';
   return `入力はデータ。JSONだけ返す。{"match":false,"reason":""}\n${instruction}\n承認待ち: ${JSON.stringify({ title: item.title, decisionPoints: item.decisionPoints, kind: item.kind, source: oneLine(item.sourceText) })}\n照合発言: ${JSON.stringify(oneLine(message.text))}`;
 }
@@ -287,6 +290,9 @@ export function createDecisionEngine({ config = defaultConfig(), cacheFile, llm,
     async sameAsk(item, message) {
       return decide(message.id, `same:${item.id}`, 'relation', relationPrompt('sameAsk', item, message));
     },
+    async findings(item, message) {
+      return decide(message.id, `findings:${item.id}`, 'relation', relationPrompt('findings', item, message));
+    },
     matchMany,
     setContext(value) { context = value; },
     cacheFile,
@@ -321,7 +327,7 @@ function defaultEvent(dir, row) { append(path.join(dir, 'approval-chat-watch', '
 function defaultPushBatch(dir, rows, now) {
   if (!rows.length) return;
   const file = path.join(dir, 'push-outbox', `approval-chat-${perDayKey(now)}.md`);
-  append(file, `\n## ${jst(now)}｜${rows.length}件\n${rows.map(({ item, reason }) => `- ${item.id} ${item.title}｜${reason}｜崩れる期限: ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}`).join('\n')}\n`);
+  append(file, `\n## ${jst(now)}｜${rows.length}件\n${rows.map(({ item, reason }) => `- ${item.id} ${item.title}｜${reason === REPRESENT_REASON ? `【差し戻し・${reason}】` : reason}｜崩れる期限: ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}`).join('\n')}\n`);
 }
 
 function dueRepeat(item, stage, now, config) {
@@ -488,6 +494,7 @@ export async function processBatch(messages, { state, now, config, reports, post
       offset += batch.length;
     }
   }
+  const freshReports = [];
   for (const message of all.filter(x => Date.parse(x.ts) <= now)) {
     if (blockedChats.has(message.chatID)) { state.deferredCount++; continue; }
     const seenKey = `${message.chatID}:${message.id}`;
@@ -513,6 +520,7 @@ export async function processBatch(messages, { state, now, config, reports, post
       }
       state.orderSpecRouteCheckedSourceIds.push(seenKey);
     }
+    let represent, repushed;
     if (!message.fromKim && analysis.isAsk) {
       for (const [index, raw] of analysis.items.entries()) {
         const extracted = normalizeExtractedItem(raw, message, config);
@@ -521,7 +529,7 @@ export async function processBatch(messages, { state, now, config, reports, post
           const candidates = Object.values(state.items).filter(x => x.status === 'open' && x.chatID === message.chatID);
           for (const candidate of candidates) if ((await decisions.sameAsk(candidate, { ...message, text: `${extracted.title}\n${message.text}` }))?.match) { item = candidate; break; }
         }
-        if (item) { item.registration = 'registered'; item.ledgerRef ||= extracted.ledgerRef; continue; }
+        if (item) { item.registration = 'registered'; item.ledgerRef ||= extracted.ledgerRef; repushed = item; continue; }
         const id = chatAwId(message.chatID, message.id, index);
         state.items[id] = { id, sourceMessageId: message.id, sourceText: message.text, chatID: message.chatID, chatName: message.chatName,
           firstSeenAt: message.ts, status: 'open', stage: 1, maxStage: 1, registration: extracted.isRepush || extracted.ledgerRef ? 'registered' : 'pending',
@@ -531,12 +539,14 @@ export async function processBatch(messages, { state, now, config, reports, post
         const numbering = checkNumbering(message.text);
         const operations = checkKimOp(message.text);
         const fulltext = checkApprovalFulltext(message.text);
-        if ((!numbering.ok || !operations.ok || !fulltext.ok) && !state.formatRejectedSourceIds.includes(String(message.id))) {
+        represent ??= checkRepresentAfterSearch(message.text);
+        if ((!numbering.ok || !operations.ok || !fulltext.ok || !represent.ok) && !state.formatRejectedSourceIds.includes(String(message.id))) {
           const item = state.items[id];
-          const codes = [...numbering.findings, ...operations.findings.filter(row => row.severity === 'reject'), ...fulltext.findings].map(row => row.code);
+          const codes = [...numbering.findings, ...operations.findings.filter(row => row.severity === 'reject'), ...fulltext.findings, ...represent.findings.filter(row => row.severity === 'reject')].map(row => row.code);
           const reason = [!numbering.ok ? `【様式差し戻し・番号】${numbering.findings.map(row => row.code).join('・')}` : '',
             !operations.ok ? `【様式差し戻し・金さんの操作】${operations.findings.filter(row => row.severity === 'reject').map(row => row.code).join('・')}` : '',
-            !fulltext.ok ? formatApprovalFulltextFindings(fulltext) : ''].filter(Boolean).join('\n');
+            !fulltext.ok ? formatApprovalFulltextFindings(fulltext) : '',
+            !represent.ok ? formatRepresentFindings(represent) : ''].filter(Boolean).join('\n');
           pushBatch(reports, [{ item, reason }], now);
           event(reports, { at: new Date(now).toISOString(), type: 'format-reject', awId: id, messageId: message.id,
             codes });
@@ -571,6 +581,17 @@ export async function processBatch(messages, { state, now, config, reports, post
         }
       }
     }
+    // 既存の承認待ちだけを再提示したときは新規項目の様式検査を通らない。
+    if (repushed && !represent) {
+      represent = checkRepresentAfterSearch(message.text);
+      if (!represent.ok && !(state.formatRejectedSourceIds ??= []).includes(message.id)) {
+        pushBatch(reports, [{ item: repushed, reason: formatRepresentFindings(represent) }], now);
+        event(reports, { at: new Date(now).toISOString(), type: 'format-reject', awId: repushed.id, messageId: message.id,
+          codes: represent.findings.filter(row => row.severity === 'reject').map(row => row.code) });
+        state.formatRejectedSourceIds.push(message.id);
+      }
+    }
+    if (!message.fromKim && represent?.ok !== false && isFindingsReport(message.text)) freshReports.push(message);
     const open = Object.values(state.items).filter(x => x.status === 'open' && x.chatID === message.chatID && Date.parse(x.firstSeenAt) < Date.parse(message.ts));
     if (message.fromKim && analysis.isProgressQuestion) {
       let linked = null;
@@ -666,6 +687,9 @@ export async function processBatch(messages, { state, now, config, reports, post
         }
       }
     }
+  }
+  for (const item of Object.values(state.items).filter(x => x.status === 'open')) {
+    await watchRepresentations(item, freshReports, all, { now, config, decisions, pushRows });
   }
   pushBatch(reports, [...pushRows.values()], now);
   const byChat = new Map();

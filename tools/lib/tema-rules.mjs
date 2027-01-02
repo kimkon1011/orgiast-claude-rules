@@ -1,11 +1,11 @@
-import fs from 'node:fs';
+import { readClaudeMdSource } from './claude-md-source.mjs';
 import path from 'node:path';
 
 export const TEMA_RULE_HEADINGS = Object.freeze({tema:'▶ 手間チェック',signin:'▶ ブラウザのサインイン委任',consistency:'▶ 送信前の整合性チェック'});
 export function absoluteTemaStep(home) {
   let block='';
   try {
-    const text=fs.readFileSync(path.join(home,'.claude','CLAUDE.md'),'utf8');
+    const text=readClaudeMdSource(path.join(home,'.claude','CLAUDE.md'));
     block=text.match(/<!-- BEGIN: 絶対ルール[^>]*-->([\s\S]*?)<!-- END: 絶対ルール -->/)?.[1] || '';
   }catch { /* 未設置・読取失敗も欠落として報告する。 */ }
   const values=Object.entries(TEMA_RULE_HEADINGS).map(([key,heading])=>[key,block.includes(heading)]);

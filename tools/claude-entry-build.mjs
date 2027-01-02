@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { resolvePcNumber } from './lib/pc-number.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const limit = 5120;
 const marker = '<!-- orgiast-claude-entry:v1 ';
+const constitutionSha256 = '25a872230570c16b57964ccd461346e5051abd31aeb76e17103db524e5aa9971';
 const scenes = [
   ['社外送信・社内返信', 'messages.md', /送信|返信|社外|社内連絡|宛先|メール|チャット|Discord|Beeper|presend/i],
   ['支払い・契約・期限', 'payments.md', /支払|振込|決済|請求|契約|期限|締切|締め切り|期日|納期/],
@@ -21,7 +23,7 @@ const scenes = [
   ['その他', 'other.md'],
 ];
 const categories = scenes.filter(([, , pattern]) => pattern);
-const files = scenes.map(([, file]) => file);
+const sceneFiles = scenes.map(([, file]) => file);
 // Keep the line ending on the line, including mixed EOLs and a missing final newline.
 const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
 const normalizeRules = text => text.replace(/\r\n/g, '\n').replace(/\n$/, '');
@@ -82,6 +84,7 @@ function blockFile({ title, body }) {
 }
 
 function reconstruct(refs, map) {
+  const files = Object.keys(refs).filter(file => file !== 'organization.md');
   const rows = new Map(files.map(file => [file, lines(refs[file])]));
   const used = new Map(files.map(file => [file, 0]));
   const source = map.map(({ sourceLine, file, line }, i) => {
@@ -111,8 +114,7 @@ export function verifyEntry(source, { entry, refs, map }) {
 }
 
 function renderEntry(rules, generation, backup) {
-  return [
-    marker + generation + ' ' + backup + ' -->',
+  const body = [
     '# 憲法',
     rules,
     '',
@@ -126,12 +128,13 @@ function renderEntry(rules, generation, backup) {
     ...scenes.map(([title, file]) => `| ${title} | ${file} |`),
     '',
   ].join('\n');
+  return `${marker}${generation} ${backup} ${hash(body)} -->\n${body}`;
 }
 
 export function buildEntry(source, constitution, { organization = '', backup = hash(source) } = {}) {
   const rules = normalizeRules(constitution);
-  const refs = Object.fromEntries(files.map(file => [file, '']));
-  const counts = new Map(files.map(file => [file, 0]));
+  const refs = Object.fromEntries(sceneFiles.map(file => [file, '']));
+  const counts = new Map(sceneFiles.map(file => [file, 0]));
   const rows = lines(source), map = [];
   for (const block of ruleBlocks(rows)) {
     const file = blockFile(block);
@@ -148,15 +151,22 @@ export function buildEntry(source, constitution, { organization = '', backup = h
   const entry = renderEntry(rules, generation, backup);
   const result = { entry, refs, map, generation, backup };
   verifyEntry(source, result);
-  if (hash(rules + '\n') !== '25a872230570c16b57964ccd461346e5051abd31aeb76e17103db524e5aa9971') {
+  if (hash(rules + '\n') !== constitutionSha256) {
     throw new Error('憲法10行が指定の原文と一致しません');
   }
   return result;
 }
 
-export function entryEnabled(repo = root) {
-  const config = path.join(repo, 'config/claude-entry.json');
-  return fs.existsSync(config) && JSON.parse(fs.readFileSync(config, 'utf8')).enabled === true;
+export function entryEnabled(repo = root, { env, hostname } = {}) {
+  try {
+    const config = JSON.parse(read(path.join(repo, 'config/claude-entry.json')));
+    const { enabled = false, pcs = [] } = config;
+    if (typeof enabled !== 'boolean' || !Array.isArray(pcs) || !pcs.every(pc =>
+      typeof pc === 'string' ? /^\d{3}$/.test(pc) : Number.isInteger(pc) && pc >= 0 && pc <= 999)) return false;
+    if (enabled || !pcs.length) return enabled;
+    const pc = resolvePcNumber({ env, hostname, mapPath: path.join(repo, 'fleet-pc-map.json') });
+    return /^\d{1,3}$/.test(pc) && pcs.some(value => Number(value) === Number(pc));
+  } catch { return false; }
 }
 
 function read(file) {
@@ -188,39 +198,61 @@ function directory(parent, name) {
 function writeRefs(base, result) {
   const dir = directory(directory(base, 'rules-ref'), result.generation);
   for (const [file, text] of Object.entries(result.refs)) writeOnce(path.join(dir, file), text);
-  writeOnce(path.join(dir, 'line-map.json'), JSON.stringify(result.map, null, 2) + '\n');
+  // 空の場面も含め、世代ハッシュを計算した順序で保存する。
+  const lineMap = { files: Object.keys(result.refs), rows: result.map };
+  writeOnce(path.join(dir, 'line-map.json'), JSON.stringify(lineMap, null, 2) + '\n');
 }
 
 function identity(text) {
   if (!text?.includes(marker)) return null;
   if (!text.startsWith(marker)) throw new Error('入口の識別行が移動しています');
-  const match = text.slice(marker.length).match(/^([a-f0-9]{64}) ([a-f0-9]{64}) -->\n/);
+  const match = text.slice(marker.length).match(/^([a-f0-9]{64}) ([a-f0-9]{64}) ([a-f0-9]{64}) -->\n/);
   if (!match) throw new Error('入口の識別行が壊れています');
+  const body = text.slice(marker.length + match[0].length);
+  if (hash(body) !== match[3]) throw new Error('入口に手元の変更があります');
   return { generation: match[1], backup: match[2] };
+}
+
+// 読み取りは保存時の入口と世代だけで検証する。
+export function readClaudeMdParts(file) {
+  const current = read(file);
+  const id = identity(current);
+  if (!id) return { current, source: current, organization: '' };
+  const parent = path.join(path.dirname(file), 'rules-ref');
+  const dir = path.join(parent, id.generation);
+  for (const folder of [parent, dir]) {
+    if (!fs.lstatSync(folder).isDirectory()) throw new Error('参照先が通常のディレクトリではありません');
+  }
+  function reference(name) {
+    const target = path.join(dir, name);
+    if (!fs.lstatSync(target).isFile()) throw new Error('参照先が通常ファイルではありません');
+    return read(target);
+  }
+  const { files, rows: map } = JSON.parse(reference('line-map.json'));
+  if (!Array.isArray(files) || !Array.isArray(map) || !files.includes('organization.md')) {
+    throw new Error('参照ファイルまたは対応表が不正です');
+  }
+  const names = new Set(files);
+  if (names.size !== files.length || files.some(f => typeof f !== 'string' || !/^[A-Za-z0-9_-]+\.md$/.test(f))
+    || map.some(row => !names.has(row?.file) || row.file === 'organization.md')) {
+    throw new Error('対応表のファイル名が不正です');
+  }
+  const refs = Object.fromEntries(files.map(f => [f, reference(f)]));
+  if (hash(JSON.stringify([refs, map])) !== id.generation) throw new Error('参照ファイルまたは対応表が変わっています');
+  const source = reconstruct(refs, map);
+  return { current, source, organization: refs['organization.md'], refs, dir, ...id };
 }
 
 // All writers edit the reconstructed source. The only mutable pointer is CLAUDE.md.
 function openEntry(file, repo) {
   const base = path.dirname(file);
-  if (fs.existsSync(file) && !fs.lstatSync(file).isFile()) throw new Error('通常ファイルを指定してください');
-  const current = fs.existsSync(file) ? read(file) : null;
-  const id = identity(current);
+  const exists = fs.existsSync(file);
+  if (exists && !fs.lstatSync(file).isFile()) throw new Error('通常ファイルを指定してください');
+  const state = exists ? readClaudeMdParts(file) : { current: null, source: '', organization: '' };
+  const { current, source, organization } = state;
   const constitution = read(path.join(repo, 'rules/constitution.md'));
-  let source = current ?? '', organization = '';
-  if (id) {
-    const dir = path.join(base, 'rules-ref', id.generation);
-    const refs = Object.fromEntries([...files, 'organization.md'].map(f => [f, read(path.join(dir, f))]));
-    const map = JSON.parse(read(path.join(dir, 'line-map.json')));
-    if (hash(JSON.stringify([refs, map])) !== id.generation) throw new Error('参照ファイルまたは対応表が変わっています');
-    source = reconstruct(refs, map);
-    organization = refs['organization.md'];
-  }
-  const backup = id?.backup ?? hash(source);
+  const backup = state.backup ?? hash(source);
   const build = (body = source, notice = organization) => buildEntry(body, constitution, { organization: notice, backup });
-  // Check the stored generation. Regrouping an intact older entry can change its hash.
-  if (id && renderEntry(normalizeRules(constitution), id.generation, backup) !== current) {
-    throw new Error('入口に手元の変更があります');
-  }
   function save(body, notice, preview = false) {
     const result = build(body, notice);
     if (result.entry === current) return false;
@@ -228,7 +260,7 @@ function openEntry(file, repo) {
     fs.mkdirSync(base, { recursive: true });
     const backups = directory(directory(base, 'rules-ref'), 'backups');
     const copy = path.join(backups, backup + '.md');
-    if (!id) writeOnce(copy, source);
+    if (!state.generation) writeOnce(copy, source);
     else if (hash(read(copy)) !== backup) throw new Error('控えが一致しません');
     writeRefs(base, result);
     replace(file, current, result.entry);
@@ -245,8 +277,6 @@ function restore(file) {
   const current = read(file);
   const id = identity(current);
   if (!id) throw new Error('復元対象の入口がありません');
-  const rules = normalizeRules(read(path.join(root, 'rules/constitution.md')));
-  if (renderEntry(rules, id.generation, id.backup) !== current) throw new Error('入口に手元の変更があります');
   const original = read(path.join(path.dirname(file), 'rules-ref/backups', id.backup + '.md'));
   if (hash(original) !== id.backup) throw new Error('控えが一致しません');
   replace(file, current, original);
@@ -262,7 +292,7 @@ export function main(args = process.argv.slice(2)) {
   if ([values.apply, values.restore, values['dry-run'] || values.out !== undefined].filter(Boolean).length > 1) {
     throw new Error('--apply、--restore、dry-run は併用できません');
   }
-  if (values.apply && !entryEnabled()) throw new Error('config/claude-entry.json の enabled が true ではありません');
+  if (values.apply && !entryEnabled()) throw new Error('config/claude-entry.json でこのPCの入口化が有効になっていません');
   if (!fs.lstatSync(file).isFile()) throw new Error('通常ファイルを指定してください');
   if (values.restore) { restore(file); return '復元しました'; }
   const state = openEntry(file, root);

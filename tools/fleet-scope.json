@@ -190,9 +190,28 @@
       "reason": "全PCから登録・doctor・sync、PCなし行はhub 008が催促"
     },
     {
+      "path": "tools/claude-entry-readers.test.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "PC別の入口化と読み取り・書き込み保護の回帰試験"
+    },
+    {
+      "path": "tools/lib/claude-md-source.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "各PCの検査で入口が指す現行世代の本文を読み取る"
+    },
+    {
       "path": "tools/claude-entry-build.mjs",
-      "scope": "kim-only",
-      "reason": "入口の試験用。既定で無効。全PCへの適用・定期実行は行わない"
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "同期と読み手が共用する世代検証。入口化は設定で選んだPCだけで実行"
+    },
+    {
+      "path": "tools/lib/pc-number.mjs",
+      "scope": "fleet",
+      "step": "hook:onboarding-sync",
+      "reason": "入口化の対象PCを既存の番号判定で選択"
     },
     {
       "path": "tools/claude-md-block.mjs",

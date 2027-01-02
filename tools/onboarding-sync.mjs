@@ -1121,7 +1121,12 @@ async function main() { try {
   const absoluteRules = result.absoluteRules;
   try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
   const rulesCurrent = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath) : null;
-  if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) { save(hash, now); return; }
+  if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) {
+    // 元本文が同じでも、憲法や案内文だけが更新されることがある。
+    writer?.save();
+    save(hash, now);
+    return;
+  }
   if (dryRun) {
     console.log(`[dry-run] 対象: ${target}`);
     console.log(`[dry-run] 変更: ${result.action}`);

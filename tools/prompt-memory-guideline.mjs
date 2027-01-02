@@ -83,6 +83,7 @@ export function checkMemoryIndexByteCap({ home, repoRoot, now }, { limitBytes })
 
 export function checkClaudeMdNoCurrentDate({ home, repoRoot, now }) {
   const file = path.resolve(home, '.claude', 'CLAUDE.md');
+  // キャッシュに毎回入るのは入口自体なので、必要時だけ読む参照先の日付は検査しない。
   const body = optionalRead(file);
   if (body === null) return { status: 'skip', detail: 'CLAUDE.md が見つからない' };
   const date = now.toISOString().slice(0, 10);

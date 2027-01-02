@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { readClaudeMdParts } from './lib/claude-md-source.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -251,7 +252,7 @@ export function inventory(options = {}, { readTasks = windowsTasks, readGit = gi
   }
   const inCopy = dir => inside(base, dir) && copies.has(dirKey(join(base, relative(base, dir).split(path.sep)[0])));
   function walk(kind, dir, visit, depth = Infinity) {
-    if (inside(out, dir) || inside(repo, dir) || inCopy(dir)) return;
+    if (inside(out, dir) || inside(repo, dir) || inCopy(dir) || inside(join(base, 'rules-ref'), dir)) return;
     for (const e of entries(kind, dir)) {
       const p = join(dir, e.name);
       if (e.isDirectory()) {
@@ -376,9 +377,17 @@ export function inventory(options = {}, { readTasks = windowsTasks, readGit = gi
   }
   const md = join(base, 'CLAUDE.md');
   attempt('claude-md', md, () => {
-    const s = read(md);
-    if (s == null) return;
-    const { managed, sections } = splitClaude(s);
+    if (!stat(md)) return;
+    const { current, generation, source, organization } = readClaudeMdParts(md);
+    // 分割前の順序で境界を判定し、組織の先頭案内は別文書として照合する。
+    const { managed, sections } = splitClaude(current);
+    if (generation) {
+      for (const text of [source, organization]) {
+        const part = splitClaude(text);
+        managed.push(...part.managed);
+        sections.push(...part.sections);
+      }
+    }
     const blocks = [], headings = new Map();
     function indexSource(text) {
       const source = splitClaude(text);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { automationModel } from './lib/automation-model.mjs';
 import fs from 'node:fs';
+import { readClaudeMdParts } from './lib/claude-md-source.mjs';
 import { writeJson } from './lib/stuck-dialog-state.mjs';
 import { launchAudit } from './unattended-job-audit.mjs';
 import { codexAuthStatus } from './codex-auth-status.mjs';
@@ -121,16 +122,28 @@ export function sharedMemoryStatus(home) {
     const note = fs.readFileSync(path.join(dir, 'MEMORY.md'), 'utf8').slice(0, 1200);
     result.kimNote = note.includes('kim 本人が操作') ? true : note.includes('このPCの user は別人') ? false : null;
   } catch {}
+  const file = path.join(home, '.claude', 'CLAUDE.md');
+  const memory = '~/.claude/shared-memory/MEMORY.md';
   try {
-    result.referenced = fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8').includes('@~/.claude/shared-memory/MEMORY.md');
-  } catch {}
+    const { current, source, organization, generation } = readClaudeMdParts(file);
+    // 既存の referenced は毎回読み込まれる @ 指定だけを表す。
+    result.referenced = current.includes('@' + memory);
+    if (generation) result.explicitReference = source.includes(memory) || organization.includes(memory);
+  } catch (error) {
+    if (error.code === 'ENOENT' && error.path === file) return result;
+    result.explicitReference = null;
+    // 手編集や参照欠落で復元できなくても、実際の @ 指定は引き続き報告する。
+    try { result.referenced = fs.readFileSync(file, 'utf8').includes('@' + memory); } catch {}
+  }
   return result;
 }
 
 function formatMemoryLine(sharedMemory) {
-  if (!sharedMemory.found) return 'memory=未受信（~/.claude/shared-memory/.state.json なし）';
+  const explicit = sharedMemory.explicitReference;
+  const detail = explicit === undefined ? '' : ` / 自動取り込み=${sharedMemory.referenced ? 'yes' : 'no'} / 明示参照=${explicit === null ? '読取失敗' : explicit ? 'yes' : 'no'}`;
+  if (!sharedMemory.found) return 'memory=未受信（~/.claude/shared-memory/.state.json なし）' + detail;
   const kimNote = sharedMemory.kimNote === null ? '不明' : sharedMemory.kimNote ? 'yes' : 'no';
-  return `memory=共有${sharedMemory.count}件 / 世代=${sharedMemory.generatedAt} / user=kim注記=${kimNote} / CLAUDE.md参照=${sharedMemory.referenced ? 'yes' : 'no'}`;
+  return `memory=共有${sharedMemory.count}件 / 世代=${sharedMemory.generatedAt} / user=kim注記=${kimNote} / CLAUDE.md参照=${sharedMemory.referenced ? 'yes' : 'no'}${detail}`;
 }
 
 function fitStatusLines({ header, hostLine, codexLine, repoLine, memoryLine, guardLine, jobStatus, syncLine, todoLine }) {

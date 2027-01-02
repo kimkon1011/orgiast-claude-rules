@@ -5,12 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { buildEntry, verifyEntry, entryWriter } from './claude-entry-build.mjs';
+import { pathToFileURL } from 'node:url';
+import { buildEntry, verifyEntry, entryWriter, readClaudeMdParts } from './claude-entry-build.mjs';
 import { insertBlock } from './claude-md-block.mjs';
 import { convergeRuleNotices, RULES_NOTICE } from './rules-canon.mjs';
 import { applyCanon } from './lib/rules-canon.mjs';
 
 const read = file => fs.readFileSync(file, 'utf8');
+const hash = text => createHash('sha256').update(text).digest('hex');
 const constitution = read(new URL('../rules/constitution.md', import.meta.url)).replace(/\r\n/g, '\n');
 const preamble = '\uFEFF<!-- BEGIN: 絶対ルール -->\r\n送信の例  \n契約の例\r\n担当PCの例\n\n調査の例\n開発の例\nセッションの例\nURLの例\n未分類\n未分類\n最後の行';
 const sample = '\uFEFF<!-- BEGIN: 一覧 -->\r\n前置き\n**▶送信の例**  \n**▶契約の例**\r\n**▶担当PCの例**\n\n**▶調査の例**\n**▶開発の例**\n**▶セッションの例**\n**▶URLの例**\n# 補足\n未分類\n未分類\n最後の行';
@@ -24,6 +26,7 @@ function fixture(enabled, source = sample) {
   const cli = path.join(repo, 'tools/claude-entry-build.mjs');
   write(cli, read(new URL('./claude-entry-build.mjs', import.meta.url)));
   write(path.join(repo, 'tools/is-entry.mjs'), read(new URL('./is-entry.mjs', import.meta.url)));
+  write(path.join(repo, 'tools/lib/pc-number.mjs'), read(new URL('./lib/pc-number.mjs', import.meta.url)));
   write(path.join(repo, 'rules/constitution.md'), constitution);
   write(path.join(repo, 'config/claude-entry.json'), JSON.stringify({ enabled }));
   write(file, source);
@@ -131,12 +134,13 @@ test('行単位の旧世代から再適用でき、元の控えと旧世代も�
   const { file, run } = fixture(true, splitSource);
   const old = buildEntry(splitSource, constitution);
   moveOneLine(old);
-  const generation = createHash('sha256').update(JSON.stringify([old.refs, old.map])).digest('hex');
+  const generation = hash(JSON.stringify([old.refs, old.map]));
   const base = path.join(path.dirname(file), 'rules-ref');
   for (const [name, text] of Object.entries(old.refs)) write(path.join(base, generation, name), text);
-  write(path.join(base, generation, 'line-map.json'), JSON.stringify(old.map));
+  write(path.join(base, generation, 'line-map.json'), JSON.stringify({ files: Object.keys(old.refs), rows: old.map }));
   write(path.join(base, 'backups', old.backup + '.md'), splitSource);
-  write(file, old.entry.replaceAll(old.generation, generation));
+  const body = old.entry.slice(old.entry.indexOf('\n') + 1).replaceAll(old.generation, generation);
+  write(file, `<!-- orgiast-claude-entry:v1 ${generation} ${old.backup} ${hash(body)} -->\n${body}`);
   const applied = run('--apply');
   assert.equal(applied.status, 0, applied.stderr);
   const expected = buildEntry(splitSource, constitution);
@@ -145,6 +149,96 @@ test('行単位の旧世代から再適用でき、元の控えと旧世代も�
   assert.equal(read(path.join(base, generation, 'research.md')), '1. 調査\n');
   assert.equal(run('--restore').status, 0);
   assert.equal(read(file), splitSource);
+});
+
+for (const change of ['憲法', '案内文', '場面の増減']) {
+  test(change + 'の変更後も旧入口を読取・復元でき、正本同期で新しい入口に更新する', async () => {
+    const { home, repo, file, cli, run } = fixture(true);
+    const updated = sample + '\n手書きの追加';
+    write(path.join(repo, 'RULES-MASTER.md'), '# 組織指示\n');
+    write(path.join(repo, 'config/rules-source-map.json'), '{"sources":[]}');
+    for (const name of ['rules-canon.mjs', 'lib/absolute-rules.mjs']) {
+      write(path.join(repo, 'tools', name), read(new URL('./' + name, import.meta.url)));
+    }
+    const oldCli = path.join(repo, 'tools/previous-entry.mjs');
+    let previousCode = read(cli);
+    if (change === '場面の増減') {
+      // 旧世代には現行にない場面と空ファイルがあり、現行の messages.md はない。
+      previousCode = previousCode.replaceAll('messages.md', 'legacy.md')
+        .replace("['その他', 'other.md']", "['旧場面', 'unused.md'], ['その他', 'other.md']");
+    }
+    if (change === '案内文') previousCode = previousCode.replace('分類に迷ったら', '旧案内では');
+    write(oldCli, previousCode);
+    const previous = await import(pathToFileURL(oldCli));
+    write(path.join(repo, 'config/ai-names.json'), read(new URL('../config/ai-names.json', import.meta.url)));
+    previous.entryWriter(file, repo).save(updated, RULES_NOTICE);
+    const before = read(file);
+    let rules = constitution;
+    if (change === '憲法') {
+      rules = constitution.replace('利益', '便益');
+      write(path.join(repo, 'rules/constitution.md'), rules);
+      const rejected = run('--apply');
+      assert.equal(rejected.status, 1);
+      assert.match(rejected.stderr, /原文/);
+      assert.equal(read(file), before);
+      write(cli, read(cli).replace(hash(constitution), hash(rules)));
+    }
+    const next = await import(pathToFileURL(cli));
+    const sync = await import(pathToFileURL(path.join(repo, 'tools/rules-canon.mjs')));
+    const args = { home, repo, only: ['.claude/CLAUDE.md'] };
+    assert.equal(next.readClaudeMdParts(file).source, updated);
+    assert.equal(run('--restore').status, 0);
+    assert.equal(read(file), sample);
+    write(file, before);
+    for (const changed of [args.only, []]) {
+      assert.deepEqual(sync.convergeRuleNotices(args).changed, changed);
+      const state = next.readClaudeMdParts(file);
+      assert.notEqual(state.current, before);
+      assert.ok(state.current.includes(rules));
+      assert.match(state.current, /分類に迷ったら/);
+      assert.ok('messages.md' in state.refs);
+      assert.equal(state.source, updated);
+      assert.equal(state.organization, RULES_NOTICE);
+      assert.equal(state.backup, hash(sample));
+    }
+    assert.equal(run('--restore').status, 0);
+    assert.equal(read(file), sample);
+  });
+}
+
+test('入口本文または識別行の本文ハッシュだけを変更すると読取・同期・復元を拒否する', () => {
+  const { file, repo, run } = fixture(true);
+  entryWriter(file, repo).save();
+  const entry = read(file);
+  const digest = hash(entry.slice(entry.indexOf('\n') + 1));
+  assert.ok(entry.startsWith(`<!-- orgiast-claude-entry:v1 ${readClaudeMdParts(file).generation} ${hash(sample)} ${digest} -->\n`));
+  for (const edited of [entry.replace('日本語', '英語'), entry.replace(digest, '0'.repeat(64))]) {
+    write(file, edited);
+    assert.throws(() => readClaudeMdParts(file), /手元の変更/);
+    assert.throws(() => entryWriter(file, repo), /手元の変更/);
+    assert.equal(run('--restore').status, 1);
+    assert.equal(read(file), edited);
+  }
+});
+
+test('対応表の一覧と行のどちらでも不正なファイル名を参照前に拒否する', () => {
+  const { file, repo } = fixture(true);
+  entryWriter(file, repo).save();
+  const { dir, current } = readClaudeMdParts(file);
+  const target = path.join(dir, 'line-map.json');
+  const original = read(target);
+  for (const bad of ['..', '../escape.md', '..\\escape.md', 'sub/file.md', 'sub\\file.md', 'C:drive.md', 'a..b.md', 'organization.md', null]) {
+    for (const field of ['files', 'rows']) {
+      const map = JSON.parse(original);
+      if (field === 'files') map.files.push(bad);
+      else map.rows[0].file = bad;
+      write(target, JSON.stringify(map));
+      assert.throws(() => readClaudeMdParts(file), /ファイル名が不正/);
+      assert.equal(read(file), current);
+    }
+  }
+  write(target, original);
+  assert.equal(readClaudeMdParts(file).source, sample);
 });
 
 test('CRLF、LF、混在、終端改行なし、空入力を元の順に復元できる', () => {
@@ -168,7 +262,7 @@ test('同一行の片方だけの欠落、行番号の重複、本文改変も�
 });
 
 test('出荷設定は無効。文字列 true も拒否し、原本とフォルダを変えない', () => {
-  assert.equal(JSON.parse(read(new URL('../config/claude-entry.json', import.meta.url))).enabled, false);
+  assert.deepEqual(JSON.parse(read(new URL('../config/claude-entry.json', import.meta.url))), { enabled: false, pcs: [] });
   for (const enabled of [false, 'true']) {
     const { run, file } = fixture(enabled);
     assert.equal(run('--apply').status, 1);
@@ -189,7 +283,7 @@ test('既定は検査だけ。指定先への dry-run は2回とも同一、入�
     assert.equal(result.status, 0, result.stderr);
     assert.equal(read(path.join(out, 'CLAUDE.md')), expected.entry);
     const dir = path.join(out, 'rules-ref', expected.generation);
-    assert.deepEqual(JSON.parse(read(path.join(dir, 'line-map.json'))), expected.map);
+    assert.deepEqual(JSON.parse(read(path.join(dir, 'line-map.json'))), { files: Object.keys(expected.refs), rows: expected.map });
     for (const [name, text] of Object.entries(expected.refs)) assert.equal(read(path.join(dir, name)), text);
   }
   assert.equal(read(file), sample);
@@ -299,6 +393,31 @@ test('旧形式の rules-only はローカル例文を同期し、無効時は�
     contents.push(text);
   }
   assert.equal(contents[0], contents[1]);
+});
+
+test('正本なしの通常同期で元本文と配布文が同一でも旧案内を更新する', async () => {
+  const { applyOnboardingDocuments } = await import('./onboarding-sync.mjs');
+  const { home, repo, cli, file } = fixture(true, '手書きの例\n');
+  const body = '# 開発の例\n';
+  const now = new Date().toISOString();
+  const { updated } = applyOnboardingDocuments(read(file), body, now.slice(0, 10));
+  write(cli, read(cli).replace('分類に迷ったら', '旧案内では'));
+  const previous = await import(pathToFileURL(cli));
+  previous.entryWriter(file, repo).save(updated, RULES_NOTICE);
+  assert.match(read(file), /旧案内では/);
+  // 日次処理は完了済みにし、同期対象はローカルの例文だけにする。
+  write(path.join(repo, 'docs/mission.md'), '例');
+  write(path.join(home, '.claude/orgiast-onboarding.md'), body);
+  write(path.join(home, '.claude/.repo-sync-state.json'), JSON.stringify({ last: now }));
+  write(path.join(home, '.claude/.knowledge-sync-state.json'), JSON.stringify({ last: now }));
+  write(path.join(home, '.claude/knowledge/production-sales/00_INDEX.md'), '例');
+  const result = spawnSync(process.execPath, [path.join(import.meta.dirname, 'onboarding-sync.mjs')], {
+    encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, ORGIAST_HOME: home,
+      ORGIAST_REPO: repo, ORGIAST_KEYSERVE_SECRET: '',
+      ORGIAST_ONBOARDING_URL: 'data:text/markdown;base64,' + Buffer.from(body).toString('base64') },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read(file), buildEntry(updated, constitution, { backup: hash('手書きの例\n'), organization: RULES_NOTICE }).entry);
 });
 
 test('手編集と同時更新を上書きせず、最新状態からの再実行は通る', () => {

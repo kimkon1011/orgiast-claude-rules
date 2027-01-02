@@ -6,7 +6,7 @@ const dateKey = time => jst(time).slice(0,10).replaceAll('-', '');
 const normalize = s => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu, '');
 export const incidentQuestion = text => /^(?:事故|再発防止)(?:は|の)?(?:どうなって(?:る|いる|いますか)|状況|進捗)(?:は|を教えて)?[？?。！!]*$/.test(text.trim());
 
-export function recordIncident(tx, row, type, words, time) {
+export function recordIncident(tx, row, type, words, time, { notify = true } = {}) {
   if (row.incidentId) return;
   const all = tx.list('incidents');
   const previous = all.find(i => i.ticketId === row.id && i.type === type);
@@ -26,7 +26,7 @@ export function recordIncident(tx, row, type, words, time) {
   tx.put('incidents', id, incident);
   tx.put('internal', id, { id, incidentId: id, status: '依頼中', requestedAt: event.at, dueAt: incident.dueAt,
     caseName: '再発防止：' + type, task: '再発防止：' + type + '\n' + row.task, incident });
-  queue(tx, { type: 'message', ticketId: row.id, chatId: row.chatId, card: { text: '再発防止を始めました', silent: true } });
+  if (notify) queue(tx, { type: 'message', ticketId: row.id, chatId: row.chatId, card: { text: '再発防止を始めました', silent: true } });
   return incident;
 }
 

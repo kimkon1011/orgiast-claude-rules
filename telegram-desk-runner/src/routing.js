@@ -74,16 +74,20 @@ function availableFallback(tx, b, owner, pace, now) {
     && (!pace || accounts[pc] !== accounts[owner]) && state(tx.get('pcs',pc),now) === '動いている');
 }
 
-export function stalledPcs(tx, now) {
+export function stalledPcs(tx, now, { loginSoon = false } = {}) {
   const result = [];
   for (const pc of Object.keys(accounts).sort()) {
     const report = tx.get('pcs',pc);
     const reason = state(report,now);
-    if (reason === '動いている') continue;
+    const expiresAt = loginSoon === true && (reason === '動いている' || reason === '使用量の調整中')
+      && report.login.loggedIn === true ? time(report.login.expiresAt) : null;
+    const soon = Number.isSafeInteger(expiresAt) && expiresAt > now && expiresAt - now <= 72 * hour;
+    if (!soon && reason === '動いている') continue;
     const b = businesses.find(b => b.pc === pc);
     // 個別の依頼の待ち時間とは独立に、今使える代替PCを示す。
     const fallback = b && availableFallback(tx,b,pc,reason === '使用量の調整中',now);
-    result.push({ pc, reason:report ? reason : '未導入',
+    result.push({ pc, reason:soon ? 'ログイン期限間近' : report ? reason : '未導入',
+      ...(soon ? { loginExpiresAt:expiresAt } : {}),
       sinceMinutes:report ? Math.max(0,Math.floor((now-report.receivedAt)/minute)) : null,
       lastSeenAt:report?.receivedAt ?? null, version:report?.version ?? null, fallback:fallback ?? null });
   }

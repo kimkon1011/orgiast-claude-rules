@@ -31,7 +31,13 @@ export async function renew({ dryRun = false, launch = spawn, env = process.env,
     });
     const done = new Promise(resolve => {
       child.once('error', () => resolve({ code: -1 }));
-      child.once('close', code => { children.delete(child); resolve({ code, data }); });
+      // ブラウザがパイプを継承しても、終了した子の出力待ちは短時間で切り上げる。
+      let drain;
+      child.once('exit', code => {
+        children.delete(child);
+        drain = setTimeout(() => resolve({ code, data }), 250);
+      });
+      child.once('close', code => { clearTimeout(drain); children.delete(child); resolve({ code, data }); });
     });
     return done;
   }
@@ -82,6 +88,6 @@ export async function renew({ dryRun = false, launch = spawn, env = process.env,
 if (isEntry(import.meta.url)) {
   const dryRun = process.argv.includes('--dry-run');
   const result = process.platform === 'win32' || dryRun ? await renew({ dryRun }) : { state: 'skipped' };
-  console.log(JSON.stringify(result));
-  if (result.state === 'needs-login') process.exitCode = 10;
+  const code = result.state === 'needs-login' ? 10 : 0;
+  process.stdout.write(JSON.stringify(result)+'\n', () => process.exit(code));
 }

@@ -27,6 +27,79 @@ function fixture(t) {
     tick:(minutes=0,override={})=>{f.time=start+minutes*60000; return run({...options,...override});}});
 }
 
+const soon={pc:'019',reason:'ログイン期限間近',loginExpiresAt:Date.UTC(2027,0,5,2,19,38)};
+
+test('期限間近は担当PCの成功から15分だけ一覧の反映を待つ',async t=>{
+  const f=fixture(t);
+  f.rows=[soon];
+  const calls=[];
+  f.options.io.recover=async(pc,id)=>{
+    calls.push([pc,id]);
+    return id ? {state:'done',output:'{"state":"fixed"}'} : {state:'running',id:'abc'};
+  };
+  for (const m of [0,5,19]) {
+    assert.equal(await f.tick(m),0);
+    assert.equal(f.messages.length,0);
+  }
+  await f.tick(20);
+  assert.deepEqual(calls,[['019',undefined],['019','abc']]);
+  assert.equal(f.messages.length,1);
+  assert.deepEqual(f.notes,[]);
+});
+
+test('期限間近は失敗した回から60分ごとに3通まで。使い切っても切れたら新規に依頼',async t=>{
+  const f=fixture(t);
+  f.rows=[soon];
+  for (const [m,n] of [[0,1],[30,1],[59,1],[60,2],[119,2],[120,3],[180,3]]) {
+    assert.equal(await f.tick(m),0);
+    assert.equal(f.messages.length,n);
+    assert.deepEqual(f.notes,[]);
+  }
+  const [text]=f.messages;
+  assert.ok(text.includes('更新が必要なPC: 019（理由: ログイン期限間近、期限 2027-01-05 11:19:38 日本時間。今は動いています）\nお願い: 期限が切れる前のログインのし直しです。まず①を実行し、結果が needs-login なら②で承認してください。再起動は不要です。'));
+  assert.equal(claims(text).verdict,'pass');
+  assert.equal(delegation(text).verdict,'pass');
+  f.rows=[row('019','ログイン切れ',0)];
+  await f.tick(181);
+  assert.deepEqual(f.recoveries,['019']);
+  assert.equal(f.messages.length,4);
+  assert.equal(f.state().pcs['019'].relayCount,1);
+  await f.tick(211);
+  assert.equal(f.notes.length,1);
+});
+
+test('期限間近と停止の間だけ記録を作り直す',async t=>{
+  const f=fixture(t);
+  for (const [m,r,n] of [[0,soon,1],[1,row('019','ログイン切れ'),2],[2,row('019'),2],
+    [3,soon,3],[4,row('019'),4],[5,soon,5]]) {
+    f.rows=[r];
+    await f.tick(m);
+    assert.equal(f.messages.length,n);
+  }
+  assert.equal(f.recoveries.length,4);
+});
+
+test('期限間近の期限が不正なら一覧エラー。正しい行は見回りと順番取りに渡し、検査故障も通知',async t=>{
+  const f=coordinated(t);
+  const claims=[];
+  f.options.coordinator.call=async(op,data)=>{
+    if (op==='claim') { claims.push(data.stalls); return {ok:true,watch:1,id:'lease',state:{}}; }
+  };
+  for (const loginExpiresAt of [undefined,0,-1,1.5,'123',Number.MAX_SAFE_INTEGER+1]) {
+    f.rows=[{...soon,loginExpiresAt}];
+    assert.equal(await f.tick(),1);
+  }
+  assert.equal(f.state().listError.count,6);
+  assert.deepEqual(claims,[]);
+  assert.deepEqual(f.recoveries,[]);
+  f.rows=[soon];
+  for (const m of [0,5,10]) assert.equal(await f.tick(m,{check:async()=>'検査失敗'}),4);
+  assert.deepEqual(claims[0],{'019':soon.reason});
+  assert.match(fs.readFileSync(join(f.home,'gb-reports/latest-desk-stalls.md'),'utf8'),/019 ログイン期限間近 期限 2027-01-05 11:19:38 日本時間/);
+  assert.equal(f.notes.length,2);
+  assert.match(f.notes[1],/検査失敗/);
+});
+
 test('除外理由と14分、15分の境界',async t=>{
   const f=fixture(t);
   f.rows=[row('001','準備中'),row('002','未導入',null),row('003','使用量の調整中'),row('004','応答なし',14)];
@@ -258,9 +331,15 @@ test('代替CLIでenv読み込み、終了コードと非JSONを確認',async t=
   fs.mkdirSync(join(f.home,'.claude'));
   fs.writeFileSync(join(f.home,'.claude/telegram-desk-runner.env'),'RUNNER_SECRET=fixture\nWORKER_URL=https://example.invalid\nRUNNER_PC=000');
   const file=join(dir,'runner/cmd.mjs');
-  fs.writeFileSync(file,`if(process.env.RUNNER_SECRET!=='fixture'||process.env.RUNNER_PC!=='000'||!process.env.WORKER_URL||process.argv.slice(2).join(' ')!=='stalls --json') process.exit(1); console.log('[]');`);
+  const calls=join(dir,'calls');
+  fs.writeFileSync(file,`import fs from 'node:fs';
+    fs.appendFileSync(new URL('../calls',import.meta.url),process.argv.slice(2).join(' ')+'\\n');
+    if(process.env.RUNNER_SECRET!=='fixture'||process.env.RUNNER_PC!=='000'||!process.env.WORKER_URL||process.argv.slice(2).join(' ')!=='stalls --json') process.exit(1); console.log('[]');`);
   const io=desk(f.home,{DESK_RUNNER_DIR:dir});
   assert.deepEqual(await io.stalls(),[]);
+  assert.equal(fs.readFileSync(calls,'utf8'),'stalls --login-soon --json\nstalls --json\n');
+  fs.writeFileSync(file,`console.log(process.argv.includes('--login-soon')?'[1]':'[]')`);
+  assert.deepEqual(await io.stalls(),[1]);
   for(const src of ["console.log('[]');process.exitCode=2","console.log('bad')"]) {
     fs.writeFileSync(file,src);
     await assert.rejects(io.stalls());

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -198,4 +199,31 @@ test('タスク登録は対話サインインの3分後に1回',()=>{
   assert.match(ps,/Delay = 'PT3M'/);
   assert.match(ps,/REQUESTED-BY: 金功勇 2026-12-23/);
   assert.doesNotMatch(ps,/RepetitionInterval/);
+});
+
+test('偽のclaudeの子がパイプを保持しても更新結果を書いて終了する',()=>{
+  // 試験用プロセスだけでWindowsの経路を通し、外部コマンドはすべて偽物に置き換える。
+  const preload=`
+    import cp from 'node:child_process';
+    import { syncBuiltinESMExports } from 'node:module';
+    const spawn=cp.spawn;
+    let expiry=Date.now()+3600000;
+    cp.spawn=(file,args,opts)=>{
+      if (file!=='claude') throw Error();
+      const script=args[1]==='login' ?
+        "require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit'}).unref()" :
+        'console.log(JSON.stringify('+JSON.stringify({loggedIn:true,loginExpiresAt:expiry+=Number(process.env.EXTEND)})+'))';
+      return spawn(process.execPath,['-e',script],opts);
+    };
+    syncBuiltinESMExports();
+    Object.defineProperty(process,'platform',{value:'win32'});
+  `;
+  const cli=path.join(import.meta.dirname,'claude-login-renew.mjs');
+  for (const [code,state] of [[0,'fixed'],[10,'needs-login']]) {
+    const result=spawnSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(preload),cli],
+      {encoding:'utf8',timeout:5000,windowsHide:true,env:{...process.env,EXTEND:code?'0':'3600000'}});
+    assert.ifError(result.error);
+    assert.equal(result.status,code,result.stdout+result.stderr);
+    assert.equal(JSON.parse(result.stdout).state,state);
+  }
 });

@@ -55,6 +55,7 @@
       }
     ]
   },
+  "effortLevel": "medium",
   "maxEffortLevel": "high",
   "advisorModel": "claude-fable-5-1",
   "idleCompaction": false,

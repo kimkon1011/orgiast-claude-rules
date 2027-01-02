@@ -71,6 +71,19 @@ test('伏せ字・未確定語、署名、敬具', () => {
   assert.equal(result.warns.length, 1);
 });
 
+test('LINE あては署名だけを省き、メールでは署名を必須にする', () => {
+  const unsigned = draft.replace('\n株式会社オージャスト', '');
+  for (const to of ['LINE「BIGT」グループ（川村さん）', 'line グループ', '　 Line グループ']) {
+    assert.deepEqual(check(unsigned.replace('a@x.com', to)).errors, []);
+  }
+  assert.match(check(unsigned.replace('a@x.com', 'a@example.com')).errors[0].message, /署名/);
+});
+
+test('LINE あてでも本文の伏せ字を検出する', () => {
+  const text = draft.replace('a@x.com', 'LINE').replace('\n株式会社オージャスト', '\n【要確認】');
+  assert.match(check(text).errors[0].message, /伏せ字/);
+});
+
 test('約束はIDごと、各行のいずれかを本文だけで照合', () => {
   const promised = parsePromises('5: 音楽|音響\n5: 2月5日|日程\nA1: 料理');
   assert.deepEqual(check(draft, { promised }).errors, [{ id: '5', message: '未記載の約束: 2月5日|日程' }]);

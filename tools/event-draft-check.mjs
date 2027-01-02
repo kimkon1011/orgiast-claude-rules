@@ -121,7 +121,8 @@ export function checkDrafts(text, options = {}) {
       if (body.includes(word)) error('伏せ字・未確定語: ' + word);
     }
     if (body.includes('拝啓') && !body.includes('敬具')) warns.push({ id, message: '拝啓に対する敬具がありません' });
-    if (!body.includes('株式会社オージャスト')) error('本文に署名（株式会社オージャスト）がありません');
+    const isLine = /^LINE/i.test(fields.宛先 ?? '');
+    if (!isLine && !body.includes('株式会社オージャスト')) error('本文に署名（株式会社オージャスト）がありません');
     for (const words of promised.get(id) ?? []) {
       if (!words.some(word => body.includes(word))) error('未記載の約束: ' + words.join('|'));
     }

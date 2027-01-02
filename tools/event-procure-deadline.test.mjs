@@ -38,7 +38,7 @@ test('固定期限優先・休日警告・通常の食い違い', () => {
   const row = one({ needDate: '2027/1/13', LT: 0, fixedDeadline: '2027/1/11', deadline: '2027/1/6' });
   assert.equal(row.basis, 'fixed');
   assert.equal(row.deadline, '2027-01-11');
-  assert.equal(row.warning, '固定期限が休日');
+  assert.equal(row.warning, '固定期限が休日（社内の実行日 2027-01-08）');
   assert.equal(row.shifted, undefined);
   assert.equal(row.mismatch, true);
   assert.equal(one({ 固定期限: '2027/1/8', 発注期限: '2027-01-08' }).mismatch, false);
@@ -62,7 +62,7 @@ test('日本語TSV・残日数の境界・全行照合・表の順序', () => {
   const result = report([null, 10, 1, 2, 5, 6, 9].map(day => ({
     item: day ? '品' + day : '未定品', fixedDeadline: day && '2027/1/' + day,
   })), { today });
-  assert.deepEqual(result.summary, { total: 7, overdue: 1, within3: 2, within7: 2, unknown: 1, mismatch: 0 });
+  assert.deepEqual(result.summary, { total: 7, overdue: 1, within3: 2, within7: 2, unknown: 1, mismatch: 0, workShifted: 4 });
   assert.deepEqual(result.rows.map(r => r.daysLeft), [null, 8, -1, 0, 3, 4, 7]);
   assert.deepEqual(formatReport(result, 'tsv').split('\n').slice(1).map(s => s.split('\t')[0]),
     ['品1', '品2', '品5', '品6', '品9', '品10', '未定品']);
@@ -104,7 +104,51 @@ test('契約・会場は固定期限を優先し、必要日もなければ未�
 test('区分 契約で休日なら warning', () => {
   const row = one({ 区分: '契約', needDate: '2027-01-03', LT: 0 });
   assert.equal(row.deadline, '2027-01-03');
+  assert.equal(row.warning, '固定期限が休日（社内の実行日 2026-12-28）');
+});
+
+test('休日の固定期限を残し、社内の実行日だけ前の営業日にする', () => {
+  for (const [固定期限, expected] of [
+    ['2027-01-10', '2027-01-08'],
+    ['2027-01-09', '2027-01-08'],
+    ['2027-01-03', '2026-12-28'],
+  ]) {
+    const row = one({ 区分: '会場', 固定期限 });
+    assert.equal(row.deadline, 固定期限);
+    assert.equal(row.workDeadline, expected);
+    assert.equal(row.warning, '固定期限が休日（社内の実行日 ' + expected + '）');
+  }
+});
+
+test('営業日の固定期限は警告なし、前倒し無効の休日は警告のみ', () => {
+  for (const 固定期限 of ['2027-01-06', '2027-01-04']) {
+    const row = one({ 固定期限 });
+    assert.equal('workDeadline' in row, false);
+    assert.equal('warning' in row, false);
+  }
+  const row = one({ 固定期限: '2027-01-10' }, false);
+  assert.equal(row.deadline, '2027-01-10');
+  assert.equal('workDeadline' in row, false);
   assert.equal(row.warning, '固定期限が休日');
+});
+
+test('社内の実行日は固定期限の前倒しだけを数え、対象があれば発注期限の直後に表示', () => {
+  const records = [
+    { item: '逆算', needDate: '2027-01-20', LT: 3 },
+    { item: '平日', 固定期限: '2027-01-06' },
+  ];
+  const normal = report(records, { today });
+  assert.equal('workDeadline' in normal.rows[0], false);
+  assert.equal(normal.summary.workShifted, 0);
+  const mixed = report([...records, { item: '音源', 固定期限: '2027-01-09' },
+    { item: '宿泊', 固定期限: '2027-01-10' }], { today });
+  assert.equal(mixed.summary.workShifted, 2);
+  for (const format of ['md', 'tsv']) {
+    const sep = format === 'md' ? ' | ' : '\t';
+    const header = formatReport(mixed, format).split('\n')[0].split(sep);
+    assert.equal(header[header.indexOf('発注期限') + 1], '社内の実行日');
+    assert.doesNotMatch(formatReport(normal, format), /社内の実行日/);
+  }
 });
 
 test('区分なしは従来どおり逆算（休日あり）', () => {

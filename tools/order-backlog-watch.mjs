@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { scanAskCards } from './lib/personal-ask-card-watch.mjs';
+import { loadPlaces } from './lib/personal-auth-places.mjs';
 import { parseOrders } from './order-poll-standard.mjs';
 import { findRepeats, readResolved } from './remedy-repeat-guard.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -121,7 +123,7 @@ async function measure(pc, io, previous, now) {
   }
   const state = { alert, lastAlertAt, lastExecAt, observedDoneAt };
   if (ack?.done || previous?.seenDone) state.seenDone = [...seenDone];
-  return { row, line, state, needsAction, orders: parseOrders(order.text ?? '') };
+  return { row, line, state, needsAction, summary, orders: parseOrders(order.text ?? '') };
 }
 
 function renderStatus(pcs, now) {
@@ -160,6 +162,11 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
   const orders = [];
   const lines = [];
   let needsAction = false;
+  const askCards = [];
+  const previousCards = new Set(state.askCardKeys);
+  const cardKeys = new Set();
+  const scanned = new Set();
+  let places = injected.places;
   for (const pc of targets) {
     const result = await measure(pc, io, state.pcs[pc], now);
     pcs.push(result.row);
@@ -169,7 +176,26 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
       lines.push(result.line);
       if (result.needsAction) needsAction = true;
     }
+    if (result.summary.unreadable || result.summary.missing) continue;
+    try {
+      places ??= loadPlaces();
+      const { findings } = scanAskCards({ pc, text: result.summary.text, now, places });
+      scanned.add(pc);
+      for (const card of findings) {
+        askCards.push(card);
+        if (!previousCards.has(card.key) && !cardKeys.has(card.key)) {
+          lines.push(`- 金さんへの依頼の様式違反（R-1682）: ${pc} ${card.label} — ${card.codes.join('+')}。金さんへ渡さず、担当PCが道筋を実測して【場所】行つきで出し直す`);
+        }
+        cardKeys.add(card.key);
+      }
+    } catch (error) {
+      lines.push(`- 依頼様式の走査に失敗: ${pc} ${error?.message ?? String(error)}`);
+    }
   }
+  for (const key of previousCards) {
+    if (!scanned.has(key.split('/')[0])) cardKeys.add(key);
+  }
+  state.askCardKeys = [...cardKeys];
   // Driveから取得済みの全PC分をまとめ、宛先を変えた再依頼も検出する。
   const repeats = findRepeats(orders, { now, resolved: readResolved() });
   const previous = new Set(state.repeatKeys);
@@ -197,7 +223,7 @@ export async function runCli(args = process.argv.slice(2), injected = {}) {
     }
     await io.write(STATE, JSON.stringify(state, null, 2) + '\n');
   }
-  return { ok: true, measuredAt, pcs, appended, repeats };
+  return { ok: true, measuredAt, pcs, appended, repeats, askCards };
 }
 
 if (isEntry(import.meta.url)) {

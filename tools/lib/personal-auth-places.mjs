@@ -6,6 +6,9 @@ import { isUserAsk } from './grobo-user-ask.mjs';
 const DEFAULT_FILE = fileURLToPath(new URL('../../config/personal-auth-places.json', import.meta.url));
 const AUTH = /暗証番号|ワンタイム|本人のログイン|振込実行|生体|指紋|顔認証|パスキー|セキュリティキー/;
 const COMMAND = /金さん.*(?:して|入れて|押せ|しろ|せよ|入れろ|使って|進めて|お願い)(?:ね|よ)?$/;
+const STEP = /^(?:[0-9０-９]+[.．)）、]|[①-⑳]|[（(][0-9０-９]+[)）])/;
+const OPERATION = /(?:押す|押せ|押して|入れる|入れろ|入れて|開く|開け|開いて|選ぶ|選べ|選んで|打ち込む|(?:入力|送信|実行|タップ|クリック|選択|認証|ログイン|承認|登録|設定|確認)(?:する|しろ|せよ|して))[。！？!?]*$/;
+const REVIEW = /手順の文面(?:を|の)?確認(?:して|を)?(?:ください|下さい|お願いします)$/;
 const TIMESTAMP = /(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})[ T　]+(?:[01]?\d|2[0-3]):[0-5]\d(?!\d)/;
 
 export function loadPlaces(file = DEFAULT_FILE) {
@@ -21,8 +24,11 @@ export function findPlaces(text, places = loadPlaces()) {
 
 export function evaluatePlace(text, { places } = {}) {
   const findings = [];
-  const sentence = text.split(/[。！？!?\r\n]+/).map(s => s.trim())
-    .find(s => AUTH.test(s) && !s.startsWith('【場所】') && isUserAsk(s, COMMAND));
+  const asks = text.split(/[。！？!?\r\n]+/).map(s => s.trim())
+    .filter(s => !s.startsWith('【場所】') && !REVIEW.test(s) && isUserAsk(s, COMMAND));
+  if (!asks.length) return { applicable: false, findings };
+  const sentence = asks.find(s => AUTH.test(s)) ?? text.split(/[\r\n]+/).map(s => s.trim())
+    .find(s => STEP.test(s) && AUTH.test(s) && OPERATION.test(s));
   if (!sentence) return { applicable: false, findings };
 
   const reject = (code, message) => findings.push({ code, severity: 'reject', message, sentence });

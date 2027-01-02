@@ -120,6 +120,10 @@ function renderEntry(rules, generation, backup) {
     '',
     '応答は日本語。組織指示が優先。組織の正本は orgiast-claude-rules の RULES-MASTER.md。',
     '承認が必要な操作は従来の承認手順を守る。権限変更も本人の承認後だけ。',
+    '',
+    '- 基本理念（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md',
+    '- 調査や実装の前に ~/.claude/shared-memory/MEMORY.md（全社共有の知見の目次）を読む',
+    '',
     `該当する場面のファイルを ~/.claude/rules-ref/${generation}/ から読む。`,
     '組織からの同期分は organization.md を参照。分類に迷ったらその他も読む。',
     '',
@@ -157,14 +161,19 @@ export function buildEntry(source, constitution, { organization = '', backup = h
   return result;
 }
 
+// tools/lib/pc-number.mjs の titleLabel と同じ書式。
+const titleLabel = /^[A-Za-z][A-Za-z0-9-]{1,15}$/;
+
 export function entryEnabled(repo = root, { env, hostname } = {}) {
   try {
     const config = JSON.parse(read(path.join(repo, 'config/claude-entry.json')));
     const { enabled = false, pcs = [] } = config;
     if (typeof enabled !== 'boolean' || !Array.isArray(pcs) || !pcs.every(pc =>
-      typeof pc === 'string' ? /^\d{3}$/.test(pc) : Number.isInteger(pc) && pc >= 0 && pc <= 999)) return false;
+      typeof pc === 'string' ? /^\d{3}$/.test(pc) || titleLabel.test(pc)
+        : Number.isInteger(pc) && pc >= 0 && pc <= 999)) return false;
     if (enabled || !pcs.length) return enabled;
     const pc = resolvePcNumber({ env, hostname, mapPath: path.join(repo, 'fleet-pc-map.json') });
+    if (titleLabel.test(pc)) return pcs.includes(pc);
     return /^\d{1,3}$/.test(pc) && pcs.some(value => Number(value) === Number(pc));
   } catch { return false; }
 }

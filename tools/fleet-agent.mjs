@@ -128,7 +128,11 @@ export function sharedMemoryStatus(home) {
     const { current, source, organization, generation } = readClaudeMdParts(file);
     // 既存の referenced は毎回読み込まれる @ 指定だけを表す。
     result.referenced = current.includes('@' + memory);
-    if (generation) result.explicitReference = source.includes(memory) || organization.includes(memory);
+    if (generation) {
+      // 入口の @ 指定は除外する。参照先に保存された旧 @ 指定は自動取り込みされない。
+      result.explicitReference = current.replaceAll('@' + memory, '').includes(memory)
+        || source.includes(memory) || organization.includes(memory);
+    }
   } catch (error) {
     if (error.code === 'ENOENT' && error.path === file) return result;
     result.explicitReference = null;

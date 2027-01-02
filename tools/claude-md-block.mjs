@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { entryWriter } from './claude-entry-build.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 
-export function insertBlock({ file, id, block, after = '', dryRun = false }) {
+export function insertBlock({ file, id, block, after = '', dryRun = false, repo }) {
   if (!/^[a-z0-9-]+$/i.test(id)) throw new Error('ブロックIDが不正です');
-  const raw = fs.readFileSync(file, 'utf8');
+  const writer = entryWriter(file, repo);
+  const raw = writer?.source ?? fs.readFileSync(file, 'utf8');
   const eol = raw.includes('\r\n') ? '\r\n' : '\n';
   const source = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const begin = `<!-- BEGIN orgiast-block:${id} -->`, end = `<!-- END orgiast-block:${id} -->`;
@@ -29,7 +31,8 @@ export function insertBlock({ file, id, block, after = '', dryRun = false }) {
   }
   result = result.replace(/\n/g, eol);
   if (result === raw) return 'unchanged';
-  if (!dryRun) {
+  if (writer) writer.save(result, undefined, dryRun);
+  else if (!dryRun) {
     const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     let backup = `${file}.bak-presend-${stamp}`, n = 0;
     while (fs.existsSync(backup)) backup = `${file}.bak-presend-${stamp}-${++n}`;

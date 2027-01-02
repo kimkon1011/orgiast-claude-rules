@@ -52,3 +52,10 @@ body {
 img { max-width: 100%; height: auto; }
 a { color: var(--color-accent); }
 a:hover { color: var(--color-accent-lt); }
+
+/* ── Hero section ── */
+.hero { padding: var(--space-10) var(--space-6); max-width: 1200px; margin: 0 auto; }
+.hero-copy { max-width: 640px; }
+.hero-one-liner { font-size: var(--text-sm); color: var(--color-ink-muted); margin: 0 0 var(--space-3); font-weight: 500; letter-spacing: 0.02em; }
+.hero-description { font-size: var(--text-lg); line-height: var(--leading-normal); color: var(--color-ink-muted); margin: var(--space-3) 0 0; }
+.eyebrow { font-size: var(--text-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-ink-muted); display: flex; gap: var(--space-4); margin: 0 0 var(--space-2); }

@@ -94,7 +94,7 @@ test('期限間近の期限が不正なら一覧エラー。正しい行は見�
   assert.deepEqual(f.recoveries,[]);
   f.rows=[soon];
   for (const m of [0,5,10]) assert.equal(await f.tick(m,{check:async()=>'検査失敗'}),4);
-  assert.deepEqual(claims[0],{'019':soon.reason});
+  assert.deepEqual(claims[0],{});
   assert.match(fs.readFileSync(join(f.home,'gb-reports/latest-desk-stalls.md'),'utf8'),/019 ログイン期限間近 期限 2027-01-05 11:19:38 日本時間/);
   assert.equal(f.notes.length,2);
   assert.match(f.notes[1],/検査失敗/);

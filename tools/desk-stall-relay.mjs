@@ -351,7 +351,8 @@ export async function run(opts = {}) {
       signal.throwIfAborted();
       let claim;
       try {
-        const reply=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.map(r=>[r.pc,r.reason]))},signal);
+        // 共有側の順番取りは知らない理由を全体ごと拒否する。期限間近のPCは動いているので停止として渡さない。
+        const reply=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.filter(r=>r.reason!==soon).map(r=>[r.pc,r.reason]))},signal);
         const record=x=>x && typeof x==='object' && !Array.isArray(x);
         if (reply?.ok!==true || reply.watch!==1 || ('id' in reply &&
             (typeof reply.id!=='string' || !reply.id.trim() || !record(reply.state) ||

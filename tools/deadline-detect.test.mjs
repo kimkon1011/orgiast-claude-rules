@@ -457,7 +457,36 @@ test('鍵なし席はseat checkでスキップされる', async t => {
   assert.match(result.reason, /スキップ/);
   assert.equal(heartbeats.length, 1);
   assert.equal(heartbeats[0].ok, true);
-  assert.match(heartbeats[0].summary, /スキップ/);
+  assert.equal(heartbeats[0].summary, '鍵なし席のためスキップ');
+});
+
+test('全ソース失敗時はheartbeatとログにソース名と理由を残す', async t => {
+  const home = homeFor(t), heartbeats = [];
+  const code = await main([], {
+    home, skipSeatCheck: true, config: { ...DEFAULT_CONFIG, sheetId: 'test' },
+    ledger: { read: async () => [] },
+    sources: [{ key: 'broken-source', load: async () => { throw new Error('offline'); } }],
+    stage: () => {}, stdout: () => {}, heartbeat: async info => heartbeats.push(info),
+  });
+  assert.equal(code, 1);
+  assert.equal(heartbeats.length, 1);
+  assert.equal(heartbeats[0].ok, false);
+  assert.equal(heartbeats[0].summary, '期限検出エラー: broken-source: offline');
+  const log = fs.readFileSync(path.join(home, '.claude/logs/deadline-detect.log'), 'utf8');
+  assert.ok(log.includes(heartbeats[0].summary));
+});
+
+test('長い例外はheartbeatを200字に収め、標準エラーには全文を残す', async t => {
+  const home = homeFor(t), heartbeats = [], errors = [];
+  const reason = '台帳読込失敗' + 'あ'.repeat(220);
+  const code = await main([], {
+    home, seatCheck: () => { throw new Error(reason); },
+    stage: () => {}, stderr: value => errors.push(value), heartbeat: async info => heartbeats.push(info),
+  });
+  assert.equal(code, 1);
+  assert.equal(heartbeats[0].ok, false);
+  assert.equal(heartbeats[0].summary, `期限検出エラー: ${reason}`.slice(0, 200));
+  assert.ok(errors[0].includes(reason));
 });
 
 test('期限検出の例外は失敗のheartbeatに実際の理由を残す', async t => {

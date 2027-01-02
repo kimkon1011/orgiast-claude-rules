@@ -379,13 +379,14 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     }
     else resultSummary = `期限検出エラー: ${result.errors.map(e => `${e.source}: ${e.error}`).join('; ')}`;
     return ok ? 0 : 1;
-  } catch (e) { const reason = errorReason(e); resultSummary = `期限検出エラー: ${reason}`; stderr(`deadline-detect: ${reason}`); return 1; }
+  } catch (e) { const reason = errorReason(e); resultSummary = `期限検出エラー: ${reason}`.slice(0, 200); stderr(`deadline-detect: ${reason}`); return 1; }
   finally {
     clearTimeout(timer); clearTimeout(finishTimer);
     if (valid && !dryRun) {
-      await (deps.heartbeat || reportHeartbeat)({ job: 'OrgiastDeadlineDetect', startedAt, finishedAt: new Date().toISOString(), ok, summary: resultSummary || (ok ? '期限検出完了' : '鍵なし席のためスキップ'), cycleMinutes: 1440 }, { homeDir: home, localOnly: true });
+      const summary = resultSummary || (ok ? '期限検出完了' : '期限検出エラー');
+      await (deps.heartbeat || reportHeartbeat)({ job: 'OrgiastDeadlineDetect', startedAt, finishedAt: new Date().toISOString(), ok, summary, cycleMinutes: 1440 }, { homeDir: home, localOnly: true });
       const log = path.join(home, '.claude/logs/deadline-detect.log'); fs.mkdirSync(path.dirname(log), { recursive: true });
-      try { fs.appendFileSync(log, `${new Date().toISOString()} deadline-detect ${resultSummary || 'skipped'}\n`); }
+      try { fs.appendFileSync(log, `${new Date().toISOString()} deadline-detect ${summary}\n`); }
       catch (error) { if (error.code !== 'EBUSY') throw error; }
     }
   }

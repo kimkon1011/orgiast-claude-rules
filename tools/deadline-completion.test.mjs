@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCompletion, companyOf } from './lib/deadline-completion.mjs';
+import { checkCompletion, companyOf, queryTerms, validateCompletion } from './lib/deadline-completion.mjs';
 import { runWatch, manualOperation, formatDigest, sourceMetadata } from './deadline-watch.mjs';
 import { runDetect } from './deadline-detect.mjs';
 import { plan } from './deadline-ledger-migrate.mjs';
@@ -36,11 +36,12 @@ function mailRequest(url, { user, scope, method }) {
   assert.match(scope, /gmail.readonly$/);
   const u = new URL(url);
   if (u.pathname.endsWith('/messages')) {
-    assert.equal(u.searchParams.get('q'), '"医療法人阡周会" after:2026/11/26');
+    const q = '"医療法人阡周会" after:2026/11/26';
+    assert.ok([q, 'in:sent ' + q].includes(u.searchParams.get('q')));
     return { messages: user === config.mailboxes[1] ? [{ id: 'sent-id' }] : [] };
   }
   assert.match(u.pathname, /sent-id$/);
-  return { id: 'sent-id', snippet: '設営完了のお礼', payload: { headers: [
+  return { id: 'sent-id', internalDate: String(Date.parse('2026-12-04')), snippet: '設営完了のお礼', payload: { headers: [
     { name: 'Subject', value: '施工の件' }, { name: 'From', value: user }, { name: 'Date', value: '2026-12-04' }] } };
 }
 
@@ -115,7 +116,7 @@ test('照合失敗は警告とし、7日間は再照合せず、上限内で未�
   const { state, warnings } = await watch(t, [{ ...base }], { completionCheck: async () => { throw Error('検索失敗'); } });
   assert.equal(warnings[0].warning, '検索失敗');
   const calls = [];
-  const completionCheck = async row => { calls.push(row.id); return { status: 'open', reason: '作業未実施' }; };
+  const completionCheck = async row => { calls.push(row.id); return { status: 'open', reason: '作業未実施', quote: 'まだ作業を実施できていません' }; };
   await watch(t, [{ ...base }], { state, completionCheck, today: '2026-12-30' });
   assert.deepEqual(calls, []);
   const rows = [{ ...base }, { ...base, id: 'D-640', sourceId: '', rowNumber: 3 }];
@@ -147,4 +148,67 @@ test('会社名の抽出と相手先不明時の検索スキップ', async () =>
   assert.equal(companyOf({ title: '株式会社北星様への納品' }), '株式会社北星');
   assert.equal(companyOf({ title: '【案内】山田様へ連絡' }), '山田');
   assert.equal((await checkCompletion({ title: '回答' }, { request: () => assert.fail() })).status, 'unknown');
+});
+
+const open = { status: 'open', reason: '作業未実施', evidenceIds: ['m1'] };
+const quote = 'まだ作業を実施できていません';
+
+test('未完了の引用は期限翌日0時（JST）以降のメール原文に限る', () => {
+  const due = '2026-11-27';
+  const mail = { id: 'm1', subject: '進捗', snippet: quote, at: Date.parse('2026-11-28T00:00:00+09:00') };
+  assert.equal(validateCompletion(open, [mail], due).status, 'unknown');
+  assert.equal(validateCompletion({ ...open, quote: 'まだ未着です' }, [mail], due).status, 'unknown');
+  assert.equal(validateCompletion({ ...open, quote }, [{ ...mail, at: mail.at - 1000 }], due).status, 'unknown');
+  for (const snippet of [quote, 'お支払いが確認できておりません', 'まだご返信をいただけておりません']) {
+    const result = validateCompletion({ ...open, quote: snippet }, [{ ...mail, snippet }], due);
+    assert.equal(result.status, 'open');
+    assert.equal(result.quote, snippet);
+  }
+});
+
+test('未完了の引用がある場合だけ通知する', async t => {
+  const silent = await watch(t, [{ ...base }], { completionCheck: async () => open });
+  assert.deepEqual(silent.ops, []);
+  assert.equal(fs.existsSync(mobilePushQueueFile(silent.home)), false);
+  const notified = await watch(t, [{ ...base }], { completionCheck: async () => ({ ...open, quote }) });
+  assert.match(fs.readFileSync(mobilePushQueueFile(notified.home), 'utf8'), /D-639/);
+});
+
+test('引用のない当日のopenは再照合し、不明なら通知しない', async t => {
+  const state = { completionChecks: { [base.sourceId]: { ...open, at: today } } };
+  const calls = [];
+  const { ops, home } = await watch(t, [{ ...base }], { state,
+    completionCheck: async row => { calls.push(row.id); return unknown; } });
+  assert.deepEqual(calls, ['D-639']);
+  assert.deepEqual(ops, []);
+  assert.equal(fs.existsSync(mobilePushQueueFile(home)), false);
+});
+
+test('検索語は会社名と担当者名を分け、医療法人名を保持する', () => {
+  assert.deepEqual(queryTerms({ title: '日本コンベンションサービス中野様へ 12/9 打合せの確定返信' }), ['日本コンベンションサービス', '中野']);
+  assert.deepEqual(queryTerms({ company: '株式会社北星' }), ['北星']);
+  assert.deepEqual(queryTerms({ title: base.title }), ['医療法人阡周会']);
+});
+
+test('通常検索が30件でも送信済みを先に読み、下書きをプロンプトから除く', async () => {
+  const reads = [];
+  const regular = Array.from({ length: 30 }, (_, i) => ({ id: i === 0 ? 'draft-id' : 'normal-' + i }));
+  const request = async url => {
+    const u = new URL(url);
+    const q = u.searchParams.get('q');
+    if (q) return { messages: q.startsWith('in:sent ') ? [{ id: 'sent-id' }] : regular };
+    const id = u.pathname.split('/').at(-1);
+    reads.push(id);
+    return { id, internalDate: String(Date.parse('2026-12-04')), snippet: id,
+      labelIds: id === 'draft-id' ? ['DRAFT'] : [] };
+  };
+  const result = await checkCompletion(base, { config, request, ask: async (_, prompt) => {
+    assert.match(prompt, /sent-id/);
+    assert.match(prompt, /normal-1/);
+    assert.doesNotMatch(prompt, /draft-id/);
+    return done;
+  } });
+  assert.equal(reads[0], 'sent-id');
+  assert.ok(reads.includes('draft-id'));
+  assert.equal(result.status, 'done');
 });

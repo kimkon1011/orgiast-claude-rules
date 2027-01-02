@@ -16,3 +16,35 @@
 
 ## 5. テンプレート
 原本は9144000 × 5143500 EMU（16:9）。章順は SKILL.md の対応表を使う。tables.html は原本39–43ページの補助資料用に新設した2枚。各ページ10 × 5.625インチ。行を増やして収まらない場合は見出し行ごと次ページへ分ける。
+
+## 6. 変更管理（名前付き変更レジストリ）
+デザインシステムへの変更は `changes.json` に名前付きで記録し、後から適用・ロールバックできる。
+
+### 変更の種類（type）
+| 種類 | 対象の例 | 説明 |
+|------|---------|------|
+| `color` | `--accent`, `--primary`, `--navy` | カラー変数の値の変更 |
+| `font` | `font-family`, `font-size` | フォント関連の変更 |
+| `spacing` | `padding`, `margin` | スペーシングの変更 |
+| `component` | 表・罫線・ヘッダー | コンポーネントスタイルの変更 |
+
+### 使い方
+```bash
+# 変更を登録（未適用）
+node draft.mjs add-change "メインカラーを#C9A227に変更" --target "--accent" --type color --old "#00A89D" --new "#C9A227"
+
+# 登録した変更を一覧表示
+node draft.mjs list-changes
+
+# 変更を適用
+node draft.mjs apply-change "メインカラーを#C9A227に変更"
+
+# 変更をロールバック
+node draft.mjs revert-change "メインカラーを#C9A227に変更"
+```
+
+### ルール
+- 変更名は自由に付けられる（例：「クライアントA用の色合せ」「冬季限定カラー」）
+- 適用順序は `changes.json` の `appliedOrder` 配列で管理される
+- 同一の変更を重複適用できない
+- ロールバックは変更前の値に戻す

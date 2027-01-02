@@ -101,7 +101,7 @@ test('公開済みの直下の決まりだけを整形し、囲み・背景・�
   for (const file of extra) put(join(f.root, file), '従来の資料');
   f.install({
     'rules/R-001.md': rule('R-001', '~~~~~~text\n一行目\n伏せる語 ?token=例\n~~~~~~').replaceAll('\n', '\r\n'),
-    'rules/R-9876.md': rule('R-9876', '未掲載の例'),
+    'rules/R-876.md': rule('R-876', '未掲載の例'),
     'portable-knowhow/a.md': '別の資料', 'protocols/b.md': '別の資料',
   });
   const result = f.run();
@@ -110,7 +110,7 @@ test('公開済みの直下の決まりだけを整形し、囲み・背景・�
   assert.equal(f.page(), '# R-001 試験用\n\n**使う場面**: 練習中\n\n一行目\n（名前） ?token=（非表示）\n');
   assert.equal(read(join(f.out, 'public/INDEX.md')), '目次');
   for (const file of extra) assert.equal(read(join(f.out, 'public', file)), '従来の資料');
-  assert.doesNotMatch(JSON.stringify([tree(f.out), result]), /R-9876|未掲載の例|背景欄|出所欄|別の資料|写しの目次/);
+  assert.doesNotMatch(JSON.stringify([tree(f.out), result]), /R-876|未掲載の例|背景欄|出所欄|別の資料|写しの目次/);
 });
 
 test('採用のうち本文が変わる番号だけを数え、題・場面・改行コード・末尾改行の差は除く', t => {
@@ -150,11 +150,11 @@ test('一般化済み・未移行は公開ファイルを保ち、本文の差�
 test('題・場面・本文・英字の検査と非公開だけの参照を保留し、preview は番号と kind だけで書込みなし', t => {
   const f = fixture(t);
   f.config(false);
-  const entries = { 'rules/R-9876.md': rule('R-9876', '未掲載の例'), 'reserved/R-9875.md': '予約' };
+  const entries = { 'rules/R-876.md': rule('R-876', '未掲載の例'), 'reserved/R-875.md': '予約' };
   for (const [id, ...args] of [
     ['R-002', '練習', '仮ラベル甲'], ['R-003', '練習', '題', '仮ラベル乙'],
     ['R-004', '仮ラベル丙'], ['R-005', 'MOCKLABEL'], ['R-006', '株式会社架空テスト'],
-    ['R-007', '参照 [手順](R-9876.md)'], ['R-008', '参照 R-9875'],
+    ['R-007', '参照 [手順](R-876.md)'], ['R-008', '参照 R-875'],
   ]) {
     f.publish(id);
     entries['rules/' + id + '.md'] = rule(id, ...args);
@@ -170,7 +170,7 @@ test('題・場面・本文・英字の検査と非公開だけの参照を保�
   assert.deepEqual(counts, { adopted: 1, changed: 1, held: 7, generalized: 0, publicOnly: 0, privateOnly: 1 });
   assert.deepEqual(lists.adopted, ['R-001']);
   assert.deepEqual(lists.changed, ['R-001']);
-  assert.deepEqual(lists.privateOnly, ['R-9876']);
+  assert.deepEqual(lists.privateOnly, ['R-876']);
   assert.deepEqual(lists.held.map(item => item.kinds), [
     ['person'], ['person'], ['person'], ['person'], ['company'], ['private_reference'], ['private_reference'],
   ]);
@@ -285,7 +285,7 @@ test('生成中の写しの切替は次回に反映し、同じ HEAD でも掲�
   const key = randomUUID();
   put(join(f.dir, 'kimari-reader-key.txt'), key);
   f.publish('R-002');
-  const install = version => f.install(Object.fromEntries(['R-001', 'R-002', 'R-9876'].map(id =>
+  const install = version => f.install(Object.fromEntries(['R-001', 'R-002', 'R-876'].map(id =>
     ['rules/' + id + '.md', rule(id, version)])), version);
   install('v1');
   const calls = [];
@@ -318,7 +318,7 @@ test('生成中の写しの切替は次回に反映し、同じ HEAD でも掲�
   assert.equal(record().commit, 'same');
   assert.equal((await run()).status, '変更なし');
   assert.equal(calls.length, 2);
-  assert.doesNotMatch(JSON.stringify([first, plan, record(), tree(f.out)]), /R-9876/);
+  assert.doesNotMatch(JSON.stringify([first, plan, record(), tree(f.out)]), /R-876/);
   fs.unlinkSync(f.names);
   const fallback = await run();
   assert.equal(fallback.status, '公開完了');

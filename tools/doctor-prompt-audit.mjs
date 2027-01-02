@@ -22,6 +22,7 @@
  */
 
 import fs from 'node:fs';
+import { readClaudeMdParts } from './lib/claude-md-source.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -113,8 +114,7 @@ const PATTERNS = {
 
 // === メインロジック ===
 
-function scanFile(filePath) {
-  const content = fs.readFileSync(filePath, 'utf-8');
+function scanFile(filePath, content = fs.readFileSync(filePath, 'utf-8')) {
   const lines = content.split('\n');
   const findings = [];
 
@@ -153,7 +153,7 @@ function scanDir(dirPath) {
     for (const entry of entries) {
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === '.trash') continue;
+        if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name.toLowerCase() === 'rules-ref') continue;
         walk(fullPath);
       } else if (
         entry.name === 'CLAUDE.md' ||
@@ -168,7 +168,16 @@ function scanDir(dirPath) {
   walk(dirPath);
   for (const f of files) {
     try {
-      results.push(scanFile(f));
+      if (path.basename(f) !== 'CLAUDE.md') {
+        results.push(scanFile(f));
+        continue;
+      }
+      const { current, refs, dir } = readClaudeMdParts(f);
+      results.push(scanFile(f, current));
+      // 検証済みの現行ファイルを使い、指摘のパス・行番号を実ファイルに合わせる。
+      for (const [name, text] of Object.entries(refs ?? {})) {
+        results.push(scanFile(path.join(dir, name), text));
+      }
     } catch (err) {
       results.push({ file: f, error: err.message, findings: [], lineCount: 0 });
     }
@@ -275,7 +284,9 @@ function main() {
   const opts = parseArgs();
   const results = scanDir(opts.dir);
   const agg = aggregate(results);
-  const report = generateReport(results, agg);
+  const errors = results.filter(r => r.error);
+  if (errors.some(r => path.basename(r.file) === 'CLAUDE.md')) process.exitCode = 1;
+  const report = generateReport(results, agg) + errors.map(r => `\n読取失敗 ${r.file} — ${r.error}\n`).join('');
 
   if (opts.json) {
     const output = {
@@ -285,6 +296,7 @@ function main() {
       byPattern: agg.byPattern,
       byFile: agg.byFile,
       totalLines: agg.totalLines,
+      errors: errors.map(({ file, error }) => ({ file, error })),
       findings: results.flatMap(r => r.findings.map(f => ({ file: r.file, ...f }))),
     };
     process.stdout.write(JSON.stringify(output, null, 2));

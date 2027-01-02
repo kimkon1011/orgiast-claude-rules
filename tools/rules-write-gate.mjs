@@ -7,22 +7,28 @@ import { RULES_NOTICE } from './rules-canon.mjs';
 import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
 
+const isRuleRef = file => /(?:^|\/)\.claude\/rules-ref\//i.test(path.posix.normalize(String(file).replaceAll('\\', '/')));
+
 export function protectedRulePath(file) {
   const p = String(file).replaceAll('\\', '/');
-  return /(?:^|\/)(?:CLAUDE\.md(?:\.template)?|AGENTS\.md(?:\.template)?|GEMINI\.md|MEMORY\.md|SKILL\.md|orgiast-(?:mission|onboarding)\.md)$/i.test(p)
+  return isRuleRef(p) || /(?:^|\/)(?:CLAUDE\.md(?:\.template)?|AGENTS\.md(?:\.template)?|GEMINI\.md|MEMORY\.md|SKILL\.md|orgiast-(?:mission|onboarding)\.md)$/i.test(p)
     || /\/(?:memory|shared-memory|skills|rules)\/.*\.md$/i.test(p);
 }
 export function ruleWriteDecision(payload) {
   if (!/^(?:Write|Edit|MultiEdit|NotebookEdit)$/.test(payload.tool_name || '')) return { deny: false };
   const input = payload.tool_input || {};
-  if (!protectedRulePath(input.file_path || input.path || '')) return { deny: false };
+  const file = input.file_path || input.path || '';
+  const target = path.resolve(payload.cwd || process.cwd(), file);
+  if (!protectedRulePath(file) && !isRuleRef(target)) return { deny: false };
   const texts = payload.tool_name === 'MultiEdit' ? (input.edits || []).map(e => e.new_string || '') : [input.content ?? input.new_string ?? ''];
   const text = texts.join('\n');
+  // 生成物は1文字の編集でも世代が壊れる。同期はビルダーの fs 経由で新しい世代を作る。
+  if (isRuleRef(file) || isRuleRef(target)) return { deny: true, text, file };
   // Automatic distribution uses the same exact notice, never a caller-supplied bypass flag.
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').replace(/\r\n/g, '\n').trim();
   if (body === RULES_NOTICE.trim()) return { deny: false };
   let existing = '';
-  try { existing = fs.readFileSync(path.resolve(payload.cwd || process.cwd(), input.file_path || input.path), 'utf8'); } catch {}
+  try { existing = fs.readFileSync(target, 'utf8'); } catch {}
   const feedback = value => /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(value)?.[1]?.match(/^\s*type:\s*["']?feedback["']?\s*$/m);
   const normative = !!feedback(text) || !!feedback(existing) || /ルール|禁止|必ず|厳命|(?:する|しない|せよ|しろ|すべき|してください)(?:[。！\n]|$)|\b(?:must|shall|always|never|required|prohibited)\b/i.test(text);
   return { deny: normative, text, file: String(input.file_path || input.path || '') };

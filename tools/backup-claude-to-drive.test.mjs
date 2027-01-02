@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildEntry } from './claude-entry-build.mjs';
 
 const source = fs.readFileSync(new URL('./backup-claude-to-drive.ps1', import.meta.url), 'utf8');
 
@@ -108,7 +111,7 @@ test('PowerShell 本体の見積り・下限・監視を境界値で検証する
     'if ((Get-LatestBackupZip "local" "./stage" "PC" "drive").Length -ne 33) { throw "local priority" }',
   ].join('\n');
   const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', '$errors = $null\n' + command], {
-    encoding: 'utf8', timeout: 90000,
+    encoding: 'utf8', timeout: 90000, windowsHide: true,
     env: { ...process.env, BACKUP_TEST_NODE: process.execPath, BACKUP_TEST_SCRIPT: fileURLToPath(new URL('./backup-claude-to-drive.ps1', import.meta.url)) },
   });
   if (result.error?.code === 'ENOENT') return t.skip('pwsh unavailable');
@@ -319,4 +322,95 @@ test('local-fallback: ローテーション（Remove-Item）を新規追加し�
 test('local-fallback: 不存ドライブなら従来どおり失敗（Stop-DriveNotAvailable にフォールスルー）する', () => {
   const match = source.match(/localFallback = \$false[\s\S]*?Stop-DriveNotAvailable/);
   assert.ok(match, 'ドライブ不在時の Stop-DriveNotAvailable へのフォールスルーが見つからない');
+});
+
+const restorePath = fileURLToPath(new URL('./restore-claude-from-drive.ps1', import.meta.url));
+const restoreScript = fs.readFileSync(restorePath, 'utf8');
+const example = buildEntry('例文', fs.readFileSync(new URL('../rules/constitution.md', import.meta.url), 'utf8'));
+
+test('rules-ref の世代と初回控えを収録し、復元先の退避前に現行世代の全ファイルを確認する', () => {
+  for (const script of [source, restoreScript]) assert.ok(script.startsWith('\uFEFF'));
+  assert.ok(!parseExcludeDirs(source).includes('rules-ref'));
+  assert.match(source, /Invoke-GuardedMirror \$roboArgs[\s\S]+Copy-EntryBackups \$claudeDir \$stagingClaudeDir[\s\S]+CreateFromDirectory/);
+  assert.match(restoreScript, /Assert-EntryReferences \$sourceClaude\s+Backup-And-Move \$sourceClaude/);
+  const check = restoreScript.match(/function Assert-EntryReferences[\s\S]*?\n\}/)[0];
+  assert.match(check, /'line-map\.json'/);
+  assert.match(check, /'organization\.md'/);
+  assert.match(check, /foreach \(\$name in \$map\.files\)/);
+  assert.doesNotMatch(restoreScript, /(?<!\r)\n/);
+  assert.match(check, /必須ファイルの検証に失敗/);
+});
+
+test('PowerShell の控え保存と復元前検証は通常・入口を通し、旧世代だけ・一部欠落を拒否する', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'entry-backup-'));
+  const put = (name, text) => {
+    const file = path.join(home, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  put('plain/CLAUDE.md', '例文');
+  put('valid/rules-ref/backups/' + example.backup + '.md', '例文');
+  put('valid/rules-ref/backups/other.md', '除外');
+  const rejected = ['stale', 'partial', 'missingScene', 'missingEmpty', 'badName', 'badRow', 'edited', 'badHash', 'oldMarker'];
+  for (const kind of ['valid', 'oldScenes', 'empty', ...rejected]) {
+    let entry = example.entry;
+    if (kind === 'edited') entry += '手編集';
+    if (kind === 'badHash') entry = entry.replace(/[a-f0-9]{64} -->/, '0'.repeat(64) + ' -->');
+    if (kind === 'oldMarker') entry = entry.replace(/ [a-f0-9]{64} -->/, ' -->');
+    put(kind + '/CLAUDE.md', entry);
+    const dir = kind + '/rules-ref/' + (kind === 'stale' ? '0'.repeat(64) : example.generation) + '/';
+    const refs = { ...example.refs };
+    const rows = structuredClone(example.map);
+    if (kind === 'oldScenes') {
+      refs['legacy.md'] = refs['other.md'];
+      delete refs['other.md'];
+      delete refs['messages.md'];
+      rows[0].file = 'legacy.md';
+    }
+    if (kind === 'empty') {
+      refs['other.md'] = '';
+      rows.length = 0;
+    }
+    const files = Object.keys(refs);
+    if (kind === 'badName') files.push('../escape.md');
+    if (kind === 'badRow') rows[0].file = '..\\escape.md';
+    put(dir + 'line-map.json', JSON.stringify({ files, rows }));
+    for (const [file, body] of Object.entries(refs)) {
+      if (kind === 'partial' && file === 'organization.md') continue;
+      if (kind === 'missingScene' && file === 'other.md') continue;
+      if (kind === 'missingEmpty' && file === 'messages.md') continue;
+      put(dir + file, body);
+    }
+  }
+  // 実際のバックアップ、送信、プロファイル置換は実行しない。
+  const command = `
+    $ErrorActionPreference = 'Stop'
+    foreach ($scriptPath in @($env:BACKUP_SCRIPT, $env:RESTORE_SCRIPT)) {
+      $errors = $null
+      $ast = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$errors)
+      if ($errors) { throw ($errors -join ' ') }
+      $ast.EndBlock.Statements | Where-Object Name -in Copy-EntryBackups,Assert-EntryReferences |
+        ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+    }
+    Copy-EntryBackups plain stage
+    Copy-EntryBackups valid stage
+    $copies = @(Get-ChildItem stage/rules-ref/backups -File)
+    if ($copies.Count -ne 1 -or $copies[0].Name -ne $env:EXPECTED_FILE) { throw 'backup' }
+    Assert-EntryReferences plain
+    Assert-EntryReferences valid
+    Assert-EntryReferences oldScenes
+    Assert-EntryReferences empty
+    foreach ($kind in @(${rejected.map(name => `'${name}'`).join(', ')})) {
+      try { Assert-EntryReferences $kind; throw "accepted $kind" }
+      catch { if ($_ -notmatch '必須ファイルの検証に失敗') { throw } }
+    }
+    exit 0`;
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, encoding: 'utf8', cwd: home, timeout: 30000,
+    env: { ...process.env, HOME: home, USERPROFILE: home, EXPECTED_FILE: example.backup + '.md',
+      BACKUP_SCRIPT: fileURLToPath(new URL('./backup-claude-to-drive.ps1', import.meta.url)), RESTORE_SCRIPT: restorePath },
+  });
+  if (result.error?.code === 'ENOENT') return t.skip('pwsh unavailable');
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
 });

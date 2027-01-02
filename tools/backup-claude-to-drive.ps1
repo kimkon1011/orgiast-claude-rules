@@ -151,6 +151,23 @@ function Invoke-GuardedProcess([Diagnostics.ProcessStartInfo]$StartInfo) {
   }
 }
 
+# /XD backups は他の控えに必要。入口の復元原文だけを個別に戻す。
+function Copy-EntryBackups([string]$Source, [string]$Destination) {
+  $dir = $Source
+  foreach ($part in @('rules-ref', 'backups')) {
+    $dir = Join-Path $dir $part
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
+    if ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'rules-ref backup link' }
+  }
+  $target = Join-Path $Destination 'rules-ref/backups'
+  foreach ($file in Get-ChildItem -LiteralPath $dir -File -Force) {
+    if ($file.Name -cnotmatch '^[a-f0-9]{64}\.md$') { continue }
+    if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'rules-ref backup link' }
+    New-Item -ItemType Directory -Path $target -Force | Out-Null
+    Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+  }
+}
+
 function Invoke-GuardedMirror([string[]]$Arguments) {
   $info = [Diagnostics.ProcessStartInfo]::new('robocopy.exe')
   $info.Arguments = ($Arguments | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }) -join ' '
@@ -807,6 +824,8 @@ try {
       $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
       throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)$robocopyErrorHint"
     }
+
+    Copy-EntryBackups $claudeDir $stagingClaudeDir
 
     if (Test-Path -LiteralPath $codexDir) {
       # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。

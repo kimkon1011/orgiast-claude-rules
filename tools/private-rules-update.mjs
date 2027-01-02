@@ -28,7 +28,7 @@ const stops = {
 // 公開側が ~/.claude/nightly-repo なら、写しと専用ツリーはその隣に置く。
 function outsidePublic(dir, repo = publicRepo) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const rel = path.relative(fs.realpathSync(repo), fs.realpathSync(dir));
+  const rel = path.relative(fs.realpathSync.native(repo), fs.realpathSync.native(dir));
   if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error();
   return dir;
 }

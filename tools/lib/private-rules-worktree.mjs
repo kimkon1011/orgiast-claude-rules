@@ -32,7 +32,7 @@ export async function checkout({ base, env, deps = {} }) {
   function verifyOrigin() {
     if (!fs.lstatSync(dir).isDirectory() || !fs.lstatSync(join(dir, '.git')).isDirectory() ||
         regularFile(join(dir, marker)).toString() !== origin ||
-        path.relative(fs.realpathSync(dir), fs.realpathSync(git(['rev-parse', '--show-toplevel']))) ||
+        path.relative(fs.realpathSync.native(dir), fs.realpathSync.native(git(['rev-parse', '--show-toplevel']))) ||
         git(['remote', 'get-url', '--all', 'origin']) !== origin ||
         git(['remote', 'get-url', '--push', '--all', 'origin']) !== origin) {
       throw failed(deps, 'wrong-origin', 'git-remote', 'rejected');

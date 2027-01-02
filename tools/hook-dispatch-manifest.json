@@ -304,6 +304,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/claude-entry-inject.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/playbook-inject.mjs\"",
         "timeout": 5
       },

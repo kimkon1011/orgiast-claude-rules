@@ -261,7 +261,7 @@ test('日次通知hookは新規登録せず既存の混在groupからも削除�
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登録しない', () => {
+test('手間削減hookを正しいイベントへ登録しstop-gateは登録しない', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-parity-'));
   const repo = path.resolve('.');
   const settingsFile = path.join(home, '.claude', 'settings.json');
@@ -269,7 +269,7 @@ test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登�
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   const settings = readHookSettings(settingsFile);
   const names = (event) => settings.hooks[event].flatMap((group) => group.hooks || []).map((hook) => path.basename([...String(hook.command).matchAll(/"([^"]+\.mjs)"/g)].at(-1)?.[1] || ''));
-  assert.deepEqual(['automation-first-reminder.mjs', 'credentials-reminder.mjs', 'playbook-inject.mjs'].every((name) => names('UserPromptSubmit').includes(name)), true);
+  assert.deepEqual(['automation-first-reminder.mjs', 'credentials-reminder.mjs', 'playbook-inject.mjs', 'claude-entry-inject.mjs'].every((name) => names('UserPromptSubmit').includes(name)), true);
   assert.deepEqual(['pretooluse-headless-background.mjs', 'shared-worktree-git-guard.mjs', 'pretooluse-line-broadcast-guard.mjs', 'exec-tree-edit-guard.mjs', 'pretooluse-serial-investigation.mjs', 'pipe-stage-permissions.mjs'].every((name) => names('PreToolUse').includes(name)), true);
   const cdGuard = settings.hooks.PreToolUse.find(group => group.hooks.some(hook => hook.command.includes('bash-cd-chain-guard.mjs')));
   assert.equal(cdGuard?.matcher, 'Bash');
@@ -285,7 +285,7 @@ test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登�
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('手間削減hook 8本は2回実行しても各1本のまま', () => {
+test('手間削減hookは2回実行しても各1本のまま', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-parity-idempotent-'));
   const repo = path.resolve('.');
   const settingsFile = path.join(home, '.claude', 'settings.json');
@@ -293,7 +293,7 @@ test('手間削減hook 8本は2回実行しても各1本のまま', () => {
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   const commands = Object.values(readHookSettings(settingsFile).hooks).flatMap((groups) => groups).flatMap((group) => group.hooks || []).map((hook) => String(hook.command));
-  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'pretooluse-headless-background', 'shared-worktree-git-guard', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
+  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'playbook-inject', 'claude-entry-inject', 'pretooluse-headless-background', 'shared-worktree-git-guard', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
     assert.equal(commands.filter((command) => command.includes(name)).length, 1, `${name} must be unique`);
   }
   fs.rmSync(home, { recursive: true, force: true });

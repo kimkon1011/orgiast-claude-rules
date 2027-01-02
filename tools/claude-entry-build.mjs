@@ -25,11 +25,11 @@ const scenes = [
 const categories = scenes.filter(([, , pattern]) => pattern);
 const sceneFiles = scenes.map(([, file]) => file);
 // Keep the line ending on the line, including mixed EOLs and a missing final newline.
-const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
+export const lines = text => text.match(/[^\n]*\n|[^\n]+$/g) || [];
 const normalizeRules = text => text.replace(/\r\n/g, '\n').replace(/\n$/, '');
 
 // Ranges are zero-based and end-exclusive. Only the original rows go into refs.
-function ruleBlocks(rows) {
+export function ruleBlocks(rows) {
   const blocks = [];
   let block = { start: 0, title: '', body: [] };
   let fence = null, begin = null;
@@ -124,7 +124,9 @@ function renderEntry(rules, generation, backup) {
     '- 基本理念（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md',
     '- 調査や実装の前に ~/.claude/shared-memory/MEMORY.md（全社共有の知見の目次）を読む',
     '',
-    `該当する場面のファイルを ~/.claude/rules-ref/${generation}/ から読む。`,
+    '依頼ごとに関係する決まりが自動で渡る。渡された決まりは本文と同じ効力。',
+    '渡されていない場面でも、送信・支払い・削除・契約・日程・人への依頼の前には下の表の該当ファイルを Read する。',
+    `参照先は ~/.claude/rules-ref/${generation}/。`,
     '組織からの同期分は organization.md を参照。分類に迷ったらその他も読む。',
     '',
     '| 場面 | 読むファイル |',
@@ -249,7 +251,7 @@ export function readClaudeMdParts(file) {
   const refs = Object.fromEntries(files.map(f => [f, reference(f)]));
   if (hash(JSON.stringify([refs, map])) !== id.generation) throw new Error('参照ファイルまたは対応表が変わっています');
   const source = reconstruct(refs, map);
-  return { current, source, organization: refs['organization.md'], refs, dir, ...id };
+  return { current, source, organization: refs['organization.md'], refs, map, dir, ...id };
 }
 
 // All writers edit the reconstructed source. The only mutable pointer is CLAUDE.md.

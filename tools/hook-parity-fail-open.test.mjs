@@ -11,6 +11,7 @@ const hooks = [
   'gmail-connector-url-gate.mjs',
   'share-before-send-gate.mjs',
   'playbook-inject.mjs',
+  'claude-entry-inject.mjs',
   'past-log-search-gate.mjs',
   'handoff-quality-gate.mjs',
   'handoff-investigation-gate.mjs',
@@ -38,7 +39,7 @@ function run(name, input, home) {
   });
 }
 
-test('手間削減hook 8本は依存・envなし、空stdinでfail-openする', () => {
+test(`手間削減hook ${hooks.length}本は依存・envなし、空stdinでfail-openする`, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-parity-empty-'));
   const missingHome = path.join(root, 'missing-home');
   for (const name of hooks) {
@@ -49,7 +50,7 @@ test('手間削減hook 8本は依存・envなし、空stdinでfail-openする', 
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('手間削減hook 8本は不正JSONでfail-openする', () => {
+test(`手間削減hook ${hooks.length}本は不正JSONでfail-openする`, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-parity-bad-json-'));
   const missingHome = path.join(root, 'missing-home');
   for (const name of hooks) {

@@ -533,6 +533,41 @@
       ]
     },
     {
+      "id": "hook:claude-entry-inject",
+      "type": "file-nonempty",
+      "severity": "required",
+      "spec": {
+        "paths": [
+          ".claude/nightly-repo/tools/claude-entry-inject.mjs",
+          "orgiast-claude-rules/tools/claude-entry-inject.mjs",
+          "Downloads/orgiast-claude-rules/tools/claude-entry-inject.mjs"
+        ]
+      },
+      "description": "入口の決まりを依頼に合わせて渡すhook実体",
+      "repair": [
+        "onboarding-sync.mjs",
+        "--force"
+      ]
+    },
+    {
+      "id": "settings:claude-entry-inject-UserPromptSubmit",
+      "type": "json-valid",
+      "severity": "required",
+      "spec": {
+        "path": ".claude/settings.json",
+        "hookEvent": "UserPromptSubmit",
+        "hookScript": "claude-entry-inject.mjs",
+        "hookArgs": "",
+        "async": false,
+        "timeout": 5
+      },
+      "description": "入口を使うPCで依頼に関係する決まりを渡す",
+      "repair": [
+        "register-hooks.mjs",
+        "--hooks-only"
+      ]
+    },
+    {
       "id": "knowledge:production-sales",
       "type": "file-nonempty",
       "severity": "required",

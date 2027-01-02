@@ -35,7 +35,8 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
   let permission, updatedInput, continueValue, stopReason, sessionTitle, legacyBlock = false;
   for (const [index, result] of results.entries()) {
     const addContext = text => {
-      const fresh = result.name !== 'lost-prompt-context.mjs' && ['PostToolUse', 'UserPromptSubmit'].includes(event)
+      // Session-wide hashes survive compact, but the injected rules may no longer be visible.
+      const fresh = !['lost-prompt-context.mjs', 'claude-entry-inject.mjs'].includes(result.name) && ['PostToolUse', 'UserPromptSubmit'].includes(event)
         ? dedupeContext(text, { home, sessionId, source: `dispatch:${result.name || index}` }) : text;
       if (fresh) contexts.push(fresh);
     };

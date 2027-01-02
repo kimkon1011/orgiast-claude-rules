@@ -41,14 +41,32 @@ function fixture(t) {
   return { home, logs, run, lines };
 }
 
+test('the primary reservation follows the dedicated wrapper log', () => {
+  const source = fs.readFileSync(runner, 'ascii');
+  assert.match(source, /^logPath = logDir & "\\" & baseName & "-wrapper\.log"\s+primaryLock = logPath & "\.runner-lock"/m);
+});
+
+test('child can write its own log while cmd redirects stdout and stderr', { skip: !windows }, async t => {
+  const { home, logs, run } = fixture(t);
+  fs.appendFileSync(path.join(home, 'watch.mjs'), `
+    import fs from 'node:fs';
+    fs.appendFileSync('.claude/logs/watch.log', 'child output');
+  `);
+  assert.equal(await run('own-log'), 0);
+  assert.equal(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), 'child output');
+  const wrapper = fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8');
+  assert.match(wrapper, /started:own-log/);
+  assert.match(wrapper, /stderr:own-log/);
+});
+
 test('folded -Command uses the first script after the bootstrap wrapper', { skip: !windows }, async t => {
   const { home, logs } = fixture(t);
   const command = "Write-Output 'nightly-bootstrap.ps1' 'watch.mjs' 'later.js'";
   await exec(path.join(process.env.SystemRoot, 'System32', 'wscript.exe'),
     ['//nologo', runner, 'powershell.exe', '-NoProfile', '-Command', command],
     { env: { ...process.env, USERPROFILE: home }, windowsHide: true, timeout: 15000 });
-  assert.match(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), /later\.js/);
-  assert.deepEqual(fs.readdirSync(logs), ['watch.log']);
+  assert.match(fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8'), /later\.js/);
+  assert.deepEqual(fs.readdirSync(logs), ['watch-wrapper.log']);
 });
 
 test('simultaneous wrappers each run once and retain stdout/stderr', { skip: !windows }, async t => {
@@ -60,18 +78,18 @@ test('simultaneous wrappers each run once and retain stdout/stderr', { skip: !wi
     assert.equal(output.filter(l => l === `started:${id}`).length, 1);
     assert.equal(output.filter(l => l === `stderr:${id}`).length, 1);
   }
-  assert.equal(fs.existsSync(path.join(logs, 'watch.log.runner-lock')), false);
+  assert.equal(fs.existsSync(path.join(logs, 'watch-wrapper.log.runner-lock')), false);
 });
 
 test('an existing primary reservation uses distinct fallbacks without removing its lock', { skip: !windows }, async t => {
   const { logs, run, lines } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
-  fs.writeFileSync(path.join(logs, 'watch.log'), 'previous output\n');
+  fs.writeFileSync(path.join(logs, 'watch-wrapper.log'), 'previous output\n');
   const ids = ['one', 'two', 'three', 'four'];
   assert.deepEqual(await Promise.all(ids.map(id => run(id))), [0, 0, 0, 0]);
   assert.equal(fs.readdirSync(logs).filter(n => n.startsWith('watch.locked-')).length, 4);
-  assert.equal(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), 'previous output\n');
+  assert.equal(fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8'), 'previous output\n');
   assert.equal(fs.existsSync(lock), true);
   const output = lines();
   for (const id of ids) assert.equal(output.filter(l => l === `started:${id}`).length, 1);
@@ -79,11 +97,11 @@ test('an existing primary reservation uses distinct fallbacks without removing i
 
 test('a stale primary reservation is recovered and writes to the primary log', { skip: !windows }, async t => {
   const { logs, run } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
   await setDirectoryCreationTime(lock, new Date(Date.now() - 3 * 60 * 60 * 1000));
   assert.equal(await run('stale'), 0);
-  const primary = fs.readFileSync(path.join(logs, 'watch.log'), 'utf8');
+  const primary = fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8');
   assert.match(primary, /run-hidden: stale primary lock recovered:/);
   assert.match(primary, /started:stale/);
   assert.equal(fs.readdirSync(logs).some(n => n.startsWith('watch.locked-')), false);
@@ -92,11 +110,11 @@ test('a stale primary reservation is recovered and writes to the primary log', {
 
 test('a fresh primary reservation uses a fallback log', { skip: !windows }, async t => {
   const { logs, run } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
-  fs.writeFileSync(path.join(logs, 'watch.log'), 'previous output\n');
+  fs.writeFileSync(path.join(logs, 'watch-wrapper.log'), 'previous output\n');
   assert.equal(await run('fresh'), 0);
-  assert.equal(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), 'previous output\n');
+  assert.equal(fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8'), 'previous output\n');
   const fallback = fs.readdirSync(logs).find(n => n.startsWith('watch.locked-'));
   assert.ok(fallback);
   assert.match(fs.readFileSync(path.join(logs, fallback), 'utf8'), /started:fresh/);
@@ -107,17 +125,17 @@ test('child failure is returned without replay and releases the reservation', { 
   const { logs, run, lines } = fixture(t);
   assert.equal(await run('failure', 7), 7);
   assert.equal(lines().filter(l => l === 'started:failure').length, 1);
-  assert.equal(fs.existsSync(path.join(logs, 'watch.log.runner-lock')), false);
+  assert.equal(fs.existsSync(path.join(logs, 'watch-wrapper.log.runner-lock')), false);
 });
 
 test('a dead PID in owner.txt causes immediate lock recovery via PID check', { skip: !windows }, async t => {
   const { logs, run } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
   // max int32; no real process on this system has this PID.
   fs.writeFileSync(path.join(lock, 'owner.txt'), '2147483647');
   assert.equal(await run('zombie'), 0);
-  const primary = fs.readFileSync(path.join(logs, 'watch.log'), 'utf8');
+  const primary = fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8');
   assert.match(primary, /run-hidden: stale primary lock recovered:/);
   assert.match(primary, /started:zombie/);
   assert.equal(fs.readdirSync(logs).filter(n => n.startsWith('watch.locked-')).length, 0);
@@ -126,13 +144,13 @@ test('a dead PID in owner.txt causes immediate lock recovery via PID check', { s
 
 test('a live PID in owner.txt prevents recovery and writes to a fallback log', { skip: !windows }, async t => {
   const { logs, run } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
-  fs.writeFileSync(path.join(logs, 'watch.log'), 'previous output\n');
+  fs.writeFileSync(path.join(logs, 'watch-wrapper.log'), 'previous output\n');
   // Use the test runner's own PID — we are alive, so the lock stays.
   fs.writeFileSync(path.join(lock, 'owner.txt'), String(process.pid));
   assert.equal(await run('stillalive'), 0);
-  assert.equal(fs.readFileSync(path.join(logs, 'watch.log'), 'utf8'), 'previous output\n');
+  assert.equal(fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8'), 'previous output\n');
   const fallback = fs.readdirSync(logs).find(n => n.startsWith('watch.locked-'));
   assert.ok(fallback, 'should have a fallback locked log');
   assert.match(fs.readFileSync(path.join(logs, fallback), 'utf8'), /started:stillalive/);
@@ -141,12 +159,12 @@ test('a live PID in owner.txt prevents recovery and writes to a fallback log', {
 
 test('an unreadable owner.txt falls back to time-based recovery', { skip: !windows }, async t => {
   const { logs, run } = fixture(t);
-  const lock = path.join(logs, 'watch.log.runner-lock');
+  const lock = path.join(logs, 'watch-wrapper.log.runner-lock');
   fs.mkdirSync(lock);
   // We don't create owner.txt here — rely on time-based 7200s fallback.
   await setDirectoryCreationTime(lock, new Date(Date.now() - 3 * 60 * 60 * 1000));
   assert.equal(await run('fallback'), 0);
-  const primary = fs.readFileSync(path.join(logs, 'watch.log'), 'utf8');
+  const primary = fs.readFileSync(path.join(logs, 'watch-wrapper.log'), 'utf8');
   assert.match(primary, /run-hidden: stale primary lock recovered:/);
   assert.equal(fs.readdirSync(logs).filter(n => n.startsWith('watch.locked-')).length, 0);
   assert.equal(fs.existsSync(lock), false);

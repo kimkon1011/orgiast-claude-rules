@@ -10,7 +10,7 @@
 '   Arguments : //nologo "<...>\tools\run-hidden.vbs" "<exe>" "<arg1>" "<arg2>" ...
 '
 ' The child's stdout/stderr are appended to
-'   %USERPROFILE%\.claude\logs\<target-script-basename>.log
+'   %USERPROFILE%\.claude\logs\<target-script-basename>-wrapper.log
 ' (rotated at ~1 MB) so the output is still inspectable after the window is gone.
 ' The child's exit code is returned, so LastTaskResult stays meaningful.
 '
@@ -215,7 +215,9 @@ If Not fso.FolderExists(logDir) Then
   fso.CreateFolder logDir
   On Error Goto 0
 End If
-logPath = logDir & "\" & baseName & ".log"
+' cmd holds the redirect handle until the child exits. Keep it separate
+' from the child's own <basename>.log to avoid EBUSY on Windows.
+logPath = logDir & "\" & baseName & "-wrapper.log"
 primaryLock = logPath & ".runner-lock"
 primaryReserved = ReservePrimary(fso, primaryLock, staleRecovered)
 

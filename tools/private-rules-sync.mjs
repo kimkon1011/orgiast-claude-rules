@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { isEntry } from './is-entry.mjs';
 import { cleanupStaleTemps, fetchPrivateRules, SyncFailure } from './lib/private-rules-fetch.mjs';
-import { privateRepo, publicRepo, sourceConfig, directoryFiles, readCopy, readCurrent, regularFile, verifyCopy } from './lib/rules-source.mjs';
+import { privateRepo, publicRepo, sourceConfig, directoryFiles, readCopy, readCurrent, lastSuccess, regularFile, verifyCopy } from './lib/rules-source.mjs';
 
 const join = path.join;
 const exists = file => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
@@ -96,15 +96,6 @@ function inventory(base, current) {
   const oldVersions = fs.readdirSync(base, { withFileTypes: true }).filter(entry =>
     entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'proposals' && entry.name !== current?.version).length;
   return { proposals, oldVersions };
-}
-
-function lastSuccess(base, current) {
-  try {
-    const status = JSON.parse(regularFile(join(base, 'status.json')));
-    if (new Date(status.lastSuccessAt).toISOString() === status.lastSuccessAt &&
-        (!current || status.lastSuccessAt > current.lastSuccessAt)) return status.lastSuccessAt;
-  } catch { /* 初回または状態ファイルの破損 */ }
-  return current?.lastSuccessAt ?? null;
 }
 
 export async function syncPrivateRules(options = {}) {

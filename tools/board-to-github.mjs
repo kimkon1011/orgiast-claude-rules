@@ -106,6 +106,16 @@ function generateKimariFile(rNumber, name, body, usageScene, generalized = false
   return lines.join('\n');
 }
 
+// 閲覧用の写しも、同じ単位で検査し、検査後の文字列だけで組み立てる。
+export function checkedKimariFile(rNumber, name, body, usageScene, { names, romajiNames }, generalized = false) {
+  const result = checkPublicText(name + '\n' + usageScene + '\n' + body, { names, romajiNames });
+  if (result.hits.length) return { hits: result.hits };
+  const lines = result.text.split('\n');
+  const content = generateKimariFile(rNumber, lines[0] || name, lines.slice(2).join('\n') || body,
+    lines[1] || usageScene, generalized);
+  return { hits: [], content };
+}
+
 // 決まりの列D（本文）からR-番号をパース
 function parseRuleRefsFromColumnD(colD) {
   const refs = [];
@@ -225,23 +235,14 @@ export function generate(inputDir, outputDir, heldDir, overridesDir) {
       if (ov.usage !== undefined) usageScene = String(ov.usage).trim();
     }
 
-    // 単位: 名前＋使う場面＋本文
-    const unitText = name + '\n' + usageScene + '\n' + body;
-    const result = publicCheck(unitText, names);
-
+    const result = checkedKimariFile(rNumber, name, body, usageScene, { names }, overrides.has(overrideKey));
     if (result.hits.length > 0) {
       kimariHeld++;
       addHeld('決まり', rNumber, result);
       continue;
     }
 
-    // 置き換え後の文字列を出力に使う
-    const replacedLines = result.text.split('\n');
-    const replacedName = replacedLines[0] || name;
-    const replacedUsageScene = replacedLines[1] || usageScene;
-    const replacedBody = replacedLines.slice(2).join('\n') || body;
-
-    const content = generateKimariFile(rNumber, replacedName, replacedBody, replacedUsageScene, overrides.has(`決まり::${rNumber}`));
+    const { content } = result;
     const fileName = `${rNumber}.md`;
     fs.writeFileSync(path.join(kimariDir, fileName), content, 'utf-8');
     thisRunFiles.push(fileName);

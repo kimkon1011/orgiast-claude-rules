@@ -5,7 +5,7 @@ import { GENERALIZED_NOTE } from './board-to-github.mjs';
 import { isEntry } from './is-entry.mjs';
 import { privateBody, publicRepo, regularFile, resolveSource } from './lib/rules-source.mjs';
 
-function publicBody(text) {
+export function publicBody(text) {
   const body = text.replace(/^# R-\d+ [^\n]*\n\n\*\*使う場面\*\*: [^\n]*\n\n/, '');
   const note = GENERALIZED_NOTE + '\n\n';
   return body.startsWith(note) ? body.slice(note.length) : body;

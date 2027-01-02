@@ -245,6 +245,17 @@ export async function runRemediation({
     if (seenThisRun.has(fingerprint)) { result.skipped.push(await record(anomaly, 'skipped', { reason: '同一実行内で処理済み' })); continue; }
     seenThisRun.add(fingerprint);
     if (prior.some((row) => row.fingerprint === fingerprint && now - new Date(row.ranAt) < DAY)) { result.skipped.push(await record(anomaly, 'skipped', { reason: '同日処理済み' })); continue; }
+    // 部品の故障はコード修理では直らないため、playbook・Codex・git worktree へ渡さず切り離しへ回す
+    if (anomaly.type === 'disk_hardware_error') {
+      if (prior.some((row) => row.fingerprint === fingerprint && row.outcome === 'escalated' && now - new Date(row.ranAt) < 3 * DAY)) {
+        result.deferred.push(await record(anomaly, 'deferred', { reason: '切り離しの依頼済み（3日以内）' }));
+      } else if (dryRun) plan(anomaly, 'escalate', '部品の故障のため、コード修理ではなく影響の切り離し（R-1686）');
+      else {
+        fileDecision(`何が起きた: ${anomaly.label} — ${anomaly.message}\n次の手: 担当の Claude Code が R-1686 に沿って、交換を待たず影響の切り離しを始める`);
+        result.escalated.push(await record(anomaly, 'escalated', { reason: '部品の故障。影響の切り離し（R-1686）が必要' }));
+      }
+      continue;
+    }
     let handled = false;
     for (const playbook of playbooks) {
       try {

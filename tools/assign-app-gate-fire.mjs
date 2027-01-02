@@ -31,15 +31,13 @@ export const SPECS = [
   'e2e/photo-library.spec.ts',
   'e2e/applicant-reply.spec.ts',
 ];
-export const DEFAULT_WORKTREE = 'D:/assign-app-ready-wt';
+// 2027-01-02 D:切り離し: 故障中の D: を使わない。旧値 'D:/assign-app-ready-wt'
+export const DEFAULT_WORKTREE = 'C:/Users/uers/Downloads/CLAUDE.md配布/購買部管理アプリ';
 
 // service_role を持つ .env.local を探す場所（D:/_resume-check/check-counts.mjs と同じ候補）。
+// 2027-01-02 D:切り離し: D: の候補を外し、C: の作業フォルダだけを見る
 export const ENV_CANDIDATES = [
-  'D:/assign-app-wt-analytics',
-  'D:/assign-app-wt-tjp06',
-  'D:/tjp09-wt',
-  'D:/assign-app-ready-wt',
-  'D:/CLAUDE.md配布',
+  'C:/Users/uers/Downloads/CLAUDE.md配布/購買部管理アプリ',
 ];
 
 const ENV_NAME = '.env' + '.local'; // 組み立て（credential-file deny を避けるため）

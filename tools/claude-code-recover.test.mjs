@@ -30,6 +30,7 @@ function fixture(t, pc = '000') {
     check: (options = {}) => recover({
       now, home, platform: 'win32', env: { COMPUTERNAME: pc + 'PC', ANTHROPIC_API_KEY: secret, OTHER_SECRET: secret },
       disk: () => ({ bavail: 2, bsize: 2 ** 30 }),
+      diskErrors: f.diskErrors || (async () => ({ status: 'ok', faults: [] })),
       async run(file, args, settings) {
         calls.push({ file, args, settings });
         if (file === process.execPath && args[0]?.endsWith('claude-login-renew.mjs') && f.renew) return f.renew();
@@ -669,4 +670,29 @@ test('remote 接続済みと確認待ちの混在はstarted、起動失敗を含
     assert.equal(r.state,fail?'failed':'healthy');
     assert.equal(r.ladder[5].result,'skipped');
   }
+});
+
+test('ディスク fault でも state は healthy・code 0 のまま、checks・summary・hardware に出る', async t => {
+  const f = fixture(t);
+  f.diskErrors = async () => ({ status: 'fault', faults: [{ disk: 0 }], detail: 'イベントID 7: 不良ブロック' });
+  const r = await f.check();
+  assert.equal(r.state, 'healthy');
+  assert.equal(codes[r.state], 0);
+  const check = r.checks.find(c => c.name === 'ディスクエラー');
+  assert.equal(check.ok, false);
+  assert.match(check.detail, /不良ブロック/);
+  assert.match(check.detail, /R-1686/);
+  assert.match(r.summary, /ディスクの故障の兆しあり: 影響の切り離しが必要/);
+  assert.deepEqual(r.hardware, { status: 'fault', faults: [{ disk: 0 }] });
+});
+
+test('ディスク unknown は ok:false だが state に影響しない', async t => {
+  const f = fixture(t);
+  f.diskErrors = async () => ({ status: 'unknown', faults: [] });
+  const r = await f.check();
+  assert.equal(r.state, 'healthy');
+  const check = r.checks.find(c => c.name === 'ディスクエラー');
+  assert.equal(check.ok, false);
+  assert.doesNotMatch(r.summary, /ディスクの故障の兆し/);
+  assert.deepEqual(r.hardware, { status: 'unknown', faults: [] });
 });

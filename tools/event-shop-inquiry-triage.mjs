@@ -208,7 +208,8 @@ export function sortLeads(leads) {
   return [...leads].sort((a, b) => rank[a.category] - rank[b.category] || (a.category === '🔴 要返信' ? (a.preferred_date || '9999').localeCompare(b.preferred_date || '9999') : 0) || time(a.created_at) - time(b.created_at));
 }
 export async function loadCredentials(env = process.env) {
-  const candidates = [env.EVENT_SHOP_ENV_FILE, path.join(os.homedir(), 'event-shop', '.env.local'), 'D:/Claude/event-shop/.env.local'].filter(Boolean);
+  // 2027-01-02 D:切り離し: 故障中の D: を探しに行かない（旧候補 'D:/Claude/event-shop/.env.local' を外し、D: を指す指定も飛ばす）
+  const candidates = [env.EVENT_SHOP_ENV_FILE, path.join(os.homedir(), 'event-shop', '.env.local')].filter(Boolean).filter((c) => !/^\\?[Dd]:/.test(String(c)) && !/^\/d\//i.test(String(c)));
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return { url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, path: candidates[0] };
   let filePath;
   let contents = '';

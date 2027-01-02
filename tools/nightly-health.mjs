@@ -14,6 +14,7 @@ import { redactSecrets } from './webhook-health.mjs';
 import { getScheduledTaskInfo, TASK_RESULTS } from './lib/scheduled-task.mjs';
 import { checkGasMasterDrift } from './gas-master-drift.mjs';
 import { runAutoSessionStreakWatch } from './auto-session-streak-watch.mjs';
+import { isolationGuide, collectDiskErrors } from './lib/disk-errors.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_NOTIFICATION_ITEMS = 12;
@@ -23,6 +24,30 @@ const TASK_START_REFUSED = TASK_RESULTS.START_REFUSED;
 export function formatDate(date) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+// 夜間バッチ内の選別は専用ログに出ない。別工程やサマリの更新では復旧としない。
+export function hasRecentTriageResult(logsDir, now, maxAgeHours, read = fs.readFileSync) {
+  const day = new Date(now);
+  for (let i = 0; i <= Math.ceil(maxAgeHours / 24); i++, day.setDate(day.getDate() - 1)) {
+    const date = formatDate(day).slice(0, 10);
+    let contents;
+    try {
+      contents = read(path.join(logsDir, `nightly-batch-${date}.log`), 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      return false;
+    }
+    for (const line of contents.replace(/^\uFEFF/, '').split(/\r?\n/).reverse()) {
+      const match = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \/ ai-news-triage \/ (.*)$/.exec(line);
+      if (!match) continue;
+      const time = new Date(match[1].replace(' ', 'T'));
+      return match[1].startsWith(date) && formatDate(time) === match[1] && time <= now
+        && !logIsStale(time.getTime(), maxAgeHours, now.getTime())
+        && /^(skip:対象なし|ok:検証\d+件 done\d+ rejected\d+ pending\d+)$/.test(match[2]);
+    }
+  }
+  return false;
 }
 
 export function evaluateScheduledTaskHealth(expectation, info, { now = new Date(), logMtimeMs = null } = {}) {
@@ -322,7 +347,8 @@ export async function runNightlyHealth({
   gasDrift = checkGasMasterDrift,
   convergenceWatch = runConvergenceWatch,
   unattendedAudit = runAudit,
-  stallScan = scanStalls
+  stallScan = scanStalls,
+  diskErrors = collectDiskErrors
 } = {}) {
   const dirname = path.dirname(fileURLToPath(import.meta.url));
   expectations ??= readJson(path.join(dirname, 'nightly-health-expectations.json'), []);
@@ -332,6 +358,11 @@ export async function runNightlyHealth({
   const newOffsets = { ...oldOffsets };
   const anomalies = [];
   const dedicatedStreakAnomalies = new Set();
+  try {
+    const disk = await diskErrors({ platform });
+    if (disk.status === 'fault') anomalies.push({ type: 'disk_hardware_error', label: 'ディスク故障の兆し', message: disk.detail + '。' + isolationGuide });
+    else if (disk.status === 'unknown') anomalies.push({ type: 'disk_check_error', label: 'ディスク故障の兆し', message: 'イベントログを確認できず（未確認）' });
+  } catch { anomalies.push({ type: 'disk_check_error', label: 'ディスク故障の兆し', message: 'イベントログを確認できず（未確認）' }); }
   try { anomalies.push(...(await staleTaskHealth({ home, now, platform, dryRun: dryRun || prime })).anomalies); }
   catch (error) { anomalies.push({ type: 'stale_task_error', label: '定期タスク参照先', message: error.message }); }
   try {
@@ -386,7 +417,10 @@ export async function runNightlyHealth({
       if (logFiles.includes(exp.log)) matches = [exp.log];
     }
     const resolvedLogPath = expectationLog(home, exp)?.file;
+    const triageCovered = () => exp.log === 'ai-news-triage.log'
+      && hasRecentTriageResult(logsDir, now, exp.maxAgeHours);
     if (!resolvedLogPath) {
+      if (triageCovered()) continue;
       const log = exp.homeFile || exp.log || exp.pattern;
       if (exp.ignore) continue;
       let taskInfo = null;
@@ -401,7 +435,7 @@ export async function runNightlyHealth({
     const logPath = resolvedLogPath;
     const logFile = path.basename(resolvedLogPath);
     const stat = fs.statSync(logPath);
-    if (logIsStale(stat.mtimeMs, exp.maxAgeHours, now.getTime())) {
+    if (logIsStale(stat.mtimeMs, exp.maxAgeHours, now.getTime()) && !triageCovered()) {
       anomalies.push({ type: 'stale', label: exp.label, log: logFile, message: `ログ更新が滞っています（最終更新: ${formatDate(stat.mtime)}、期待: ${exp.maxAgeHours}時間以内）`, expectation: exp });
     }
     if (exp.task) {

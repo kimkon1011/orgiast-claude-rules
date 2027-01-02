@@ -46,7 +46,8 @@ function fixture() {
         .map(name => ({name,state:'Ready',last:at(-1),interval:300,started:!!f.started}))});
     },
     check(options={}) { return recover({home,now,platform:'win32',pc:'000',run:f.run,env:{},
-      disk:()=>({bavail:10,bsize:2**30}),allowReboot:true,stalledMinutes:30,...options}); },
+      disk:()=>({bavail:10,bsize:2**30}),allowReboot:true,stalledMinutes:30,
+      diskErrors:async()=>({status:'ok',faults:[]}),...options}); },
   };
   return f;
 }

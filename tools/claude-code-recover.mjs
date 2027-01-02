@@ -12,6 +12,7 @@ import { resolvePcNumber } from './lib/pc-number.mjs';
 import { readPaceHold } from './lib/pace-gate.mjs';
 import { queueDir } from './lib/usage-resume-queue.mjs';
 import { redactAll } from './lib/redact.mjs';
+import { isolationGuide, readDiskErrors } from './lib/disk-errors.mjs';
 
 export const codes = { healthy: 0, fixed: 0, 'needs-login': 10, 'usage-wait': 11, 'needs-human': 12, failed: 1, skipped: 0 };
 const summaries = {
@@ -163,7 +164,7 @@ export function pcNumber(env = process.env) {
 export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
-  disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
+  disk = fs.statfsSync, boot = false, diskErrors = readDiskErrors, allowReboot = false, stalledMinutes, extend = () => {},
   apps = ensureApps, remoteApi, remoteStart, remoteSessionFiles, remotePollMs, remoteWaitMs, remoteSleep, remoteProcesses,
 } = {}) {
   const began=Date.now();
@@ -186,6 +187,9 @@ export async function recover({
       ]);
     } finally { clearTimeout(timer); }
   }
+  // 遅いPCでも復旧の持ち時間を削らないよう、ほかの診断と同時に読み始める
+  const diskPending = platform === 'win32' && Promise.resolve().then(() => diskErrors(call, 20_000))
+    .catch(() => ({ status: 'unknown', faults: [] }));
   const ladder = ['diagnosis','login','tasks','remote','apps','reboot'].map(name =>
     ({ name, tried:false, result:'skipped', seconds:0 }));
   let started = Date.now();
@@ -280,6 +284,17 @@ export async function recover({
   finish(0, issues.size || repairTasks ? 'issues' : 'healthy');
   const active = !diagnoseOnly && platform === 'win32';
   const snapshot = { at: iso(now), pc, ladder, checks, until };
+  // 兆しがあっても state・終了コードは変えない。desk-stall-relay が healthy/fixed 以外を復旧失敗とみなして繰り返すため
+  let hardware = { status: 'skipped', faults: [] }, diskNote = '';
+  if (platform === 'win32') {
+    hardware = await diskPending;
+    const detail = hardware.detail || 'ディスクエラーの確認失敗';
+    checks.push({ name: 'ディスクエラー', ok: hardware.status === 'ok',
+      detail: hardware.status === 'fault' ? detail + '。' + isolationGuide : detail, action: null });
+    snapshot.hardware = { status: hardware.status, faults: hardware.faults };
+    started = Date.now();
+    if (hardware.status === 'fault') diskNote = '（ディスクの故障の兆しあり: 影響の切り離しが必要）';
+  }
   if (active && renewNeeded) {
     end = Math.min(began+145000,end+90000);
     extend();
@@ -296,8 +311,8 @@ export async function recover({
       issues.delete('needs-login');
       issues.add('fixed');
       add('ログイン更新', '期限 ' + renewed.loginExpiresAt, null, '更新');
-      if (!boot) return { ...snapshot, state:'fixed', summary:summaries.fixed };
-      if (!checks.some(c => !c.ok && c.name !== 'ログイン' && c.name !== '使用量')) issues.delete('needs-human');
+      if (!boot) return { ...snapshot, state:'fixed', summary:summaries.fixed + diskNote };
+      if (!checks.some(c => !c.ok && c.name !== 'ログイン' && c.name !== '使用量' && c.name !== 'ディスクエラー')) issues.delete('needs-human');
     } else if (renewed?.state === 'needs-login') add('ログイン更新', '本人かグロボの操作が要る', 'needs-login');
   }
   if (active && repairTasks) {
@@ -380,7 +395,7 @@ export async function recover({
   if (rebootResult?.result === 'failed') issues.add('failed');
   const state = platform !== 'win32' ? 'skipped' :
     ['needs-login', 'needs-human', 'failed', 'usage-wait', 'fixed'].find(s => issues.has(s)) || 'healthy';
-  return { ...snapshot, state, summary: summaries[state] };
+  return { ...snapshot, state, summary: summaries[state] + diskNote };
 }
 
 export function output(result, json) {

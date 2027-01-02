@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runNightlyHealth as realRunNightlyHealth, defaultRunTests, formatDate, extractFailCount, isFailureLine, extractHookToolPaths, nativePath, getPlatform, evaluateScheduledTaskHealth } from './nightly-health.mjs';
 
-const runNightlyHealth = options => realRunNightlyHealth({ staleTaskHealth: async () => ({ anomalies: [] }), unattendedAudit: async () => ({ unresolved: [] }), stallScan: async () => ({ rows: [] }), ...options });
+const runNightlyHealth = options => realRunNightlyHealth({ staleTaskHealth: async () => ({ anomalies: [] }), unattendedAudit: async () => ({ unresolved: [] }), stallScan: async () => ({ rows: [] }), diskErrors: async () => ({ status: 'ok', faults: [] }), ...options });
 
 function createTempHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-health-test-'));
@@ -895,4 +895,19 @@ test('期限ジョブはログが新しくてもLastRunTimeが36時間超なら�
   const now = new Date('2026-11-05T12:00:00Z');
   const result = evaluateScheduledTaskHealth({ label:'期限追跡', maxRunHours:1, maxLastRunHours:36 }, { state:'Ready', lastTaskResult:0, lastRunTime:'2026-11-03T12:00:00Z' }, { now, logMtimeMs:now.getTime() });
   assert.ok(result.some(x => x.type === 'task_stale'));
+});
+
+test('disk fault なら異常が1件、ok なら0件、unknown なら disk_check_error', async () => {
+  const base = () => ({ home: createTempHome(), expectations: [], dryRun: true, runTests: async () => ({ status: 0 }), gitImpl: async () => ({ status: 0 }), gasDrift: async () => {}, convergenceWatch: async () => {}, streakWatch: async () => ({ detected: [] }) });
+  const options = base();
+  try {
+    const fault = await runNightlyHealth({ ...options, diskErrors: async () => ({ status: 'fault', faults: [{ disk: 0 }], detail: 'Harddisk0（D:） Event 7=1件' }) });
+    assert.equal(fault.anomalies.filter(a => a.type === 'disk_hardware_error' && /Event 7=1件。決まり R-1686/.test(a.message)).length, 1);
+    const ok = await runNightlyHealth({ ...base(), home: options.home });
+    assert.equal(ok.anomalies.filter(a => a.type === 'disk_hardware_error' || a.type === 'disk_check_error').length, 0);
+    const unknown = await runNightlyHealth({ ...base(), home: options.home, diskErrors: async () => ({ status: 'unknown', faults: [] }) });
+    assert.equal(unknown.anomalies.filter(a => a.type === 'disk_check_error').length, 1);
+    const thrown = await runNightlyHealth({ ...base(), home: options.home, diskErrors: async () => { throw new Error('wmi'); } });
+    assert.equal(thrown.anomalies.filter(a => a.type === 'disk_check_error').length, 1);
+  } finally { removeDir(options.home); }
 });

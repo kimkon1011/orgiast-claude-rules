@@ -350,3 +350,31 @@ test('noWait bypasses wait_for_health events even with yesterday input', async (
   assert.deepEqual(waitEvents(home), []);
   assert.deepEqual(result.budgetSkipped.map(row => row.label), ['stale']);
 });
+
+test('disk_hardware_error は git・codex・cheap-code を呼ばず decision が1回、翌日の件数違いは依頼済みで defer', async (t) => {
+  const now = new Date('2026-09-10T12:00:00Z');
+  const anomaly = { type: 'disk_hardware_error', label: 'ディスク故障の兆し', message: 'イベントID 153: 9件。影響の切り離し（R-1686）' };
+  let decisions = 0, runs = 0;
+  const run = () => { runs++; return { status: 0, stdout: '', stderr: '' }; };
+  const home = makeHome(t, { anomalies: [anomaly] });
+  const first = await runRemediation({ noWait: true, home, now, playbooks: [], run, decision: () => decisions++, notify: async () => {} });
+  assert.equal(first.escalated.length, 1);
+  assert.equal(decisions, 1);
+  assert.equal(runs, 0);
+
+  const next = new Date('2026-09-11T12:00:00Z');
+  const again = { ...anomaly, message: 'イベントID 153: 10件。影響の切り離し（R-1686）' };
+  assert.equal(anomalyFingerprint(again), anomalyFingerprint(anomaly));
+  const secondHome = makeHome(t, { anomalies: [again] }, [{ fingerprint: anomalyFingerprint(anomaly), label: anomaly.label, outcome: 'escalated', ranAt: '2026-09-10T12:00:00Z' }]);
+  const result = await runRemediation({ noWait: true, home: secondHome, now: next, playbooks: [], run, decision: () => decisions++, notify: async () => {} });
+  assert.equal(result.deferred.length, 1);
+  assert.match(result.deferred[0].reason, /切り離しの依頼済み/);
+  assert.equal(decisions, 1);
+  assert.equal(runs, 0);
+
+  const dryHome = makeHome(t, { anomalies: [anomaly] });
+  const dry = await runRemediation({ noWait: true, home: dryHome, now, dryRun: true, playbooks: [], run, decision: () => decisions++, notify: async () => {} });
+  assert.equal(dry.plan[0].action, 'escalate');
+  assert.match(dry.plan[0].reason, /R-1686/);
+  assert.equal(runs, 0);
+});

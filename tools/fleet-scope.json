@@ -208,6 +208,12 @@
       "reason": "同期と読み手が共用する世代検証。入口化は設定で選んだPCだけで実行"
     },
     {
+      "path": "tools/claude-entry-inject.mjs",
+      "scope": "fleet",
+      "step": "hook:claude-entry-inject",
+      "reason": "各PCで検証済みの入口から依頼に関係する決まりを渡す"
+    },
+    {
       "path": "tools/lib/pc-number.mjs",
       "scope": "fleet",
       "step": "hook:onboarding-sync",

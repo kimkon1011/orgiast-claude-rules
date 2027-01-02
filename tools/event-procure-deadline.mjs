@@ -59,7 +59,17 @@ function calculate(record, today, shift) {
   if (fixed) {
     row.basis = 'fixed';
     row.deadline = fixed;
-    if (closed(fixed)) row.warning = '固定期限が休日';
+    if (closed(fixed)) {
+      row.warning = '固定期限が休日';
+      if (shift) {
+        let ms = Date.parse(fixed);
+        do {
+          ms -= DAY;
+          row.workDeadline = iso(ms);
+        } while (closed(row.workDeadline));
+        row.warning += '（社内の実行日 ' + row.workDeadline + '）';
+      }
+    }
   } else if (milestone) {
     row.reason = '必要日なし';
   } else if (!needDate || leadDays === null) {
@@ -95,6 +105,7 @@ export function report(records, { today = new Intl.DateTimeFormat('sv-SE', { tim
   const summary = {
     total: rows.length, overdue: count('超過'), within3: count('3日以内'),
     within7: count('7日以内'), unknown: count(UNKNOWN), mismatch: rows.filter(row => row.mismatch).length,
+    workShifted: rows.filter(row => row.workDeadline).length,
   };
   if (summary.total !== records.length || rows.filter(Boolean).length !== records.length) {
     throw Object.assign(new Error('入力と出力の件数が一致しません'), { exitCode: 1 });
@@ -149,7 +160,8 @@ export function formatReport(result, format) {
   const md = format === 'md';
   if (!md && format !== 'tsv') throw new Error('--format は json、tsv、md から選んでください');
   const columns = { item: '品目', needDate: '必要日', leadDays: '手配日数', rawDeadline: '前倒し前',
-    deadline: '発注期限', daysLeft: '残日数', bucket: '状況', given: '記載期限', mismatch: 'mismatch', reason: '理由・警告' };
+    deadline: '発注期限', ...(result.rows.some(r => r.workDeadline) ? { workDeadline: '社内の実行日' } : {}),
+    daysLeft: '残日数', bucket: '状況', given: '記載期限', mismatch: 'mismatch', reason: '理由・警告' };
   if (result.rows.some(r => r.status)) columns.status = '状態';
   if (result.rows.some(r => r.category)) columns.category = '区分';
   const line = cells => md ? '| ' + cells.map(v => v.replaceAll('|', '\\|').replaceAll('\n', '<br>')).join(' | ') + ' |'

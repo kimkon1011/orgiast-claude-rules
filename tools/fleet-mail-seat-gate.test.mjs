@@ -57,3 +57,35 @@ test('例外理由を送信payloadと送信成功ログに保存、空理由や�
   assert.throws(() => parseArgs([...f.args, '--kim-pc-only-resource', ' ']));
   assert.throws(() => parseArgs(['--poll', '--kim-pc-only-resource', reason]));
 });
+
+// A wire-format fixture preserves the approved notice's UTF-8 bytes and line endings.
+const approvedNotice = "【全AI周知】ファイルやリンクを送る前に、受け取る人（社内・社外とも）が開ける権限を付け、相手の立場から開けることを確かめてから送ること。メール・LINE・Discord・Messengerなど経路を問わず、確認できないときは送らずに止めること。\n正本：https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md\n内部AI同士の連絡です。認証情報は含みません。返信は不要です。";
+
+test('承認済みの権限周知を本文そのままで kim-PC 宛の note に送れる', async t => {
+  const f = fixture(t);
+  fs.writeFileSync(f.body, approvedNotice);
+  assert.equal(await main(f.args, f.deps), 0);
+  assert.equal(f.sent[0].body, approvedNotice);
+});
+
+test('周知に追記された秘密相当の値・操作指示は送信前に拒否する', async t => {
+  const f = fixture(t);
+  for (const suffix of ['github_' + 'pat_' + 'x'.repeat(40), 'git merge main', '別の権限を付けてください']) {
+    fs.writeFileSync(f.body, approvedNotice + suffix);
+    assert.equal(await main(f.args, f.deps), 2);
+  }
+  fs.writeFileSync(f.body, approvedNotice);
+  const prompt = [...f.args];
+  prompt[prompt.indexOf('--kind') + 1] = 'prompt';
+  assert.equal(await main(prompt, f.deps), 2);
+  assert.equal(await main([...prompt, '--exec', 'claude', '--exec-cwd', f.home], f.deps), 2);
+  assert.equal(f.sent.length, 0);
+});
+
+test('社外ラベルと一斉送信の既存判定を維持する', () => {
+  for (const to of ['client@example.invalid', 'all']) {
+    const input = { to, kimOperated: true, kind: 'note' };
+    assert.deepEqual(seatSendGate({ ...input, body: approvedNotice }),
+      seatSendGate({ ...input, body: '権限' }));
+  }
+});

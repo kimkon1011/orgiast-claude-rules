@@ -1,0 +1,8 @@
+{
+  "idleMinutes": 60,
+  "reissueMinutes": 180,
+  "maxAutoContinue": 3,
+  "incident": 111,
+  "lookbackHours": 72,
+  "lockStaleMinutes": 30
+}

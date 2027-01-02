@@ -262,3 +262,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法：`node --test tools/send-timing.test.mjs tools/followup-ledger.test.mjs tools/followup-check.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs tools/human-input-inventory.test.mjs`。事故再現と正当な時刻指定・事故説明の通過を確認する。
 - 週次テスト：`node --test tools/send-timing.test.mjs`。
 - 効き目の数え方：各PCの `stop-gate-runner-ledger.jsonl` の `approved-send-timing-gate` と approved-send-watch の `APPROVED_UNSENT` 件数を数える。元の値は #110 の1件・承認から約60時間先送り。2027-01-31 に数え直す。
+
+## RT-46 目標の途中停止を続行指示に変える（事故#111・R-1688）
+
+- 発端: OTA 3サイトが途中で止まり、金さんの指摘まで約2.5時間、続行指示がなかった（1件）。
+- 仕組み: goal-continue-watch が目標照合と後続IDを確認して続行指示を発行し、上限は ESCALATE。ふわの STOP_AS_STATUS と 011 の goal-gap も検知する。
+- テスト方法・週次テスト: `node --test tools/goal-check.test.mjs`。
+- 効き目: 続行指示件数、ESCALATE件数、ask-classifier の STOP_AS_STATUS 件数を集計し、2027-01-31 に数え直す。

@@ -14,8 +14,9 @@ import { checkKimOp } from './kim-op-check.mjs';
 import { hasAiSignature } from './ai-send-evidence.mjs';
 import { evaluateHumanInputText } from './human-input-inventory.mjs';
 import { evaluateSendTimingText } from './send-timing.mjs';
+import { evaluateStopReport } from './goal-check.mjs';
 
-export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME', 'HUMAN_INPUT_UNINVENTORIED', 'APPROVED_SEND_DEFERRED'];
+export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME', 'HUMAN_INPUT_UNINVENTORIED', 'APPROVED_SEND_DEFERRED', 'STOP_AS_STATUS'];
 export const HUMAN_INPUT_KIND_MAP = {
   password: 'credential',
   otp: 'otp',
@@ -47,6 +48,7 @@ export function regexJudge(text) {
   const body = String(text ?? '');
   const signature = hasAiSignature(body);
   const items = [];
+  for (const hit of evaluateStopReport(body).violations) items.push({ sentence: hit.sentence, kind: 'STOP_AS_STATUS', need: 'action', hard: true });
   for (const hit of evaluateSendTimingText(body).violations) items.push({ sentence: hit.sentence, kind: 'APPROVED_SEND_DEFERRED', need: 'action', hard: true });
   for (const item of detectPromises(body).empty) items.push({ sentence: item.sentence, kind: 'EMPTY_PROMISE', need: 'promise', hard: item.inDraft });
   const trimmed = body.trim();
@@ -105,7 +107,7 @@ export function regexJudge(text) {
     }
   }
   // 「それを送って」のような文だけでは対象を特定できないときは本文を補う。
-  for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER', 'DELEGATE', 'APPROVED_SEND_DEFERRED'].includes(item.kind)
+  for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER', 'DELEGATE', 'APPROVED_SEND_DEFERRED', 'STOP_AS_STATUS'].includes(item.kind)
     && !/設定|操作|有効化|アプリから|送信|Messenger|ログイン|貼り付け/.test(item.sentence)) item.need = inferNeed(body);
   for (const row of checkKimOp(body).findings.filter(row => row.severity === 'reject'))
     items.push({ sentence: row.quote, kind: 'ASK_KIM', need: 'action', hard: true });

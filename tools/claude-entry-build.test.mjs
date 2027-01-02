@@ -287,7 +287,7 @@ test('同一行の片方だけの欠落、行番号の重複、本文改変も�
 });
 
 test('出荷設定は無効。文字列 true も拒否し、原本とフォルダを変えない', () => {
-  assert.deepEqual(JSON.parse(read(new URL('../config/claude-entry.json', import.meta.url))), { enabled: false, pcs: ['KimPC'] });
+  assert.deepEqual(JSON.parse(read(new URL('../config/claude-entry.json', import.meta.url))), { enabled: false, pcs: [] });
   for (const enabled of [false, 'true']) {
     const { run, file } = fixture(enabled);
     assert.equal(run('--apply').status, 1);

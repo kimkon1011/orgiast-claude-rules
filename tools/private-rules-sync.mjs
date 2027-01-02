@@ -7,7 +7,7 @@ import { isEntry } from './is-entry.mjs';
 import { cleanupStaleTemps, fetchPrivateRules, removeTemp, SyncFailure } from './lib/private-rules-fetch.mjs';
 import { failed } from './lib/private-rules-failure.mjs';
 import { renameWithRetry } from './lib/rename-retry.mjs';
-import { privateRepo, publicRepo, sourceConfig, directoryFiles, readCopy, readCurrent, regularFile, verifyCopy } from './lib/rules-source.mjs';
+import { privateRepo, publicRepo, sourceConfig, directoryFiles, readCopy, readCurrent, lastSuccess, regularFile, verifyCopy } from './lib/rules-source.mjs';
 
 const join = path.join;
 const exists = file => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
@@ -134,15 +134,6 @@ function inventory(base, current) {
   const oldVersions = fs.readdirSync(base, { withFileTypes: true }).filter(entry =>
     entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'proposals' && entry.name !== current?.version).length;
   return { proposals, oldVersions };
-}
-
-function lastSuccess(base, current) {
-  try {
-    const status = JSON.parse(regularFile(join(base, 'status.json')));
-    if (new Date(status.lastSuccessAt).toISOString() === status.lastSuccessAt &&
-        (!current || status.lastSuccessAt > current.lastSuccessAt)) return status.lastSuccessAt;
-  } catch { /* 初回または状態ファイルの破損 */ }
-  return current?.lastSuccessAt ?? null;
 }
 
 export async function syncPrivateRules(options = {}) {

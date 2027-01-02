@@ -47,6 +47,8 @@ function* prose(text) {
   }
 }
 
+const delegation = /委譲:\s*\d{8}-\d{4}-[\w-]+/;
+
 export function evaluateRecurrenceProcedure(text) {
   const missing = new Set();
   let pending;
@@ -61,6 +63,8 @@ export function evaluateRecurrenceProcedure(text) {
       line = line.replace(heading, '');
     } else if (/^#{1,6}\s/.test(line)) finish();
     if (!pending) continue;
+    // Delegation exempts the 6-item check for this section (design §3-3).
+    if (delegation.test(line)) { pending = undefined; continue; }
     const field = line.match(/^([^:]+?)\s*:\s*(.+)$/);
     if (field && pending.has(field[1]) && checks[field[1]](field[2])) pending.delete(field[1]);
   }

@@ -563,11 +563,12 @@ export function appendOauthRefreshFailure(usage, error) {
 
 // HTTP 429（一時的なレート制限）で usage API が失敗すると、hourly fork が
 // 全件 skipped になり、修復TODOが自動起票される（2026-12-16 実測: 3回失敗の通知）。
-// retryAfterSeconds があればそれに従い、最大3回まで再試行する。
+// retryAfterSeconds があればそれに従い、最大5回まで再試行する（2027-01-02 実測:
+// 3回では回復せず連続 skip → 期限切れ再開3回失敗の通知が発生したため増強）。
 // io.usageRetryMs でテスト側から再試行間隔を上書きできる（0 で即時再試行）。
 const TRANSIENT_USAGE_ERROR = /^HTTP (?:408|429|5\d{2})\b/;
 
-async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 3, baseDelayMs = 20_000, maxDelayMs = 60_000 } = {}) {
+async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 5, baseDelayMs = 20_000, maxDelayMs = 120_000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const result = await fetchUsage({ home, fetchImpl });
     if (result?.available) return result;
@@ -575,26 +576,41 @@ async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 
     if (!isTransient || attempt >= retries) return result;
     const delay = result?.retryAfterSeconds != null
       ? Math.min(result.retryAfterSeconds * 1000, maxDelayMs)
-      : baseDelayMs;
+      : baseDelayMs * (attempt + 1); // 指数バックオフ: 20s, 40s, 60s, 80s, 100s
     if (delay > 0) await new Promise(r => setTimeout(r, delay));
   }
 }
 
+// 同一 runInternal 内で複数回 fetchHourlyPlanUsage が呼ばれるのを避ける
+// インメモリキャッシュ。usage は5分以内に変わらないため TTL 5分。
+// （2027-01-02 実測: runInternal → executeHourlyFork で二重呼出しされ、
+//  2回目の呼出しで HTTP 429 が再発 → 全件 skipped の原因になった）
+let _usageCache = null;
+let _usageCacheAt = 0;
+const USAGE_CACHE_TTL_MS = 5 * 60_000;
+
 export async function fetchHourlyPlanUsage(home, io = {}) {
+  const wallClock = Date.now();
+  // デフォルトの fetchClaudePlanUsage を使う場合だけキャッシュする。
+  // io.fetchClaudePlanUsage が上書きされている（テスト等）場合は
+  // モックが呼ばれるたびに新しい結果を返す可能性があるためキャッシュしない。
+  const usingDefaultFetch = !io.fetchClaudePlanUsage;
+  if (usingDefaultFetch && _usageCache && wallClock - _usageCacheAt < USAGE_CACHE_TTL_MS) return _usageCache;
   const fetchUsage = io.fetchClaudePlanUsage ?? fetchClaudePlanUsage;
   const fetchImpl = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
   const retryOpts = io.usageRetryMs != null ? { baseDelayMs: Math.max(0, Number(io.usageRetryMs)) } : {};
   let usage = await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
-  if (usage?.available) return usage;
+  if (usage?.available) { if (usingDefaultFetch) { _usageCache = usage; _usageCacheAt = wallClock; } return usage; }
   // credentials: ENOENT = .credentials.json が存在しない（このPCはClaude APIを直接使わない）。
   // シートガードも blocked:false で通しているので、使用量チェックでブロックしない。
   // EACCES などは設定ミスの可能性があるので ENOENT だけを許容する。
-  if (String(usage?.reason ?? '').endsWith(': ENOENT') && !usageNeedsOauthRefresh(usage, { home, now: Date.now(), readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return { available: true, fiveHour: { utilization: 0 }, sevenDay: { utilization: 0 } };
-  const now = typeof io.now === 'function' ? Number(io.now()) : Number(io.now ?? Date.now());
-  if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
+  if (String(usage?.reason ?? '').endsWith(': ENOENT') && !usageNeedsOauthRefresh(usage, { home, now: io.now != null ? io.now() : wallClock, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) { const result = { available: true, fiveHour: { utilization: 0 }, sevenDay: { utilization: 0 } }; if (usingDefaultFetch) { _usageCache = result; _usageCacheAt = wallClock; } return result; }
+  if (!usageNeedsOauthRefresh(usage, { home, now: io.now != null ? io.now() : wallClock, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) { if (usingDefaultFetch) { _usageCache = usage; _usageCacheAt = wallClock; } return usage; }
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }
-  catch (error) { return appendOauthRefreshFailure(usage, error); }
-  return await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
+  catch (error) { const result = appendOauthRefreshFailure(usage, error); if (usingDefaultFetch) { _usageCache = result; _usageCacheAt = wallClock; } return result; }
+  usage = await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
+  if (usingDefaultFetch) { _usageCache = usage; _usageCacheAt = wallClock; }
+  return usage;
 }
 
 export async function executeHourlyFork(record, { timeoutMs, resultFile, previous = [], nextStep = '', standingPermission }, io = {}) {
@@ -764,8 +780,14 @@ async function runInternal(config = options(), io = {}) {
   if (hourly && !config.dryRun && !config.list) {
     const usage = await (io.fetchHourlyPlanUsage ?? fetchHourlyPlanUsage)(home, io);
     if (io.hourlyStats) io.hourlyStats.usage = usage;
-    if (!usage?.available) usageState = usage?.reason ? `usage-unknown:${usage.reason}` : 'usage-unknown';
-    else {
+    if (!usage?.available) {
+      usageState = usage?.reason ? `usage-unknown:${usage.reason}` : 'usage-unknown';
+      // HTTP 429 等の一時的エラーでも usage が取れない場合は全件 skip して
+      // 個別の executeHourlyFork で再 fetch しない（2027-01-02 実測: 二重 fetch
+      // で毎時全件 skipped → 期限切れ再開3回失敗の誤通知が発生）。
+      // ただし ENOENT（このPCはClaude API非使用）はブロックしない。
+      if (usage?.reason && !usage.reason.endsWith(': ENOENT')) usageBlocked = true;
+    } else {
       const high = Math.max(Number(usage.fiveHour?.utilization) || 0, Number(usage.sevenDay?.utilization) || 0);
       usageState = `usage-${high}`;
       usageBlocked = high >= hourlyPolicy.planUsageStopPct;

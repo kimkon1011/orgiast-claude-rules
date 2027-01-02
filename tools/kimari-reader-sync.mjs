@@ -64,7 +64,7 @@ async function isAncestor(repo, older, newer) {
 async function dirtyInputs(repo) {
   // build() also reads untracked and ignored Markdown, but only directly under each folder.
   // Checking thousands of paths on a mounted Windows drive can take over a minute.
-  const paths = ['INDEX.md', ...folders.map(dir => ':(glob)' + dir + '/[!.]*.md')];
+  const paths = ['INDEX.md', 'config/rules-source.json', ...folders.map(dir => ':(glob)' + dir + '/[!.]*.md')];
   const status = await git(repo, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=all',
     '--ignored', '--no-renames', '--', ...paths], 120_000);
   return status !== '';
@@ -139,14 +139,15 @@ async function verify(file, request) {
 }
 
 export async function sync({
-  home = os.homedir(), repo = path.join(home, '.claude/nightly-repo'),
+  home = os.homedir(), sourceHome = home, repo = path.join(home, '.claude/nightly-repo'),
   out = path.join(home, '.claude/telegram-desk/reader-site'), dryRun = false,
   maskFile = process.env.KIMARI_READER_MASK_FILE || path.join(home, '.claude/private/kimari-reader-mask.json'),
   rev = revision, dirty = dirtyInputs, vercel = deploy, request = fetch, inform = notify, now = Date.now,
 } = {}) {
   out = path.resolve(out);
   const record = out + '-deploy.json';
-  const result = (status, code = 0) => ({ status, code, dryRun });
+  let summary;
+  const result = (status, code = 0) => ({ status, code, dryRun, ...summary });
   let release, failure = 'ロック失敗', code = 1;
   try {
     fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -162,7 +163,9 @@ export async function sync({
     let generated, unchanged;
     if (!waiting) {
       failure = '生成失敗';
-      generated = build({ root: repo, out, maskFile, requireMask: true, dryRun });
+      generated = build({ root: repo, out, maskFile, requireMask: true, reportSource: true, dryRun, home: sourceHome, now });
+      const { source, version, counts, reason } = generated;
+      summary = { source, version, counts, ...(reason && { reason }) };
       unchanged = !generated.changed && previous?.hash === generated.hash && previous.verified !== false && !previous.retry;
       // The output lock does not prevent checkout or edits in the source worktree.
       failure = '同期確認失敗';
@@ -172,7 +175,7 @@ export async function sync({
     if (waiting) return result('同期待ち');
     if (unchanged) return result('変更なし');
     if (dryRun) return result('公開予定');
-    const { changed, hash } = generated;
+    const { changed, hash, source, version } = generated;
     // A repaired local file can have the same hash as the last deployment.
     // Preserve the last successful deployment but retry if this attempt fails.
     if (changed && previous?.hash === hash) {
@@ -183,7 +186,7 @@ export async function sync({
     const url = await vercel(out);
     failure = '公開記録失敗';
     const at = new Date().toISOString();
-    const save = verified => fs.writeFileSync(record, JSON.stringify({ hash, commit: head, at, url, verified }) + '\n');
+    const save = verified => fs.writeFileSync(record, JSON.stringify({ hash, commit: head, at, url, verified, source, version }) + '\n');
     save(false);
     failure = '公開後確認失敗';
     code = 3;
@@ -207,8 +210,10 @@ if (isEntry(import.meta.url)) {
     const { values } = parseArgs({ options: {
       repo: { type: 'string' }, out: { type: 'string' }, json: { type: 'boolean' }, 'dry-run': { type: 'boolean' },
     } });
-    const result = await sync({ repo: values.repo, out: values.out, dryRun: values['dry-run'] });
-    console.log(values.json || result.dryRun ? JSON.stringify(result) : result.status);
+    const result = await sync({ repo: values.repo, out: values.out, dryRun: values['dry-run'],
+      sourceHome: process.env.ORGIAST_HOME || undefined });
+    const detail = result.reason ? '（公開版を使用・' + result.reason + '）' : '';
+    console.log(values.json || result.dryRun ? JSON.stringify(result) : result.status + detail);
     process.exitCode = result.code;
   } catch {
     console.error('引数または実行環境を確認してください');

@@ -14,6 +14,7 @@ export function sourceConfig({ repo = publicRepo, env = process.env, hostname, h
   const config = JSON.parse(decoder.decode(fs.readFileSync(path.join(repo, 'config/rules-source.json'))));
   return {
     selected: pcSelected(config, { env, hostname, mapPath: path.join(repo, 'fleet-pc-map.json') }),
+    readerEnabled: config.readerEnabled === true,
     repo: config.repo, base: path.join(home, '.claude', 'orgiast-rules-copy'),
   };
 }
@@ -88,6 +89,15 @@ export function readCurrent(base) {
   return data;
 }
 
+export function lastSuccess(base, current) {
+  try {
+    const status = JSON.parse(regularFile(path.join(base, 'status.json')));
+    if (new Date(status.lastSuccessAt).toISOString() === status.lastSuccessAt &&
+        (!current || status.lastSuccessAt > current.lastSuccessAt)) return status.lastSuccessAt;
+  } catch { /* 初回または状態ファイルの破損 */ }
+  return current?.lastSuccessAt ?? null;
+}
+
 export function directoryFiles(dir) {
   const contents = new Map();
   function visit(prefix) {
@@ -110,16 +120,29 @@ export function readCopy(dir, expected) {
 }
 
 export function resolveSource(options = {}) {
+  const fallback = reason => ({
+    root: path.join(options.repo ?? publicRepo, 'kimari'), source: 'public',
+    ...(options.reader && reason ? { reason } : {}),
+  });
+  let stage = 'config';
   try {
-    const { selected, repo, base } = sourceConfig(options);
-    if (selected && repo === privateRepo) {
-      const current = readCurrent(base);
-      const dir = path.join(base, current.version);
-      const contents = readCopy(dir, current);
-      return { root: path.join(dir, 'rules'), source: 'private', contents };
-    }
-  } catch { /* 未取得・不正な設定・手元の変更は公開側へ */ }
-  return { root: path.join(options.repo ?? publicRepo, 'kimari'), source: 'public' };
+    const { selected, repo, base, readerEnabled } = sourceConfig(options);
+    if (options.reader === 'build' && !readerEnabled) return fallback();
+    if (!selected) return fallback('pc-not-selected');
+    if (repo !== privateRepo) return fallback('wrong-origin');
+    stage = 'pointer';
+    const current = readCurrent(base);
+    stage = 'copy';
+    const dir = path.join(base, current.version);
+    const contents = readCopy(dir, current);
+    return {
+      root: path.join(dir, 'rules'), source: 'private', contents,
+      ...(options.reader ? { version: current.version, lastSuccessAt: lastSuccess(base, current) } : {}),
+    };
+  } catch (error) {
+    if (stage === 'config') return fallback(error.code === 'ENOENT' && options.reader === 'build' ? null : 'invalid-config');
+    return fallback(stage === 'pointer' && error.code === 'ENOENT' ? 'copy-missing' : 'copy-invalid');
+  }
 }
 
 export function rulesRoot(options = {}) {

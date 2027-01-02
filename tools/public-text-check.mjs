@@ -110,19 +110,24 @@ const EXCLUDED_HONORIFICS = new Set([
   '仕様', '同様', '模様', '多様', '異様', '各様',
 ]);
 
+function nameList(value) {
+  return Array.isArray(value) && value.every(n => typeof n === 'string' && n.trim());
+}
+
 // ── 新API: 人名を config JSON から読み込む ──
 // 読むのは config/staff-locations.json の people[].names と
 // config/internal-senders.json の lineDisplayNames だけ。
-export function loadNames(repoRoot) {
+export function loadNames(repoRoot, { strict = false, privateNames } = {}) {
   const names = new Set();
   const configDir = path.join(repoRoot, 'config');
-  if (!fs.existsSync(configDir)) return [];
+  if (!strict && !fs.existsSync(configDir)) return [];
 
   // 1. staff-locations.json → people[].names
   const staffPath = path.join(configDir, 'staff-locations.json');
-  if (fs.existsSync(staffPath)) {
+  if (strict || fs.existsSync(staffPath)) {
     try {
       const data = JSON.parse(fs.readFileSync(staffPath, 'utf-8'));
+      if (strict && (!Array.isArray(data.people) || !data.people.every(p => nameList(p.names)))) throw Error('staff');
       if (data.people && Array.isArray(data.people)) {
         for (const person of data.people) {
           if (Array.isArray(person.names)) {
@@ -134,16 +139,18 @@ export function loadNames(repoRoot) {
           }
         }
       }
-    } catch {
+    } catch (error) {
+      if (strict) throw error;
       // 読めないファイルは飛ばす
     }
   }
 
   // 2. internal-senders.json → lineDisplayNames
   const sendersPath = path.join(configDir, 'internal-senders.json');
-  if (fs.existsSync(sendersPath)) {
+  if (strict || fs.existsSync(sendersPath)) {
     try {
       const data = JSON.parse(fs.readFileSync(sendersPath, 'utf-8'));
+      if (strict && !nameList(data.lineDisplayNames)) throw Error('senders');
       if (Array.isArray(data.lineDisplayNames)) {
         for (const n of data.lineDisplayNames) {
           if (typeof n === 'string' && n.length > 0) {
@@ -151,13 +158,14 @@ export function loadNames(repoRoot) {
           }
         }
       }
-    } catch {
+    } catch (error) {
+      if (strict) throw error;
       // 読めないファイルは飛ばす
     }
   }
 
   // 3. 公開しない名前の一覧（リポジトリの外。名簿から名前を抜いたあとも検査が効くように）
-  for (const n of readPrivateNames().names) addName(n, names);
+  for (const n of (privateNames ?? readPrivateNames()).names) addName(n, names);
 
   return [...names];
 }
@@ -165,16 +173,24 @@ export function loadNames(repoRoot) {
 // 公開リポジトリに置かない名前の一覧を読む。
 // 既定: ~/.claude/private/public-text-names.json（{ "names": [漢字・かなの名前], "romaji": [ローマ字名] }）
 // 環境変数 PUBLIC_TEXT_PRIVATE_NAMES でファイルを差し替えられる。無ければ空。
-export function readPrivateNames() {
+export function readPrivateNames({ strict = false, home = os.homedir() } = {}) {
   const file = process.env.PUBLIC_TEXT_PRIVATE_NAMES
-    || path.join(os.homedir(), '.claude', 'private', 'public-text-names.json');
+    || path.join(home, '.claude', 'private', 'public-text-names.json');
   try {
     const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    if (strict && (!nameList(data.names) || (data.romaji !== undefined && !nameList(data.romaji)))) throw Error('names');
     const pick = (a) => (Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()) : []);
     return { names: pick(data.names), romaji: pick(data.romaji).map(x => x.trim().toLowerCase()) };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return { names: [], romaji: [] };
   }
+}
+
+// 閲覧ページへの転用では、一部の名簿だけで検査を続けない。キャッシュも使わない。
+export function loadRequiredNames(repoRoot, home) {
+  const options = { strict: true, privateNames: readPrivateNames({ strict: true, home }) };
+  return { names: loadNames(repoRoot, options), romajiNames: loadRomajiNames(repoRoot, options) };
 }
 
 function addName(str, set) {
@@ -215,10 +231,10 @@ function addNameImpl(name, set) {
 // config/ の直下の *.json をすべて文字列として読み、
 // `<英字で始まる3文字以上の英数字・.・_・->@orgiast.jp` の@の前を集める（重複なし）。
 // 次の役割用・代表用の語は除く: kim, info, saiyo, keiri, keiri2, seisaku-team, eigyou, support, admin, noreply, no-reply
-export function loadRomajiNames(repoRoot) {
+export function loadRomajiNames(repoRoot, { strict = false, privateNames } = {}) {
   const names = new Set();
   const configDir = path.join(repoRoot, 'config');
-  if (!fs.existsSync(configDir)) return [];
+  if (!strict && !fs.existsSync(configDir)) return [];
 
   const excluded = new Set(['kim', 'info', 'saiyo', 'keiri', 'keiri2', 'seisaku-team', 'eigyou', 'support', 'admin', 'noreply', 'no-reply']);
   const emailPattern = /([a-zA-Z][a-zA-Z0-9._-]{2,})@orgiast\.jp/g;
@@ -226,7 +242,8 @@ export function loadRomajiNames(repoRoot) {
   let entries;
   try {
     entries = fs.readdirSync(configDir);
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 
@@ -236,7 +253,8 @@ export function loadRomajiNames(repoRoot) {
     let content;
     try {
       content = fs.readFileSync(filePath, 'utf-8');
-    } catch {
+    } catch (error) {
+      if (strict) throw error;
       continue;
     }
     emailPattern.lastIndex = 0;
@@ -258,12 +276,13 @@ export function loadRomajiNames(repoRoot) {
         for (const w of n.toLowerCase().split(/[^a-z]+/)) if (w.length >= 4 && !excluded.has(w)) names.add(w);
       }
     }
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // 読めなければ飛ばす
   }
 
   // 公開しない名前の一覧のローマ字名
-  for (const r of readPrivateNames().romaji) if (!excluded.has(r)) names.add(r);
+  for (const r of (privateNames ?? readPrivateNames()).romaji) if (!excluded.has(r)) names.add(r);
 
   return [...names];
 }

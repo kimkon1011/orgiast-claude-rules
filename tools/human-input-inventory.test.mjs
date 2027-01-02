@@ -30,9 +30,12 @@ const inventory = items => ({ case: 'case1', owner: '015', createdAt: '2027-01-0
 const regressionCases = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/human-input-inventory/false-positive-regression.json'), 'utf8'));
 
 const incident = '再ログインは金さんのブラウザ承認が必要';
-test('SR-006：再ログインの本人割り当て6文を棚卸しとチャットの両方で止める', () => {
+test('SR-006：再ログインの本人割り当てを棚卸しとチャットの両方で止める', () => {
   assert.ok(findRoutes('ふわVMのClaude Codeの再ログイン').some(r => r.id === 'SR-006' && r.tryFirst));
-  for (const text of [incident, 'Claude Code のログインは代表の承認が必要です。',
+  for (const text of [incident,
+    'Claude Codeの再ログインは本人の承認が要ります。', '再ログインには代表の承認が必須です。',
+    'サインインはご本人の操作が必要です。', 'ログインの承認は金さんにお願いします。',
+    'ログインには本人の操作が要り、時間がかかります。', 'Claude Code のログインは代表の承認が必要です。',
     'サインインにはご本人の操作が必要です。', '金さんによる再ログインの承認が必須です。',
     'ログインのブラウザ承認を金さんにお願いします。', '再ログインの承認は本人に必要です。']) {
     const result = evaluateHumanInputText(text);
@@ -45,6 +48,9 @@ test('SR-006：再ログインの本人割り当て6文を棚卸しとチャッ�
 
 test('SR-006：引用、事故説明、不要、AIの実施、既存の最終承認は通す', () => {
   for (const text of [`「${incident}」と報告された。`, `「${incident}。」と報告された。`, `> ${incident}`, `事故の説明：${incident}。`,
+    '再ログインはふわが起動しグロボが承認ボタンまで押しました。本人の操作は不要です。',
+    '支払いの承認は金さんにお願いします。', '12/28の報告は「再ログインは金さんのブラウザ承認が必要」と書いていた。',
+    '再ログインに本人の承認は要りません。',
     'ログインは本人の操作は不要です。', '再ログインに金さんの承認は必要ありません。',
     '再ログインの承認はグロボが実施します。', '金さんの代わりにグロボがログインの承認を行った。',
     '金さんのPCでは再ログインにグロボの承認が必要です。']) {

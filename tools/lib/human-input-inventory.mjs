@@ -23,7 +23,7 @@ function loginAssignment(text) {
   if (!/ログイン|サインイン|claudeauthlogin/i.test(scope)) return false;
   if (/不要|必要(?:では|は)?(?:ない|ありません)|要らない|求めない|依頼しない|お願いしません/.test(scope)) return false;
   const person = /(?:金さん|代表(?:本人)?|ご?本人)(?:自身)?(?:による|に|が|の|で|は|へ)(?!代わり)/;
-  const action = /(?:承認|操作)(?:ボタン)?(?:を押す|していただく|する)?(?:こと)?(?:が|は|を|も)?(?:必要|必須|要る|お願い|してください|待ち|頼む|依頼)/;
+  const action = /(?:承認|操作)(?:ボタン)?(?:を押す|していただく|する)?(?:こと)?(?:が|は|を|も)?(?:必要|必須|要る|要り(?!ません)|お願い|してください|待ち|頼む|依頼)/;
   const assigned = person.exec(scope);
   if (assigned && action.test(scope.slice(assigned.index).split(/グロボ|ふわ|担当者/)[0])) return true;
   return /(?:承認|操作)(?:ボタン)?(?:を|は|が)(?:金さん|代表|ご?本人)(?:に|が|の|で|へ)(?:お願い|必要|必須|依頼|行う|押す|担当|操作)/.test(scope)

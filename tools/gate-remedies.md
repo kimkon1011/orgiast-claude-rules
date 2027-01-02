@@ -162,6 +162,15 @@ INDEX.md の「ルールの追加・変更」と kimari/R-180.md・kimari/R-081.
 社内宛は `node ~/orgiast-claude-rules/tools/discord-dm.mjs "<名前 or メール>" --body "<本文>"` で Discord DM を送る（送れない時だけチャットに宛先/用件/本文を提示）。GitHubコメントの内部ハンドルは@を除く。
 既存メールの社内宛転送は `node tools/gmail-draft.mjs --forward <messageId> --to <宛先>` で下書きを作成できる。
 
+## kaizen-parallel-gate
+
+本題を止めないでください。最初に【本題】の行で実行の証拠・承認カード・人の段の手順・「本題なし（理由）」を書き、再発防止は【再発防止】委譲: <指示ID> の1行にする。
+
+- 【本題】の証拠: URL・送信ID・messageId・PR #・受付番号 のいずれか
+- 【本題】承認カード: 宛先・本文全文・「送ってよいですか」
+- 【本題】人の段: 押す場所・手順（3手以内）・準備済み
+- 【再発防止】は `node tools/kaizen-dispatch.mjs --to <PC> --title <短い英字> --facts-file <事実.md>` で order に積み、出力された指示IDを `委譲: <ID>` の形で1行だけ書く
+
 ## lane-abandonment-gate
 
 node tools/lane-doctor.mjs --probe で代替レーンを検査して実行する。

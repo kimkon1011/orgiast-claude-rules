@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { readerSource } from './lib/kimari-reader-source.mjs';
 import { isEntry } from './is-entry.mjs';
 
 export const folders = ['kimari', 'portable-knowhow', 'protocols', 'rules'];
@@ -94,7 +95,11 @@ function render(body, file, paths, names) {
 const stat = file => lstatSync(file, { throwIfNoEntry: false });
 const json = value => JSON.stringify(value, null, 2) + '\n';
 
-export function build({ root = process.cwd(), out = '.reader-out', maskFile = process.env.KIMARI_READER_MASK_FILE, requireMask = false, dryRun = false } = {}) {
+export function build({
+  root = process.cwd(), out = '.reader-out', maskFile = process.env.KIMARI_READER_MASK_FILE,
+  requireMask = false, dryRun = false, previewPrivate = false, reportSource = false,
+  home = process.env.ORGIAST_HOME, now = Date.now,
+} = {}) {
   const dest = path.resolve(root, out);
   const names = namesFrom(maskFile, requireMask);
   const paths = new Set(['INDEX.md']);
@@ -107,10 +112,13 @@ export function build({ root = process.cwd(), out = '.reader-out', maskFile = pr
     }
   }
   const list = [...paths].sort();
+  const inputs = new Map(list.map(file => [file, readFileSync(path.join(root, file), 'utf8')]));
+  const summary = readerSource(inputs, { root, home, now, previewPrivate });
   const output = new Map();
-  for (const file of list) {
-    output.set('public/' + file, render(readFileSync(path.join(root, file), 'utf8'), file, paths, names));
+  for (const [file, body] of inputs) {
+    output.set('public/' + file, render(body, file, paths, names));
   }
+  if (previewPrivate) return summary;
   output.set('public/index.txt', list.join('\n') + '\n');
   output.set('middleware.js', `export const config = { runtime: 'edge' };
 const headers = ${JSON.stringify(headers)};
@@ -177,14 +185,20 @@ private/kimari-reader-mask.json（.claude 配下）を用意し、次の順で�
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, body);
   }
-  return { changed, files: list.length, hash };
+  const result = { changed, files: list.length, hash };
+  // 切のときは従来の CLI の JSON も変えない。同期側は常に内訳を受け取る。
+  if (!reportSource && summary.source === 'public' && !summary.reason) return result;
+  return { ...result, ...summary };
 }
 
 if (isEntry(import.meta.url)) {
   const args = process.argv.slice(2).filter(arg => arg !== '--json');
+  const previewPrivate = args.length === 1 && args[0] === '--preview-private';
+  if (previewPrivate) args.shift();
   if (args[0] === '--out' && args[1]) args.shift();
-  if (args.length > 1 || args[0]?.startsWith('-')) throw new Error('usage: [--out DIR] [--json]');
-  const result = build({ out: args[0] });
-  console.log(process.argv.includes('--json') ? JSON.stringify(result)
-    : `${result.changed ? '生成完了' : '変更なし'} (${result.files} 件)`);
+  if (args.length > 1 || args[0]?.startsWith('-')) throw new Error('usage: [--out DIR | --preview-private] [--json]');
+  const result = build({ out: args[0], previewPrivate });
+  const detail = result.reason ? '（公開版を使用・' + result.reason + '）' : '';
+  console.log(previewPrivate || process.argv.includes('--json') ? JSON.stringify(result)
+    : `${result.changed ? '生成完了' : '変更なし'} (${result.files} 件)` + detail);
 }

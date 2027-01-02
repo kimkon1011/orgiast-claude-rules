@@ -162,6 +162,11 @@ test('配信元の未ステージ・ステージ済み・未追跡・無視対�
   const put = (file, body) => fs.writeFileSync(path.join(f.repo, file), body);
   put('other.md', '対象外');
   put('kimari/data.json', '{}');
+  fs.mkdirSync(path.join(f.repo, 'config'));
+  put('config/rules-source.json', '{"readerEnabled":true}');
+  assert.equal((await f.run()).status, '同期待ち');
+  fs.renameSync(path.join(f.repo, 'config/rules-source.json'), path.join(f.repo, 'config/other.json'));
+  assert.equal((await f.run({ dryRun: true })).status, '公開予定');
   fs.mkdirSync(path.join(f.repo, 'kimari/sub'));
   put('kimari/sub/note.md', '対象外');
   for (const dir of ['portable-knowhow', 'protocols', 'rules']) {
@@ -267,7 +272,11 @@ test('CLI はローカルの origin/main と照合し、dry-run だけでも JSO
   const stdout = execFileSync(process.execPath, [fileURLToPath(new URL('./kimari-reader-sync.mjs', import.meta.url)),
     '--repo', f.repo, '--out', f.out, '--dry-run'], { windowsHide: true, env: { ...process.env, KIMARI_READER_MASK_FILE: f.maskFile }, encoding: 'utf8' });
   assert.ok(!stdout.includes(f.key) && !stdout.includes('https://'));
-  assert.equal(JSON.parse(stdout).status, '公開予定');
+  const result = JSON.parse(stdout);
+  assert.equal(result.status, '公開予定');
+  assert.equal(result.source, 'public');
+  assert.equal(result.version, null);
+  assert.deepEqual(result.counts, { adopted: 0, changed: 0, held: 0, generalized: 0, publicOnly: 0, privateOnly: 0 });
 });
 
 test('Windows は vercel.cmd と同じ npm パッケージをシェルなしで起動する', async t => {

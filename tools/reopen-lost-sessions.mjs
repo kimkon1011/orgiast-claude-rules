@@ -38,23 +38,21 @@ export async function fetchWithRetry(url, init, retries = RETRY_MAX, {
 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (nowFn() >= deadline) throw Error('fetchWithRetry deadline exceeded');
+    const delay = RETRY_BASE_MS * Math.pow(2, attempt);
+    let response;
     try {
       const signal = AbortSignal.timeout(timeoutMs);
-      const response = await fetchImpl(url, { ...init, signal });
-      if (response.ok) return response;
-      // 429/503/502 are transient; other 4xx are likely permanent.
-      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
-        return response; // permanent error, don't retry
-      }
-      if (attempt < retries) {
-        await sleep(RETRY_BASE_MS * Math.pow(2, attempt));
-        continue;
-      }
-      return response; // last attempt, return whatever we got
-    } catch (e) {
-      if (attempt < retries) await sleep(RETRY_BASE_MS * Math.pow(2, attempt));
-      else throw e;
+      response = await fetchImpl(url, { ...init, signal });
+    } catch (error) {
+      if (attempt >= retries || nowFn() + delay >= deadline) throw error;
+      await sleep(delay);
+      continue;
     }
+    if (response.ok || (response.status !== 429 && response.status < 500) || attempt >= retries) return response;
+    const remaining = deadline - nowFn();
+    if (remaining <= 0) throw Error('fetchWithRetry deadline exceeded');
+    if (delay >= remaining) return response;
+    await sleep(delay);
   }
   throw Error('fetchWithRetry exhausted');
 }

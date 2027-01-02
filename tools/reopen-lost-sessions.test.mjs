@@ -2443,6 +2443,38 @@ test('fetchWithRetry: 再試行ごとに新しい signal を使う（古い sign
   assert.notEqual(signals[0], signals[1], 'each retry should get a new signal');
 });
 
+test('fetchWithRetry: 次の試行が期限に間に合わない場合は最後の応答・例外を保持する', async () => {
+  const response = { ok: false, status: 502 };
+  const error = new Error('network unavailable');
+  for (const failure of [response, error]) {
+    let calls = 0;
+    const result = fetchWithRetry('https://test', {}, 2, {
+      nowFn: () => 100, deadline: 1100,
+      fetchImpl: async () => {
+        calls++;
+        if (failure === error) throw error;
+        return failure;
+      },
+    });
+    if (failure === error) await assert.rejects(result, e => e === error);
+    else assert.equal(await result, response);
+    assert.equal(calls, 1);
+  }
+});
+
+test('fetchWithRetry: 待機後も期限内なら一時障害から復帰できる', async () => {
+  let calls = 0;
+  const result = await fetchWithRetry('https://test', {}, 2, {
+    nowFn: () => 100, deadline: 1101,
+    fetchImpl: async () => {
+      if (++calls === 1) throw new Error('fetch failed');
+      return { ok: true };
+    },
+  });
+  assert.ok(result.ok);
+  assert.equal(calls, 2);
+});
+
 test('fetchWithRetry: deadline 超過で throw', async () => {
   let clock = 0;
   await assert.rejects(fetchWithRetry('https://test', {}, 1, {

@@ -33,6 +33,24 @@ export const exclusions = [
   ['参照のみ', /上の(?:質問|[\d一二三四五六七八九十]+(?:点|件|つ)|全文|判断|どちら|内容|選択肢|問い|回答)/],
 ];
 
+function substance(text) {
+  return text.split('\n').slice(1).map(line => line.trim())
+    .filter(line => line && !/^(?:[(（](?:元の約束|次の手)|(?:原因|対処|自動起票)[:：])/.test(line))
+    .join('\n');
+}
+
+function missingItems(text, normalized, rangeEnd) {
+  const count = normalized.match(/次の([\d一二三四五六七八九十]+)(?:件|枚|点|つ)/)?.[1] ?? rangeEnd;
+  if (!count) return false;
+  const digits = count.replace(/[一二三四五六七八九]/g, c => '一二三四五六七八九'.indexOf(c) + 1);
+  const [tens, ones] = digits.split('十');
+  const expected = ones == null ? Number(digits) : Number(tens || 1) * 10 + Number(ones);
+  // 丸数字は NFKC で普通の数字になるので元の行で数える。
+  const items = text.split('\n').filter(line =>
+    /^(?:・|[-－](?![-－])|[0-9０-９]+[.．]|[（(][0-9０-９]+[)）]|[①-⑳])\s*\S/.test(line.trim().replace(/^\*\*/, '')));
+  return items.length < expected;
+}
+
 function deadline(text, created) {
   const base = new Date(created + 9 * 3600_000);
   let due = Infinity;
@@ -64,6 +82,13 @@ export function selectAsks(rows, now = Date.now(), displayed = new Set()) {
     const normalized = text.normalize('NFKC');
     const reason = exclusions.find(([, re]) => re.test(normalized));
     if (reason) { skip(reason[0]); continue; }
+    const first = normalized.split('\n', 1)[0];
+    const rangeEnd = first.match(/(?<![\w./-])1\s*[〜~-]\s*(\d+)(?![\w./-]|月|日|時|年)/)?.[1];
+    // 「承認済み 0件」のような集計は回答対象を指していない。
+    const reference = rangeEnd || /受信箱|kim-inbox|カード|[1-9一二三四五六七八九十][\d一二三四五六七八九十]*(?:件|枚|点|つ)/i.test(first);
+    if ((reference && !substance(text))
+        || /(?:全文|本文|中身|詳細|送信文).{0,20}(?:受信箱|kim-inbox|カード|別紙|別のカード)に(?:あります|ある|載せ)/i.test(normalized)
+        || missingItems(text, normalized, rangeEnd)) { skip('参照のみ'); continue; }
     if (kindPromotedFrom !== 'info' && !/よい(?:です)?か|はい[\/・]いいえ|許可して|承認/.test(normalized)) { skip('問いなし'); continue; }
     const due = deadline(normalized, created);
     if (due < now) { skip('期限切れ'); continue; }

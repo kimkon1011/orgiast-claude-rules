@@ -88,11 +88,22 @@ export function normalizeRow(row = {}, { validateRequired = true } = {}) {
   return out;
 }
 
+export const MAX_CELL_CHARS = 45_000;
+
+export function safePrefix(text, limit) {
+  if (text.length <= limit) return text;
+  const end = /[\uD800-\uDBFF]/.test(text[limit - 1]) ? limit - 1 : limit;
+  return text.slice(0, end);
+}
+
 export function rowToValues(row) {
   const n = normalizeRow(row, { validateRequired: false });
   return FIELDS.map((f) => {
     const v = n[f];
-    return v == null ? '' : String(v);
+    const text = v == null ? '' : String(v);
+    if (text.length <= MAX_CELL_CHARS) return text;
+    const suffix = `…（長すぎるため省略・全${text.length}字）`;
+    return safePrefix(text, MAX_CELL_CHARS - suffix.length) + suffix;
   });
 }
 

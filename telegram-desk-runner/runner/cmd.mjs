@@ -9,13 +9,13 @@ import { validCommand, redact, tail } from '../src/commands.js';
 import { knownPc } from '../src/routing.js';
 
 const usage = `使い方: node runner/cmd.mjs <pc> <ping|status|log-tail|sync-now|poke-runner|recover> [--name runner] [--lines 40] [--wait 秒] [--json] [--no-fallback]
-  recover は診断・復旧を実行します。--diagnose-only で診断のみ。待ち時間は既定で recover が155秒、ほかは75秒です。
-  node runner/cmd.mjs stalls [--json] で停止中・未導入のPCを表示します。`;
+  recover は診断・復旧を実行します。--diagnose-only で診断のみ。待ち時間は既定で recover が215秒、ほかは75秒です。
+  node runner/cmd.mjs stalls [--login-soon] [--json] で停止中・未導入のPCを表示します。--login-soon でログイン期限が72時間以内のPCも含めます。`;
 
-async function showStalls(json, env = process.env) {
+async function showStalls(json, loginSoon, env = process.env) {
   try {
     const call = createClient({ endpoint:env.WORKER_URL, secret:env.WORKER_SECRET || env.RUNNER_SECRET });
-    const rows = await call('stalls',{},AbortSignal.timeout(15000));
+    const rows = await call('stalls',loginSoon ? {loginSoon:true} : {},AbortSignal.timeout(15000));
     if (!Array.isArray(rows)) throw Error();
     if (json) console.log(JSON.stringify(rows));
     else if (!rows.length) console.log('停止中・未導入のPCはありません');
@@ -57,7 +57,7 @@ async function fallback(pc,env,exists,start) {
   } catch { return { fallback:true, note:'代わりの指示ツールを起動できませんでした' }; }
 }
 
-export async function runCmd({ pc, kind, args = {}, waitSec = kind === 'recover' ? 155 : 75, noFallback = false, env = process.env,
+export async function runCmd({ pc, kind, args = {}, waitSec = kind === 'recover' ? 215 : 75, noFallback = false, env = process.env,
   call, now = Date.now, wait = sleep, save = record, start, exists = path => stat(path).then(s => s.isFile(),() => false) }) {
   if (kind === 'log-tail') args = { name:'runner', ...args };
   if (!knownPc(pc) || !validCommand(kind,args) || !Number.isSafeInteger(waitSec) || waitSec < 1 || waitSec > 2147483)
@@ -115,15 +115,15 @@ if (import.meta.main) {
   try {
     const { positionals, values:v } = parseArgs({ allowPositionals:true, options:{
       lines:{type:'string'}, name:{type:'string'}, wait:{type:'string'}, json:{type:'boolean'},
-      'diagnose-only':{type:'boolean'}, 'no-fallback':{type:'boolean'}, help:{type:'boolean',short:'h'},
+      'login-soon':{type:'boolean'}, 'diagnose-only':{type:'boolean'}, 'no-fallback':{type:'boolean'}, help:{type:'boolean',short:'h'},
     } });
     if (v.help) console.log(usage);
     else if (positionals.length === 1 && positionals[0] === 'stalls') {
-      if (Object.keys(v).some(k => k !== 'json')) throw Error();
-      await showStalls(v.json);
+      if (Object.keys(v).some(k => k !== 'json' && k !== 'login-soon')) throw Error();
+      await showStalls(v.json,v['login-soon']);
     }
     else {
-      if (positionals.length !== 2) throw Error();
+      if (positionals.length !== 2 || v['login-soon']) throw Error();
       const args = {};
       if (v['diagnose-only']) args.diagnoseOnly = true;
       if (v.name !== undefined) args.name = v.name;

@@ -1,3 +1,5 @@
+import { cycleState } from './cycle-state.js';
+
 // 同期のコールバックには取引開始時のスナップショットを渡す。
 // 読む範囲を指定できる。指定漏れを「記録なし」として扱わない。
 function apply(rows, fn, { buckets, eventId }) {
@@ -59,29 +61,30 @@ export function postgresStore({ connectionString = process.env.DATABASE_URL, poo
   }
   let initialized = false;
   return {
+    cycleDeadlines:true,
     // tick の空振りではテーブル初期化・ロック・履歴の転送を避け、1回の SELECT だけで判定する。
     async inspectCycle(now) {
       const client = await connect();
       try {
         const { rows: [state] } = await client.query(`SELECT
           (SELECT value::jsonb FROM desk_records WHERE bucket='noticeClock' AND key='slot') AS "lastSlot",
-          EXISTS (SELECT 1 FROM desk_records WHERE bucket='waits'
-            AND (value::jsonb->>'partsDue')::bigint <= $1) AS "partsDue",
+          (SELECT value::jsonb FROM desk_records WHERE bucket='daily' AND key='sent') AS sent,
+          (SELECT min((value::jsonb->>'partsDue')::bigint) FROM desk_records WHERE bucket='waits') AS parts,
           EXISTS (SELECT 1 FROM desk_records WHERE bucket='pending') AS pending,
+          EXISTS (SELECT 1 FROM desk_records WHERE bucket='noticeQueue') AS notices,
           EXISTS (SELECT 1 FROM desk_records WHERE bucket IN ('rows','internal') AND
             (value::jsonb->>'status'='依頼中' OR value::jsonb->>'statusReason'='心拍切れ')) AS ready,
-          EXISTS (SELECT 1 FROM desk_records WHERE bucket='incidents' AND value::jsonb->>'status'<>'反映済み'
-            AND value::jsonb->>'dueAt' <= $2) AND NOT EXISTS
-            (SELECT 1 FROM desk_records WHERE bucket='daily' AND key='sent' AND value=$3) AS overdue,
-          EXISTS (SELECT 1 FROM desk_records WHERE bucket='outbox') OR
-          EXISTS (SELECT 1 FROM desk_records l JOIN desk_records r ON r.bucket IN ('rows','internal') AND r.key=l.key
-            WHERE l.bucket='leases' AND (l.value::jsonb->>'expires')::bigint <= $1
-            AND (l.value::jsonb->>'awaitingPickup') IS DISTINCT FROM 'true'
-            AND r.value::jsonb->>'status'='作業中') AS busy`, [now, new Date(now).toISOString(), JSON.stringify(new Date(now + 9 * 3600_000).toISOString().slice(0,10).replaceAll('-', ''))]);
-        return { ...state, busy: state.busy || state.pending };
+          (SELECT min(value::jsonb->>'dueAt') FROM desk_records WHERE bucket='incidents'
+            AND value::jsonb->>'status'<>'反映済み') AS incident,
+          EXISTS (SELECT 1 FROM desk_records WHERE bucket='outbox') AS outbox,
+          (SELECT min((l.value::jsonb->>'expires')::bigint) FROM desk_records l
+            JOIN desk_records r ON r.bucket IN ('rows','internal') AND r.key=l.key
+            WHERE l.bucket='leases' AND (l.value::jsonb->>'awaitingPickup') IS DISTINCT FROM 'true'
+            AND r.value::jsonb->>'status'='作業中') AS expiry`);
+        return cycleState(state,now);
       } catch (error) {
         // 初回の保存前にはテーブル自体がない。
-        if (error.code === '42P01') return { pending: false, ready: false, busy: false };
+        if (error.code === '42P01') return { pending: false, ready: false, busy: false, until:Infinity };
         throw error;
       } finally {
         client.release();

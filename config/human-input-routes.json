@@ -10,7 +10,7 @@
     },
     {
       "id": "saved-login",
-      "description": "1Password・Secure Vault・Chrome 保存ログイン"
+      "description": "1Password だけ（R-1674：試すのは1回。入れないときは他の保存ログインを試さず1Passwordを直す）"
     },
     {
       "id": "mail-reset",

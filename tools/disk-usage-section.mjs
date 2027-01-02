@@ -210,7 +210,7 @@ export function loadOrScanTopFolders({
     try {
       const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
       const age = now.getTime() - new Date(cache.at).getTime();
-      if (Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
+      if (Number.isFinite(age) && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
         return sortAndLimitTopFolders(cache.top);
       }
     } catch {
@@ -254,7 +254,7 @@ export function runCli(argv = process.argv.slice(2), { now = new Date(), getDriv
     try {
       const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
       const age = now.getTime() - new Date(cache.at).getTime();
-      if (Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
+      if (Number.isFinite(age) && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
         const markdown = formatDiskUsageMarkdown({ drives, top: sortAndLimitTopFolders(cache.top), now, error });
         mkdirSync(toolsDir, { recursive: true });
         const outputPath = join(toolsDir, `disk-${pc}-section.md`);

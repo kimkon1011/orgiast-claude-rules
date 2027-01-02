@@ -15,6 +15,7 @@ import { hasModelWarning, isLaneIncompatible, modelWarningRemainder } from './li
 export { isLaneIncompatible } from './lib/lane-incompatible.mjs';
 import { GATEWAY_MODELS, OPENROUTER_BASE } from './provider-routing.mjs';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -509,72 +510,77 @@ export function isCodexAuthFailure(result, promptText = '') {
   return detectCodexAuthFailure(result.output, result.stderr, promptText);
 }
 
-// .claude/.codex は codex-do 自身が台帳やクールダウンを書く場所なので作業の変更とみなさない
-const SNAPSHOT_EXCLUDE = new Set(['.git', 'node_modules', '.next', 'dist', '.claude', '.codex']);
+// 依存物・生成物と自分の台帳は再帰しない。除外ディレクトリにある追跡済みの
+// 設定・ソースだけは index からパスを拾う。Git 管理外や .gitignore 配下の作業も比較する。
+const SNAPSHOT_EXCLUDE = new Set(['node_modules', '.next', 'dist', '.claude', '.codex', '.venv', '__pycache__', '.cache']);
+const SNAPSHOT_HASH_MAX_BYTES = 1024 * 1024;
 
-// ファイルシステム上の mtime/size ハッシュを取得する。git の管理外（.gitignore 配下など）の
-// 変更も検出するため、git diff だけでは不十分なケースで使う（2026-11-16 実測:
-// keiri-hub/scratch/ が .gitignore 配下で git 差分0件のため、Codex の修正が空diff扱いに
-// なった）。非 git リポジトリでも同じロジックでスナップショットを取る。
-function captureFsHash(cwd) {
-  try {
-    const lines = [];
-    let count = 0;
-
-    function walk(dir) {
-      if (count >= 5000) return;
-      let entries;
-      try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
-      } catch {
-        return;
+export function captureWorkingTree(cwd) {
+  const files = new Map();
+  const excluded = new Set();
+  function capture(rel) {
+    const file = path.join(cwd, rel);
+    try {
+      const stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink()) {
+        files.set(rel, 'link:' + fs.readlinkSync(file));
+      } else if (stat.isFile()) {
+        files.set(rel, stat.size > SNAPSHOT_HASH_MAX_BYTES
+          ? `stat:${stat.size}:${stat.mtimeMs}`
+          : createHash('sha256').update(fs.readFileSync(file)).digest('hex'));
       }
-      for (const entry of entries) {
-        if (SNAPSHOT_EXCLUDE.has(entry.name)) continue;
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walk(fullPath);
-          if (count >= 5000) return;
-        } else if (entry.isFile()) {
-          count++;
-          if (count > 5000) return;
-          let rel = path.relative(cwd, fullPath).replace(/\\/g, '/');
-          try {
-            const stat = fs.statSync(fullPath);
-            lines.push(`${rel}:${stat.size}:${stat.mtimeMs}`);
-          } catch {
-            lines.push(`${rel}:unknown:unknown`);
-          }
+    } catch (error) {
+      if (error.code !== 'ENOENT') files.set(rel, 'unreadable');
+    }
+  }
+
+  function walk(dir) {
+    let entries;
+    try { entries = fs.readdirSync(path.join(cwd, dir), { withFileTypes: true }); }
+    catch { return; }
+    for (const entry of entries) {
+      if (entry.name === '.git') continue;
+      const rel = dir ? dir + '/' + entry.name : entry.name;
+      if (entry.isDirectory()) {
+        if (SNAPSHOT_EXCLUDE.has(entry.name)) excluded.add(rel);
+        else walk(rel);
+      } else if (entry.isFile() || entry.isSymbolicLink()) {
+        capture(rel);
+      }
+    }
+  }
+
+  walk('');
+  if (excluded.size && isInsideGitRepo(cwd)) {
+    const tracked = spawnSync('git', ['-C', cwd, 'ls-files', '--cached', '-z'], {
+      windowsHide: true, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+    });
+    if (tracked.status === 0) {
+      for (const rel of tracked.stdout.split('\0')) {
+        const parts = rel.split('/');
+        for (let i = 1; i < parts.length; i++) {
+          if (excluded.has(parts.slice(0, i).join('/'))) { capture(rel); break; }
         }
       }
     }
-
-    walk(cwd);
-    lines.sort();
-    return lines.join('\n');
-  } catch (err) {
-    return '';
   }
+  return files;
 }
 
-export function snapshotWorkingTree(cwd, spawnImpl = spawnSync) {
-  try {
-    const gitCheck = spawnImpl('git', ['-C', cwd, 'rev-parse', '--is-inside-work-tree'], { windowsHide: true, encoding: 'utf8' });
-    if (gitCheck && gitCheck.status === 0) {
-      const diff = spawnImpl('git', ['-C', cwd, 'diff', 'HEAD', '--no-ext-diff', '--no-textconv'], { windowsHide: true, encoding: 'utf8' }).stdout || '';
-      const status = spawnImpl('git', ['-C', cwd, 'status', '--porcelain'], { windowsHide: true, encoding: 'utf8' }).stdout || '';
-      const head = spawnImpl('git', ['-C', cwd, 'rev-parse', 'HEAD'], { windowsHide: true, encoding: 'utf8' }).stdout || '';
-      // filesystem mtime/size ハッシュを追加。git 管理外（.gitignore 配下）の変更も検出する。
-      // git diff/status だけでは .gitignore 配下のファイル作成・変更が差分0件になるため
-      // （2026-11-16 実測: keiri-hub/scratch/）、ハッシュも一緒に含める。
-      const fsHash = captureFsHash(cwd);
-      return `${head}\n${diff}\n${status}\n---fs-hash---\n${fsHash}`;
-    }
-  } catch (err) {
-    // Fall through
-  }
+// 比較用の文字列を返す公開 API は維持する。CLI では Map のまま差分を取り直す。
+export function snapshotWorkingTree(cwd) {
+  return JSON.stringify([...captureWorkingTree(cwd)].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+}
 
-  return captureFsHash(cwd);
+export function changedWorkingTreeFiles(before, after) {
+  const changed = [];
+  for (const [file, digest] of after) {
+    if (before.get(file) !== digest) changed.push(file);
+  }
+  for (const file of before.keys()) {
+    if (!after.has(file)) changed.push(file);
+  }
+  return changed.sort();
 }
 
 // 指示文が編集を求めているかを kind と文面の両方で判定する。
@@ -695,7 +701,7 @@ export function decideExecutionPolicy({ instruction = '', noFallback = false, al
 }
 
 // A zero exit code alone does not prove that an implementation was delivered.
-export function cheapFirstFailureReason({ kind, result, treeChanged, irreversible = false }) {
+export function cheapFirstFailureReason({ kind, result, treeChanged, irreversible = false, wantedEdit = kind === 'implement' }) {
   const combined = `${result.output || ''}\n${result.stderr || ''}`;
   // Cursor Agent imports Claude Code hooks from ~/.claude/settings.json. On Windows it can
   // run their PowerShell-prefixed command through bash, reject every tool, then still exit 0.
@@ -717,20 +723,23 @@ export function cheapFirstFailureReason({ kind, result, treeChanged, irreversibl
   // Replacement characters, invalid controls and common UTF-8-as-Latin-1 sequences.
   if (/[\uFFFD\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.test(output)
     || /(?:Ã.|Â.|â[\u0080-\u00BF€]|ðŸ){2,}/u.test(output)) return 'garbled_output';
-  if (!irreversible && kind === 'implement' && !treeChanged) return 'no_changes';
+  if (!irreversible && wantedEdit && !treeChanged) return 'no_changes';
   return '';
 }
 
 // openrouter-free / openrouter-code の成功は、空差分・構文・関連テストを見て次候補へ落とす。
-export function assessFallbackQuality({ backendName, taskKind, diffText = '', output = '', cwd, spawnImpl = spawnSync, existsImpl = fs.existsSync } = {}) {
+export function assessFallbackQuality({ backendName, taskKind, wantedEdit = taskKind === 'implement', changedFiles, diffText = '', output = '', cwd, spawnImpl = spawnSync, existsImpl = fs.existsSync } = {}) {
   if (backendName !== 'openrouter-free' && backendName !== 'openrouter-code') return '';
-  const expectsEdit = backendName === 'openrouter-code' || taskKind === 'implement' || taskKind === 'verify';
-  if (expectsEdit && !String(diffText || '').trim()) return 'empty_diff';
-  if (!expectsEdit && !String(output || '').trim() && !String(diffText || '').trim()) return 'empty_output';
+  const changed = changedFiles ? changedFiles.length > 0 : Boolean(String(diffText || '').trim());
+  if (wantedEdit && !changed) return 'empty_diff';
+  if (!changed) return String(output || '').trim() ? '' : 'empty_output';
   if (!cwd) return '';
-  const listed = spawnImpl('git', ['-C', cwd, 'diff', '--name-only', 'HEAD'], { encoding: 'utf8', windowsHide: true });
-  const untracked = spawnImpl('git', ['-C', cwd, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8', windowsHide: true });
-  const files = `${listed?.stdout || ''}\n${untracked?.stdout || ''}`.split(/\r?\n/).map((line) => line.trim()).filter((file) => /\.(?:mjs|cjs|js)$/.test(file));
+  if (!changedFiles) {
+    const listed = spawnImpl('git', ['-C', cwd, 'diff', '--name-only', 'HEAD'], { encoding: 'utf8', windowsHide: true });
+    const untracked = spawnImpl('git', ['-C', cwd, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8', windowsHide: true });
+    changedFiles = `${listed?.stdout || ''}\n${untracked?.stdout || ''}`.split(/\r?\n/);
+  }
+  const files = changedFiles.filter(file => /\.(?:mjs|cjs|js)$/.test(file));
   for (const file of files) {
     const abs = path.resolve(cwd, file);
     if (!existsImpl(abs)) continue;
@@ -748,12 +757,8 @@ export function assessFallbackQuality({ backendName, taskKind, diffText = '', ou
 }
 
 export function shouldFlagEmptyFallbackDiff({ executorName, wantedEdit, timedOut, diffText, treeChanged }) {
-  if (treeChanged === true) {
-    return false;
-  }
-  // diffText は spawnSync の stdout。spawn に失敗すると null が来るので String() で畳む
-  // (ここで例外を投げると「無音の故障」を検知する側が落ちて本末転倒になる)
-  return executorName === 'fallback' && wantedEdit && !timedOut && !String(diffText || '').trim();
+  const changed = treeChanged ?? Boolean(String(diffText || '').trim());
+  return executorName === 'fallback' && wantedEdit && !timedOut && !changed;
 }
 
 // 指示本文は execute() が stdin へ流す。argv には短いマーカーだけ渡す（長文を argv に載せると
@@ -1443,28 +1448,14 @@ export function resolveFallbackBackends(homeDir, options = {}) {
   return withCursorAgentFirst(uniqueBackendsByName(ordered.map((backend) => acceptBackend(backend)).filter(Boolean)));
 }
 
-export function detectOutsideScopeChanges(beforePorcelain, afterPorcelain, instructionText) {
-  if (!beforePorcelain && !afterPorcelain) return [];
-  const parseFiles = (text) => {
-    const files = new Set();
-    for (const line of (text || '').split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      // Porcelain: XY<space> path (columns 0-1 = status, column 2 = space, column 3+ = path)
-      const path = trimmed.slice(2).trim().replace(/\\/g, '/');
-      if (path) files.add(path);
-    }
-    return files;
-  };
-  const before = parseFiles(beforePorcelain);
-  const after = parseFiles(afterPorcelain);
-  // Files newly changed by this run (in after but not in before)
-  const changed = [];
-  for (const file of after) {
-    if (!before.has(file)) changed.push(file);
+export function detectOutsideScopeChanges(changedFiles, instructionText, legacyInstruction) {
+  // 旧 API の porcelain 文字列を渡す呼び出し元との互換。実行時は比較済みのパスを受け取る。
+  if (legacyInstruction !== undefined) {
+    const paths = text => new Map(text.split(/\r?\n/).filter(Boolean).map(line => [line.slice(3), true]));
+    changedFiles = changedWorkingTreeFiles(paths(changedFiles), paths(instructionText));
+    instructionText = legacyInstruction;
   }
-  // Filter out paths that are in-scope (path or parent directory appears in instruction text)
-  return changed.filter(file => !isPathInScope(file, instructionText));
+  return changedFiles.filter(file => !isPathInScope(file, instructionText));
 }
 
 function isPathInScope(filePath, instructionText) {
@@ -2075,14 +2066,12 @@ if (useCodex) {
 
 // 実行前の作業ツリーを控える。未コミット差分が常時あるリポでは diff が空にならず、
 // 下の「空diffなら書き込めていない」判定が一度も発火しないため（2026-09-03 実害）。
-const treeSnapshot = () => snapshotWorkingTree(cwd);
-const treeBefore = treeSnapshot();
+// 同じ試行の検証・件数表示では同じ観測結果を使い、大きなツリーの再走査を避ける。
+let currentTree;
+const treeSnapshot = () => currentTree ??= captureWorkingTree(cwd);
+const treeBefore = useCodex ? treeSnapshot() : null;
+const changesSince = (before) => changedWorkingTreeFiles(before, treeSnapshot());
 shrinkSnapshots = snapshotShrinkGuardFiles(instruction, { cwd, home });
-let porcelainBefore = '';
-try {
-  const porcelainResult = spawnSync('git', ['-C', cwd, 'status', '--porcelain'], { windowsHide: true, encoding: 'utf8' });
-  if (porcelainResult.status === 0) porcelainBefore = (porcelainResult.stdout || '');
-} catch {}
 // kind=verify/investigate/classify/summarize は読み取り専用の依頼なので、文面に「修正」等が
 // 入っていても編集を要求していない。文面だけで判定すると「〜を修正したか検証して」が wantedEdit に
 // なり、空diff→codex の不要な astra 昇格→gemini fallback まで走って failure として台帳に残る
@@ -2103,6 +2092,7 @@ if (cheapFirst) {
 
 
 function execute(command, commandArgs, options = {}) {
+  currentTree = undefined;
   if (command === process.execPath && commandArgs.some(arg => /(?:^|[\\/])(?:llm-ask|codex-do|cheap-code)\.mjs$/.test(arg))) {
     options = { ...options, env: { ...process.env, ...options.env, ORGIAST_CALLER: 'codex-do.mjs' } };
   }
@@ -2435,12 +2425,11 @@ async function tryCheapFirstFallback() {
     const exhausted = isBackendExhausted(res.output, res.stderr) || (backend.kind === 'cheap-code' && res.status === 3);
     const laneIncompatible = isLaneIncompatible(res.output, res.stderr, res.status);
     const dec = shouldAdvanceToNextBackend({ timedOut: res.timedOut === true, status: res.status, exhausted, cliMissing, aborted: Boolean(res.aborted), laneIncompatible });
-    const diffNow = dec.outcome === 'ok' && (backend.name === 'openrouter-free' || backend.name === 'openrouter-code')
-      ? spawnSync('git', ['-C', cwd, 'diff', '--stat'], { windowsHide: true, encoding: 'utf8' })
-      : null;
-    const quality = diffNow ? assessFallbackQuality({ backendName: backend.name, taskKind, diffText: diffNow.stdout, output: res.output, cwd }) : '';
+    const changedFiles = dec.outcome === 'ok' ? changesSince(backendTreeBefore) : [];
+    const quality = dec.outcome === 'ok'
+      ? assessFallbackQuality({ backendName: backend.name, wantedEdit, changedFiles, output: res.output, cwd }) : '';
     const invalid = dec.outcome === 'ok' ? (quality || cheapFirstFailureReason({
-      kind: taskKind, result: res, treeChanged: backendTreeBefore.trim() !== treeSnapshot().trim(), irreversible,
+      kind: taskKind, result: res, treeChanged: changedFiles.length > 0, irreversible, wantedEdit,
     })) : '';
     const outcome = quality ? 'quality_fail' : (invalid || dec.outcome);
     if (outcome === 'incompatible') {
@@ -2499,7 +2488,7 @@ async function tryCursorDefaultFirst() {
   const invalid = res.timedOut || res.status !== 0
     ? ''
     : cheapFirstFailureReason({
-      kind: taskKind, result: res, treeChanged: backendTreeBefore.trim() !== treeSnapshot().trim(), irreversible,
+      kind: taskKind, result: res, treeChanged: changesSince(backendTreeBefore).length > 0, irreversible, wantedEdit,
     });
   const outcome = res.timedOut ? 'timeout' : invalid ? invalid : (res.status === 0 ? 'ok' : `exit_${res.status}`);
   if (invalid) {
@@ -2692,7 +2681,7 @@ async function executeCodex() {
   // out=0 だけでは「何も実行されなかった」と区別できないため、作業証跡を台帳へ残す。
   const completedWorkWithoutFinal = result?.timedOut !== true && Number(result?.status) !== 0
     && (result?.outputChars || 0) === 0 && seconds >= FAST_FAIL_SECS
-    && (treeBefore.trim() !== treeSnapshot().trim() || Boolean(verifyExternalWork({
+    && (changesSince(treeBefore).length > 0 || Boolean(verifyExternalWork({
       output: `${result?.output || ''}\n${result?.stderr || ''}`, cwd, started,
       status: result?.status, timedOut: result?.timedOut,
     })));
@@ -2713,7 +2702,7 @@ function hasExternalWork(result) {
 const failureReason = (result, resultOutput = '', instructionText = '') => {
   if (result.timedOut) return 'timedOut';
   if (result.status !== 0) return `exit_${result.status}`;
-  if (wantedEdit && treeBefore.trim() === treeSnapshot().trim() && !hasExternalWork(result)) {
+  if (wantedEdit && changesSince(treeBefore).length === 0 && !hasExternalWork(result)) {
     // 指示文に中止条件があり、Codex がそれに従って意図的に中止した場合は成功扱い。
     // フォールバックさせると禁止事項を破る代替AIに渡るリスクがある（PR #2510）。
     if (isIntentionalAbort(resultOutput || result.output || '', instructionText)) return '';
@@ -2724,6 +2713,7 @@ const failureReason = (result, resultOutput = '', instructionText = '') => {
 let quotaCheck;
 let quotaResetUntil = 0;
 let escalationFailed = false;
+let codexEmptyDiff = false;
 let astraRetreated = false;
 let cheapFirstFallbackDone = false;
 const preferCursorDefault = shouldPreferCursorAgent({
@@ -2801,6 +2791,7 @@ while (!(cheapFirstFallbackDone && executorName === 'fallback')) {
     selectedLane = { slug: ASTRA, effort: 'high', reason: `escalated:${failure}` };
     continue;
   }
+  codexEmptyDiff = failure === 'empty_diff';
   escalationFailed = escalated && Boolean(failure);
   if (escalationFailed && result.status === 0) result.status = 1;
   break;
@@ -2825,6 +2816,7 @@ function checkShrinkGuard() {
       shrinkWarnings.add(warning);
       continue;
     }
+    currentTree = undefined;
     const reason = `shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`;
     console.error(`[codex-do] ${reason}`);
     firstRestoreReason ??= reason;
@@ -2993,6 +2985,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         }
         if (backend.kind === 'gemini' && !reserveGeminiLaunch(home, { cwd })) continue;
         const attemptStarted = Date.now();
+        const backendTreeBefore = treeSnapshot();
         lastBackend = backend;
         console.log(`[codex-do] fallback backend=${backend.name} model=${backend.model}`);
         result = backend.kind === 'gemini'
@@ -3089,7 +3082,8 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         // 実装系指示で終了コード 0 でも変更ファイルが 0 件の場合は「変更なし」として次のバックエンドへ進む
         // （2026-11-11 実測: openrouter-free が「実装完了」と答えて変更0件）。
         // 末尾のバックエンドではスキップせず、後続の shouldFlagEmptyFallbackDiff に任せる（既存テスト互換）。
-        const treeUnchangedNow = wantedEdit && !result.timedOut && treeBefore.trim() === treeSnapshot().trim() && !hasExternalWork(result);
+        const changedFiles = outcome === 'ok' ? changesSince(backendTreeBefore) : [];
+        const treeUnchangedNow = wantedEdit && !result.timedOut && !changedFiles.length && !hasExternalWork(result);
         if (!isLast && outcome === 'ok' && treeUnchangedNow) {
           const lastEntry = fallbackChain.at(-1);
           if (lastEntry) lastEntry.outcome = 'no_changes';
@@ -3098,8 +3092,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
           continue;
         }
         if (outcome === 'ok' && (backend.name === 'openrouter-free' || backend.name === 'openrouter-code')) {
-          const diffNow = spawnSync('git', ['-C', cwd, 'diff', '--stat'], { windowsHide: true, encoding: 'utf8' });
-          const quality = assessFallbackQuality({ backendName: backend.name, taskKind, diffText: diffNow.stdout, output: result.output, cwd });
+          const quality = assessFallbackQuality({ backendName: backend.name, wantedEdit, changedFiles, output: result.output, cwd });
           if (quality) {
             const lastEntry = fallbackChain.at(-1);
             if (lastEntry) lastEntry.outcome = 'quality_fail';
@@ -3122,7 +3115,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
       // 非ゼロに矯正する（次の節で樹木不変＋wantedEdit の判定が走り result.status=1 になるが、
       // shouldAdvanceToNextBackend が status=0 で advance=false を返すとループがここまで来ない
       // ケースをカバーするため、確実に非ゼロにする）。
-      if (wantedEdit && !fallbackBackend && treeBefore.trim() === treeSnapshot().trim() && !hasExternalWork(result)) {
+      if (wantedEdit && !fallbackBackend && changesSince(treeBefore).length === 0 && !hasExternalWork(result)) {
         result.status = 1;
       }
     }
@@ -3140,11 +3133,16 @@ if (restoreReason) {
 function collectWorktreeDiffForScan(cwd) {
   const tracked = spawnSync('git', ['-C', cwd, 'diff', 'HEAD'], { windowsHide: true, encoding: 'utf8' });
   const parts = [String(tracked.stdout || '')];
-  const untracked = spawnSync('git', ['-C', cwd, 'ls-files', '--others', '--exclude-standard'], { windowsHide: true, encoding: 'utf8' });
-  for (const file of String(untracked.stdout || '').split(/\r?\n/)) {
+  // .gitignore がない作業場所でも依存パッケージ全体を本文に展開しない。
+  const untracked = spawnSync('git', ['-C', cwd, 'ls-files', '--others', '--exclude-standard', '--exclude=node_modules/', '--exclude=.venv/', '-z'], { windowsHide: true, encoding: 'utf8' });
+  for (const file of String(untracked.stdout || '').split('\0')) {
     if (!file.trim()) continue;
     let content = '';
-    try { content = fs.readFileSync(path.join(cwd, file), 'utf8'); } catch { continue; }
+    const fullPath = path.join(cwd, file);
+    try {
+      if (!fs.lstatSync(fullPath).isFile()) continue;
+      content = fs.readFileSync(fullPath, 'utf8');
+    } catch { continue; }
     parts.push(`--- /dev/null\n+++ b/${file}\n${content.split(/\r?\n/).map(line => `+${line}`).join('\n')}`);
   }
   return parts.join('\n');
@@ -3152,16 +3150,12 @@ function collectWorktreeDiffForScan(cwd) {
 
 const secs = (Date.now() - started) / 1000;
 const reportedFallbackBackend = fallbackBackend ?? lastBackend;
+// git diff --stat は参考表示に限る。未追跡を含まず、実行前からの変更も混じる。
 const diff = spawnSync('git', ['-C', cwd, 'diff', '--stat'], { windowsHide: true, encoding: 'utf8' });
 if (diff.stdout) process.stdout.write(diff.stdout);
-// 範囲外変更の検出と判定表示
-let porcelainAfter = '';
-try {
-  const porcelainResult = spawnSync('git', ['-C', cwd, 'status', '--porcelain'], { windowsHide: true, encoding: 'utf8' });
-  if (porcelainResult.status === 0) porcelainAfter = (porcelainResult.stdout || '');
-} catch {}
-if (porcelainBefore || porcelainAfter) {
-  const outsideChanges = detectOutsideScopeChanges(porcelainBefore, porcelainAfter, prompt);
+const changedFiles = changesSince(treeBefore);
+if (changedFiles.length) {
+  const outsideChanges = detectOutsideScopeChanges(changedFiles, prompt);
   if (outsideChanges.length) {
     process.stderr.write(`[codex-do] 範囲外の変更: ${outsideChanges.join(', ')}\n`);
   } else {
@@ -3180,21 +3174,19 @@ const lastLedgerStatus = (() => {
   } catch {}
   return 'unknown';
 })();
-const diffStatLines = (diff.stdout || '').trim().split('\n').filter(Boolean);
-const numChangedFiles = diffStatLines.length > 0 ? diffStatLines.filter(l => /\|/.test(l)).length : 0;
-process.stderr.write(`[codex-do] 判定: 台帳 status=${lastLedgerStatus} / 変更ファイル ${numChangedFiles} 件 / 終了コード ${result?.status ?? 'null'}（終了コードだけで成否を決めないこと）\n`);
+const numChangedFiles = changedFiles.length;
 // 読み取り専用の質問(説明して/調べて)では空diffが正常なので、指示自体が実装系のときだけ判定する。
 // 「空か」ではなく「この実行で変わったか」を見る。
-const treeUnchanged = treeBefore.trim() === treeSnapshot().trim() && !hasExternalWork(result);
-if (executorName === 'codex') {
-  if (wantedEdit && !result.timedOut && treeUnchanged && /実装|変更|修正|implemented|updated|modified/i.test(result.output || '')) {
-    console.error('🚨 Codex は変更を書き込めていません（read-only サンドボックスの疑い）。WSL 経路で再実行してください');
-    result.status = 1;
-  }
+const treeUnchanged = numChangedFiles === 0 && !(wantedEdit && hasExternalWork(result));
+if (executorName === 'codex' && wantedEdit && !result.timedOut && treeUnchanged
+  && (codexEmptyDiff || /実装|変更|修正|implemented|updated|modified/i.test(result.output || ''))
+  && !isIntentionalAbort(result.output, prompt)) {
+  console.error('🚨 Codex は変更を書き込めていません（read-only サンドボックスの疑い）。WSL 経路で再実行してください');
+  result.status = 1;
 }
 // Gemini は引数を1つ取り違えるだけで使い方(ヘルプ)を出して exit 0 で終わる。
 // DeepSeek / OpenRouter も含め、出力の中身を見ないと「1行も書かずに成功」を見逃す（2026-09-03 実測）。
-if (shouldFlagEmptyFallbackDiff({ executorName, wantedEdit, timedOut: result.timedOut, diffText: diff.stdout, treeChanged: !treeUnchanged })) {
+if (shouldFlagEmptyFallbackDiff({ executorName, wantedEdit, timedOut: result.timedOut, treeChanged: !treeUnchanged })) {
   const printedUsage = /^\s*(Usage|使い方)[:：]|--approval-mode\s+Set the approval mode/m.test(result.output || result.stderr || '');
   const fallbackName = reportedFallbackBackend?.name ?? 'unknown';
   ledgerReason = printedUsage && reportedFallbackBackend?.kind === 'gemini' ? 'fallback_usage_help' : 'empty_diff';
@@ -3203,6 +3195,7 @@ if (shouldFlagEmptyFallbackDiff({ executorName, wantedEdit, timedOut: result.tim
     : `🚨 フォールバック(${fallbackName})は作業ツリーを1行も変更していません。指示が届いたか確認してください`);
   result.status = 1;
 }
+process.stderr.write(`[codex-do] 判定: 台帳 status=${lastLedgerStatus} / 変更ファイル ${numChangedFiles} 件 / 終了コード ${result?.status ?? 'null'}（終了コードだけで成否を決めないこと）\n`);
 if (quotaCheck.matched && executorName === 'fallback' && result?.status !== 0) {
   try { writeCodexCooldown(quotaResetUntil, undefined, 'usage_limit_no_fallback'); } catch {}
 }

@@ -78,6 +78,66 @@ test('英語CSVの引用符と改行・JSON・書式エラー', () => {
   assert.throws(() => parseInput('item\n"abc', '.csv'), /引用符/);
 });
 
+test('区分 契約が固定期限になる', () => {
+  assert.equal(one({ 区分: '契約', needDate: '2027-01-20', LT: 0 }).deadline, '2027-01-20');
+  assert.equal(one({ 区分: '契約', needDate: '2027-01-20', LT: 3 }).deadline, '2027-01-20', '手配日数は無視');
+  assert.equal(one({ 区分: '契約', needDate: '2027-01-20', LT: 0 }).basis, 'fixed');
+});
+
+test('区分 会場が固定期限になる', () => {
+  assert.equal(one({ 区分: '会場', needDate: '2027-02-01', LT: 0 }).deadline, '2027-02-01');
+  assert.equal(one({ 区分: '会場', needDate: '2027-02-01', LT: 5 }).deadline, '2027-02-01');
+  assert.equal(one({ 区分: '会場', needDate: '2027-02-01', LT: 5 }).basis, 'fixed');
+});
+
+test('契約・会場は固定期限を優先し、必要日もなければ未確認', () => {
+  for (const 区分 of ['契約', '会場']) {
+    const row = one({ 区分, 必要日: '2027-01-20', 固定期限: '2027-01-25' });
+    assert.equal(row.deadline, '2027-01-25');
+    assert.equal(row.basis, 'fixed');
+    const missing = one({ 区分, 必要日: '', 固定期限: '' });
+    assert.equal(missing.deadline, '未確認');
+    assert.equal(missing.reason, '必要日なし');
+  }
+});
+
+test('区分 契約で休日なら warning', () => {
+  const row = one({ 区分: '契約', needDate: '2027-01-03', LT: 0 });
+  assert.equal(row.deadline, '2027-01-03');
+  assert.equal(row.warning, '固定期限が休日');
+});
+
+test('区分なしは従来どおり逆算（休日あり）', () => {
+  const row = one({ needDate: '2027-01-20', LT: 3 });
+  assert.equal('category' in row, false);
+  assert.equal(row.deadline, '2027-01-08');
+  assert.equal(row.basis, 'formula');
+  assert.equal(row.shifted, true);
+});
+
+test('ほかの区分は従来どおり逆算（休日あり）', () => {
+  const row = one({ 区分: '物品', needDate: '2027-01-20', LT: 3 });
+  assert.equal(row.deadline, '2027-01-08');
+  assert.equal(row.basis, 'formula');
+  assert.equal(row.shifted, true);
+});
+
+test('区分のある行が1行でもあるとmd/tsvに出る', () => {
+  const result = report([
+    { item: 'A', category: '契約', needDate: '2027-01-20' },
+    { item: 'B', needDate: '2027-01-20', LT: 3 },
+  ], { today });
+  assert.equal(result.rows[0].category, '契約');
+  assert.equal(result.rows[0].deadline, '2027-01-20');
+  const md = formatReport(result, 'md');
+  assert.match(md, /\| 区分 \|/);
+  assert.match(md, /\| 契約 \|/);
+  const tsv = formatReport(result, 'tsv');
+  assert.match(tsv.split('\n')[0], /区分/);
+  const empty = report([{ item: 'C', 区分: ' ' }], { today });
+  for (const format of ['md', 'tsv']) assert.doesNotMatch(formatReport(empty, format), /区分/);
+});
+
 test('CLI --no-shift と終了コード', () => {
   const cli = fileURLToPath(new URL('./event-procure-deadline.mjs', import.meta.url));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });

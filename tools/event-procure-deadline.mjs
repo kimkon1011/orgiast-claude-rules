@@ -48,15 +48,20 @@ function calculate(record, today, shift) {
   const needDate = dateOf(record.必要日 ?? record.needDate);
   const lt = text(record.手配日数 ?? record.LT ?? record.leadDays);
   const leadDays = /^\d+$/.test(lt) && Number.isSafeInteger(+lt) ? +lt : null;
-  const fixed = optionalDate(record.固定期限 ?? record.fixedDeadline, '固定期限');
+  const category = text(record.区分 ?? record.category);
+  const milestone = category === '契約' || category === '会場';
+  const fixed = optionalDate(record.固定期限 ?? record.fixedDeadline, '固定期限') ?? (milestone ? needDate : null);
   const given = optionalDate(record.発注期限 ?? record.deadline, '発注期限');
   const row = { item, needDate, leadDays, deadline: UNKNOWN, basis: 'unknown', reason: null, given };
   const status = record.状態 ?? record.status;
   if (status != null) row.status = text(status);
+  if (category) row.category = category;
   if (fixed) {
     row.basis = 'fixed';
     row.deadline = fixed;
     if (closed(fixed)) row.warning = '固定期限が休日';
+  } else if (milestone) {
+    row.reason = '必要日なし';
   } else if (!needDate || leadDays === null) {
     row.reason = [!needDate && '必要日なし', leadDays === null && '手配日数なし'].filter(Boolean).join('／');
   } else {
@@ -144,8 +149,9 @@ export function formatReport(result, format) {
   const md = format === 'md';
   if (!md && format !== 'tsv') throw new Error('--format は json、tsv、md から選んでください');
   const columns = { item: '品目', needDate: '必要日', leadDays: '手配日数', rawDeadline: '前倒し前',
-    deadline: '発注期限', daysLeft: '残日数', bucket: '区分', given: '記載期限', mismatch: 'mismatch', reason: '理由・警告' };
+    deadline: '発注期限', daysLeft: '残日数', bucket: '状況', given: '記載期限', mismatch: 'mismatch', reason: '理由・警告' };
   if (result.rows.some(r => r.status)) columns.status = '状態';
+  if (result.rows.some(r => r.category)) columns.category = '区分';
   const line = cells => md ? '| ' + cells.map(v => v.replaceAll('|', '\\|').replaceAll('\n', '<br>')).join(' | ') + ' |'
     : cells.map(v => /["\t\r\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v).join('\t');
   const lines = [line(Object.values(columns))];

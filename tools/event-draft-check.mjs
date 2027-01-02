@@ -11,7 +11,7 @@ export function parseDrafts(text) {
     if (header) {
       const fields = {};
       for (const part of header[2].split('／')) {
-        const field = /^\s*(宛先|CC|送る条件)\s*[:：](.*)$/i.exec(part);
+        const field = /^\s*(宛先|CC|送る条件|出典)\s*[:：](.*)$/i.exec(part);
         if (field) fields[field[1].toUpperCase()] = field[2].trim();
       }
       draft = { id: header[1], fields, lines: [], closed: false };
@@ -88,7 +88,7 @@ function checkMoney(text, body, error) {
 }
 
 export function checkDrafts(text, options = {}) {
-  const { only, year, requireCc, promised = new Map(), today = new Date().toLocaleDateString('sv-SE') } = options;
+  const { only, year, requireCc, requireSource, promised = new Map(), today = new Date().toLocaleDateString('sv-SE') } = options;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || !validDate(today)) throw new Error('--today は実在する YYYY-MM-DD を指定してください');
   if (year !== undefined && !/^[1-9]\d{3}$/.test(year)) throw new Error('--year は西暦4桁です');
   const drafts = parseDrafts(text).filter(draft => only === undefined || draft.id === only);
@@ -100,6 +100,14 @@ export function checkDrafts(text, options = {}) {
     if (!closed) error('【ここまで】がありません');
     for (const key of ['宛先', '送る条件']) {
       if (!fields[key]) error('見出しに' + key + 'がありません');
+    }
+    if (/同左|同上|同前|上に同じ|前に同じ/.test(fields.送る条件 ?? '')) {
+      error('送る条件が相対の書き方（同左など）です。条件をそのまま書いてください');
+    }
+    if (!fields.出典) {
+      const message = '見出しに出典（宛先アドレスをどこで知ったか）がありません';
+      if (requireSource) error(message);
+      else warns.push({ id, message });
     }
     const cc = (fields.CC ?? '').toLowerCase().split(/[,、，;\s<>]+/);
     if (requireCc && !cc.includes(requireCc.toLowerCase())) error('CCに ' + requireCc + ' がありません');
@@ -125,13 +133,13 @@ export function main(args) {
   const string = { type: 'string' };
   const { values } = parseArgs({ args, options: {
     file: string, year: string, today: string, promised: string, only: string,
-    'require-cc': string, json: { type: 'boolean' },
+    'require-cc': string, 'require-source': { type: 'boolean' }, json: { type: 'boolean' },
   } });
   if (!values.file || Object.values(values).some(v => typeof v === 'string' && !v.trim())) {
     throw new Error('--file と各オプションの値を指定してください');
   }
   const result = checkDrafts(readFileSync(values.file, 'utf8'), {
-    ...values, requireCc: values['require-cc'],
+    ...values, requireCc: values['require-cc'], requireSource: values['require-source'],
     promised: values.promised ? parsePromises(readFileSync(values.promised, 'utf8')) : undefined,
   });
   if (values.json) console.log(JSON.stringify(result));

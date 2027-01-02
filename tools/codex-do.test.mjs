@@ -4405,8 +4405,8 @@ test('executor ledger labels implementation and PONG/ok probes separately', () =
   assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
 });
 
-import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
-test('Codex health probes share and refuse without executing or refreshing last.at', () => {
+import { recordProbeResult } from './lib/health-probe-budget.mjs';
+test('Codex health probes share success without refreshing last.at, retry failure and obey the cap', () => {
   const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
   const at = new Date().getTime() - 60000;
   recordProbeResult({ provider: 'codex', file, now: at, ok: true, text: 'PONG' });
@@ -4420,8 +4420,14 @@ test('Codex health probes share and refuse without executing or refreshing last.
   assert.equal(JSON.parse(fs.readFileSync(file)).last.codex.at, at);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
   recordProbeResult({ provider: 'codex', file, now: at, ok: false, error: 'cached failure' });
-  assert.equal(run(args, { home, env }).status, 1);
-  decideProbe({ provider: 'codex', file, now: new Date().getTime(), env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const retry = run(args, { home, env: { ...env, CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'RECOVERED' }]) } });
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stdout, /RECOVERED/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const state = JSON.parse(fs.readFileSync(file));
+  assert.equal(state.count, 1);
+  assert.equal(state.last.codex.ok, true);
+  assert.ok(state.last.codex.at > at);
   const refused = run(args, { home, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
   assert.equal(refused.status, 75, refused.stderr);
   assert.match(refused.stderr, /\[probe-budget\]/);

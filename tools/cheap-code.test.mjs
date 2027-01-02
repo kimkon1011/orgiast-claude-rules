@@ -338,9 +338,9 @@ test('direct cheap-code ledger records categories for work and exact probes', t 
     assert.equal(row.category, expected); assert.equal(row.caller, 'cheap-code.mjs');
   }
 });
-import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+import { recordProbeResult } from './lib/health-probe-budget.mjs';
 
-test('health probe shares or refuses before starting cheap-code and does not write API usage', t => {
+test('health probe shares success, retries failure and respects the cheap-code cap without API usage', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-probe-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, '.claude', 'health-probe-budget.json');
@@ -355,8 +355,12 @@ test('health probe shares or refuses before starting cheap-code and does not wri
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
   assert.equal(JSON.parse(fs.readFileSync(file)).last.glm.at, at);
   recordProbeResult({ provider: 'glm', file, now: at, ok: false, error: 'cached error' });
-  assert.equal(invoke({}).status, 1);
-  decideProbe({ provider: 'glm', file, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const retry = invoke({ ZAI_API_KEY: '' });
+  assert.equal(retry.status, 3, retry.stderr);
+  assert.match(retry.stderr, /ZAI_API_KEY/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  assert.equal(JSON.parse(fs.readFileSync(file)).count, 1);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
   const refused = invoke({ ORGIAST_HEALTH_PROBE_CYCLE: '1' });
   assert.equal(refused.status, 75, refused.stderr);
   assert.match(refused.stderr, /\[probe-budget\]/);

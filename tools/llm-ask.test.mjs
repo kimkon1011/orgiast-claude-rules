@@ -439,14 +439,23 @@ test('health_probe shares success without API, ledger or rate-cap writes and pre
   assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, at);
 });
 
-test('health_probe shares failure with exit 1 and no API/ledger writes', async t => {
+test('health_probe retries a cached failure and shares the recovered result', async t => {
   const f = probeCliFixture(t);
   recordProbeResult({ provider: 'groq', file: f.file, ok: false, error: 'cached error' });
-  const r = await f.run();
-  assert.equal(r.code, 1);
-  assert.match(r.stderr, /cached error/);
-  assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
-  assert.equal(fs.existsSync(f.ledger), false);
+  const retry = await f.run();
+  assert.equal(retry.code, 0, retry.stderr);
+  assert.match(retry.stderr, /MOCK_API_CALL/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const state = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(state.count, 1);
+  assert.equal(state.last.groq.ok, true);
+  const ledger = fs.readFileSync(f.ledger, 'utf8');
+  const shared = await f.run();
+  assert.equal(shared.code, 0, shared.stderr);
+  assert.equal(shared.stdout.trim(), 'PONG');
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
+  assert.equal(fs.readFileSync(f.ledger, 'utf8'), ledger);
 });
 
 test('health_probe refuses with exit 75 and records probe_budget once per day', async t => {
@@ -513,11 +522,14 @@ test('health_probe failure is recorded from a mocked real attempt', async t => {
   assert.equal(state.count, 1);
   assert.equal(state.last.groq.ok, false);
   assert.match(state.last.groq.error, /401|unauthorized/);
-  const shared = await f.run();
-  assert.equal(shared.code, 1);
-  assert.match(shared.stderr, /\[probe-shared\]/);
-  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
-  assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, state.last.groq.at);
+  const retry = await f.run();
+  assert.equal(retry.code, 1);
+  assert.match(retry.stderr, /MOCK_API_CALL/);
+  assert.doesNotMatch(retry.stderr, /\[probe-shared\]/);
+  const after = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(after.count, 2);
+  assert.equal(after.last.groq.ok, false);
+  assert.ok(after.last.groq.at > state.last.groq.at);
 });
 
 test('health_probe fallback response records the probed provider as failed', async t => {

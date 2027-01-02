@@ -64,6 +64,7 @@ import { evaluateShallowAnswer } from './shallow-answer-gate.mjs';
 import { judgeTurnLanguage } from './response-language-gate.mjs';
 import { evaluateUnregisteredPromise } from './unregistered-promise-gate.mjs';
 import { evaluateHumanInputText } from './lib/human-input-inventory.mjs';
+import { evaluateSendTimingText } from './lib/send-timing.mjs';
 import { appendStopLedger, registerStopViolation, CAP_CONTEXT, splitRepeatedGateBlocks } from './lib/stop-recheck.mjs';
 import { stripInboxSection } from './lib/inbox-section-filter.mjs';
 import { stripTrailingJournalAnswers } from './lib/strip-trailing-journal.mjs';
@@ -177,6 +178,10 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['substitute-capability-gate', () => judgeSubstituteCapability(ctx.assistantText)],
     ['session-close-target-gate', () => judgeLaunchTarget(ctx.assistantText, blocks(currentTurnEntries(ctx.transcriptRaw), 'tool_use'))],
     ['doc-link-drive-guard', () => { const hits = findLocalDocLinks(ctx.assistantText); if (hits.length) return { decision: 'block', reason: formatDocLink(hits), code: 'DOC-LINK' }; const bare = findBareLocalDocPaths(ctx.assistantText); return bare.length ? { decision: 'block', reason: formatBarePathMessage(bare), code: 'DOC-LINK' } : { decision: 'pass' }; }],
+    ['approved-send-timing-gate', () => {
+      if (process.env.APPROVED_SEND_TIMING_GATE === 'off' || !evaluateSendTimingText(ctx.finalText ?? ctx.assistantText).violations.length) return { decision: 'pass' };
+      return { decision: 'block', code: 'APPROVED-SEND-TIMING', reason: '承認済みの社外送信を先の日時に回していないか。承認を受けたらその場で送る。時刻を決めたのが金さん・先方なら [送信時刻: 金さん指定「原文」] / [送信時刻: 先方指定「原文」] を付ける' };
+    }],
     ['human-input-inventory-gate', () => {
       if (process.env.HUMAN_INPUT_INVENTORY_GATE === 'off') return { decision: 'pass' };
       const text = ctx.finalText ?? ctx.assistantText;

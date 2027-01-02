@@ -255,3 +255,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法：`node --test tools/human-input-inventory.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs` が全部 pass。事故の再現（5項目の棚卸しに ok 経路がある → 違反）、当時の文 → scan-text 違反、合格側（全経路 failed＋棚卸しタグ付き→合格）、誤検知しない（事故説明・実施済み・否定・コードフェンス）、不正な棚卸し、pushable、stop-gate-runner、CLI の exit code。
 - 週次テスト：`node --test tools/human-input-inventory.test.mjs` が pass することを確認する。
 - 効き目の数え方：毎週、各PCの `~/.claude/stop-gate-runner-ledger.jsonl` で直近7日の `blockedBy` に `human-input-inventory-gate` がある行を数える。比べる元の値は 2026-12-30〜2027-01-02 の本人入力プッシュ5項目×約4日。2027-01-31 に数え直す。
+
+## RT-45 承認済みの社外送信を、出どころの無い先の日時に回さない／承認済み・未送信を見回りが問題として出す（事故#110・指示 20270102-1112-015-kaizen-fujii-scheduled-send）
+- 発端：12/31の承認後、窓口営業時間を理由に1/4の予約送信とし、見回りが正常として報告し続けた。
+- 仕組み：送信時刻の出典検査、承認自動検知と台帳の未送信警告、approved-send-watch、Stop ゲートとふわのチャット判定・見回り手順。
+- テスト方法：`node --test tools/send-timing.test.mjs tools/followup-ledger.test.mjs tools/followup-check.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs tools/stop-gate-runner.test.mjs tools/orphan-gate-audit.test.mjs tools/human-input-inventory.test.mjs`。事故再現と正当な時刻指定・事故説明の通過を確認する。
+- 週次テスト：`node --test tools/send-timing.test.mjs`。
+- 効き目の数え方：各PCの `stop-gate-runner-ledger.jsonl` の `approved-send-timing-gate` と approved-send-watch の `APPROVED_UNSENT` 件数を数える。元の値は #110 の1件・承認から約60時間先送り。2027-01-31 に数え直す。

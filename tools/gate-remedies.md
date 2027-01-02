@@ -571,6 +571,10 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 
 `node tools/recipient-history-check.mjs --to <宛先> --body-file <本文> --json` で履歴を再確認する。検索失敗なら対象のメールボックスと読み取り権限を確認して再実行する。候補の件名・最終日・受信履歴から今回の担当者を特定し、宛先と宛名を直す。先方指定などで窓口を使う場合は `--ack-recipient "<具体的な理由を10文字以上>"` を付ける。承認時は検索結果と例外理由を添える。
 
+## approved-send-timing-gate
+
+承認済みの送信はその場で進める。金さん・先方の時刻指定がある場合は指定原文を `[送信時刻: 金さん指定「原文」]` または `[送信時刻: 先方指定「原文」]` として添え、`node tools/approved-send-watch.mjs scan-text --file <本文>` で再検査する。
+
 ## outbound-premise
 
 根拠のない条件を削るか、お客様の発言を日時・発言者とともに保存し、`--premise-source <ファイル>` を出典ごとに指定して再確認する。例外は `--ack-premise "<確認した理由を10文字以上>"` に記録する。出典や例外理由は送信時にも指定する。どちらの例外も社外送信の承認を代替しない。

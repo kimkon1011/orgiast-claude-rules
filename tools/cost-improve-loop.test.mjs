@@ -780,9 +780,9 @@ function autoCodexSpawnMocks(calls) {
     const copyArgs = args ? [...args] : [];
     calls.push({ program, args: copyArgs, options });
     const joined = [program, ...copyArgs].join(' ');
-    if (program === 'git' && copyArgs.includes('diff') && copyArgs.includes('--stat')) {
+    if (program === 'git' && copyArgs.includes('status') && copyArgs.includes('--porcelain')) {
       // この呼び出しは tempTree 内で行われる(共有ツリーでは diff を取らない)
-      return { status: 0, stdout: options._diffStdout ?? ' tools/cost-improve-loop.mjs | 2 ++\n' };
+      return { status: 0, stdout: ' M tools/cost-improve-loop.mjs\n' };
     }
     if (program === 'gh' && copyArgs[0] === 'pr') {
       return { status: 0, stdout: 'https://github.com/orgiast/orgiast-claude-rules/pull/123\n' };
@@ -831,6 +831,27 @@ test('32. auto-codex 実行は共有ツリーへ reset/clean/checkout -b を投�
   } finally { delete process.env.ORGIAST_HOME; cleanTempDir(tempDir); }
 });
 
+test('auto-codex は専用ツリーで未追跡またはステージ済みだけでも検証に進む', () => {
+  for (const stdout of ['?? new.mjs\n', 'M  staged.mjs\n']) {
+    const calls = [];
+    const spawn = autoCodexSpawnMocks(calls);
+    runAutoCodexIsolated({
+      acts: [{ kind: 'x', pc: 'A' }], specFile: 'spec.md', repoPath: os.tmpdir(),
+      startedAt: +NOW, clock: () => +NOW,
+      spawnSync(program, args, options) {
+        const result = spawn(program, args, options);
+        if (program === 'git' && args.includes('status')) {
+          assert.ok(args.includes('--untracked-files=normal'));
+          return { status: 0, stdout };
+        }
+        return args[0] === '--test' ? { status: 1 } : result;
+      },
+    });
+    assert.ok(calls.some(c => c.args.includes('--test')));
+    assert.ok(!calls.some(c => c.args.includes('commit') || c.args.includes('push')));
+  }
+});
+
 test('33. auto-codex は空 diff を failed とし PR 作成まで進めない', async () => {
   const tempDir = createTempDir();
   process.env.ORGIAST_HOME = tempDir;
@@ -843,7 +864,7 @@ test('33. auto-codex は空 diff を failed とし PR 作成まで進めない',
       const copyArgs = args ? [...args] : [];
       calls.push({ program, args: copyArgs });
       const joined = [program, ...copyArgs].join(' ');
-      if (program === 'git' && copyArgs.includes('diff') && copyArgs.includes('--stat')) {
+      if (program === 'git' && copyArgs.includes('status') && copyArgs.includes('--porcelain')) {
         return { status: 0, stdout: '' }; // 変更なし
       }
       if (program === 'gh') return { status: 0, stdout: 'https://github.com/orgiast/orgiast-claude-rules/pull/123\n' };

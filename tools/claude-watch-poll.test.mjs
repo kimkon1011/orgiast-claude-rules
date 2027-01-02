@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { dispatch } from './hook-dispatch.mjs';
+import { collapseHooks, defaultRepo, repositoryHooks } from './hook-dispatch-registry.mjs';
 import { watchPollEnv } from './register-hooks.mjs';
 
 const config = JSON.parse(fs.readFileSync(new URL('../config/claude-watch-poll.json', import.meta.url), 'utf8'));
@@ -39,9 +41,8 @@ test('other PCs, unknown PCs and missing or broken configuration are unchanged',
 test('SessionStart unsets only the distributed pair once and preserves hook output', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-poll-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(home, '.claude'));
   const file = path.join(home, 'bash.env');
-  const script = fileURLToPath(new URL('./current-session.mjs', import.meta.url));
+  const script = fileURLToPath(new URL('./claude-watch-env.mjs', import.meta.url));
   function run(overrides = {}, event = 'SessionStart') {
     const env = { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home,
       CLAUDE_ENV_FILE: file, ...polling, ...overrides };
@@ -56,8 +57,23 @@ test('SessionStart unsets only the distributed pair once and preserves hook outp
   run();
   run();
   assert.equal(fs.readFileSync(file, 'utf8'), 'export OTHER=keep\nunset CHOKIDAR_USEPOLLING CHOKIDAR_INTERVAL\n');
-  const record = path.join(home, '.claude', 'current-session.json');
-  fs.unlinkSync(record);
   run({ CLAUDE_ENV_FILE: home });
-  assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).sessionId, 'test');
+});
+
+test('SessionStart dispatch runs the registered watch hook even when overloaded', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-dispatch-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'bash.env');
+  const { manifest } = collapseHooks(repositoryHooks(defaultRepo, home), defaultRepo, home);
+  const hooks = manifest.events.SessionStart.filter(h => h.name === 'claude-watch-env.mjs');
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0].critical, true);
+
+  const result = await dispatch('SessionStart', JSON.stringify({ hook_event_name: 'SessionStart' }), {
+    home, overloaded: true, manifest: { events: { SessionStart: hooks } },
+    env: { ...process.env, HOME: home, USERPROFILE: home, ORGIAST_HOME: home,
+      CLAUDE_ENV_FILE: file, ...polling },
+  });
+  assert.equal(result.results[0].criticalUnfinished, undefined);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'unset CHOKIDAR_USEPOLLING CHOKIDAR_INTERVAL\n');
 });

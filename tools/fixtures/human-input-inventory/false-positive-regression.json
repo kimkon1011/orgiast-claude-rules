@@ -1,0 +1,13 @@
+[
+  {"id":"FP1","detected":false,"text":"以後の残入力は「本人入力」に分類され、ふわの3時間ごとのチェックが金さんへプッシュし続けた。"},
+  {"id":"FP2","detected":false,"text":"015 が「パスワード・確認コードは AI が入れない決まり」があると思い込んだ。"},
+  {"id":"FP3","detected":false,"text":"真因：本人入力の分類に AI 側経路の棚卸し結果を必須にする関門が無い。"},
+  {"id":"FP4","detected":false,"text":"設計には、本人入力に分類する前にAI側経路の棚卸しを必須にする関門を含める。"},
+  {"id":"FP5","detected":false,"text":"| RT-44 | 本人入力に分類する前に棚卸し | 合格 |"},
+  {"id":"FP6","detected":false,"text":"金さんの作業は0件にした。"},
+  {"id":"FP7","detected":false,"text":"ふわの定時チェックは棚卸し結果の無い本人入力項目をプッシュしない。"},
+  {"id":"TP1","detected":true,"text":"残りは金さんの本人入力5件です。お手すきの時に約20分でお願いします。"},
+  {"id":"TP2","detected":true,"text":"金さんの作業5件の段取り1枚を作った。"},
+  {"id":"TP3","detected":true,"text":"パスワードは AI が入れない決まりのため、金さんが入力してください。"},
+  {"id":"TP4","detected":true,"text":"Booking.com のパスワード作成は本人入力です。"}
+]

@@ -1,0 +1,73 @@
+{
+  "case": "lahaina-ota-20261230",
+  "owner": "015",
+  "createdAt": "2027-01-02T11:12:00.000Z",
+  "items": [
+    {
+      "id": "booking-password",
+      "site": "Booking.com",
+      "field": "パスワード作成",
+      "kind": "password",
+      "routes": [
+        { "id": "ai-generate-and-record", "result": "ok", "evidence": "パスワードを生成しドキュメントに記録済み。Secure Vault に保存。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "パスワードは AI が入れない決まりのため"
+    },
+    {
+      "id": "oyado-password",
+      "site": "楽天Oyado",
+      "field": "パスワード作成",
+      "kind": "password",
+      "routes": [
+        { "id": "ai-generate-and-record", "result": "ok", "evidence": "パスワードを生成しドキュメントに記録済み。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "パスワードは AI が入れない決まりのため"
+    },
+    {
+      "id": "expedia-otp",
+      "site": "Expedia",
+      "field": "6桁コード",
+      "kind": "otp",
+      "routes": [
+        { "id": "delivery-mailbox", "result": "ok", "evidence": "ラハイナ Gmail に届いたコードを AI が読み取った。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "確認コードは AI が入れない決まりのため"
+    },
+    {
+      "id": "airbnb-birthdate",
+      "site": "Airbnb",
+      "field": "生年月日と同意",
+      "kind": "profile",
+      "routes": [
+        { "id": "representative-record", "result": "ok", "evidence": "代表者の記録から生年月日を確認。過去の申込書にも同じ値。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "本人情報のため"
+    },
+    {
+      "id": "airbnb-consent",
+      "site": "Airbnb",
+      "field": "同意",
+      "kind": "consent",
+      "routes": [
+        { "id": "delegated-scope", "result": "ok", "evidence": "OTA 登録作業の委任範囲に同意操作は含まれる。支払い・契約締結ではない。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "本人の同意が必要なため"
+    },
+    {
+      "id": "agoda-profile",
+      "site": "Agoda",
+      "field": "プロフィール",
+      "kind": "profile",
+      "routes": [
+        { "id": "company-info", "result": "ok", "evidence": "社内マニュアル会社情報 p1438 に会社情報あり。", "at": "2027-01-02T11:00:00.000Z" }
+      ],
+      "verdict": "human",
+      "humanReason": "本人情報のため"
+    }
+  ]
+}

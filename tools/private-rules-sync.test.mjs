@@ -329,6 +329,156 @@ test('手書きと追加・欠落を検知。通信断でも復元し、提案�
   assert.equal(read(join(backup, 'memo.md')), 'also keep');
 });
 
+test('控え・手書きの退避・公開・ポインタ・状態保存の各2回のロックから復帰する', async t => {
+  const f = fixture(t);
+  await f.sync();
+  f.remote.commit = '2'.repeat(40);
+  f.remote.data = bundle('v2');
+  put(join(f.base, 'v2/rules/R-001.md'), 'draft');
+  const rename = fs.renameSync;
+  const waits = [], failures = [], counts = {};
+  f.opts.deps.sleepSync = ms => waits.push(ms);
+  f.opts.deps.onFailure = info => failures.push(info);
+  function attempt(from, to, key, code) {
+    counts[key] = (counts[key] ?? 0) + 1;
+    if (counts[key] <= 2) throw Object.assign(Error(secret), { code });
+    rename(from, to);
+  }
+  f.opts.deps.renameCurrent = (from, to) => {
+    assert.equal(get(f.pointer).version, 'v1');
+    assert.equal(read(join(f.base, 'v2/rules/R-001.md')), 'fictional v2');
+    attempt(from, to, 'current', 'EACCES');
+  };
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to.endsWith('.gz')) return attempt(from, to, 'reserve', 'EPERM');
+    if (from === join(f.base, 'v2')) return attempt(from, to, 'preserve', 'ENOTEMPTY');
+    if (to === join(f.base, 'v2')) return attempt(from, to, 'install', 'ENOTEMPTY');
+    if (to === f.status) return attempt(from, to, 'status', 'EBUSY');
+    return rename(from, to);
+  });
+  const result = await f.sync();
+  assert.equal(result.ok, true);
+  assert.deepEqual(counts, { reserve: 3, preserve: 3, install: 3, current: 3, status: 3 });
+  assert.deepEqual(failures, []);
+  assert.equal(waits.length, 10);
+  assert.ok(waits.reduce((a, b) => a + b, 0) <= 10_000);
+  assert.deepEqual(get(f.status), result);
+  assert.equal(readRule('R-001', f.opts), 'fictional v2');
+  assert.equal(read(join(f.base, 'proposals', result.proposals[0].id, 'rules/R-001.md')), 'draft');
+});
+
+test('公開できないときは旧版を維持し、削除できなかった作業場所だけを古くなってから回収する', async t => {
+  const f = fixture(t);
+  const first = await f.sync(), before = read(f.pointer);
+  f.remote.commit = '2'.repeat(40);
+  f.remote.data = bundle('v2');
+  const waits = [], failures = [];
+  f.opts.deps.sleepSync = ms => waits.push(ms);
+  f.opts.deps.onFailure = info => failures.push(info);
+  const rename = fs.renameSync, remove = fs.rmSync;
+  let stage, attempts = 0, cleanups = 0;
+  const locked = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to !== join(f.base, 'v2')) return rename(from, to);
+    stage = from;
+    attempts++;
+    throw Object.assign(Error(secret + f.base), { code: 'EPERM' });
+  });
+  const busy = t.mock.method(fs, 'rmSync', (dir, options) => {
+    if (dir !== stage) return remove(dir, options);
+    cleanups++;
+    throw Object.assign(Error(secret), { code: 'EBUSY' });
+  });
+  const result = await f.sync();
+  locked.mock.restore();
+  busy.mock.restore();
+  assert.equal(result.reason, 'local-io-or-integrity');
+  assert.deepEqual(result.detail, { stage: 'install', kind: 'EPERM' });
+  assert.deepEqual(failures, [result.detail]);
+  assert.deepEqual(get(f.status), result);
+  assert.doesNotMatch(read(f.status), /fixture-token|fictional|orgiast-rules-copy/);
+  assert.equal(result.lastSuccessAt, first.lastSuccessAt);
+  assert.equal(read(f.pointer), before);
+  assert.equal(readRule('R-001', f.opts), 'fictional v1');
+  assert.equal(attempts, 8);
+  assert.equal(waits.length, attempts - 1);
+  assert.ok(waits.every(ms => ms > 0) && waits.reduce((a, b) => a + b, 0) <= 10_000);
+  assert.equal(cleanups, 1);
+  assert.ok(fs.existsSync(stage));
+  assert.equal((await f.sync()).ok, true);
+  assert.ok(fs.existsSync(stage));
+  const fresh = fs.mkdtempSync(join(f.base, '.stage-'));
+  const other = join(f.base, '.stage-backup');
+  put(join(other, 'notes.txt'), 'keep');
+  put(join(f.base, 'proposals/keep'), 'keep');
+  const reserves = fs.readdirSync(f.base).filter(name => name.endsWith('.gz'));
+  assert.equal(reserves.length, 2);
+  for (const dir of [stage, other, ...['v1', 'v2', 'proposals', ...reserves].map(n => join(f.base, n))]) {
+    fs.utimesSync(dir, 0, 0);
+  }
+  assert.equal((await f.sync()).changed, false);
+  assert.ok(!fs.existsSync(stage));
+  assert.ok(fs.existsSync(fresh));
+  assert.equal(read(join(other, 'notes.txt')), 'keep');
+  assert.equal(read(join(f.base, 'proposals/keep')), 'keep');
+  for (const name of reserves) assert.ok(fs.existsSync(join(f.base, name)));
+  assert.equal(read(join(f.base, 'v1/rules/R-001.md')), 'fictional v1');
+  assert.equal(readRule('R-001', f.opts), 'fictional v2');
+});
+
+test('ファイルの ENOTEMPTY、対象外コードと不明なコードは待たずに失敗し、任意文字列を残さない', async t => {
+  const f = fixture(t);
+  const waits = [];
+  f.opts.deps.sleepSync = ms => waits.push(ms);
+  for (const code of ['ENOTEMPTY', 'ENOENT', secret]) {
+    let attempts = 0;
+    f.opts.deps.renameCurrent = () => {
+      attempts++;
+      throw Object.assign(Error(secret + f.base), { code });
+    };
+    const result = await f.sync();
+    assert.equal(attempts, 1);
+    assert.deepEqual(waits, []);
+    assert.deepEqual(result.detail, { stage: 'current', kind: code === secret ? 'other' : code });
+    assert.deepEqual(get(f.status), result);
+    assert.doesNotMatch(read(f.status), /fixture-token|fictional|orgiast-rules-copy/);
+    assert.ok(!fs.existsSync(f.pointer));
+  }
+});
+
+test('待機中に検証済みの内容が変わったら公開せず、作業場所をすぐ回収する', async t => {
+  const f = fixture(t);
+  const rename = fs.renameSync;
+  let stage, attempts = 0;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to !== join(f.base, 'v1')) return rename(from, to);
+    stage = from;
+    attempts++;
+    throw Object.assign(Error(secret), { code: 'EBUSY' });
+  });
+  f.opts.deps.sleepSync = () => put(join(stage, 'INDEX.md'), 'changed');
+  assert.equal((await f.sync()).ok, false);
+  assert.equal(attempts, 1);
+  for (const file of [stage, f.pointer, join(f.base, 'v1')]) assert.ok(!fs.existsSync(file));
+});
+
+test('ポインタの再試行待ちに別の更新が入ったら上書きしない', async t => {
+  const f = fixture(t);
+  await f.sync();
+  const concurrent = { ...get(f.pointer), commit: '3'.repeat(40) };
+  f.remote.commit = '2'.repeat(40);
+  f.remote.data = bundle('v2');
+  let attempts = 0;
+  f.opts.deps.renameCurrent = () => {
+    attempts++;
+    throw Object.assign(Error(secret), { code: 'EBUSY' });
+  };
+  f.opts.deps.sleepSync = () => put(f.pointer, JSON.stringify(concurrent));
+  assert.equal((await f.sync()).reason, 'concurrent-update');
+  assert.equal(attempts, 1);
+  assert.deepEqual(get(f.pointer), concurrent);
+  assert.equal(readRule('R-001', f.opts), 'fictional v1');
+});
+
 test('current.json の切替直前に失敗しても旧版を使い、次回やり直せる', async t => {
   const f = fixture(t);
   await f.sync();

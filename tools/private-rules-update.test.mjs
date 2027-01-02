@@ -518,6 +518,29 @@ test('GitHub API は失敗した読み取りだけを再試行し、認証・権
   assert.doesNotMatch(read(f.status) + JSON.stringify(f.notices) + read(join(f.base, '.update-notify.json')), /fixture-only|https?:|fictional/);
 });
 
+test('写しを切り替えられないときは両方の状態に段階とコードだけを残し、次回の成功で消す', async t => {
+  const f = fixture(t);
+  let attempts = 0;
+  f.deps.sleepSync = () => {};
+  f.deps.renameCurrent = () => {
+    attempts++;
+    throw Object.assign(Error(secret + f.home), { code: 'EACCES' });
+  };
+  const result = await f.run();
+  assert.equal(result.reason, '手元の写しを更新できません');
+  assert.equal(attempts, 8);
+  assert.deepEqual(result.detail, { stage: 'current', kind: 'EACCES' });
+  assert.deepEqual(json(f.status), result);
+  const copyStatus = join(f.base, 'status.json');
+  assert.deepEqual(json(copyStatus).detail, result.detail);
+  assert.doesNotMatch(read(f.status) + read(copyStatus), /fixture-only|fictional|orgiast-rules-copy/);
+  assert.equal(json(join(f.base, '.update-notify.json')).count, 1);
+  delete f.deps.renameCurrent;
+  assert.equal((await f.run()).result, '成功');
+  assert.equal(json(f.status).detail, undefined);
+  assert.equal(json(copyStatus).detail, undefined);
+});
+
 test('作業用と写し用の fetch は各1回だけ再試行し、待機前に記録する', async t => {
   const f = fixture(t);
   const spawn = f.deps.spawnSync;

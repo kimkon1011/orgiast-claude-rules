@@ -4,7 +4,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { isEntry } from './is-entry.mjs';
-import { cleanupStaleTemps, fetchPrivateRules, SyncFailure } from './lib/private-rules-fetch.mjs';
+import { cleanupStaleTemps, fetchPrivateRules, removeTemp, SyncFailure } from './lib/private-rules-fetch.mjs';
+import { failed } from './lib/private-rules-failure.mjs';
+import { renameWithRetry } from './lib/rename-retry.mjs';
 import { privateRepo, publicRepo, sourceConfig, directoryFiles, readCopy, readCurrent, regularFile, verifyCopy } from './lib/rules-source.mjs';
 
 const join = path.join;
@@ -18,10 +20,40 @@ function directory(dir) {
   return dir;
 }
 
-function replace(file, bytes, rename = fs.renameSync) {
+const renameCodes = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY', 'ENOENT', 'EEXIST', 'ENOSPC', 'EXDEV', 'EIO']);
+
+function copyRenamer(deps = {}) {
+  // 共通処理の待機は1回最大1秒。控え・復元・公開・状態保存を合わせても10秒以内。
+  let retriesLeft = 10;
+  return function rename(from, to, stage, recheck) {
+    try {
+      renameWithRetry(from, to, {
+        fsImpl: stage === 'current' && deps.renameCurrent ? { renameSync: deps.renameCurrent } : fs,
+        directory: stage === 'install' || stage === 'preserve-edits',
+        attempts: Math.min(8, retriesLeft + 1),
+        sleep: deps.sleepSync,
+        beforeRetry() {
+          retriesLeft--;
+          recheck?.();
+        },
+      });
+    } catch (error) {
+      if (error instanceof SyncFailure) throw error;
+      const code = error?.code;
+      const failure = failed(deps, 'local-io-or-integrity', stage, renameCodes.has(code) ? code : 'other');
+      failure.detail = failure.diagnostic;
+      throw failure;
+    }
+  };
+}
+
+function replace(file, bytes, rename, stage, recheck) {
   const temp = file + '.' + randomUUID() + '.tmp';
   write(temp, bytes);
-  rename(temp, file);
+  rename(temp, file, stage, () => {
+    if (!regularFile(temp).equals(Buffer.from(bytes))) throw Error();
+    recheck?.();
+  });
 }
 
 // 手元の編集と通信断が重なっても戻せるよう、読み取り用の写しとは別に検証済みの控えを保持。
@@ -34,14 +66,14 @@ function recover(base, info) {
   return copy;
 }
 
-function saveReserve(base, info, contents) {
+function saveReserve(base, info, contents, rename) {
   const entries = [...contents].map(([name, bytes]) => [name, bytes.toString('utf8')]);
-  replace(reserve(base, info), gzipSync(JSON.stringify(entries)));
+  replace(reserve(base, info), gzipSync(JSON.stringify(entries)), rename, 'reserve');
   recover(base, info);
 }
 
 // 一覧に本文や任意のファイル名を載せない。控えと同じIDの索引に変更したR番号だけを記録。
-function preserveEdits(base, destination, contents) {
+function preserveEdits(base, destination, contents, rename, recheck) {
   const dir = directory(join(base, 'proposals'));
   const id = randomUUID();
   let rules = [];
@@ -52,34 +84,40 @@ function preserveEdits(base, destination, contents) {
       (!local.has(name) || !contents.get(name)?.equals(local.get(name)))).map(name => name.slice(6, -3));
   } catch { /* リンクなど、安全に読めないものも木ごと退避する */ }
   write(join(dir, id + '.json'), json(rules));
-  fs.renameSync(destination, join(dir, id));
+  rename(destination, join(dir, id), 'preserve-edits', recheck);
 }
 
-function install(base, info, contents) {
+function install(base, info, contents, rename) {
   const destination = join(base, info.version);
   const stage = fs.mkdtempSync(join(base, '.stage-'));
-  for (const [name, bytes] of contents) {
-    const file = join(stage, name);
-    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 });
+  try {
+    for (const [name, bytes] of contents) {
+      const file = join(stage, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 });
+    }
+    const verifyStage = () => readCopy(stage, info);
+    verifyStage();
+    // 手書き、追加ファイル、壊れた manifest も含め、元の木を丸ごと残す。
+    if (exists(destination)) preserveEdits(base, destination, contents, rename, verifyStage);
+    rename(stage, destination, 'install', verifyStage);
+  } catch (error) {
+    removeTemp(stage);
+    throw error;
   }
-  readCopy(stage, info);
-  // 手書き、追加ファイル、壊れた manifest も含め、元の木を丸ごと残す。
-  if (exists(destination)) preserveEdits(base, destination, contents);
-  fs.renameSync(stage, destination);
 }
 
-function checkLocal(base, current) {
+function checkLocal(base, current, rename) {
   let contents;
   try { contents = readCopy(join(base, current.version), current); }
   catch {
     try { contents = recover(base, current); }
     catch { return false; } // 控えも壊れていれば同じコミットでも再取得する。
-    install(base, current, contents);
+    install(base, current, contents, rename);
     return true;
   }
   try { recover(base, current); }
-  catch { saveReserve(base, current, contents); }
+  catch { saveReserve(base, current, contents, rename); }
   return true;
 }
 
@@ -113,6 +151,7 @@ export async function syncPrivateRules(options = {}) {
   catch { return { ok: false, reason: 'invalid-config' }; }
   if (!config.selected) return { skipped: true };
   const { base } = config;
+  const rename = copyRenamer(options.deps);
   let current, lastSuccessAt = null, result;
   try {
     directory(base);
@@ -137,23 +176,30 @@ export async function syncPrivateRules(options = {}) {
         canReuse(commit) {
           if (commit !== current?.commit) return false;
           checked = true;
-          return checkLocal(base, current);
+          return checkLocal(base, current, rename);
         },
       });
     } finally {
-      if (current && !checked) checkLocal(base, current);
+      if (current && !checked) checkLocal(base, current, rename);
     }
-    if (before ? !regularFile(pointer).equals(before) : exists(pointer)) throw new SyncFailure('concurrent-update');
+    function checkPointer() {
+      if (before ? !regularFile(pointer).equals(before) : exists(pointer)) throw new SyncFailure('concurrent-update');
+    }
+    checkPointer();
     const now = new Date().toISOString();
     if (next.contents) {
       const { version, manifestSha256, commit, contents } = next;
       if (current?.version === version && current.manifestSha256 !== manifestSha256) throw new SyncFailure('version-conflict');
       const info = { repo: privateRepo, version, manifestSha256, commit, lastSuccessAt: now };
-      saveReserve(base, info, contents);
+      saveReserve(base, info, contents, rename);
       try { readCopy(join(base, version), info); }
-      catch { install(base, info, contents); }
+      catch { install(base, info, contents, rename); }
+      checkPointer();
       if (before && !current) write(join(base, '.damaged-current-' + randomUUID() + '.json'), before);
-      replace(pointer, json(info), options.deps?.renameCurrent);
+      replace(pointer, json(info), rename, 'current', () => {
+        checkPointer();
+        readCopy(join(base, version), info);
+      });
       current = info;
     }
     lastSuccessAt = now;
@@ -164,9 +210,13 @@ export async function syncPrivateRules(options = {}) {
   }
   try {
     const status = { ...result, lastSuccessAt, ...inventory(base, current) };
-    replace(join(base, 'status.json'), json(status));
+    replace(join(base, 'status.json'), json(status), rename, 'status');
     return status;
-  } catch { return { ok: false, reason: 'status-write-failed', lastSuccessAt }; }
+  } catch (error) {
+    const failure = { ok: false, reason: 'status-write-failed', lastSuccessAt };
+    if (error instanceof SyncFailure && error.diagnostic) failure.detail = error.diagnostic;
+    return failure;
+  }
 }
 
 if (isEntry(import.meta.url)) {

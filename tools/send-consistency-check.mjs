@@ -98,6 +98,23 @@ function ledgerForCleanup(file, checked, draftId) {
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export function isLedger429(error) {
+  return /\b429\b/.test(error?.message ?? String(error));
+}
+
+async function readLedgerWithRetry(read, sleep) {
+  const delays = [1000, 2000, 4000];
+  for (let retry = 0; ; retry++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (retry >= delays.length || !isLedger429(error)) throw error;
+      console.error(`[send-consistency] followupLedger 429: ${retry + 1}回目の再試行`);
+      await sleep(delays[retry]);
+    }
+  }
+}
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
@@ -311,14 +328,16 @@ export async function collectSendConsistency(input, deps = {}) {
     const localRows=store.items || store.rows || [];
     let remoteRows=[];
     try {
-      if(deps.followupRows) remoteRows=await deps.followupRows();
+      const sleep = deps.wait ?? wait;
+      if(deps.followupRows) remoteRows=await readLedgerWithRetry(() => deps.followupRows(), sleep);
       else {
         const {createSheetsClient}=deps.createSheetsClient?{createSheetsClient:deps.createSheetsClient}:await import('./lib/sheets-dwd.mjs');
         const {valuesToRow}=await import('./lib/followup-schema.mjs');
         const cfg=jsonFile(path.join(root,'config','followup-ledger.json'));
         // Discord REST 用 fetch を Google Workspace クライアントへ混入させない。
         const sheets=createSheetsClient({fetchImpl:deps.sheetsFetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
-        remoteRows=(await sheets.get(cfg.spreadsheetId,"'ledger'!A2:AE")).map(valuesToRow);
+        const values = await readLedgerWithRetry(() => sheets.get(cfg.spreadsheetId,"'ledger'!A2:AE"), sleep);
+        remoteRows=values.map(valuesToRow);
       }
     }catch{missing('followupLedger');}
     for(const row of [...localRows,...remoteRows]) {

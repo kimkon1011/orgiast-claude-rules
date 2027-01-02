@@ -73,7 +73,7 @@ export function decideProbe({ provider, file, now = Date.now(), env = process.en
     return locked(file, () => {
       const state = readState(file, now), last = state.last[provider], cap = probeDailyCap(env);
       let decision;
-      if (env.ORGIAST_HEALTH_PROBE_CYCLE !== '1' && last && Number.isFinite(last.at)
+      if (env.ORGIAST_HEALTH_PROBE_CYCLE !== '1' && last && last.ok === true && Number.isFinite(last.at)
         && now >= last.at && now - last.at < probeShareMin(env) * 60000) {
         state.shared++;
         decision = { action: 'share', last };

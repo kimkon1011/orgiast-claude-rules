@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { readLedger } from './recurring-delivery-coverage.mjs';
 import { declaresRecurringDelivery, gateVerdict, runGate } from './recurring-delivery-gate.mjs';
 
-const e = readLedger().entries.find(row => row.id === 'yahoo-kantan-monthly-statement');
+const yahoo = readLedger().entries.find(row => row.id === 'yahoo-kantan-monthly-statement');
+// 従来の期間単位の検査は、取引指定のない台帳で検証する。
+const e = { ...yahoo, requiredPeriods: ['2026-10'], requiredItems: undefined,
+  acceptance: { ...yahoo.acceptance, form: { unit: 'per-period', view: '月ごとの明細PDF' }, status: 'confirmed', confirmedBy: yahoo.recipient } };
 const ledger = { entries: [e] };
 const text = '10月分から毎月明細を置きます。https://drive.google.com/drive/folders/' + e.destination.folderId;
 const good = [{ id: e.id, ok: true, missing: [] }];
@@ -103,6 +106,12 @@ test('12/28のHTML報告は全月配置済みでも起点が必要。hrefだけ�
   assert.equal(result.ok, false);
   assert.match(result.reason, /yahoo-kantan-monthly-statement の起点（2026-10）.*本文/);
   const fixed = html.replace('明細の件', '2026年10月分からの明細の件');
+  const sample = fixed + '<a href="https://drive.google.com/file/d/detail">詳細</a>';
+  const inspect = patch => gateVerdict(sample, { entries: [{ ...yahoo, acceptance: { ...yahoo.acceptance, ...patch } }] }, good);
+  assert.match(inspect({}).reason, /見本/);
+  assert.match(inspect({ status: 'correction-requested', correction: { requestedAt: '2026-12-28',
+    what: '一覧から詳細へ', owner: '018', dueAt: '2026-12-30' } }).reason, /修正依頼/);
+  assert.ok(inspect({ status: 'confirmed', confirmedBy: yahoo.recipient }).ok);
   assert.ok((await runGate(fixed, options)).ok);
   const link = html.replace(/>https:[^<]+</, '>こちら<');
   assert.match((await runGate(link.replace('href=', 'title="10月から" href='), options)).reason, /起点/);
@@ -137,7 +146,8 @@ test('各周期の起点は数字の境界・明示年を照合し、全角も�
 });
 
 test('共用フォルダでは全行の実測を優先し、週初と初回報告日のどちらも通す', () => {
-  const entries = readLedger().entries.filter(row => row.id.startsWith('lahaina-'));
+  const entries = readLedger().entries.filter(row => row.id.startsWith('lahaina-')).map(row => ({ ...row,
+    acceptance: { ...row.acceptance, status: 'confirmed', confirmedBy: row.recipient } }));
   const draft = '毎週レポートを置きます。' + entries[0].destination.folderId;
   const gaps = entries.map(({ id }) => ({ id, ok: true }));
   const inspect = prefix => gateVerdict(prefix + draft, { entries }, gaps);
@@ -146,4 +156,16 @@ test('共用フォルダでは全行の実測を優先し、週初と初回報�
   for (const start of ['10月5日','10月8日']) assert.ok(inspect('10月分から。週次は' + start + 'から。').ok);
   gaps[1].ok = false;
   assert.match(inspect('').reason, /monthly-review.*網羅性/);
+});
+
+test('直接リンクは指定フォルダかつ対象宛先または宛先不明のときだけ要求', async () => {
+  const folder = 'こちらです。https://drive.google.com/drive/folders/';
+  const body = folder + yahoo.destination.folderId;
+  const recipient = 'keiri2@orgiast.jp';
+  for (const to of [recipient, undefined]) {
+    assert.match((await runGate(body, { recipient: to })).reason, /ファイルごとの直接リンク/);
+  }
+  assert.ok((await runGate(folder + readLedger().entries[1].destination.folderId, { recipient })).ok);
+  assert.ok((await runGate(body, { recipient: 'other@example.org' })).ok);
+  assert.ok((await runGate(body + '\nhttps://drive.google.com/file/d/a\nhttps://drive.google.com/file/d/b', { recipient })).ok);
 });

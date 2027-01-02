@@ -88,10 +88,16 @@ export function expectedPeriods(entry, now = new Date()) {
 
 const pattern = e => new RegExp(e.periodPattern ?? defaults[e.period]);
 
-export function observedPeriods(names, entry) {
+export function observedPeriods(names, entry, items = new Map()) {
+  const form = entry.acceptance?.form;
+  const exclude = form?.excludePattern && new RegExp(form.excludePattern);
+  const itemRe = form?.unit === 'per-item' && new RegExp(form.itemPattern);
   const re = pattern(entry);
   const seen = new Set();
   for (const name of names) {
+    if (exclude && exclude.test(name)) continue;
+    const item = itemRe && itemRe.exec(name)?.groups?.item;
+    if (itemRe && !item) continue;
     const match = re.exec(name);
     if (!match) continue;
     const [, year, part, date] = match;
@@ -99,16 +105,34 @@ export function observedPeriods(names, entry) {
     if (entry.period !== 'yearly') value += (entry.period === 'weekly' && !date ? '-W' : '-') + pad(part);
     if (date && ['daily', 'weekly'].includes(entry.period)) value += '-' + pad(date);
     const start = startDate(entry.period, value);
-    if (start) seen.add(key(entry.period, start));
+    if (!start) continue;
+    const k = key(entry.period, start);
+    seen.add(k);
+    if (item) {
+      if (!items.has(k)) items.set(k, new Set());
+      items.get(k).add(item);
+    }
   }
   return seen;
 }
 
+export function correctionIssue(acceptance) {
+  const c = acceptance?.correction;
+  if (acceptance?.status === 'correction-requested' && c) {
+    return '修正依頼: ' + c.what + '（担当 ' + c.owner + '／期限 ' + c.dueAt + '）';
+  }
+}
+
 export function coverageGap(entry, names, now) {
   const expected = [...new Set([...expectedPeriods(entry, now), ...(entry.requiredPeriods ?? [])])].sort();
-  const seen = observedPeriods(names, entry);
-  const missing = expected.filter(k => !seen.has(k));
-  const result = { id: entry.id, expected, observed: [...seen].sort(), missing, ok: !missing.length };
+  const items = new Map();
+  const seen = observedPeriods(names, entry, items);
+  const missing = expected.filter(k => !seen.has(k) && !entry.emptyPeriods?.includes(k));
+  const missingItems = Object.entries(entry.requiredItems ?? {}).flatMap(([k, ids]) =>
+    ids.filter(id => !items.get(k)?.has(id)).map(id => k + ':' + id));
+  const formIssue = correctionIssue(entry.acceptance);
+  const result = { id: entry.id, expected, observed: [...seen].sort(), missing, missingItems, formIssue,
+    ok: !missing.length && !missingItems.length && entry.acceptance?.status !== 'correction-requested' };
   if (!expected.length && entry.startBasis?.kind !== 'new-from-start') {
     return { ...result, ok: false, error: '期待期間が0件です。起点と終点を確認してください' };
   }
@@ -135,9 +159,38 @@ export function validateEntry(entry) {
   if (!startDate(e.period, e.coverageStart)) errors.push('coverageStart は必須です。期間の形式を確認してください');
   if (typeof e.purpose !== 'string' || [...e.purpose.trim()].length < 5) errors.push('purpose に用途を5文字以上で記入してください');
   const a = e.acceptance;
-  if (!['pending', 'confirmed'].includes(a?.status)) errors.push('acceptance.status が不正です');
+  if (!['pending', 'confirmed', 'correction-requested'].includes(a?.status)) errors.push('acceptance.status が不正です');
   if (typeof a?.evidence !== 'string' || [...a.evidence.trim()].length < 10) errors.push('acceptance.evidence に利用確認の記録を10文字以上で記入してください');
   if (!startDate('daily', a?.checkedAt)) errors.push('acceptance.checkedAt に実在する日付を YYYY-MM-DD で指定してください');
+  const f = a?.form;
+  const descriptive = v => typeof v === 'string' && [...v.trim()].length >= 5;
+  const strings = v => Array.isArray(v) && v.every(filled);
+  const periodKey = v => {
+    const date = startDate(e.period, v);
+    return date && key(e.period, date) === v;
+  };
+  if (!['per-period', 'per-item'].includes(f?.unit)) errors.push('acceptance.form.unit が不正です');
+  if (!descriptive(f?.view)) errors.push('acceptance.form.view は5文字以上です');
+  if (f?.directLinks !== undefined && typeof f.directLinks !== 'boolean') errors.push('acceptance.form.directLinks は真偽値です');
+  if (e.recipientAddresses !== undefined && !strings(e.recipientAddresses)) errors.push('recipientAddresses はメールまたはIDの配列です');
+  for (const field of ['itemPattern', 'excludePattern']) {
+    if (f?.[field] === undefined && !(field === 'itemPattern' && f?.unit === 'per-item')) continue;
+    try {
+      if (!filled(f[field])) throw Error();
+      const re = new RegExp(f[field]);
+      if (field === 'itemPattern' && !Object.hasOwn(new RegExp('(?:' + re.source + ')|').exec('').groups ?? {}, 'item')) throw Error();
+    } catch { errors.push('acceptance.form.' + field + ' の正規表現または名前付きグループが不正です'); }
+  }
+  if (a?.status === 'confirmed' && !filled(a.confirmedBy)) errors.push('acceptance.confirmedBy に受け手本人の名前が必要です');
+  if (a?.status === 'correction-requested') {
+    const c = a.correction;
+    if (!startDate('daily', c?.requestedAt) || !startDate('daily', c?.dueAt) || !descriptive(c?.what) || !filled(c?.owner))
+      errors.push('acceptance.correction に requestedAt・what（5文字以上）・owner・dueAt が必要です');
+  }
+  if (e.emptyPeriods !== undefined && (!Array.isArray(e.emptyPeriods) || !e.emptyPeriods.every(periodKey))) errors.push('emptyPeriods が不正です');
+  const required = e.requiredItems;
+  if (required !== undefined && (!required || typeof required !== 'object' || Array.isArray(required) ||
+    Object.entries(required).some(([k, ids]) => !periodKey(k) || !strings(ids)))) errors.push('requiredItems が不正です');
   const basis = e.startBasis;
   if (!['recipient-confirmed', 'source-earliest', 'new-from-start'].includes(basis?.kind)) errors.push('startBasis.kind が不正です');
   if (typeof basis?.evidence !== 'string' || [...basis.evidence.trim()].length < 10) errors.push('startBasis.evidence に起点の根拠を10文字以上で記入してください');
@@ -212,9 +265,11 @@ export async function check({ ledger = readLedger(), id, now = new Date() } = {}
 export function formatResult(entry, result) {
   const d = entry?.destination;
   const status = result.error ? '確認エラー: ' + result.error
-    : result.ok ? '欠けなし' : '欠け' + result.missing.length + '件: ' + result.missing.join(', ');
+    : !result.missing.length ? '期間の欠けなし' : '欠け' + result.missing.length + '件: ' + result.missing.join(', ');
+  const details = [result.missingItems?.length && '不足明細: ' + result.missingItems.join(', '), result.formIssue]
+    .filter(Boolean).map(value => ' ' + value).join('');
   const note = result.acceptance === 'pending' ? '（受け手が使えたかは未確認）' : '';
-  return ('[recurring-delivery] ' + entry?.id + ' ' + status + note + ' （届け先 ' + d?.kind + ' ' +
+  return ('[recurring-delivery] ' + entry?.id + ' ' + status + details + note + ' （届け先 ' + d?.kind + ' ' +
     destinationId(d) + ' / 受け手 ' + entry?.recipient + '）').replace(/[\r\n]+/g, ' ');
 }
 

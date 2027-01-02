@@ -445,6 +445,10 @@ test('定期配送は全チャネルで未登録を保留し、--delivery で網
   const draft = '10月分から対象です。今後は毎月前月分を入れます。';
   fs.writeFileSync(file, draft);
   const entry = readLedger().entries.find(e => e.id === 'yahoo-kantan-monthly-statement');
+  entry.acceptance.status = 'confirmed';
+  entry.acceptance.confirmedBy = entry.recipient;
+  entry.acceptance.form = { unit: 'per-period', view: '月ごとの明細PDF' };
+  entry.requiredItems = undefined;
   const ledger = { entries: [entry, { ...entry, id: 'second' }] };
   let output;
   const seen = [];
@@ -485,4 +489,17 @@ test('定期配送の宣言なしでは実測せず、台帳読込の例外はAI
   blocked(output, 'RECURRING_DELIVERY_SCOPE');
   assert.match(output.findings[0].sentence, /台帳読込失敗/);
   assert.throws(() => assertPreSendPass({ home, chatID: aiRoom, text: draft, now }));
+});
+
+test('通常のフォルダ共有でも宛先を照合し、辻さん宛てだけ直接リンクを求める', async t => {
+  const home = temp(t), file = path.join(home, 'body.txt');
+  const folder = readLedger().entries.find(e => e.id === 'yahoo-kantan-monthly-statement').destination.folderId;
+  fs.writeFileSync(file, '共有先です。https://drive.google.com/drive/folders/' + folder);
+  let output;
+  const inspect = target => cli(['--channel', 'gmail', '--target', target, '--text-file', file, '--json'],
+    { home, now, stdout: s => { output = JSON.parse(s); }, fetchHistory: async () => ({ target, messages: [] }) });
+  assert.equal(await inspect('keiri2@orgiast.jp'), 2);
+  blocked(output, 'RECURRING_DELIVERY_SCOPE');
+  assert.match(output.findings[0].sentence, /直接リンク/);
+  assert.equal(await inspect('other@example.org'), 0);
 });

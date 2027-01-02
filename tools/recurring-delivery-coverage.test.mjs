@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readLedger, validateEntry, expectedPeriods, observedPeriods, coverageGap, check, formatResult, listDestinationNames } from './recurring-delivery-coverage.mjs';
 
-const entry = readLedger().entries.find(e => e.id === 'yahoo-kantan-monthly-statement');
+const yahoo = readLedger().entries.find(e => e.id === 'yahoo-kantan-monthly-statement');
+// 従来の期間単位の検査は、取引指定のない台帳で検証する。
+const entry = { ...yahoo, requiredPeriods: ['2026-10'], requiredItems: undefined,
+  acceptance: { ...yahoo.acceptance, form: { unit: 'per-period', view: '月ごとの明細PDF' } } };
 const now = new Date('2027-01-06T00:00:00+09:00');
 
 test('12月分だけ配置しても10月と11月が欠ける', async () => {
   const [gap] = await check({ ledger: { entries: [entry] }, id: entry.id, now },
     { listNames: async () => ['Yahoo!かんたん決済 2026年12月.pdf'] });
   assert.deepEqual(gap, { id: entry.id, acceptance: 'pending', expected: ['2026-10', '2026-11', '2026-12'],
-    observed: ['2026-12'], missing: ['2026-10', '2026-11'], ok: false });
+    observed: ['2026-12'], missingItems: [], formIssue: undefined, missing: ['2026-10', '2026-11'], ok: false });
 });
 
 test('補完後の10〜12月は合格、無関係な名前や不正月は数えない', () => {
@@ -175,11 +178,56 @@ test('用途・利用確認の欠落や文字数不足、不正な状態・日�
 
 test('欠けなしなら利用未確認でも合格し、確認済みと表示を区別する', async () => {
   for (const status of ['pending', 'confirmed']) {
-    const row = { ...entry, purpose: '経理照合用', acceptance: { status, checkedAt: '2026-12-29',
+    const row = { ...entry, purpose: '経理照合用', acceptance: { ...entry.acceptance, confirmedBy: entry.recipient, status, checkedAt: '2026-12-29',
       evidence: status === 'confirmed' ? '受け手から照合完了の返信あり' : '1234567890' } };
     const [gap] = await check({ ledger: { entries: [row] }, now }, { listNames: async () => ['202610','202611','202612'] });
     assert.equal(gap.ok, true);
     assert.equal(gap.acceptance, status);
     assert.equal(formatResult(row, gap).includes('欠けなし（受け手が使えたかは未確認）'), status === 'pending');
   }
+});
+
+const lists = [10, 11, 12].map(m => 'Yahoo!かんたん決済_支払明細_2026年' + m + '月.pdf');
+const details = ['39900円_z685588140', '50000円_z674035576'].map(id =>
+  'Yahoo!かんたん決済_明細詳細_2026年10月_' + id + '.pdf');
+const jan2 = new Date('2027-01-02T08:33+09:00');
+
+test('再現A 旧版で合格した一覧3件を全て欠けとする', () => {
+  const gap = coverageGap(yahoo, lists, jan2);
+  assert.equal(gap.ok, false);
+  assert.deepEqual(gap.missing, ['2026-10', '2026-11', '2026-12']);
+  assert.deepEqual(gap.missingItems, ['2026-10:z685588140', '2026-10:z674035576']);
+  assert.match(formatResult(yahoo, gap), /2026-10:z674035576/);
+});
+
+test('再現B 10月詳細2件と取引なしの明示、同一明細の重複', () => {
+  const names = [...lists, ...details];
+  const gap = coverageGap(yahoo, names, jan2);
+  assert.equal(gap.ok, false);
+  assert.deepEqual(gap.missing, ['2026-11', '2026-12']);
+  assert.deepEqual(gap.missingItems, []);
+  const row = { ...yahoo, emptyPeriods: gap.missing };
+  assert.equal(coverageGap(row, names, jan2).ok, true);
+  assert.deepEqual(coverageGap(row, [details[0], details[0]], jan2).missingItems, ['2026-10:z674035576']);
+});
+
+test('形式・確認者・修正記録・期間キーを検査する', () => {
+  const a = yahoo.acceptance;
+  for (const patch of [{ form: undefined }, { status: 'confirmed' }, { status: 'correction-requested' },
+    ...[{ itemPattern: undefined }, { itemPattern: '(abc)' }, { itemPattern: '[' }, { excludePattern: '[' },
+      { view: '短い' }, { directLinks: 'true' }].map(values => ({ form: { ...a.form, ...values } }))]) {
+    assert.ok(validateEntry({ ...yahoo, acceptance: { ...a, ...patch } }).length);
+  }
+  for (const patch of [{ emptyPeriods: ['2026-13'] }, { requiredItems: { '2026': ['x'] } }, { recipientAddresses: 'x' }])
+    assert.ok(validateEntry({ ...yahoo, ...patch }).length);
+});
+
+test('メール件名の取引IDを期間別に数え、期間単位でも除外する', async () => {
+  const row = { ...yahoo, destination: { kind: 'mail', address: 'test@example.org' },
+    requiredItems: { '2026-10': ['a'], '2026-11': ['a'] }, emptyPeriods: ['2026-12'],
+    acceptance: { ...yahoo.acceptance, form: { unit: 'per-item', view: '取引ごとの件名', itemPattern: 'ID=(?<item>[a-z])' } } };
+  const [gap] = await check({ ledger: { entries: [row] }, now: jan2 }, {
+    listNames: e => listDestinationNames(e, { gmail: async () => ({ messages: [{ subject: '2026-10 ID=a' }, { subject: '2026-11 ID=b' }] }) }) });
+  assert.deepEqual(gap.missingItems, ['2026-11:a']);
+  assert.equal(observedPeriods(lists, { ...entry, acceptance: { form: { unit: 'per-period', excludePattern: '支払明細' } } }).size, 0);
 });

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { codexAuthStatusAny } from './codex-auth-status.mjs';
 import { loadEnvKey, loadGeminiKey, loadDeepseekKey } from './codex-do.mjs';
-import { providerResetUntil } from './codex-cooldown.mjs';
+import { providerResetUntil, stripNumberedLines } from './codex-cooldown.mjs';
 import { isDailyQuotaResponse, nextUtcMidnight } from './lib/provider-daily-cooldown.mjs';
 import { notifyKim } from './notify-kim.mjs';
 import { redactAll } from './lib/redact.mjs';
@@ -306,7 +306,8 @@ export function nativeWriteProbeResult(result, readBackOk) {
   if (/\[probe-budget\]|\[probe-shared\]/.test(result.text || '')) return result;
   if (readBackOk) return { viaChain: false, code: 0, text: `WRITE_OK${result.code === 0 ? '' : ` exit=${result.code}`}` };
   if (result.code === 75) return { ...result, viaChain: false };
-  return { viaChain: probeViaChain(result.text, 'codex'), code: 1, text: `書き込み確認失敗 ${result.text || ''}` };
+  const text = stripNumberedLines(result.text);
+  return { viaChain: probeViaChain(text, 'codex'), code: 1, text: `書き込み確認失敗 ${text}` };
 }
 export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbeWorkDir() }) {
   const lock = await acquireLaneProbeLock(workDir, { timeoutMs });
@@ -472,7 +473,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       continue;
     }
     if (result.cached && !result.cached.alive) { health.lanes[p] = { ...result.cached, ...probeHistory(result.cached) }; continue; }
-    const rawText = result.text || '', text = laneErrorText(rawText, p), stamp = new Date(now).toISOString();
+    const rawText = stripNumberedLines(result.text), text = laneErrorText(rawText, p), stamp = new Date(now).toISOString();
     const model = retiredModel(rawText, p);
     const probeModel = p === 'openrouter' ? { probeModel: model || result.probeCandidate?.model } : {};
     if (model) {

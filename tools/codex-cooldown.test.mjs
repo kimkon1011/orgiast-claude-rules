@@ -12,6 +12,9 @@ test('parseCodexResetUntil は複合・分・時間の相対時間を解釈す�
   const now = new Date('2026-09-03T10:00:00+09:00').getTime();
   assert.equal(parseCodexResetUntil('try again in 4h 12m', now), now + 4 * HOUR + 12 * MINUTE);
   assert.equal(parseCodexResetUntil('try again in 35 minutes', now), now + 35 * MINUTE);
+  const text = '429\ttry again in 4 hours\nHTTP 429 retry in 35 minutes';
+  assert.equal(parseCodexResetUntil(text, now), now + 35 * MINUTE);
+  assert.equal(providerResetUntil(text, now), now + 35 * MINUTE);
   assert.equal(parseCodexResetUntil('try again in 2 hours', now), now + 2 * HOUR);
   assert.equal(parseCodexResetUntil('quota exceeded; 4h12m remaining', now), now + 4 * HOUR + 12 * MINUTE);
 });

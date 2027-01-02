@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { stripNumberedLines } from '../codex-cooldown.mjs';
 import { normalizeExecutorStatus } from '../executor-status.mjs';
 import { redactAll } from './redact.mjs';
 import { GATEWAY_MODELS } from '../provider-routing.mjs';
@@ -7,7 +8,7 @@ import { GATEWAY_MODELS } from '../provider-routing.mjs';
 export const LANE_NAMES = ['codex', 'gemini', 'deepseek', 'groq', 'openrouter', 'glm', 'grok', 'mistral', 'kimi'];
 // Routing diagnostics describe other invocations, never this provider's HTTP response.
 export function laneErrorText(text, lane) {
-  return String(text || '').split(/\r?\n/).filter(line =>
+  return stripNumberedLines(text).split(/\r?\n/).filter(line =>
     !/\[codex-do\]|\[routing\]|fallback backend=|cheap-first:|ack backend=/i.test(line)
     && !LANE_NAMES.some(other => other !== lane && new RegExp(`\\b${other}\\b`, 'i').test(line))
   ).join('\n');

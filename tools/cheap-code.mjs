@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
-import { providerResetUntil, providerInCooldown } from './codex-cooldown.mjs';
+import { providerResetUntil, providerInCooldown, stripNumberedLines } from './codex-cooldown.mjs';
 import {
   isUnspawnable,
   listStrippedClaudeChildEnvKeys,
@@ -107,15 +107,15 @@ export function readInstruction(promptFile, positional) {
 
 // 子プロセスの出力に「契約枠を使い切った」系の文言が含まれるかを判定する。
 export function detectUsageLimitText(text) {
-  return /usage\s+limit\s+reached|429|\[1308\]/i.test(String(text || ''));
+  return /usage\s+limit\s+reached|(?<!\d)429(?!\d)|\[1308\]/i.test(stripNumberedLines(text));
 }
 
 export function detectBillingFailure(text) {
-  const value = String(text || '');
-  if (/402|insufficient\s+balance/i.test(value)) return 402;
-  if (/401|unauthori[sz]ed|invalid api key/i.test(value)) return 401;
-  if (/403|forbidden/i.test(value)) return 403;
-  if (/429|usage\s+limit/i.test(value)) return 429;
+  const value = stripNumberedLines(text);
+  if (/(?<!\d)402(?!\d)|insufficient\s+balance/i.test(value)) return 402;
+  if (/(?<!\d)401(?!\d)|unauthori[sz]ed|invalid api key/i.test(value)) return 401;
+  if (/(?<!\d)403(?!\d)|forbidden/i.test(value)) return 403;
+  if (/(?<!\d)429(?!\d)|usage\s+limit/i.test(value)) return 429;
   return null;
 }
 

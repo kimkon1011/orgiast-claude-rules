@@ -780,6 +780,37 @@ test('detectQuotaLimit: 行頭429の直後にコロン（grep -h 行番号）は
   assert.equal(rateLimit.pattern, 'rate limit');
 });
 
+test('行番号付きの本文を上限・認証・課金エラーにしない', () => {
+  for (const prefix of ['   429\t', '429 | ', '429→']) {
+    const line = prefix + '**サンプル** 429/usage_limit は quota_wait と記録する';
+    assert.equal(detectQuotaLimit('', line, 1).matched, false, line);
+    assert.equal(isBackendExhausted(line, ''), false);
+    assert.equal(isCodexAuthFailure({ status: 1, stderr: prefix + 'HTTP 401 Unauthorized' }), false);
+    assert.equal(isBackendBillingFailure('', prefix + 'HTTP 402 Payment Required'), false);
+    assert.equal(isBackendCliMissing('', prefix + 'command not found'), false);
+    assert.equal(countPolicyDenials(prefix + 'tool execution denied by policy'), 0);
+  }
+  assert.equal(detectQuotaLimit('', '429\tquota\nHTTP 429 Too Many Requests', 1).matched, true);
+  assert.equal(isBackendBillingFailure('HTTP 402 Payment Required', '', 0), false);
+  assert.equal(isBackendBillingFailure('HTTP 402 Payment Required', '', 1), true);
+  const result = { status: 1, stderr: '402\tPayment Required\nother failure' };
+  assert.equal(buildUsageRow({ result, seconds: 1 }).stderrTail, 'other failure');
+});
+
+test('detectQuotaLimit: 最終報告があれば引用を無視し、報告なしの末尾エラーは拾う', () => {
+  const limit = "You've hit your usage limit.";
+  const report = '検証を完了しました。';
+  assert.equal(detectQuotaLimit(report, limit, 0).matched, false);
+  assert.equal(detectQuotaLimit('429\tquota', limit, 0).matched, true);
+  assert.equal(detectQuotaLimit('', limit + '\ncodex\n' + report + '\ntokens used\n1,234', 0).matched, false);
+  assert.equal(detectQuotaLimit('', limit + '\ntokens used\n0', 0).matched, true);
+  assert.equal(detectQuotaLimit(limit + '\n' + report, '', 0).matched, false);
+  for (const status of [0, 1]) {
+    assert.equal(detectQuotaLimit('', 'exec\nERROR: ' + limit, status).matched, true);
+    assert.equal(detectQuotaLimit('途中経過\n' + limit, '', status).matched, true);
+  }
+});
+
 test('detectQuotaLimit: promptText に含まれる指示文エコーを除外する', () => {
   const echoed = '「Usage limit」を検知したら…';
   assert.equal(detectQuotaLimit(echoed, '', 1, echoed).matched, false);
@@ -3068,6 +3099,20 @@ const tmpHome = (t, name) => {
 };
 const unattendedRow = (extra = {}) => JSON.stringify({ t: new Date().toISOString(), provider: 'codex', origin: 'unattended', status: 'ok', ...extra });
 
+test('CLI: 正常完了時に読んだ本文で代替へ切り替えず、停止印も残さない', t => {
+  const home = tmpHome(t, 'codex-quoted-limit');
+  const output = '検証を完了しました。';
+  const stderr = "exec\n   429\t**サンプル** 429/usage_limit は quota_wait\nYou've hit your usage limit.\ncodex\n" + output + '\ntokens used\n1,234';
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '内容を確認して'], {
+    home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output, stderr }]) },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /executor=fallback/);
+  for (const file of ['codex-cooldown.json', 'provider-cooldown.json']) {
+    assert.equal(fs.existsSync(path.join(home, '.claude', file)), false, file);
+  }
+});
+
 test('A: 上限メッセージの stderr で codex-cooldown.json が書かれ、次回起動は Codex を呼ばず deferred(75) になる', (t) => {
   const home = tmpHome(t, 'codex-cooldown-gate');
   const first = run(['--force-native', '--cwd', home, '--no-fallback', '--model', 'sol', '新機能を実装して'], {
@@ -3735,7 +3780,7 @@ test('長期 cooldown の再確認成功で CLI が解除し、再度上限な�
     const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', 'Reply PONG'], {
       home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([limited
         ? { status: 1, output: 'partial', stderr: "ERROR: You've hit your usage limit. Please try again later." }
-        : { status: 0, output: 'PONG' }]) },
+        : { status: 0, output: 'PONG', stderr: "You've hit your usage limit.\ncodex\nPONG" }]) },
     });
     assert.match(result.stdout, /executor=codex/);
     assert.ok(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'codex-cooldown-recheck.json'), 'utf8')).at > 0);

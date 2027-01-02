@@ -25,6 +25,7 @@
     },
     {
       "id": "unregistered-requests",
+      "script": "tools/unregistered-requests.mjs",
       "sources": [
         "conversations",
         "all-email-accounts",

@@ -689,6 +689,21 @@ export function decideExecutionPolicy({ instruction = '', noFallback = false, al
   };
 }
 
+// 指示の先頭行（空行を除く最初の行）が `lane: codex`（大文字小文字・前後空白無視）か判定する。
+// codex-do が Codex を起動できない理由（クールダウン等）に当たった時に、
+// 代替バックエンドへフォールバックせず exit 75 で deferred にするための判断材料。
+// この関数自身は I/O を持たない純粋関数。
+export function isCodexPinned(instruction) {
+  const text = String(instruction || '');
+  const lines = text.split(/\r?\n/);
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    return /^lane:\s*codex$/i.test(trimmed);
+  }
+  return false;
+}
+
 // A zero exit code alone does not prove that an implementation was delivered.
 export function cheapFirstFailureReason({ kind, result, treeChanged, irreversible = false }) {
   const combined = `${result.output || ''}\n${result.stderr || ''}`;
@@ -2046,12 +2061,20 @@ if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CO
     syncWslCodexAuth({ clearCooldown: () => fs.rmSync(claudeFile(home, 'codex-cooldown.json'), { force: true }), log: m => console.error(m) });
   } catch (e) { console.error(`[codex-do] WSL の Codex ログイン照合に失敗（続行）: ${e.message}`); }
 }
+const codexPinned = useCodex && isCodexPinned(instruction);
 let cooldownRecheck = false;
 if (useCodex) {
   const gate = decideCodexGate({ home });
   cooldownRecheck = gate.recheck === true;
-  // 全ての deferred 理由（codex_cooldown / usage_limit 等）で、
-  // --no-fallback が無ければ既定で代替バックエンドへ回す。終了コード75は代替が全滅した時だけ。
+  // 先頭行で Codex を指定した依頼は、利用再開まで同じレーンで保留する。
+  if (gate.deferred && codexPinned) {
+    const pinnedReason = `lane-codex-pinned:${gate.reason}`;
+    const pinnedGate = { ...gate, reason: pinnedReason };
+    recordDeferred(pinnedGate);
+    console.error(`[codex-do] lane: codex 固定 — ${gate.reason}（${new Date(gate.retryAt).toLocaleString()} 以降に再試行）。代替バックエンドへフォールバックしません`);
+    console.log(JSON.stringify(deferredPayload(pinnedGate, { origin, kind: taskKind })));
+    process.exit(EX_TEMPFAIL);
+  }
   if (gate.deferred && !noFallback && resolveFallbackBackends(home, { taskKind, cwd }).length > 0) {
     if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
     cooldownSkipCodex = true;
@@ -2828,7 +2851,8 @@ function checkShrinkGuard() {
 
 // Codex 本体が縮小した直後に失敗・上限扱いになった場合も、フォールバックへ渡す前に復元する。
 // 最終検査まで待つと安いレーンが壊れた内容を引き継いで再編集してしまう。
-if (checkShrinkGuard()) {
+const initialRestoreReason = checkShrinkGuard();
+if (initialRestoreReason) {
   result.status = 1;
   noFallback = true;
 }
@@ -2841,9 +2865,9 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
     quotaResetUntil = parseCodexResetUntil(`${result?.output || ''}\n${result?.stderr || ''}`);
     try { writeCodexCooldown(quotaResetUntil); } catch {}
   }
-  if (noFallback) {
+  if (noFallback || codexPinned) {
     if (quotaCheck.matched) console.error(`[codex-do] Codex usage limit detected: ${quotaCheck.pattern} at index ${quotaCheck.index}. Context: "${quotaCheck.snippet}"`);
-    console.error(`[codex-do] --no-fallback is specified. Fallback skipped.`);
+    console.error(codexPinned ? '[codex-do] lane: codex 固定のため代替へ渡しません' : '[codex-do] --no-fallback is specified. Fallback skipped.');
     if (result.status === 0 || result.status === null) {
       result.status = 1;
     }
@@ -3229,5 +3253,11 @@ if (!review && !dryRun && taskKind !== 'investigate' && isInsideGitRepo(cwd) && 
   }
 }
 console.log(`[codex-do] executor=${executorName}${executorName === 'fallback' ? `:${reportedFallbackBackend?.name ?? 'unknown'} (理由: ${fallbackReason})` : ''}`);
+// 起動済みの試行は recordUsage で記録済み。安全検査の失敗や不可逆操作は再実行させない。
+if (codexPinned && quotaCheck.matched && !irreversible && !gateBlocked && !initialRestoreReason && !restoreReason) {
+  const gate = { reason: 'lane-codex-pinned:usage_limit', retryAt: quotaResetUntil };
+  console.log(JSON.stringify(deferredPayload(gate, { origin, kind: taskKind })));
+  process.exit(EX_TEMPFAIL);
+}
 process.exit(gateBlocked ? (result?.status === EX_TEMPFAIL ? EX_TEMPFAIL : 3) : (result?.status ?? 1));
 }

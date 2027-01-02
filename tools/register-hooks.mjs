@@ -16,10 +16,30 @@ const home = process.env.ORGIAST_HOME || os.homedir();
 // 2026-09-14: ~/orgiast-claude-rules が stale で新 hook(hook-budget-check) が無言で未登録になった。
 // 実行中スクリプトのツリーを基準にし、実行した版の hook を同じ版のツリーから登録する。
 const scriptRepo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// Only dedicated, automatically refreshed checkouts are eligible by default.
+function configuredAnchor() {
+  try {
+    const settings = load(path.join(home, '.claude', 'settings.json'));
+    for (const groups of Object.values(settings.hooks ?? {})) {
+      if (!Array.isArray(groups)) continue;
+      for (const group of groups) {
+        if (!Array.isArray(group?.hooks)) continue;
+        for (const hook of group.hooks) {
+          const match = /^\s*node(?:\.exe)?\s+(?:"([^"]+)"|'([^']+)'|(\S+))(?=\s|$)/i.exec(hook?.command ?? '');
+          if (!match) continue;
+          const script = match[1] || match[2] || match[3];
+          if (path.isAbsolute(script) && /[\\/]tools[\\/]hook-dispatch\.mjs$/.test(script)) {
+            return path.dirname(path.dirname(script));
+          }
+        }
+      }
+    }
+  } catch { /* 設定が読めない場合は従来の候補だけを使う */ }
+}
+
 function selectAnchor() {
   if (process.env.ORGIAST_REPO) return path.resolve(process.env.ORGIAST_REPO);
-  for (const candidate of [path.join(home, '.claude', 'nightly-repo'), path.join(home, 'orgiast-claude-rules')]) {
+  for (const candidate of [path.join(home, '.claude', 'nightly-repo'), path.join(home, 'orgiast-claude-rules'), configuredAnchor()]) {
+    if (!candidate) continue;
     try {
       const git = (...args) => execFileSync('git', ['-C', candidate, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
       const branch = git('branch', '--show-current');

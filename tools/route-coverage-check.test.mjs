@@ -231,6 +231,24 @@ test('T9 「最安で」は cheapest の必須（価格.com・Amazon・楽天・
   assert.ok(!strong.message.includes('店頭'), JSON.stringify(strong));
 });
 
+test('【経路表】の見出しに最重要制約が無ければ差し戻し、前提が無ければ警告', () => {
+  const text = `${T1}
+【経路表】
+| 経路 | 強さ（制約に対して） | 状態 | 結果 |
+|---|---|---|---|
+| Amazon.co.jp（お急ぎ便・Prime） | 翌日着◎ | 見た | 顕微鏡3点・1/3 5:00〜13:00着 |
+| 楽天市場（最強翌日配送） | 翌日着○ | 委託: 指示ID 20270102-2130-011-kaizen-gift | 返答待ち |
+| 店頭（ビックカメラなんば・ヨドバシ梅田） | 当日受取◎ | 見た | 店頭在庫を電話で確認済み |`;
+  const result = checkRouteCoverage(text);
+  assert.equal(result.applies, true);
+  assert.equal(result.ok, false);
+  assert.ok(codes(result).includes('ROUTE_NO_CONSTRAINT'), JSON.stringify(result));
+  assert.ok(codes(result).includes('ROUTE_NO_PREMISE'), JSON.stringify(result));
+  assert.ok(!codes(result).includes('ROUTE_STRONG_MISSING'));
+  const noPremise = result.findings.find(row => row.code === 'ROUTE_NO_PREMISE');
+  assert.equal(noPremise.level, 'warn');
+});
+
 test('種類を判定できなければ next-day と cheapest の両方を求める', () => {
   const kinds = detectConstraintKinds('在庫の確認をお願いします。');
   assert.deepEqual(kinds, ['next-day', 'cheapest']);

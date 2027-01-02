@@ -125,7 +125,8 @@ export function checkRouteCoverage(text, { strength, now } = {}) {
     findings.push(finding('ROUTE_NO_TABLE', 'reject', '購入・手配の候補には【経路表】（最重要制約・必須経路・見た/委託/対象外）を付ける。node tools/route-coverage.mjs --template --constraint <種類> で表を出す'));
     return { applies: true, ok: false, constraintKinds, findings, table: null };
   }
-  const constraint = table.header.match(/最重要制約\s*[:：]\s*([^／/\n]+)/u)?.[1]?.trim();
+  // 区切りは全角／だけ。半角スラッシュ（12/16 などの日付）は制約の中に含める
+  const constraint = table.header.match(/最重要制約\s*[:：]\s*([^／\n]+)/u)?.[1]?.trim();
   const premise = table.header.match(/前提\s*[:：]\s*([^\n]+)/u)?.[1]?.trim();
   if (!constraint) findings.push(finding('ROUTE_NO_CONSTRAINT', 'reject', '【経路表】の見出しに「最重要制約:」を1行で書く（着日・場所・金額）'));
   if (!premise) findings.push(finding('ROUTE_NO_PREMISE', 'warn', '【経路表】の見出しに「前提:」（普段の経路・会員の有無）を書く'));

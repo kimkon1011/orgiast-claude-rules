@@ -483,3 +483,13 @@ test('mail health is lock-free, contains only timing and trigger metadata', () =
   assert.doesNotMatch(JSON.stringify(result), /private-token|body|sender/);
   assert.equal(result.timing.phase, 'finished');
 });
+
+test('数字席の poll はゼロ埋めが異なる既存行を拾い、別番号を部分一致で拾わない', () => {
+  for (const [label, stored, other] of [['018', 18, 19], ['019', 19, 18], ['118', 118, 18]]) {
+    const h = harness();
+    send(h, { to: String(stored) });
+    const row = h.getFleetMail({ id: 'mail-original' }).mail;
+    assert.equal(h.fleetMailMatches({ ...row, to: String(other) }, label, label, now, true), false);
+    assert.equal(h.pollFleetMail({ to: label, hostname: label, dryRun: true }).messages[0]?.id, 'mail-original');
+  }
+});

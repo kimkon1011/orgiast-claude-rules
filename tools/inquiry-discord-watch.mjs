@@ -29,11 +29,16 @@ export function selectTargetRows({ values, headers = values[0] || [], notifiedRo
   return targets;
 }
 
-async function readInquiryRows(readSheetImpl) {
+async function readInquiryRows(readSheetImpl, { lastNotifiedRow = 0, margin = 200 } = {}) {
+  // Bind the read range to reduce data volume: the sheet has grown past 3000 rows,
+  // and full-column reads (A:A) regularly trigger Sheets API 429 and Drive export 413
+  // through the GWS proxy. Only read from row 1 (header) through lastNotifiedRow + margin.
+  const endRow = Math.max(lastNotifiedRow + margin, 200);
+  const range = n => `${n}1:${n}${endRow}`;
   const [columnA, columnM, columnQ] = await Promise.all([
-    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: 'A:A' }),
-    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: 'M:M' }),
-    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: 'Q:Q' }),
+    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: range('A') }),
+    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: range('M') }),
+    readSheetImpl(INQUIRY_SHEET, INQUIRY_TAB, { range: range('Q') }),
   ]);
   const length = Math.max(columnA.length, columnM.length, columnQ.length);
   return Array.from({ length }, (_, index) => {
@@ -129,7 +134,14 @@ export async function runNormal({ fetchImpl = globalThis.fetch, readSheetImpl = 
     reportHeartbeat({ job: 'inquiry-discord-watch', startedAt: now.toISOString(), finishedAt: new Date().toISOString(), ok: false, summary: `history-fetch-error: ${error.message}`, cycleMinutes: 30 }, { home, localOnly: true }).catch(() => {});
     return { exitCode: 1, posted: 0, error };
   }
-  const values = await readInquiryRows(readSheetImpl);
+  let values;
+  try { values = await readInquiryRows(readSheetImpl, { lastNotifiedRow: history.lastNotifiedRow }); }
+  catch (error) {
+    warnImpl(`問い合わせDiscord見張り: シート読み取り失敗\n${error.message}`, `inquiry-discord-watch-sheet-error-${now.toISOString().slice(0, 10)}`);
+    writeState({ lastNotifiedRow: history.lastNotifiedRow, lastRunAt: now.toISOString(), lastPostedAt: null, lastError: error.message }, home);
+    reportHeartbeat({ job: 'inquiry-discord-watch', startedAt: now.toISOString(), finishedAt: new Date().toISOString(), ok: false, summary: `sheet-error: ${error.message}`, cycleMinutes: 30 }, { home, localOnly: true }).catch(() => {});
+    return { exitCode: 1, posted: 0, error };
+  }
   const targets = selectTargetRows({ values, headers: values[0] || [], notifiedRows: history.notifiedRows, lastNotifiedRow: history.lastNotifiedRow, limit });
   if (dryRun) {
     for (const target of targets) console.log(`${target.rowNumber}\t${notificationContent(target.rowNumber).split('\n')[0]}`);

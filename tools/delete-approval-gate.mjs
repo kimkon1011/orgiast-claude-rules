@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readEvidence, approvedAfter, shellSegments, roleOf, contentOf, human, outputDecision } from './lib/approval-evidence.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
+import { consumeDelegation } from './lib/delete-delegation.mjs';
 export const HOOK_MATCHER = 'Bash|PowerShell|mcp__claude_ai_Google_Drive[^|]*__(trash_file|delete_file)|mcp__claude_ai_Gmail[^|]*__(trash_message|trash_thread|delete_draft|delete_label)|mcp__[^|]*(?:Canva|Docs)[^|]*__delete[^|]*';
 const TARGET = new RegExp(`^(?:${HOOK_MATCHER})$`, 'i');
 export const BLOCK_REASON = '削除対象を全件列挙して kim の許可を得てから実行してください（組織指示12）';
@@ -64,7 +65,7 @@ function newlyCreated(rows, target, cwd) {
   }
   return false;
 }
-export function judge(input) {
+export function judge(input, opts = {}) {
   if (!TARGET.test(input?.tool_name ?? '')) return { decision: 'pass' };
   try {
     const shell = /^(Bash|PowerShell)$/.test(input.tool_name);
@@ -79,11 +80,14 @@ export function judge(input) {
     const rows = readEvidence(input);
     targets = targets.filter(t => !shell || !newlyCreated(rows, t.target, t.cwd));
     if (!targets.length) return { decision: 'pass' };
-    return approvedAfter(rows, text => targets.every(t => {
+    if (approvedAfter(rows, text => targets.every(t => {
       // Boundaries prevent a.txt matching other-a.txt; basenames do not authorize other paths.
       const escaped = t.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       return new RegExp(`(^|[\\s\x60"'（(：:「『【［\\[/、,])${escaped}(?=$|[\\s\x60"'）)、。（(」』】］\\]/？?！!,]|\\.(?![A-Za-z0-9]))`).test(text);
-    }), 'delete') ? { decision: 'pass' } : block();
+    }), 'delete')) return { decision: 'pass' };
+    // 無人実行: 最初の人のメッセージ内の委任ブロック(全件列挙・24時間以内・1件1回)。部分許可はしない。
+    const keyed = targets.map(t => { const key = shell ? canonical(t.target, t.cwd) : t.target; return { key, match: p => ((shell ? canonical(p, t.cwd) : p) === key ? key : null) }; });
+    return consumeDelegation(rows, keyed, { now: opts.now, toolUseId: input.tool_use_id }) ? { decision: 'pass' } : block();
   } catch { return block(); }
 }
 if (isEntry(import.meta.url)) {

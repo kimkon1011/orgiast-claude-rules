@@ -1,5 +1,5 @@
 {
-  "_note": "安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと。2026-12-11 追加: ふわ (Muse) が Max プランになり定額で相当量が使えるため、作業量あたりのコストは現行AIの中で最安級。ふわを有力な振り分け先として組み込む)。2026-12-24 Gemini 402(billing)継続中: 最終成功12/8、以降620件のhttp_402。provider-cooldown + routing-overrides で制御中。復旧には AI Studio (seisaku-team@orgiast.jp) での残高・自動チャージ設定確認が必要",
+  "_note": "安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと。2026-12-11 追加: ふわ (Muse) が Max プランになり定額で相当量が使えるため、作業量あたりのコストは現行AIの中で最安級。ふわを有力な振り分け先として組み込む)。2027-01-02 Gemini 402(billing)復旧確認: lane-doctor probe成功(2027-01-01T16:48)。provider-cooldown/routing-overrides/lane-suspend の billing 停止を解除。原因は前払い残高切れ。AI Studio で残高補充または自動チャージ設定が必要だったが、自然復旧していた（入金またはGoogle側の調整）。再発時は billingProbeStop (168h) で自動再確認する。",
   "billingProbeStop": {
     "_note": "自動チャージのない前払いレーンは残高切れ（402）確定後、168時間ごとに再確認する。入金後は node tools/lane-doctor.mjs --probe --provider gemini --recheck で手動確認できる。疎通の実測成功でのみ再開する。",
     "providers": ["gemini"],
@@ -108,14 +108,14 @@
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 見積エージェント。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す"
+      "_note": "X-0178 見積エージェント。2026-12-24 Gemini 402(billing)のため deepseek へ切替。2027-01-02 復旧確認済み。DeepSeek で動作中なので現状維持。Gemini に戻す場合は provider/gemini, model/gemini-3.6-flash"
     },
     "booth_proposal": {
       "lane": "llm-ask",
       "provider": "deepseek",
       "model": "deepseek/deepseek-v4-flash",
       "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
-      "_note": "X-0178 最終提案統合。2026-12-24 Gemini 402(billing)のため deepseek へ切替。復旧時は provider/gemini, model/gemini-3.6-flash に戻す"
+      "_note": "X-0178 最終提案統合。2026-12-24 Gemini 402(billing)のため deepseek へ切替。2027-01-02 復旧確認済み。DeepSeek で動作中なので現状維持。Gemini に戻す場合は provider/gemini, model/gemini-3.6-flash"
     },
     "general": {
       "lane": "llm-ask",

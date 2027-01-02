@@ -287,7 +287,7 @@ node tools/lane-doctor.mjs --probe で状態更新し、node tools/codex-do.mjs 
 
 ## settings-quality-guard
 
-effortLevel を high、model を既定監督モデルに戻す。
+組織指示5番に従い、effortLevel が low・未設定なら既定の medium に戻す。high は設計・横断調査のセッションのみ。model は既定監督モデルに戻す。
 
 ## stop-gate
 

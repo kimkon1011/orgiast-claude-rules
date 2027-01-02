@@ -7,11 +7,11 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 
-
-const REASON = 'kim 2026-11-18 改定: 既定 high（Artificial Analysis 322タスク実測: high 58点 $7.51/タスク 31分, max 56点 $44.22/2.2hで高コスト低品質, low 48点 $2.49/13分）。medium/low 禁止。';
+const DEFAULT_EFFORT = 'medium';
+const REASON = `組織指示5番により effortLevel の既定は ${DEFAULT_EFFORT}。low は禁止、high は設計・横断調査のセッションのみ。`;
 
 export function isDowngradeValue(value) {
-  return ['low', 'medium'].includes(String(value ?? '').toLowerCase());
+  return String(value ?? '').toLowerCase() === 'low';
 }
 
 function comparablePath(value) {
@@ -37,17 +37,17 @@ export function detectEffortDowngrade(toolName, toolInput, settingsPath) {
   }
   if (['bash', 'powershell'].includes(name)) {
     const command = String(input.command || '');
-    const assignments = [...command.replace(/\\(["'])/g, '$1').matchAll(/effortLevel["']?\]?\s*[:=]\s*["'](\w+)["']/gi)];
+    const assignments = [...command.replace(/\\(["'])/g, '$1').matchAll(/\beffortLevel["']?\]?\s*[:=]\s*["'](\w+)["']/gi)];
     // sed の検索側は旧値なので、置換・代入先の最後の値を判定する。
     const level = assignments.at(-1)?.[1].toLowerCase();
     const namesSettings = /settings\.json/i.test(command);
     const possibleWrite = /(?:sed\b|node\s+-e\b|Set-Content|>)/i.test(command);
-    // low の検出範囲は維持。medium も変数経由の書き込みは保護し、明らかな別ファイルや表示だけを除く。
-    const unrelatedMedium = level === 'medium' && !namesSettings && (
+    // 変数経由の書き込みも検出し、明らかな別ファイルや表示だけを除く。
+    const unrelated = !namesSettings && (
       /^(?:sed\s+-i\s+|echo\s+|Set-Content\s+)[^;&|\r\n]*\s+["']?[\w./\\-]+\.json["']?\s*$/i.test(command)
       || /^node\s+-e\s+['"]console\.log\(\s*\{[^();]*\}\s*\);?['"]\s*$/i.test(command)
     );
-    if ((namesSettings || possibleWrite) && isDowngradeValue(level) && !unrelatedMedium) {
+    if ((namesSettings || possibleWrite) && isDowngradeValue(level) && !unrelated) {
       return { blocked: true, reason: REASON };
     }
   }
@@ -70,6 +70,8 @@ export function normalizeSessionSettings(settingsPath, { env = process.env } = {
 export function restoreEffortLevel(settingsPath, { now = Date.now(), backupDir, includeUnset = false } = {}) {
   let settings;
   try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { return { changed: false }; }
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return { changed: false };
+  // 旧版のバックアップだけでは high の選択元を特定できない。トップレベルの low・未設定だけを直す。
   if (!isDowngradeValue(settings.effortLevel) && !(includeUnset && settings.effortLevel == null)) return { changed: false };
   const from = settings.effortLevel == null ? '未設定' : String(settings.effortLevel);
   const destinationDir = backupDir || path.join(path.dirname(settingsPath), 'backups');
@@ -78,7 +80,7 @@ export function restoreEffortLevel(settingsPath, { now = Date.now(), backupDir, 
   try {
     fs.mkdirSync(destinationDir, { recursive: true });
     fs.copyFileSync(settingsPath, path.join(destinationDir, `settings.json.bak-${timestamp}`));
-    settings.effortLevel = 'high';
+    settings.effortLevel = DEFAULT_EFFORT;
     fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
   } catch { return { changed: false }; }
   return { changed: true, from };
@@ -93,7 +95,7 @@ if (isEntry(import.meta.url)) {
     const modelResult = normalizeSessionSettings(settingsPath);
     if (modelResult.changed) console.log(`[settings-guard] model: ${modelResult.from} → opus`);
     const result = restoreEffortLevel(settingsPath, { includeUnset: true });
-    if (result.changed) console.log(`⚠️ effortLevel が ${result.from} だったため high へ自動復元しました（kim 2026-11-18 改定: Artificial Analysis 実測に基づく既定 high。medium/low 禁止）`);
+    if (result.changed) console.log(`⚠️ effortLevel が ${result.from} だったため ${DEFAULT_EFFORT} へ自動復元しました（組織指示5番）`);
   } else if (process.env.ORGIAST_ALLOW_EFFORT_DOWNGRADE !== '1') {
     try {
       const input = JSON.parse(await readStdinWithTimeout());

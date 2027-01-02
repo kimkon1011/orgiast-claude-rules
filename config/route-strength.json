@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "updated": "2027-01-03",
+  "source": "設計書 order-011-20270102-2150-000-kaizen-gift-search-amazon-excluded-to011-r design.md §3-2（LA-011〜015・Gmail 検索 2027-01-03）",
+  "fallbackKinds": ["next-day", "cheapest"],
+  "note": "制約の種類を判定できなければ fallbackKinds の両方の必須経路を求める。経路の追加・強さの変更は basis（根拠）つきでだけ行う。",
+  "kinds": {
+    "next-day": {
+      "label": "翌日・当日着",
+      "strengthPrefix": "翌日着",
+      "example": "2027-01-03 着・大阪事務所（537-0001）",
+      "routes": [
+        {
+          "id": "amazon",
+          "name": "Amazon.co.jp（お急ぎ便・Prime）",
+          "aliases": ["Amazon", "アマゾン", "amazon.co.jp", "amzn.to", "Prime", "プライム", "お急ぎ便"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [
+            { "who": "Claude Code", "ref": "LA-013", "what": "閲覧・着日（届け先の郵便番号で9品目の「明日お届け」を確認、12/15 19:38 実績）" },
+            { "who": "金さん本人", "ref": "LA-011", "what": "注文" },
+            { "who": "購買担当", "ref": "LA-012", "what": "注文" }
+          ],
+          "unreachableBy": [
+            { "who": "ふわ", "ref": "LA-014" },
+            { "who": "自動取得", "ref": "LA-015" }
+          ],
+          "basis": "web23@ 宛ての注文済みメールが直近60日で63件。会社でいちばん使っている購入経路（2027-01-03 0時台 Gmail 検索）。翌日着の最重要経路"
+        },
+        {
+          "id": "rakuten",
+          "name": "楽天市場（最強翌日配送）",
+          "aliases": ["楽天", "rakuten", "楽天市場", "最強翌日配送"],
+          "required": true,
+          "strength": "○",
+          "reachableBy": [
+            { "who": "未確認", "ref": "-", "what": "閲覧・着日・注文（開ける席の実績はまだ運用ナレッジに記録されていない）" }
+          ],
+          "unreachableBy": [],
+          "basis": "最強翌日配送（当日・翌日着）。設計書 §3-2 で翌日着の必須経路に指定"
+        },
+        {
+          "id": "store-pickup",
+          "name": "店頭受取（届け先の近く）",
+          "aliases": ["店頭", "店舗", "取り置き", "店舗受取", "店頭受取"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [
+            { "who": "カフェスタッフ・社員", "ref": "決まり（大阪の作業は原則カフェスタッフ）", "what": "店頭での受け取り・持参" }
+          ],
+          "unreachableBy": [
+            { "who": "金さん本人", "ref": "設計書 §3-1", "what": "「店には行けない」（01-02 21:20）" }
+          ],
+          "basis": "届け先の近くの店頭受取は当日受取◎。金さんが店に行けない場合は原文の引用つきで対象外にできる"
+        },
+        {
+          "id": "yodobashi",
+          "name": "ヨドバシ.com",
+          "aliases": ["ヨドバシ", "yodobashi"],
+          "required": false,
+          "strength": "○",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "-", "what": "閲覧（01-02 21:22 の探索で使用）" }],
+          "unreachableBy": [],
+          "basis": "超速納在庫は当日〜翌日着。01-02 の探索で顕微鏡1点を確認"
+        },
+        {
+          "id": "yahoo",
+          "name": "Yahoo!ショッピング（優良配送）",
+          "aliases": ["Yahoo", "ヤフー", "yahoo.co.jp", "shopping.yahoo"],
+          "required": false,
+          "strength": "○",
+          "reachableBy": [{ "who": "未確認", "ref": "-", "what": "閲覧（開ける席の実績は未記録）" }],
+          "unreachableBy": [],
+          "basis": "優良配送の当日・翌日着。設計書 §3-2 の任意経路"
+        },
+        {
+          "id": "biccamera",
+          "name": "ビックカメラ.com",
+          "aliases": ["ビック", "biccamera"],
+          "required": false,
+          "strength": "○",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "-", "what": "閲覧（01-02 21:22 の探索で使用）" }],
+          "unreachableBy": [],
+          "basis": "当日〜翌日着の対応あり。01-02 の探索でキット1点を確認"
+        },
+        {
+          "id": "lohaco-askul",
+          "name": "LOHACO／ASKUL",
+          "aliases": ["LOHACO", "ロハコ", "ASKUL", "アスクル", "lohaco", "askul"],
+          "required": false,
+          "strength": "○",
+          "reachableBy": [{ "who": "未確認", "ref": "-", "what": "閲覧（開ける席の実績は未記録）" }],
+          "unreachableBy": [],
+          "basis": "当日・翌日便の対応あり。設計書 §3-2 の任意経路"
+        },
+        {
+          "id": "joshin",
+          "name": "ジョーシン",
+          "aliases": ["ジョーシン", "joshin"],
+          "required": false,
+          "strength": "○",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "-", "what": "閲覧（01-02 21:22 の探索で使用）" }],
+          "unreachableBy": [],
+          "basis": "当日・翌日着の対応あり。01-02 の探索でドローン1点を確認"
+        }
+      ]
+    },
+    "cheapest": {
+      "label": "最安",
+      "strengthPrefix": "最安",
+      "example": "最安（予算上限あり）",
+      "routes": [
+        {
+          "id": "kakaku",
+          "name": "価格.com（価格比較サイト）",
+          "aliases": ["価格.com", "価格com", "kakaku", "価格比較"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [{ "who": "未確認", "ref": "-", "what": "閲覧（開ける席の実績は未記録）" }],
+          "unreachableBy": [],
+          "basis": "価格比較サイトは最安判定の第一経路。設計書 §3-2 の必須経路"
+        },
+        {
+          "id": "amazon",
+          "name": "Amazon.co.jp",
+          "aliases": ["Amazon", "アマゾン", "amazon.co.jp", "amzn.to", "Prime", "プライム", "お急ぎ便"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [
+            { "who": "Claude Code", "ref": "LA-013", "what": "閲覧・価格" },
+            { "who": "金さん本人", "ref": "LA-011", "what": "注文" },
+            { "who": "購買担当", "ref": "LA-012", "what": "注文" }
+          ],
+          "unreachableBy": [
+            { "who": "ふわ", "ref": "LA-014" },
+            { "who": "自動取得", "ref": "LA-015" }
+          ],
+          "basis": "web23@ 宛ての注文済みメールが直近60日で63件。会社でいちばん使っている購入経路（2027-01-03 0時台 Gmail 検索）"
+        },
+        {
+          "id": "rakuten",
+          "name": "楽天市場",
+          "aliases": ["楽天", "rakuten", "楽天市場"],
+          "required": true,
+          "strength": "○",
+          "reachableBy": [{ "who": "未確認", "ref": "-", "what": "閲覧・価格（開ける席の実績は未記録）" }],
+          "unreachableBy": [],
+          "basis": "楽天市場は最安比較の定番経路。設計書 §3-2 の必須経路"
+        },
+        {
+          "id": "yahoo",
+          "name": "Yahoo!ショッピング",
+          "aliases": ["Yahoo", "ヤフー", "yahoo.co.jp", "shopping.yahoo"],
+          "required": true,
+          "strength": "○",
+          "reachableBy": [{ "who": "未確認", "ref": "-", "what": "閲覧・価格（開ける席の実績は未記録）" }],
+          "unreachableBy": [],
+          "basis": "Yahoo!ショッピングは最安比較の定番経路。設計書 §3-2 の必須経路"
+        }
+      ]
+    },
+    "print-same-day": {
+      "label": "印刷の当日・翌日便",
+      "strengthPrefix": "当日・翌日便",
+      "example": "12/16 午前 日光着・A4チラシ500枚×2",
+      "routes": [
+        {
+          "id": "graphic",
+          "name": "グラフィック",
+          "aliases": ["グラフィック", "graphic", "graphic.jp"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "K-045", "what": "閲覧・見積（12/15 の探索で最安を確認）" }],
+          "unreachableBy": [],
+          "basis": "config/vendor-shortlist.json「印刷-チラシA4片面カラー」（当日締切11:00）。K-045 で最安だったのに未参照のまま提示された経路"
+        },
+        {
+          "id": "wave",
+          "name": "WAVE",
+          "aliases": ["WAVE", "wave-inc", "WAVE株式会社"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "K-045", "what": "閲覧・見積" }],
+          "unreachableBy": [],
+          "basis": "config/vendor-shortlist.json「印刷-チラシA4片面カラー」。K-045 で未参照のまま提示された経路"
+        },
+        {
+          "id": "printpac",
+          "name": "プリントパック",
+          "aliases": ["プリントパック", "printpac", "printpac.co.jp"],
+          "required": true,
+          "strength": "◎",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "K-045", "what": "閲覧・見積" }],
+          "unreachableBy": [],
+          "basis": "config/vendor-shortlist.json「印刷-チラシA4片面カラー」（当日締切10:00）"
+        },
+        {
+          "id": "raksul",
+          "name": "ラクスル",
+          "aliases": ["ラクスル", "raksul", "raksul.com"],
+          "required": true,
+          "strength": "○",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "K-045", "what": "閲覧・見積" }],
+          "unreachableBy": [],
+          "basis": "config/vendor-shortlist.json「印刷-チラシA4片面カラー」"
+        },
+        {
+          "id": "suprint",
+          "name": "スプリント",
+          "aliases": ["スプリント", "suprint", "suprint.jp"],
+          "required": true,
+          "strength": "○",
+          "reachableBy": [{ "who": "ふわ・Claude Code", "ref": "事故45", "what": "閲覧・見積" }],
+          "unreachableBy": [],
+          "basis": "config/vendor-shortlist.json「印刷-チラシA4片面カラー」（当日締切10:00・当日割増が大きい（事故45））"
+        }
+      ]
+    }
+  }
+}

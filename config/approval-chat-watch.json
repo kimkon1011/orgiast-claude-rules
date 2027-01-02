@@ -1,6 +1,7 @@
 {
   "post": true,
   "registerGraceMinutes": 20,
+  "representGraceMinutes": 10,
   "stages": {
     "s2Hours": 24,
     "s3Hours": 8,

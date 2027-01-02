@@ -31,6 +31,13 @@ export const SCENARIOS = {
   'data-entry':            { tries: 1.2, tokensPerTry: 10000, model: 'haiku',  label: '定型データ入力',             description: '定型データ入力（Haiku）',             cacheHitRate: 0 },
   'research':              { tries: 1.5, tokensPerTry: 80000, model: 'opus',   label: '調査タスク',                 description: '調査タスク（Opus）',                 cacheHitRate: 0 },
   'multi-agent':           { tries: 3.0, tokensPerTry: 500000, model: 'sonnet', label: 'マルチエージェント',       description: 'マルチエージェント（Sonnet/Fable）', cacheHitRate: 0 },
+
+  // X-0199 比較シナリオ
+  'x0199-baseline':        { tries: 2.8, tokensPerTry: 50000, model: 'sonnet', label: 'X-0199 基準（動的prefix+全Opus）',    description: '現行: 動的プレフィックス+全Opus', cacheHitRate: 0.3 },
+  'x0199-group-a':         { tries: 2.8, tokensPerTry: 50000, model: 'sonnet', label: 'X-0199 A群（固定prefix+全Opus）',     description: '固定プレフィックス+全Opus',       cacheHitRate: 0.8 },
+  'x0199-group-b':         { tries: 2.0, tokensPerTry: 40000, model: 'sonnet', label: 'X-0199 B群（固定prefix+定型ルーティング）', description: '固定プレフィックス+定型ルーティング', cacheHitRate: 0.85,
+    routineRatio: 0.5, routineModel: 'haiku', routineCostPerTry: 0.005 },
+
 };
 
 function round2(v) {

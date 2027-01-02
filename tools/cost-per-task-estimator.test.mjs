@@ -13,13 +13,14 @@ test('MODELS に4モデルが定義されている', () => {
   assert.ok(MODELS.fable);
 });
 
-test('SCENARIOS に5シナリオが定義されている', () => {
-  assert.equal(Object.keys(SCENARIOS).length, 5);
-  assert.ok(SCENARIOS['booth-design']);
-  assert.ok(SCENARIOS['booth-design-improved']);
-  assert.ok(SCENARIOS['data-entry']);
-  assert.ok(SCENARIOS['research']);
-  assert.ok(SCENARIOS['multi-agent']);
+const expectedScenarios = [
+  'booth-design', 'booth-design-improved', 'data-entry', 'research', 'multi-agent',
+  'x0199-baseline', 'x0199-group-a', 'x0199-group-b',
+];
+
+test('SCENARIOS に既存5件と X-0199 の比較3件が定義されている', () => {
+  assert.deepEqual(Object.keys(SCENARIOS).sort(), [...expectedScenarios].sort());
+  for (const key of expectedScenarios) assert.ok(SCENARIOS[key]);
 });
 
 test('estimateCostPerTask: 既定値（booth-design, Sonnet）', () => {
@@ -275,9 +276,17 @@ test('run: --show-table --json', () => {
   const output = run(['--show-table', '--json']);
   const parsed = JSON.parse(output);
   assert.ok(Array.isArray(parsed));
-  assert.equal(parsed.length, 5);
+  assert.deepEqual(
+    parsed.map(row => row.scenario).sort(),
+    expectedScenarios.map(key => SCENARIOS[key].label).sort(),
+  );
   assert.ok(parsed[0].cpct > 0);
   assert.ok(parsed[1].cpct > 0);
+  for (const key of expectedScenarios.filter(key => key.startsWith('x0199-'))) {
+    const row = parsed.find(row => row.scenario === SCENARIOS[key].label);
+    assert.ok(row.cpct > 0);
+    assert.equal(row.cacheHitRate, SCENARIOS[key].cacheHitRate);
+  }
 });
 
 test('run: --cache-hit-rate', () => {

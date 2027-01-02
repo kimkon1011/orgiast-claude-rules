@@ -67,6 +67,45 @@ test('PC単位の適用は共通判定で番号が一致する場合だけ。全
   assert.equal(entryEnabled(repo, unknown), true);
 });
 
+test('titleLabel は大文字小文字を含めて完全一致で判定し、番号の上書きを優先する', () => {
+  const { repo, config } = fixture('plain');
+  write(join(repo, 'fleet-pc-map.json'), JSON.stringify({
+    '000KimPC': { hostname: '000KimPC', titleLabel: 'KimPC' },
+    '作業用007': { hostname: 'other-host' },
+  }));
+  const self = { hostname: '000KimPC', env: {} };
+  const override = { ...self, env: { ORGIAST_PC_NUMBER: '000' } };
+  const other = { hostname: 'other-host', env: {} };
+  for (const [pcs, selfEnabled, overrideEnabled, otherEnabled] of [
+    [['KimPC'], true, false, false],
+    [['kimpc'], false, false, false],
+    [['Kim'], false, false, false],
+    [['000'], false, true, false],
+    [[0], false, true, false],
+    [['007'], false, false, true],
+    [['KimPC', 7, 'A-1'], true, false, true],
+  ]) {
+    write(config, JSON.stringify({ enabled: false, pcs }));
+    assert.equal(entryEnabled(repo, self), selfEnabled, JSON.stringify(pcs));
+    assert.equal(entryEnabled(repo, override), overrideEnabled, JSON.stringify(pcs));
+    assert.equal(entryEnabled(repo, other), otherEnabled, JSON.stringify(pcs));
+  }
+});
+
+test('pcs の不正な要素は一致するラベルや全体有効の設定があっても通さない', () => {
+  const { repo, config } = fixture('plain');
+  write(join(repo, 'fleet-pc-map.json'), JSON.stringify({ example: { hostname: 'test', titleLabel: 'KimPC' } }));
+  const self = { hostname: 'test', env: {} };
+  for (const enabled of [true, false]) {
+    for (const bad of ['K', '1PC', 'Kim_PC', 'KimPC ', 'あい', 'A'.repeat(17), '00', '0000', -1, 1000, 1.5, null]) {
+      write(config, JSON.stringify({ enabled, pcs: ['KimPC', bad] }));
+      assert.equal(entryEnabled(repo, self), false, JSON.stringify({ enabled, bad }));
+    }
+    write(config, JSON.stringify({ enabled, pcs: ['KimPC', 'A1', 'A'.repeat(16)] }));
+    assert.equal(entryEnabled(repo, self), true);
+  }
+});
+
 for (const mode of ['plain', 'entry', 'missing']) {
   const missing = mode === 'missing';
   test(`${mode} — 共通読取・絶対ルール・制作営業・共有メモリー・UTC日付`, async () => {
@@ -155,9 +194,15 @@ test('rules-ref の直接編集を拒否し、通常ファイルと正規の同�
   }
 });
 
-test('入口自体の @ 指定と参照先の検証結果を混同しない', () => {
-  const { home, file } = fixture('entry', '例文', '組織の案内');
-  assert.equal(sharedMemoryStatus(home).explicitReference, false);
+test('共有知見の明示参照が入口だけにある場合も報告し、手編集後の @ 指定と区別する', () => {
+  const { home, file, repo } = fixture('entry', '例文', '組織の案内');
+  const report = collectStatus({
+    home, repo, hostname: 'test', label: 'test', platform: 'linux',
+    auditLaunch() {}, run() { throw Error('offline'); },
+  });
+  assert.equal(report.data.sharedMemory.referenced, false);
+  assert.equal(report.data.sharedMemory.explicitReference, true);
+  assert.match(report.text, /自動取り込み=no \/ 明示参照=yes/);
   write(file, read(file) + '@~/.claude/shared-memory/MEMORY.md\n');
   const status = sharedMemoryStatus(home);
   assert.equal(status.referenced, true);

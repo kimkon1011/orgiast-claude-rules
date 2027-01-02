@@ -36,18 +36,26 @@ function fixture(enabled, source = sample) {
   return { home, repo, file, run, cli };
 }
 
-test('憲法は指定された10行と一致し、入口に自動取り込みがない', () => {
+const missionLine = '- 基本理念（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md';
+const memoryLine = '- 調査や実装の前に ~/.claude/shared-memory/MEMORY.md（全社共有の知見の目次）を読む';
+
+test('憲法は指定された10行と一致し、入口では基本理念だけを自動取り込みする', () => {
   assert.equal(constitution.split('\n').filter(Boolean).length, 10);
   const { entry } = buildEntry(sample.repeat(900), constitution);
   assert.ok(entry.includes('\n' + constitution + '\n'));
   assert.ok(Buffer.byteLength(entry) <= 5120);
   assert.match(entry, /組織指示が優先/);
   assert.match(entry, /応答は日本語/);
-  assert.doesNotMatch(entry, /@|\.claude\/rules\//);
+  const rows = entry.split('\n');
+  assert.deepEqual(rows.filter(row => row.includes('@')), [missionLine]);
+  assert.deepEqual(rows.filter(row => row.includes('shared-memory/MEMORY.md')), [memoryLine]);
+  assert.doesNotMatch(entry, /\.claude\/rules\//);
   assert.throws(() => buildEntry(sample, constitution.replace('利益', '便益')), /原文/);
   assert.throws(() => buildEntry(sample, constitution + '字'.repeat(1600)), /5120/);
   const manifest = JSON.parse(read(new URL('./setup-manifest.json', import.meta.url)));
-  for (const item of manifest.items.filter(i => i.spec?.path === '.claude/CLAUDE.md')) {
+  const checks = manifest.items.filter(i => i.spec?.path === '.claude/CLAUDE.md');
+  assert.ok(checks.length > 0);
+  for (const item of checks) {
     assert.ok(entry.includes(item.spec.contains), item.id);
   }
 });
@@ -149,6 +157,23 @@ test('行単位の旧世代から再適用でき、元の控えと旧世代も�
   assert.equal(read(path.join(base, generation, 'research.md')), '1. 調査\n');
   assert.equal(run('--restore').status, 0);
   assert.equal(read(file), splitSource);
+});
+
+test('基本理念と共有知見の案内がない旧入口も、参照世代を変えずに正本同期で一度だけ更新する', () => {
+  const source = '@~/.claude/orgiast-mission.md\n@~/.claude/shared-memory/MEMORY.md\n';
+  const { home, repo, file } = fixture(true, source);
+  write(path.join(repo, 'RULES-MASTER.md'), '# 組織指示\n');
+  write(path.join(repo, 'config/rules-source-map.json'), '{"sources":[]}');
+  const args = { home, repo, only: ['.claude/CLAUDE.md'] };
+  entryWriter(file, repo).save(source, RULES_NOTICE);
+  const { current, generation, backup } = readClaudeMdParts(file);
+  const oldBody = current.slice(current.indexOf('\n') + 1).replace('\n' + missionLine + '\n' + memoryLine + '\n\n', '');
+  write(file, `<!-- orgiast-claude-entry:v1 ${generation} ${backup} ${hash(oldBody)} -->\n${oldBody}`);
+  assert.doesNotMatch(read(file), /orgiast-mission|shared-memory/);
+  assert.deepEqual(convergeRuleNotices(args).changed, args.only);
+  assert.equal(read(file), current);
+  assert.equal(readClaudeMdParts(file).source, source);
+  assert.deepEqual(convergeRuleNotices(args).changed, []);
 });
 
 for (const change of ['憲法', '案内文', '場面の増減']) {

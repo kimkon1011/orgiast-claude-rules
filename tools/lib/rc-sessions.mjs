@@ -196,6 +196,29 @@ export async function reconnect(options) {
   finally { fs.unlinkSync(lock); }
 }
 
+// 裏のサービスに記録がある会話へ --remote-control を付けて開くと、同じ会話ではなく写しになる。
+// フラグは記録の respawnFlags から引き継がれる。記録に無い会話はスマホから見えなくなるので付けて開く。
+function resumeFlags(home, id, now) {
+  const jobsDir = path.join(home, '.claude', 'jobs', id.slice(0, 8).toLowerCase());
+  const statePath = path.join(jobsDir, 'state.json');
+  try {
+    const raw = fs.readFileSync(statePath, 'utf8');
+    const state = JSON.parse(raw);
+    if (state && typeof state === 'object' && typeof state.sessionId === 'string' &&
+        state.sessionId.toLowerCase() === id.toLowerCase() &&
+        Array.isArray(state.respawnFlags) && state.respawnFlags.includes('--remote-control')) {
+      // 止まり切る前（15秒以内）に開くと写しができるので次の回へ回す
+      const lastAt = state.lastTerminalAt || state.updatedAt;
+      if (lastAt) {
+        const lastMs = new Date(lastAt).getTime();
+        if (Number.isFinite(lastMs) && now - lastMs < 15000) return null;
+      }
+      return ['--bg', '--resume', id];
+    }
+  } catch { /* ファイルなし・壊れ・不一致 → 従来の引数 */ }
+  return ['--bg', '--resume', id, '--remote-control'];
+}
+
 // 全件で同じ締切を共有。ページ取得や起動が応答しない場合も次の段へ進む。
 async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions,start=launch,
   files=sessionFiles,pollMs=1500,waitMs=45000,sleep=wait,processes=liveSessionIds}) {
@@ -239,7 +262,7 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
   const live=await bounded(Math.min(deadline,Date.now()+10000),processes);
   if (!live) return {count,launched:0,unknown:count};
   for (const id of targets.keys()) if (live.has(id.toLowerCase())) targets.delete(id);
-  const running=count-targets.size;
+  let running=count-targets.size;
   if (!targets.size || diagnoseOnly) return {count,running,launched:0};
   deadline=Math.min(end,Date.now()+Math.min(45000,waitMs));
   const commands=new Map(), launched=new Map(), fixed=new Map();
@@ -250,8 +273,15 @@ async function attempt({home,now,end,env,diagnoseOnly,clock=()=>now,api=sessions
   try {
     await Promise.all([...targets.values()].map(async row=>{
       const started=clock();
+      // 止まり切る前（15秒以内）に開くと写しができるので次の回へ回す
+      const resumeArgs = resumeFlags(home, row.id, now);
+      if (resumeArgs === null) {
+        running++;
+        targets.delete(row.id); // 結果の書き込みからも外し、pending を変えない
+        return;
+      }
       const child=await bounded(Math.min(deadline,Date.now()+15000),async signal=>{
-        const handle=await start('claude',['--bg','--resume',row.id,'--remote-control'],
+        const handle=await start('claude',resumeArgs,
           {cwd:row.cwd,env,windowsHide:true,stdio:'ignore'});
         if (signal.aborted) stop(handle);
         return handle;

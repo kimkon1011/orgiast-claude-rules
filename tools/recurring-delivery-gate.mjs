@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isEntry } from './is-entry.mjs';
-import { check, destinationId, readLedger, validateEntry, weeklyStartForms } from './recurring-delivery-coverage.mjs';
+import { check, correctionIssue, destinationId, readLedger, validateEntry, weeklyStartForms } from './recurring-delivery-coverage.mjs';
 
 const recurring = /毎月|毎週|毎日|毎年|毎朝|毎営業日|毎回|月次|週次|定期的に|定期便|定期ジョブ|今後は|これからは/;
 const material = /月分|週分|前月|前週|前日|当月|明細|資料|データ|ファイル|レポート|報告書|PDF|請求書|一覧|議事録|集計|書類/i;
@@ -97,11 +97,35 @@ function mentionsStart(text, entry) {
   return new RegExp('(?<!\\d)' + week + '(?!\\d)').test(text) || [...dates].some(date => mentionsDate(text, date));
 }
 
+export function needsDeliveryCheck(text) {
+  return declaresRecurringDelivery(text) || /[a-z_-]|フォルダID|\d{10,}/i.test(text);
+}
+
+function linkIssue(text, ledger, recipient) {
+  const visible = text.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const links = plainText(visible) + '\n' + [...visible.matchAll(/<a\b[^>]*?\shref\s*=\s*["']?([^"'\s>]+)/gi)].map(m => m[1]).join('\n');
+  if (/(?<![\w./-])(?:https?:\/\/)?drive\.google\.com\/file\/d\/[\w-]+/i.test(links)) return;
+  const recipients = [recipient].flat().filter(Boolean).flatMap(v => v.toLowerCase().split(/[\s,;<>]+/)).filter(Boolean);
+  const tokens = new Set(links.match(/[\w-]+/g));
+  for (const e of ledger.entries) {
+    if (!e.acceptance?.form?.directLinks || e.destination?.kind !== 'drive-folder' || !tokens.has(e.destination.folderId)) continue;
+    if (recipients.length && !e.recipientAddresses?.some(v => recipients.includes(v.toLowerCase()))) continue;
+    return { ok: false, reason: e.recipient + ' は特定ファイルを名指しで必要としています。フォルダURLではなくファイルごとの直接リンクを書いてください' };
+  }
+}
+
+function acceptanceIssue(entries) {
+  for (const { acceptance: a } of entries) {
+    if (a.status === 'correction-requested') return { ok: false, reason: correctionIssue(a) };
+    if (a.status !== 'confirmed') return { ok: false, reason: '受け手が実物（見本）で形式・粒度を確認していません。見本を受け手に見せ、確認を取ってから宣言してください（view: ' + a.form.view + '）' };
+  }
+}
+
 function measuredVerdict(entries, gaps, body) {
   for (const { id } of entries) {
     const gap = gaps.find(g => g.id === id);
-    if (gap?.ok !== true || gap.missing?.length) {
-      return { ok: false, reason: id + ' ' + (gap?.error || gap?.missing?.join(', ') || '網羅性未確認') };
+    if (gap?.ok !== true || gap.missing?.length || gap.missingItems?.length) {
+      return { ok: false, reason: id + ' ' + (gap?.error || gap?.formIssue || [...(gap?.missing ?? []), ...(gap?.missingItems ?? [])].join(', ') || '網羅性未確認') };
     }
   }
   const text = body.replace(/[０-９]/g, digit => digit.normalize('NFKC'));
@@ -114,27 +138,33 @@ function measuredVerdict(entries, gaps, body) {
   return { ok: true };
 }
 
-export function gateVerdict(text, ledger, gaps, deliveryIds = []) {
+function prepare(text, ledger, deliveryIds, recipient) {
   const body = plainText(text);
-  if (!hasDeclaration(body)) return { ok: true };
+  const link = linkIssue(text, ledger, recipient);
+  if (!hasDeclaration(body)) return link ?? { ok: true };
   const selected = selectDeliveries(text, ledger, deliveryIds);
-  return selected.ok === false ? selected : measuredVerdict(selected.entries, gaps, body);
+  if (selected.ok === false) return selected;
+  return acceptanceIssue(selected.entries) ?? link ?? { ...selected, body };
+}
+
+export function gateVerdict(text, ledger, gaps, deliveryIds = [], recipient) {
+  const selected = prepare(text, ledger, deliveryIds, recipient);
+  return selected.entries ? measuredVerdict(selected.entries, gaps, selected.body) : selected;
 }
 
 export async function runGate(text, options = {}) {
-  const body = plainText(text);
-  if (!hasDeclaration(body)) return { ok: true };
-  const selected = selectDeliveries(text, options.ledger ?? readLedger(), options.deliveryIds ?? []);
-  if (selected.ok === false) return selected;
+  if (!needsDeliveryCheck(text) && !/^\d+$/.test(text.trim())) return { ok: true };
+  const selected = prepare(text, options.ledger ?? readLedger(), options.deliveryIds ?? [], options.recipient);
+  if (!selected.entries) return selected;
   const gaps = await check({ ledger: selected, now: options.now }, options);
-  return measuredVerdict(selected.entries, gaps, body);
+  return measuredVerdict(selected.entries, gaps, selected.body);
 }
 
 if (isEntry(import.meta.url)) {
   try {
-    const { values } = parseArgs({ options: { file: { type: 'string' }, delivery: { type: 'string', multiple: true } } });
+    const { values } = parseArgs({ options: { file: { type: 'string' }, recipient: { type: 'string' }, delivery: { type: 'string', multiple: true } } });
     if (!values.file) throw Error('--file に報告文を指定してください');
-    const verdict = await runGate(readFileSync(values.file, 'utf8'), { deliveryIds: values.delivery });
+    const verdict = await runGate(readFileSync(values.file, 'utf8'), { recipient: values.recipient, deliveryIds: values.delivery });
     if (!verdict.ok) throw Error(verdict.reason);
     console.log('[recurring-delivery] 合格');
   } catch (error) {

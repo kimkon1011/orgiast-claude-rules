@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isEntry } from './is-entry.mjs';
-import { check, formatResult, readLedger } from './recurring-delivery-coverage.mjs';
+import { check, correctionIssue, formatResult, readLedger } from './recurring-delivery-coverage.mjs';
 
 const home = process.env.ORGIAST_HOME || homedir();
 const statePath = join(home, 'gb-reports', 'recurring-delivery', 'state.json');
@@ -42,6 +42,20 @@ export async function watch({ ledger, now = new Date(), listNames,
   // checkedAt は日本時間の暦日。7日経過の翌日から知らせる。
   const today = new Date(+new Date(now) + 9 * 3600000).toISOString().slice(0, 10);
   for (const [i, gap] of results.entries()) {
+    if (gap.acceptance === 'correction-requested') {
+      const a = ledger.entries[i].acceptance;
+      const c = a.correction;
+      if (c?.what && c.dueAt && c.owner) {
+        const key = gap.id + ':correction';
+        const hash = createHash('sha256').update(JSON.stringify([c.what, c.dueAt])).digest('hex');
+        const overdue = today > c.dueAt;
+        const daily = key + ':' + today;
+        active.set(key, hash);
+        if (overdue) active.set(daily, hash);
+        if (previous[overdue ? daily : key] !== hash)
+          lines.push('[recurring-delivery] ' + gap.id + (overdue ? ' 期限超過 ' : ' ') + correctionIssue(a));
+      }
+    }
     if (gap.acceptance === 'pending') {
       const entry = ledger.entries[i];
       const key = gap.id + ':acceptance';
@@ -66,9 +80,12 @@ export async function watch({ ledger, now = new Date(), listNames,
         : formatResult(ledger.entries[i], gap));
       continue;
     }
-    const hash = createHash('sha256').update(JSON.stringify([gap.id, gap.missing])).digest('hex');
+    if (!gap.missing.length && !gap.missingItems.length) continue;
+    const signature = [gap.id, gap.missing];
+    if (gap.missingItems.length) signature.push(gap.missingItems);
+    const hash = createHash('sha256').update(JSON.stringify(signature)).digest('hex');
     active.set(gap.id, hash);
-    if (previous[gap.id] !== hash) lines.push(formatResult(ledger.entries[i], gap));
+    if (previous[gap.id] !== hash) lines.push(formatResult(ledger.entries[i], { ...gap, formIssue: undefined }));
   }
   if (lines.length) await notify(lines.join('\n'));
   // 通知成功後だけ確定。解消した欠けは再発時に再通知する。
@@ -88,7 +105,7 @@ if (isEntry(import.meta.url)) {
     const report = await watch();
     const issues = report.results.filter(g => !g.ok);
     if (issues.length && values.json) console.log(JSON.stringify(report));
-    else for (const g of issues) console.log('[recurring-delivery] ' + g.id + ' ' + (g.error || '欠け: ' + g.missing.join(', ')));
+    else for (const g of issues) console.log('[recurring-delivery] ' + g.id + ' ' + (g.error || [g.formIssue, ...g.missing, ...g.missingItems].filter(Boolean).join(', ')));
     if (issues.some(g => g.error)) process.exitCode = 1;
   } catch (error) {
     console.error('[recurring-delivery] 見張り失敗: ' + error.message);

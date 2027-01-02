@@ -347,3 +347,46 @@ test('重複対策は状況表とsummaryに1件1行で出し、再計測で二�
     assert.match(text, /1110-000-again.*014.*unlock-request.*2回目/);
   }
 });
+
+const askCard = ['## EC-transfer 2026-12-15 11:55', '【金さんへ】', '```',
+  '次の順でお願いします。', '① 暗証番号を入れる', '```', ''].join('\n');
+
+test('依頼違反は初回だけ通知し、消えた後の再発は通知する。dry-runは書き込まない', async t => {
+  const f = fixture(t, '004', null);
+  f.write('summary-004.md', askCard + askCard);
+  const before = fs.readdirSync(f.dir);
+  const dry = await f.run(0, '--dry-run');
+  assert.equal(dry.askCards.length, 2);
+  assert.deepEqual(fs.readdirSync(f.dir), before);
+  assert.equal((await f.run()).appended, true);
+  const first = f.summary();
+  assert.match(first, /金さんへの依頼の様式違反（R-1682）: 004 EC-transfer — PLACE_LINE_MISSING\+PLACE_SERVICE_UNKNOWN/);
+  assert.equal(first.match(/R-1682/g).length, 1);
+  assert.doesNotMatch(first, /対応のお願い/);
+  const second = await f.run(15);
+  assert.deepEqual(second.askCards, dry.askCards);
+  assert.equal(second.appended, false);
+  assert.equal(f.summary(), first);
+  f.write('summary-004.md', '');
+  await f.run(30);
+  assert.deepEqual(JSON.parse(f.read('order-backlog-state.json')).askCardKeys, []);
+  f.write('summary-004.md', askCard);
+  assert.equal((await f.run(45)).appended, true);
+});
+
+test('取得失敗・走査失敗でも通知履歴を保ち、滞留計測を続ける', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(0) });
+  f.write('summary-004.md', askCard);
+  await f.run();
+  const base = (await import('./order-pickup-watch.mjs')).fixtureDeps(f.dir);
+  const args = ['--pcs', '004', '--now', iso(1), '--summary-file', path.join(f.dir, 'summary-000.md')];
+  const io = { ...base, read: name => name === 'summary-004.md' ? Promise.reject(new Error('offline')) : base.read(name) };
+  await runCli(args, { io });
+  const result = await runCli(args, { io: base, places: [{}] });
+  assert.equal(result.pcs[0].pending, 1);
+  assert.match(f.summary(), /依頼様式の走査に失敗: 004 .+/);
+  await f.run(2);
+  assert.equal(f.summary().match(/R-1682/g).length, 1);
+});

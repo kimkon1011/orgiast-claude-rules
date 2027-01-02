@@ -1,0 +1,167 @@
+[
+  {
+    "name": "11:32 文案を要約してローカルの保存先を案内",
+    "text": "2-1 ヒアリングの文案を送ってよいか。要点は日程の調整です。詳細は hidden_files/orgiast/jan02_0930_hearing_draft_v3_20270102_0930.md にあります。",
+    "expect": { "block": true, "codes": ["FULLTEXT_LOCAL_PATH", "FULLTEXT_POINTER_ONLY"] }
+  },
+  {
+    "name": "送信承認が要約だけ",
+    "text": "日程を調整する旨のメールを送ってよいですか。",
+    "expect": { "block": true, "codes": ["FULLTEXT_MISSING"] }
+  },
+  {
+    "name": "原文参照と抜き出しだけ",
+    "text": "1. 返信下書きを送ってよいか。\n「資料を明日お送りします。」\n【原文】file:C:/drafts/reply.md",
+    "expect": { "block": true, "codes": ["FULLTEXT_LOCAL_PATH"] }
+  },
+  {
+    "name": "文案の承認に文書URLだけ",
+    "text": "文案の承認をお願いします。https://docs.google.com/document/d/abc_123-xyz/edit",
+    "expect": { "block": true, "codes": ["FULLTEXT_DRAFT_NEEDS_INLINE"] }
+  },
+  {
+    "name": "文案の全文をフェンスで提示",
+    "text": "この文案で送ってよいか。\n```text\nお世話になっております。先日ご依頼いただいた資料を添付いたします。ご査収のほどよろしくお願いいたします。\n```",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "承認バッチの資料をスプレッドシートで提示",
+    "text": "承認バッチの資料です。https://docs.google.com/spreadsheets/d/abc_123/edit#gid=0",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "見積の承認にDriveファイル",
+    "text": "見積の承認をお願いします。https://drive.google.com/file/d/abc-123/view?usp=sharing",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "過去の投稿への誘導",
+    "text": "前のメッセージの文案でOKですか",
+    "expect": { "block": true, "codes": ["FULLTEXT_POINTER_ONLY"] }
+  },
+  {
+    "name": "承認済みの完了報告",
+    "text": "承認済みの資料の送付が完了しました。控えは hidden_files/log.pdf にあります。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "資料を伴わない二択",
+    "text": "案1と案2のどちらにするか決めてください。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "空白を除くと39字",
+    "text": "この本文を送ってよいか。\n```\nあああああああああああああああああああああああああああああああああああああああ　 \t\n```",
+    "expect": { "block": true, "codes": ["FULLTEXT_MISSING"] }
+  },
+  {
+    "name": "全文とローカルパスを併記",
+    "text": "文面の承認をお願いします。\n```\nお世話になっております。先日ご依頼いただいた資料を添付いたします。ご査収のほどよろしくお願いいたします。\n```\n控え C:\\drafts\\reply.txt",
+    "expect": { "block": true, "codes": ["FULLTEXT_LOCAL_PATH"] }
+  },
+  {
+    "name": "40字ちょうどのチルダフェンス",
+    "text": "LINEを出してよいですか。\n~~~\nああああああああああああああああああああああああああああああああああああああああ\n~~~",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "独立行の全文見出し",
+    "text": "この下書きを送ってよいか。\n【全文】\nお世話になっております。先日ご依頼いただいた資料を添付いたします。ご査収のほどよろしくお願いいたします。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "コロンの直後に本文",
+    "text": "文案の承認をお願いします。\n全文: お世話になっております。先日ご依頼いただいた資料を添付いたします。ご査収のほどよろしくお願いいたします。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "提案書のスライド",
+    "text": "提案書の可否を判断してください。https://docs.google.com/presentation/d/slides-1/edit",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "Driveのopenリンク",
+    "text": "申請の可否を決めてください。https://drive.google.com/open?id=a_b-2&usp=sharing",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "空のIDは全文URLにならない",
+    "text": "申請の承認をお願いします。https://drive.google.com/open?id=",
+    "expect": { "block": true, "codes": ["FULLTEXT_MISSING"] }
+  },
+  {
+    "name": "別サイトのPDFはローカル扱いしない",
+    "text": "資料の承認をお願いします。https://example.org/archive/plan.pdf",
+    "expect": { "block": true, "codes": ["FULLTEXT_MISSING"] }
+  },
+  {
+    "name": "資料の全文URLと相対パスを併記",
+    "text": "資料の承認をお願いします。https://drive.google.com/open?id=abc と reports/summary.json",
+    "expect": { "block": true, "codes": ["FULLTEXT_LOCAL_PATH"] }
+  },
+  {
+    "name": "隣の項目の全文URLは使わない",
+    "text": "1. 契約資料の承認をお願いします。\n2. 見積の承認をお願いします。https://drive.google.com/open?id=abc",
+    "expect": { "block": true, "codes": ["FULLTEXT_MISSING"] }
+  },
+  {
+    "name": "見出しの下にURLだけ",
+    "text": "メールを送ってよいですか。\n【全文】\nhttps://docs.google.com/document/d/very-long-document-id-for-testing/edit",
+    "expect": { "block": true, "codes": ["FULLTEXT_DRAFT_NEEDS_INLINE"] }
+  },
+  {
+    "name": "送信本文の番号を分割しない",
+    "text": "この文面で送ってよいか。\n```\n1. お世話になっております。会場への搬入についてご連絡いたします。\n2. 搬入口のご案内を同封しました。\n```",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "ふわの過去投稿 73314（original-text/prod-73314.md）",
+    "text": "誤りの報告です。実際に送った文面（全文）を記載します。先ほど訂正版を送りました。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "ふわの過去投稿 70815（original-text/prod-70815.md）",
+    "text": "依頼する文面は用意できます。送りますか。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "ふわの過去投稿 73941（実行指示の抜粋）",
+    "text": "- 粗利ルール：周知メールはなし、チェック項目の追加だけ指示しました。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "ふわの過去投稿 73924（判断済みの抜粋）",
+    "text": "精算の本筋は決定済みです。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "受信した見積の承認はメール送信の承認にしない",
+    "text": "メールで届いた見積の承認をお願いします。全文URL:https://drive.google.com/file/d/abc/view",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "LINEで受け取った資料の承認",
+    "text": "LINEで受け取った資料の可否を判断してください。<https://docs.google.com/document/d/abc/edit>",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "複数段落の送信本文",
+    "text": "メールを送ってよいですか。\n【全文】\nお世話になっております。\n\nご依頼いただいた資料を本日発送しました。到着まで今しばらくお待ちください。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "承認完了の報告は新たな依頼ではない",
+    "text": "申請の承認が完了しました。控えは /home/user/log.pdf にあります。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "承認バッチの処理報告",
+    "text": "承認バッチを処理しました。結果は hidden_files/a.md にあります。",
+    "expect": { "block": false, "codes": [] }
+  },
+  {
+    "name": "業者選定の自己判断報告",
+    "text": "私の判断で見積の品を購入しました。記録は /home/user/log.pdf にあります。",
+    "expect": { "block": false, "codes": [] }
+  }
+]

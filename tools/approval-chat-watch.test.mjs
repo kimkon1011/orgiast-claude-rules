@@ -403,6 +403,24 @@ test('操作依頼と番号違反は同じstateで一度だけ差し戻す', asy
   assert.deepEqual(state.formatRejectedSourceIds, ['op-1']);
 });
 
+test('11:32型の文案は同じ投稿を再処理しても全文の差し戻しを一度だけ記録する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-fulltext-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'fulltext', chatName: 'ふわ', id: 'fulltext-1', ts: '2027-01-02T11:32:00+09:00', fromKim: false,
+    text: '承認をお願いします。ヒアリングの文案を送ってよいか。詳細は hidden_files/orgiast/jan02_0930_hearing_draft_v3_20270102_0930.md にあります。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const args = { state: seededState([]), now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } };
+  await processBatch([message], args);
+  await processBatch([message], { ...args, now: args.now + 60000 });
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2027-01-02.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・全文】/g) || []).length, 1);
+  assert.match(push, /FULLTEXT_LOCAL_PATH・FULLTEXT_POINTER_ONLY: 項目1：/);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(events.filter(row => row.type === 'format-reject').map(row => row.codes),
+    [['FULLTEXT_LOCAL_PATH', 'FULLTEXT_POINTER_ONLY']]);
+  assert.deepEqual(args.state.formatRejectedSourceIds, [message.id]);
+});
+
 test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

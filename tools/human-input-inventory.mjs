@@ -172,7 +172,7 @@ async function cmdPushable(args) {
     try {
       const inventory = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
       for (const item of inventory.items || []) {
-        const result = checkInventoryItem(item, config);
+        const result = checkInventoryItem(item, config, inventory.case);
         if (result.valid && result.verdict === 'human') {
           validItems.push({ case: inventory.case, item, inventory });
         } else {

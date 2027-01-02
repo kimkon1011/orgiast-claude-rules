@@ -20,6 +20,7 @@
     "pretooluse-line-broadcast-guard",
     "oneoff-send-gate",
     "grobo-route-stop",
+    "human-input-inventory-gate",
     "recurrence-procedure-gate",
     "goal-pace-gate"
   ]

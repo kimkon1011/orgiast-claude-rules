@@ -15,6 +15,10 @@
     {
       "id": "mail-reset",
       "description": "AI が読める受信箱での再設定"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
     }
   ],
   "otp": [
@@ -29,6 +33,10 @@
     {
       "id": "resend",
       "description": "再送して AI が受け取る"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
     }
   ],
   "profile": [
@@ -43,12 +51,20 @@
     {
       "id": "past-forms",
       "description": "過去に同じ値を入れた記録・Drive 全文検索"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
     }
   ],
   "consent": [
     {
       "id": "delegated-scope",
       "description": "その作業の委任範囲に含まれるか。支払い・契約締結・審査申請の送信は対象外で、それらは approval に分類し直す"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
     }
   ],
   "approval": [],
@@ -60,6 +76,10 @@
     {
       "id": "grobo",
       "description": "グロボのブラウザ経路"
+    },
+    {
+      "id": "grobo-request",
+      "description": "グロボへの依頼を出した（tools/grobo-request.mjs）。返答で止まった段が分かった"
     }
   ]
 }

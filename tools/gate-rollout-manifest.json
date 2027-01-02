@@ -5,6 +5,7 @@
   ],
   "gates": {
     "goal-pace-gate": {"rollout":"deny","immediatePolicy":"2026-11-18 kim 指示: 目標の暗黙縮小とペース放置を全PC全アカウントで停止"},
+    "human-input-inventory-gate": { "rollout": "deny", "immediatePolicy": "20270102-2054-000: 本人への依頼前にグロボの停止記録を必須にする" },
     "grobo-route-stop": { "rollout": "deny", "distributedAt": "2026-12-29T00:00:00+09:00", "denyAfter": "2027-01-05T00:00:00+09:00" },
     "booth-event-report-check": { "rollout": "deny", "distributedAt": "2026-12-24T00:00:00Z", "denyAfter": "2026-12-31T00:00:00Z" },
     "claim-gate-stop": { "rollout": "deny", "immediatePolicy": "カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める" },

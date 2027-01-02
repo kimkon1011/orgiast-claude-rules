@@ -1,0 +1,256 @@
+[
+  {
+    "name": "16件の状態照会・調査の記載なし",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_MISSING",
+        "COVERAGE_UNCHECKED_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "1200 三昌商事の201件中5件しか開いていない",
+    "text": "三昌商事の状況を教えていただけますか\n【探した範囲】\nBeeper全チャット: 三昌商事 / 0件\nメール: 三昌商事 / ヒット 201件 / 開いた 5件 / 営業の下書きと共有通知のみ\nGoogle Drive: 三昌商事 / 3件中3件\nfreee: 三昌商事 / 0件\n過去の会話: 三昌商事 / 全件\ngb-reports: 三昌商事 / 0件\n案件フォルダ: 三昌商事 / 2件（全件確認）\n追いかけ台帳: 三昌商事 / 0件\ntl;dv: 三昌商事 / 1件中1件\nアイミツ: 三昌商事 / 0件\n案件一覧: 三昌商事 / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_SAMPLED"
+      ]
+    }
+  },
+  {
+    "name": "1215 会議記録だけ欠落",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "アイミツだけ欠落",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "全11か所に確認結果か未確認の理由あり",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ 未確認（ログイン不可）\n案件一覧: FIN / 1件中1件\n【未確認の範囲】アイミツ 未確認（ログイン不可）",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "freeeは理由付きの対象外",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: 対象外（状態の記録は置かない）\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "freeeの対象外に理由がない",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: 対象外\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "完了報告",
+    "text": "納品と請求処理が完了しました。台帳を更新済みです。",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "社外への質問メール",
+    "text": "お客様へ「ご検討状況はいかがでしょうか」",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_MISSING",
+        "COVERAGE_UNCHECKED_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "Wiki 23 渋井のWi-Fi契約会社を百瀬さんに聞く",
+    "text": "渋井のWi-Fiの契約会社を百瀬さんに聞く\n【探した範囲】\nBeeper全チャット: 渋井 Wi-Fi / 0件\nメール: 渋井 Wi-Fi / ヒット 2件 / 開いた 2件 / 発注を確認\nfreee: 渋井 Wi-Fi / 0件\n過去の会話: 渋井 Wi-Fi / 全件\ngb-reports: 渋井 Wi-Fi / 0件\n案件フォルダ: 渋井 Wi-Fi / 2件（全件確認）\n追いかけ台帳: 渋井 Wi-Fi / 0件\ntl;dv: 渋井 Wi-Fi / 1件中1件\nアイミツ: 渋井 Wi-Fi / 0件\n案件一覧: 渋井 Wi-Fi / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "見つかりませんでしたとの報告",
+    "text": "請求書は見つかりませんでした。",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_MISSING",
+        "COVERAGE_UNCHECKED_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "15件中3件・断定なし",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 15件中 3件 / 依頼を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "30件を全件開いた",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 30件 / 全件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "承認バッチの状況確認文案",
+    "text": "2-1. 社内への状況確認の文案を送ってよいか",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_MISSING",
+        "COVERAGE_UNCHECKED_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "件数がなければ警告だけ",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nドライブ: FIN / 発注書を確認\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": [
+        "COVERAGE_COUNT_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "未確認の範囲なし・別名と全角数字",
+    "text": "ご確認をお願いします。\n探した範囲:\nDiscord：全件\nGmail：０件\nドライブ：全件\nfreee: FIN / 0件\nチャット履歴：０件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\nfollowup：０件\nPlaud：０件\nPRONI：０件\n営業アプリ：０件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "20件ちょうど・断定なし",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / 20件中3件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "21件で1件読み残し",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / 21件中20件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_SAMPLED"
+      ]
+    }
+  },
+  {
+    "name": "少数でもメールの不在を断定",
+    "text": "Gmailでは記録なし。\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / 15件中3件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_SAMPLED"
+      ]
+    }
+  },
+  {
+    "name": "別の場所に限った不在報告",
+    "text": "Driveには記録がありませんでした。\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / 15件中3件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "行内の限定も断定に含める",
+    "text": "調査結果です。\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / 10件中1件 / 共有通知だけでした\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_SAMPLED"
+      ]
+    }
+  },
+  {
+    "name": "空白だけの理由では未確認にならない",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\n議事録: 未確認（　）\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "空の未確認欄",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_UNCHECKED_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "決裁だけを求める",
+    "text": "発注の承認をお願いします。残る作業は決済のみ。",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  },
+  {
+    "name": "見出しの後の行を数えない",
+    "text": "ファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: FIN / ヒット 2件 / 開いた 2件 / 発注を確認\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n【補足】\n案件一覧: 0件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_PLACE_MISSING"
+      ]
+    }
+  },
+  {
+    "name": "全体について不在を断定",
+    "text": "契約書は見つからない。\n【探した範囲】\nBeeper全チャット: FIN / 0件\nメール: 3件中0件\nGoogle Drive: FIN / 3件中3件\nfreee: FIN / 0件\n過去の会話: FIN / 全件\ngb-reports: FIN / 0件\n案件フォルダ: FIN / 2件（全件確認）\n追いかけ台帳: FIN / 0件\ntl;dv: FIN / 1件中1件\nアイミツ: FIN / 0件\n案件一覧: FIN / 1件中1件\n【未確認の範囲】なし",
+    "expect": {
+      "block": true,
+      "codes": [
+        "COVERAGE_SAMPLED"
+      ]
+    }
+  },
+  {
+    "name": "単純な完了報告に問題なし",
+    "text": "動作確認が完了しました。問題はありませんでした。",
+    "expect": {
+      "block": false,
+      "codes": []
+    }
+  }
+]

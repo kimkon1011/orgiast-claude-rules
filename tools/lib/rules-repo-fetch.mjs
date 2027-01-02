@@ -8,7 +8,7 @@ const repo = 'kimkon1011/orgiast-claude-rules';
 const api = `https://api.github.com/repos/${repo}`;
 const archive = `https://github.com/${repo}/archive/refs/heads/main.zip`;
 
-async function resolveToken({ token, deps = {} }) {
+export async function resolveToken({ token, deps = {} }) {
   try {
     if (token !== undefined) return token;
     if (deps.resolveToken) return await deps.resolveToken();

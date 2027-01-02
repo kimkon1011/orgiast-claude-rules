@@ -26,3 +26,16 @@ export function resolvePcNumber({ env = process.env, hostname = os.hostname(), m
   if (hostnameDigits) return hostnameDigits[1];
   return '';
 }
+
+// enabled は全台への適用。false のときも pcs に列挙した端末は対象。
+export function pcSelected(config, options) {
+  const titleLabel = /^[A-Za-z][A-Za-z0-9-]{1,15}$/;
+  const { enabled = false, pcs = [] } = config;
+  if (typeof enabled !== 'boolean' || !Array.isArray(pcs) || !pcs.every(pc =>
+    typeof pc === 'string' ? /^\d{3}$/.test(pc) || titleLabel.test(pc)
+      : Number.isInteger(pc) && pc >= 0 && pc <= 999)) return false;
+  if (enabled || !pcs.length) return enabled;
+  const pc = resolvePcNumber(options);
+  if (titleLabel.test(pc)) return pcs.includes(pc);
+  return /^\d{1,3}$/.test(pc) && pcs.some(value => Number(value) === Number(pc));
+}

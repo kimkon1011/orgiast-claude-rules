@@ -109,6 +109,23 @@ test('nextKim が空または なし の行は owner が kim でも escalate 対
   assert.equal(result.targets.length, 1);
   assert.ok(result.targets[0].text.includes('kim の承認が必要'));
 });
+test('nextKim が「なし（説明）」形式の行も escalate 対象外（先頭一致＋区切り文字）', async t => {
+  const opts = setup(t, [
+    { ...row(60), owner: 'kim-PC', nextKim: 'なし（kim-PC の電源を入れたままにしておけば自動で進む）' },
+    { ...row(61), owner: 'kim-PC', nextKim: 'なし (自動)' },
+    { ...row(62), owner: 'kim-PC', nextKim: '不要。自動で進む' },
+    { ...row(63), owner: 'kim-PC', nextKim: 'なしで良いか確認してください' },
+    { ...row(64), owner: 'kim-PC', nextKim: '不要品の処分を判断' },
+    { ...row(65), owner: 'kim-PC', nextKim: 'なし' },
+    { ...row(66), owner: 'kim-PC', nextKim: 'kim の承認が必要です' },
+    { ...row(67), owner: 'kim-PC', nextKim: 'なし. 自動で進む' },
+  ]);
+  const result = await escalateKimDecisions({ ...opts, dryRun: true });
+  assert.equal(result.targets.length, 3);
+  for (const decision of ['なしで良いか確認してください', '不要品の処分を判断', 'kim の承認が必要です']) {
+    assert.ok(result.targets.some(target => target.text.includes(decision)), decision);
+  }
+});
 test('message preserves decision text and caps context lengths', () => {
   const text = escalationText(row(60, { nextKim: 'あ'.repeat(2001), promise: '約'.repeat(201) }), now);
   assert.match(text, /判断待ち 2日/);

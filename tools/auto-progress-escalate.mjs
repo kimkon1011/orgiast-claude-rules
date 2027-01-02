@@ -193,7 +193,7 @@ export function isNoKimAction(text) {
     if (trimmed === kw) return true;
     if (trimmed.startsWith(kw)) {
       const next = trimmed[kw.length];
-      if (/^[（(【［〔｛「『）)】］〕｝」』、。，,：:—\-ー\s　\[]/.test(next)) return true;
+      if (/^[（(【［〔｛「『）)】］〕｝」』、。，,.：:—\-ー\s　\[]/.test(next)) return true;
     }
   }
   return false;

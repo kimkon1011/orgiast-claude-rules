@@ -29,7 +29,7 @@ function safeErrorName(error) {
   return errorCodes.has(code) ? code : errorNames.has(name) ? name : 'Error';
 }
 
-function removeTemp(dir) {
+export function removeTemp(dir) {
   try {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   } catch { /* Windows のロックが続く場合は次回以降に回収する。 */ }

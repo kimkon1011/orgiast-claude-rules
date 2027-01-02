@@ -23,6 +23,7 @@ export const HUMAN_INPUT_KIND_MAP = {
   profile: 'profile',
   consent: 'info',
   approval: 'action',
+  'login-approval': 'action',
   physical: 'action',
 };
 export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'fact', 'profile', 'info', 'action', 'tool', 'promise', 'payment'];
@@ -115,7 +116,8 @@ export function regexJudge(text) {
   const inventoryCheck = evaluateHumanInputText(body);
   for (const violation of inventoryCheck.violations) {
     const sentence = violation.sentence || inventoryCheck.hits[0].context;
-    items.push({ sentence, kind: 'HUMAN_INPUT_UNINVENTORIED', need: inferNeed(sentence), hard: true });
+    items.push({ sentence, kind: 'HUMAN_INPUT_UNINVENTORIED', need: inferNeed(sentence), hard: true,
+      ...(violation.routes && { reason: violation.routes }) });
   }
 
   const stopped = items.find(item => item.hard && ['ASK_KIM', 'GIVEUP'].includes(item.kind) && item.need !== 'promise');

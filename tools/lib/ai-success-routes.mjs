@@ -22,5 +22,8 @@ export function findRoutes(text, { kind } = {}) {
 }
 
 export function formatRoutes(routes) {
-  return routes.map(route => `- 成功経路 ${route.id}（${route.observedAt} 成功）: ${route.route} ／ ${route.humanOnly === 'なし' ? '本人の操作は不要' : `人がやるのは ${route.humanOnly} だけ`} ／ 出典 ${route.boardRef ?? route.source}`).join('\n');
+  return routes.map(route => {
+    const result = route.completed === false ? route.result : '成功';
+    return `- 成功経路 ${route.id}（${route.observedAt} ${result}）: ${route.route} ／ ${route.humanOnly === 'なし' ? '本人の操作は不要' : `人がやるのは ${route.humanOnly} だけ`} ／ 出典 ${route.boardRef ?? route.source}`;
+  }).join('\n');
 }

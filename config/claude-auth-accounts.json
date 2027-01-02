@@ -1,0 +1,8 @@
+{
+  "accounts": [
+    { "label": "kim", "configDir": "~/.claude", "host": "fuwa-vm", "owner": "ふわ", "route": "SR-006" },
+    { "label": "seisaku-team", "configDir": "~/.claude-seisaku", "host": "fuwa-vm", "owner": "ふわ", "route": "SR-006" },
+    { "label": "cr", "configDir": "~/.claude-cr", "host": "fuwa-vm", "owner": "ふわ", "route": "SR-006" },
+    { "label": "staff", "configDir": "~/.claude-社員", "host": "fuwa-vm", "owner": "ふわ", "route": "SR-006" }
+  ]
+}

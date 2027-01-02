@@ -69,6 +69,19 @@
       ]
     },
     {
+      "id": "task:private-rules-update",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "scope": "kim-only",
+      "spec": {
+        "name": "OrgiastPrivateRulesUpdate"
+      },
+      "description": "000 専用の作戦ボードから非公開の決まりを更新（30分ごと）",
+      "repair": [
+        "register-private-rules-update.mjs"
+      ]
+    },
+    {
       "id": "task:kimari-reader-sync",
       "type": "scheduled-task",
       "severity": "optional",

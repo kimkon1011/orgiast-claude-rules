@@ -533,8 +533,8 @@
     <div class="nav-container">
       <div class="brand-title" id="brandTitle">Japan Trade Show Intake</div>
       <div class="lang-switcher">
-        <button type="button" class="lang-btn active" id="btnLangEn">EN</button>
-        <button type="button" class="lang-btn" id="btnLangJa">JA</button>
+        <button type="button" class="lang-btn active" id="btnLangEn" data-test="lang-en">EN</button>
+        <button type="button" class="lang-btn" id="btnLangJa" data-test="lang-ja">JA</button>
       </div>
     </div>
   </header>
@@ -558,7 +558,7 @@
     <!-- Application Form Card -->
     <div class="card">
       <h2 class="card-title" id="formHeader">Exhibition Application Form</h2>
-      <form id="applyForm" novalidate>
+      <form id="applyForm" novalidate data-test="expo-apply-form">
         <div class="form-grid form-grid-2">
 
           <!-- Company Name -->
@@ -598,7 +598,7 @@
           <!-- Email -->
           <div class="form-group">
             <label for="email"><span id="lblEmail">Email Address</span><span class="required-tag">*</span></label>
-            <input type="email" id="email" name="email" placeholder="jane@example.com">
+            <input type="email" id="email" name="email" placeholder="jane@example.com" data-test="expo-apply-email">
             <div class="error-msg hidden" id="errEmail"></div>
           </div>
 
@@ -675,7 +675,7 @@
         </div>
 
         <div style="margin-top: 1.5rem; text-align: right;">
-          <button type="submit" class="btn btn-primary" id="btnSubmit">Submit Application</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmit" data-test="expo-apply-submit">Submit Application</button>
         </div>
       </form>
     </div>

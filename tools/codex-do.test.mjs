@@ -10,7 +10,7 @@ import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
 import { chainUnitExcess } from './timeout-waste-judge.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, isBackendPermanentlyBroken, rememberBackendPermanentlyBroken, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -1935,6 +1935,27 @@ test('cheap-first: 先頭レーンが unrecognized_model なら incompatible を
   const history = fs.readFileSync(path.join(home, '.claude', 'fallback-backend-history.jsonl'), 'utf8')
     .trim().split(/\r?\n/).map((line) => JSON.parse(line));
   assert.equal(history.some((row) => row.backend === 'cheap-code:deepseek' && row.outcome === 'incompatible'), true);
+  const health = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'lane-health.json'), 'utf8'));
+  assert.equal(health.lanes['cheap-code:deepseek'].reason, 'broken');
+  assert.equal(health.lanes['cheap-code:deepseek'].errorKind, 'unrecognized_model');
+  fs.writeFileSync(path.join(home, '.claude', 'openrouter.env'), 'OPENROUTER_API_KEY=test');
+  const candidates = () => resolveFallbackBackends(home, { taskKind: 'implement', executableAvailable: () => true });
+  const next = candidates();
+  assert.equal(next.some((backend) => backend.name === 'cheap-code:deepseek'), false);
+  health.lanes['cheap-code:deepseek'] = { alive: true };
+  fs.writeFileSync(path.join(home, '.claude', 'lane-health.json'), JSON.stringify(health));
+  assert.equal(candidates().some((backend) => backend.name === 'cheap-code:deepseek'), true);
+});
+
+test('恒久故障の記録は既存 lane-health を保ち、対象 backend だけ broken にする', () => {
+  const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'lane-health.json'), JSON.stringify({ probedAt: 'old', lanes: { gemini: { alive: true } } }));
+  rememberBackendPermanentlyBroken(home, 'cheap-code:deepseek', 'unrecognized_model', Date.parse('2026-11-18T00:00:00Z'));
+  assert.equal(isBackendPermanentlyBroken(home, 'cheap-code:deepseek'), true);
+  const health = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'lane-health.json'), 'utf8'));
+  assert.deepEqual(health.lanes.gemini, { alive: true });
+  assert.equal(health.lanes['cheap-code:deepseek'].probedAt, '2026-11-18T00:00:00.000Z');
 });
 
 test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれる', () => {
@@ -2923,7 +2944,7 @@ function runRouting(t, args, mocks, cooldown = null) {
   const read = (name) => {
     try { return fs.readFileSync(path.join(claude, name), 'utf8'); } catch { return ''; }
   };
-  return { ...result, ledger: read('executor-usage.jsonl').trim().split('\n').filter(Boolean).map(JSON.parse),
+  return { ...result, health: JSON.parse(read('lane-health.json') || '{}'), ledger: read('executor-usage.jsonl').trim().split('\n').filter(Boolean).map(JSON.parse),
     cooldown: JSON.parse(read('provider-cooldown.json') || '{}'),
     history: read('codex-limit-history.jsonl').trim().split('\n').filter(Boolean).map(JSON.parse) };
 }
@@ -2940,6 +2961,24 @@ test('Astra quota retreats to Sol, writes isolated cooldown/history and both led
   assert.equal(result.history.length, 1);
   assert.equal(result.history[0].model, ASTRA);
   assert.equal(result.history[0].pattern, "You've hit your usage limit");
+});
+
+test('quota 後の代替でも unrecognized_model による失敗だけを記録する', (t) => {
+  const warning = '[claude-code:unrecognized_model] {}';
+  for (const status of [3, 0]) {
+    const result = runRouting(t, ['--lane', 'astra', '説明して'], [
+      quotaResult, quotaResult, quotaResult, quotaResult,
+      { status, output: status === 0 ? 'done' : '', stderr: warning },
+    ]);
+    assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
+    const lane = result.health.lanes?.['cheap-code:deepseek'];
+    if (status === 0) {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(lane, undefined);
+    } else {
+      assert.equal(lane?.errorKind, 'unrecognized_model');
+    }
+  }
 });
 
 test('Astra and Sol quota proceed to cheap-code once', (t) => {
@@ -4009,6 +4048,7 @@ test('cheap-first: unrecognized_model warning + "OK" + status 0 は次レーン�
       CODEX_DO_MOCK_RESULTS: JSON.stringify([{ real: true }]),
     },
   });
+  assert.equal(isBackendPermanentlyBroken(home, 'gemini-cli'), false);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /代替 AI が成功したため/);
   assert.doesNotMatch(result.stdout, /executor=codex/);

@@ -225,6 +225,35 @@ export async function recover({
     add('空き容量', free.toFixed(2) + ' GiB' + (free < 2 ? ' warn' : ''), free < 2 && 'needs-human');
   } catch { add('空き容量', '確認失敗', 'failed'); }
 
+  let diskQuery;
+  if (platform === 'win32') {
+    const script = String.raw`
+$ErrorActionPreference='Stop'
+try {
+  $events=Get-WinEvent -FilterHashtable @{LogName='System'; Id=7,51,153; StartTime=(Get-Date).AddHours(-24)} -MaxEvents 200
+} catch {
+  if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
+  $events=@()
+}
+$rows=@($events | Group-Object Id,ProviderName | ForEach-Object {
+  $last=$_.Group[0]
+  $device=if ($last.Message -match '\\Device\\[\w.-]+(?:\\[\w-]+)*') { $Matches[0] }
+  [pscustomobject]@{Id=$last.Id; ProviderName=$last.ProviderName; Count=$_.Count; Latest=$last.TimeCreated.ToUniversalTime().ToString('o'); Device=$device}
+})
+ConvertTo-Json -InputObject $rows -Compress`;
+    const check = { name:'ディスクの警告', ok:true, detail:'確認失敗', action:null };
+    checks.push(check);
+    diskQuery = call('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], 8000, {})
+      .then(raw => {
+        const rows = JSON.parse(raw);
+        const parts = rows.map(e => 'Id' + e.Id + ' ×' + e.Count + '（' +
+          [e.Latest, e.Device, e.ProviderName].filter(Boolean).join('・') + '）');
+        check.ok = !parts.length;
+        check.detail = check.ok ? '直近24時間 0件' : '直近24時間 ' + parts.join(' ') +
+          ' R-1686: 交換を待たず、この部品を使う物（ページファイル・キャッシュ・検索の索引・ウイルス対策のスキャン・同期・自動タスク・AIの作業フォルダ）を洗い出し、元に戻せる方法で切り離して、前後の応答時間を測る';
+      }).catch(() => {});
+  }
+
   if (platform !== 'win32') add('タスク・作業役', 'skipped');
   else if (!/^\d{3}$/.test(pc)) add('PC番号', 'unknown', 'needs-human');
   else {
@@ -296,8 +325,11 @@ export async function recover({
       issues.delete('needs-login');
       issues.add('fixed');
       add('ログイン更新', '期限 ' + renewed.loginExpiresAt, null, '更新');
-      if (!boot) return { ...snapshot, state:'fixed', summary:summaries.fixed };
-      if (!checks.some(c => !c.ok && c.name !== 'ログイン' && c.name !== '使用量')) issues.delete('needs-human');
+      if (!boot) {
+        await diskQuery;
+        return { ...snapshot, state:'fixed', summary:summaries.fixed };
+      }
+      if (!checks.some(c => !c.ok && c.name !== 'ログイン' && c.name !== '使用量' && c.name !== 'ディスクの警告')) issues.delete('needs-human');
     } else if (renewed?.state === 'needs-login') add('ログイン更新', '本人かグロボの操作が要る', 'needs-login');
   }
   if (active && repairTasks) {
@@ -380,6 +412,7 @@ export async function recover({
   if (rebootResult?.result === 'failed') issues.add('failed');
   const state = platform !== 'win32' ? 'skipped' :
     ['needs-login', 'needs-human', 'failed', 'usage-wait', 'fixed'].find(s => issues.has(s)) || 'healthy';
+  await diskQuery;
   return { ...snapshot, state, summary: summaries[state] };
 }
 

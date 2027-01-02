@@ -421,6 +421,23 @@ test('11:32型の文案は同じ投稿を再処理しても全文の差し戻し
   assert.deepEqual(args.state.formatRejectedSourceIds, [message.id]);
 });
 
+test('R-1690 状態を聞く承認文案の調査漏れは同じ投稿につき一度だけ差し戻す', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ask-coverage-'));
+  const message = { chatID: 'coverage', chatName: 'ふわ', id: 'coverage-1', ts: '2027-01-02T11:50:00+09:00', fromKim: false,
+    text: '承認をお願いします。社内に以下を送ってよいか。\nファインスティール様 270201FIN の件、確定・納品完了・失注のどれか教えてください' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const args = { state: seededState([]), now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } };
+  await processBatch([message], args);
+  await processBatch([message], { ...args, now: args.now + 60000 });
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2027-01-02.md'), 'utf8');
+  assert.equal((push.match(/【差し戻し・探した範囲 R-1690】/gu) || []).length, 1);
+  assert.match(push, /COVERAGE_MISSING・COVERAGE_UNCHECKED_MISSING: 【探した範囲】/u);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(events.filter(row => row.type === 'format-reject').map(row => row.codes),
+    [['COVERAGE_MISSING', 'COVERAGE_UNCHECKED_MISSING']]);
+  assert.deepEqual(args.state.formatRejectedSourceIds, [message.id]);
+});
+
 test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

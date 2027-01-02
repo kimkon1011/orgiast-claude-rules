@@ -12,7 +12,7 @@ const CONDITIONAL = /(?:教えてもらえれば|いただければ|返事があ
 const SELF = /(?:私|こちら|Claude)(?:側)?(?:が|は)/iu;
 const mask = text => text.replace(/[^\r\n]/g, ' ');
 
-function stripExcluded(text) {
+export function stripExcluded(text) {
   let fence = null;
   let source = String(text || '').split(/(?<=\n)/u).map(line => {
     if (fence) {

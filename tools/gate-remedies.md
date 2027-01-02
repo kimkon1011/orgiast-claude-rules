@@ -401,6 +401,16 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 
 差し戻されたら、直近の入力を読み、依頼を進めるか質問に答える。同じゲートの Stop フィードバックに対する再試行では、再度の差し戻しを行わない。
 
+## warning-without-ledger-gate
+
+警告や先送りの文とその前後1文に、実行の証拠（PR の URL、送信ID、受付番号、messageID、読み戻し・実測の値）か実体台帳の `RL-<id>` を書く。引用、コード、事故・事実・経緯の説明、質問、解決済みの報告は対象外。Stop では軽い指摘として返し、作業の実行や承認の判定には介入しない。
+
+例として `node tools/reality-ledger.mjs warn --title "受付確認" --owner 011 --probe-kind file-regex --probe "receipt.txt|受付番号[0-9]+" --done true --next "受付記録を照合する"` の出力を使う。同じ件名と担当席で更新できる。期限は `--deadline ISO`、金さんの指摘がきっかけなら `--prompted` を付ける。
+
+- `tick --dry-run` で自席の実測値・差分・次の段を確認する。通常の `tick` では履歴を保存し、担当席または振替先の指示ファイルに追記する。`list --open --json` で未完了を、`summary-line` で日次の件数を読む。
+- `file-regex` は gb-reports 内の相対パス、`url-contains` は URL を指定し、いずれも `|検索値` と `--done true`（不一致で完了なら `false`）を使う。認証 Cookie は HTTPS の担当席で `--auth-env 環境変数名` から読む。`command` は担当席で読み取り専用のコマンドを登録する。空白を含む引数は JSON 配列にし、完了条件は標準出力の完全一致、`contains:` または `regex:` を使う。秘密は引数や出力に含めない。
+- `manual-evidence` は `close RL-<id> --evidence "実物の記録"` で閉じる。本人の操作が必要なら `warn` に `--human-step --grobo-request <id> --place <画面> --step <操作> --prepared-at <ISO> --verify-probe <確認方法>` を付ける。`ready-check RL-<id>` はグロボの停止記録、場所、1〜3手、30分以内の準備、確認方法を照合する。`push RL-<id> --dry-run` はプレビュー専用。通常の push は初回だけスマホ通知キューに積み、以後はふわへの依頼案と15分の予定案を順に出す。
+
 ## unregistered-promise-gate
 
 「この後の自動進行」に Claude の残作業がある場合は、同じセッションでこのターン中に `node tools/auto-progress.mjs --add-check --session <id> --check "<達成判定>" --deadline +2d --label "<作業名>" --next-claude "<次の作業>"` を実行する。宣言だけ、過去ターンの登録、バックグラウンド起動だけでは通らない。登録時刻 `checkRegisteredAt` は Stop の台帳更新でも引き継ぎ、現在ターンの開始以降かを照合する。memory の5回目の注意: check を時刻判定にしない。成果物があるときだけ exit 0。例外は `[AUTOPROGRESS-CHECK-OK: <理由>]`。

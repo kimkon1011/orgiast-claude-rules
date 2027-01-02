@@ -63,6 +63,7 @@ import { judge as judgeThirdPartyNudge } from './third-party-nudge-gate.mjs';
 import { evaluateShallowAnswer } from './shallow-answer-gate.mjs';
 import { judgeTurnLanguage } from './response-language-gate.mjs';
 import { evaluateUnregisteredPromise } from './unregistered-promise-gate.mjs';
+import { evaluateWarningWithoutLedger } from './warning-without-ledger-gate.mjs';
 import { evaluateHumanInputText } from './lib/human-input-inventory.mjs';
 import { evaluateSendTimingText } from './lib/send-timing.mjs';
 import { appendStopLedger, registerStopViolation, CAP_CONTEXT, splitRepeatedGateBlocks } from './lib/stop-recheck.mjs';
@@ -86,11 +87,12 @@ const home = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || proces
 // 共通の再試行上限（1ターン2回）を迂回していた専用ゲート（kim-inbox-relay・成果物リンク）にも同じターン内の上限を掛ける。
 export const SPECIAL_GATE_MAX_BLOCKS_PER_TURN = 2;
 // Warning-only: report-length, url-account, message-locator, third-party-nudge,
-// seat-name, shallow-answer, unregistered-promise; piggyback hints and the retry
+// seat-name, shallow-answer, unregistered-promise, warning-without-ledger,
+// silent-check-failure; piggyback hints and the retry
 // preface are never independent blocking reasons. Keep permission guards and
 // separately registered mail-send-approval/delete-approval/api-billing/
 // app-llm-cost/lane-repair-first gates blocking, outside this rewrite budget.
-export const LIGHT_GATES = ['report-length-gate', 'url-account-gate', 'message-locator-gate', 'third-party-nudge-gate', 'seat-name-gate', 'shallow-answer-gate', 'unregistered-promise-gate', 'silent-check-failure-gate'];
+export const LIGHT_GATES = ['report-length-gate', 'url-account-gate', 'message-locator-gate', 'third-party-nudge-gate', 'seat-name-gate', 'shallow-answer-gate', 'unregistered-promise-gate', 'silent-check-failure-gate', 'warning-without-ledger-gate'];
 export const FORM_GATES = ['handoff-quality-gate', 'manual-request-fullsteps-gate', 'manual-request-evidence-gate', 'handoff-info-guard', 'handoff-branch-coverage-gate', 'user-burden-gate', 'handoff-investigation-gate'];
 // Exempt presentation/repetition only. Permission, evidence, outstanding work and
 // other operational checks must still run on automatic periodic turns.
@@ -170,6 +172,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['urgent-blocker-wait-gate', () => judgeUrgentBlockerWait(ctx.assistantText, { sessionId: ctx.sessionId, home: home() })],
     ['third-party-nudge-gate', () => judgeThirdPartyNudge(ctx.assistantText)],
     ['unregistered-promise-gate', () => evaluateUnregisteredPromise(ctx.assistantText, { sessionId: ctx.sessionId, transcriptRaw: ctx.transcriptRaw, home: home() })],
+    ['warning-without-ledger-gate', () => evaluateWarningWithoutLedger(ctx.assistantText)],
     ['external-channel-unmonitored-gate', () => evaluateExternalChannelPromise(ctx.assistantText)],
     ['progress-cron-gate', () => evaluateProgressCron(ctx.input, { home: home() })],
     ['next-action-gate', () => judgeNextAction(ctx.assistantText, ctx.transcriptRaw, { ...ctx.input, session_id: ctx.sessionId }, { turnText: ctx.turnText })],

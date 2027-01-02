@@ -426,6 +426,12 @@
       "denyAfter": "2026-11-02T00:00:00Z",
       "pilotDeny": true
     },
+    "warning-without-ledger-gate": {
+      "rollout": "deny",
+      "distributedAt": "2027-01-02T00:00:00Z",
+      "denyAfter": "2027-01-09T00:00:00Z",
+      "pilotDeny": true
+    },
     "unverified-checkable-fact-gate": {
       "rollout": "deny",
       "distributedAt": "2026-12-13T00:00:00Z",

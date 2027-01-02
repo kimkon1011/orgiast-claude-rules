@@ -95,6 +95,75 @@ test('UserPromptSubmit combines additionalContext and the last valid successful 
     { ...output({ sessionTitle: 'failed' }), status: 1 }, { ...output({ sessionTitle: 'blocked' }), status: 2, stderr: 'blocked' }]);
   assert.deepEqual(JSON.parse(merged.stdout), { decision: 'block', reason: 'blocked', hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'context', sessionTitle: '999｜待機中' } });
 });
+const contextResult = (name, additionalContext, extra) => ({ name, ...output({ additionalContext, ...extra }) });
+test('prompt budget keeps rules first and short warnings in order, and only dedupes full deliveries', t => {
+  const opts = { home: fixture(t), sessionId: 'budget' };
+  const rules = '規'.repeat(7000), guide = '手順の概要\n' + '長'.repeat(5200);
+  const long = contextResult('guide.mjs', guide, { sessionTitle: 'first' });
+  const warning = { ...contextResult('stop.mjs', '要確認'), status: 2, stderr: 'blocked' };
+  const entry = contextResult('claude-entry-inject.mjs', rules, { sessionTitle: 'last' });
+  const medium = { name: 'plain', status: 0, stdout: '注'.repeat(1700) };
+  const merge = results => mergeResults('UserPromptSubmit', results, opts).payload;
+  const first = merge([long, medium, entry, warning]);
+  const text = first.hookSpecificOutput.additionalContext;
+  assert.ok(text.length <= 9500 && text.startsWith(rules + '\n[guide.mjs] 手順の概要'));
+  assert.ok(text.endsWith('\n' + medium.stdout + '\n要確認'));
+  assert.equal(first.hookSpecificOutput.sessionTitle, 'last');
+  assert.deepEqual([first.decision, first.reason], ['block', 'blocked']);
+  const file = text.match(/続きは Read ([^\n]+)/)[1];
+  assert.ok(path.isAbsolute(file) && file.startsWith(opts.home));
+  assert.equal(fs.readFileSync(file, 'utf8'), guide);
+  // Already delivered text must not consume space on the next prompt.
+  const next = contextResult('next.mjs', '追'.repeat(2000));
+  assert.equal(merge([medium, next, entry]).hookSpecificOutput.additionalContext, rules + '\n' + '追'.repeat(2000));
+  assert.equal(merge([long, medium, warning]).hookSpecificOutput.additionalContext, guide);
+  assert.equal(merge([long]).hookSpecificOutput.additionalContext, undefined);
+});
+
+test('exact prompt limit counts Japanese text and separators, other events keep their original order and size', t => {
+  const home = fixture(t);
+  const parts = ['文'.repeat(4999), '字'.repeat(4500)];
+  const input = parts.map((text, i) => contextResult('source' + i, text));
+  const context = event => mergeResults(event, input, { home }).payload.hookSpecificOutput.additionalContext;
+  assert.equal(context('UserPromptSubmit'), parts.join('\n'));
+  input.push(contextResult('claude-entry-inject.mjs', '決まり'));
+  assert.ok(context('UserPromptSubmit').startsWith('決まり\n[source0]'));
+  for (const event of ['SessionStart', 'PostToolUse', 'PreToolUse']) assert.equal(context(event), [...parts, '決まり'].join('\n'));
+});
+
+test('prompt overflow redacts before preview and storage, expires old files and reports failed writes', t => {
+  const home = fixture(t);
+  const long = contextResult('manual.mjs', 'token=sample-only\n' + '章'.repeat(9600));
+  const merge = () => mergeResults('UserPromptSubmit', [long], { home, sessionId: 'retry' }).payload.hookSpecificOutput.additionalContext;
+  const notice = merge();
+  const file = notice.split('続きは Read ')[1];
+  for (const value of [notice, fs.readFileSync(file, 'utf8')]) {
+    assert.match(value, /REDACTED/);
+    assert.doesNotMatch(value, /sample-only/);
+  }
+  fs.utimesSync(file, new Date(0), new Date(0));
+  assert.match(merge(), /続きは Read/);
+  assert.equal(fs.existsSync(file), false);
+  const blocked = path.join(home, 'file');
+  fs.writeFileSync(blocked, '');
+  const failure = mergeResults('UserPromptSubmit', [long], { home: blocked }).payload.hookSpecificOutput.additionalContext;
+  assert.match(failure, /^\[manual\.mjs\] .*保存失敗.*$/);
+});
+
+test('even many simultaneous references fit alongside full rules and a short warning', t => {
+  const home = fixture(t);
+  const rules = '規'.repeat(7000);
+  const inputs = Array.from({ length: 26 }, (_, i) => contextResult(`manual-${i}.mjs`, '資料'.repeat(600)));
+  inputs.push(contextResult('warning', '作業前に確認'), contextResult('claude-entry-inject.mjs', rules));
+  const text = mergeResults('UserPromptSubmit', inputs, { home }).payload.hookSpecificOutput.additionalContext;
+  assert.ok(text.length <= 9500 && text.startsWith(rules + '\n') && text.includes('作業前に確認'));
+  for (const { name } of inputs.slice(0, 26)) assert.ok(text.includes(name));
+  const index = fs.readFileSync(text.split('続きは Read ').at(-1), 'utf8');
+  const paths = index.split('\n').map(line => line.split('続きは Read ')[1]);
+  assert.equal(new Set(paths).size, 26);
+  for (const file of paths) assert.equal(fs.readFileSync(file, 'utf8'), '資料'.repeat(600));
+});
+
 test('Stop and PreToolUse do not emit sessionTitle', () => {
   for (const event of ['Stop', 'PreToolUse']) {
     assert.equal(mergeResults(event, [output({ sessionTitle: '999｜待機中' })]).stdout, '');

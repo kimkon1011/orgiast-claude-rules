@@ -7,12 +7,14 @@ const hash = value => createHash('sha256').update(String(value)).digest('hex');
 
 // Each source/block has its own last emitted hash: unrelated hooks and empty
 // polls must not reset it. Hash filenames keep session IDs out of filesystem paths.
-export function dedupeContext(text, { sessionId, source, home = process.env.ORGIAST_HOME || os.homedir() } = {}) {
+export function dedupeContext(text, { sessionId, source, home = process.env.ORGIAST_HOME || os.homedir(), record = true } = {}) {
   if (!text || !sessionId || !source) return text;
   const file = path.join(home, '.claude', 'state', 'context-dedupe', hash(sessionId), `${hash(source)}.json`);
   const digest = hash(text);
   let fd;
   try {
+    // Budgeting can preview the last delivery. Recheck under the lock at delivery.
+    if (!record) return JSON.parse(fs.readFileSync(file, 'utf8'))?.hash === digest ? '' : text;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     // Serialize source hooks that can run in different worker threads/processes.
     for (let attempt = 0; attempt < 20; attempt++) {

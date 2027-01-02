@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2027-01-02 14:05 JST
+# session-status  PC=018  host=018  updated 2027-01-02 16:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 377
+- 案件数: 374
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -38,7 +38,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 01/02 13:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 01/02 15:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-lane・停止・最終更新 12/26 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-ai-review-20261225・金さん待ち・最終更新 12/26 06:13、STATUS.mdあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・gakkai-shubo-tabs-call-check・停止・最終更新 12/17 20:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -247,11 +247,7 @@
 - 018・STATUS — 20261230-0900-fuwa-stopdup-000-to018-r2・完了・chaseNoChangeGate() を複数対象対応に修正し、テスト33項目通過（exit 0）。実物の order-018.md から取得した `20270101-0325-018-overdue-chase`（対象5件）を本番ポーラー `--once` が起動せず止め、そのログ行を元ID・本指示IDつきで summary-018 へ1回だけ記録（Dri・期限2027-01-01 12:00 JST（04:00 に完了）・次:なし（以後の同値催促は自動で止まる。対象の台帳 status／dueAt・承認カードの回答・`lahaina-instagram\.env` の出現・pace-018 の order-018.md 掲載のいずれかが変われば自動で起動する）
 - 018・order-018-20261230-0933-018-gakkai-jisseki-periodic-update・進行中・月次の検知タスク（OrgiastNxaJissekiMonthly、毎月1日09:30）は登録・実行確認済み。差分を提出Docへ反映する部分が自動化できておらず、担当も未定。・期限2026-12-31 12:00 JST・次:差分があるときだけ018のClaude Codeを起動してDocへ反映する仕組みを設計し、Codexに実装を渡す。summary-018を完了に更新する。タスクの実体 C:\Users\kimko\.claude\wt-nxa-scheduled-018 は消さない（公開リポジトリのため未push）。
 - 018・STATUS・進行中・指示 20261230-1056-018-inbound-gakkai-eeddca の振り分け1件は判定完了（不要）・summary-018.md 作成済み。付随の再発防止（inbound-router 誤配送の修正）を Codex に委譲し実行中（background ID bm1zku525）。・期限なし・次:Codex の結果（テスト pass と PR 着地）を確認する。失敗していれば別の安いレーンへ渡し直す。
-- 018・STATUS・完了・指示 20261230-1410-018-overdue-chase の全要件（対象4項目の最新実測＋summary-018 ローカル正本への本指示IDつき追記＋同期＋Drive 読み戻しのバイト一致確認）を満たした。完了に変わった項目は0件。・期限2026-12-30 20:15 JST（(2) の正式集計）・次:2026-12-30 20:15 JST 以降に `node ~/.claude/tools/cheap-route-24h-report.mjs`（dry-run なし）を実行し、(2) の正式24時間集計を summary-018 へ追記する。追いかけ台帳に登録済み。
-- 018・STATUS・完了・指示 20261230-1440-018-overdue-chase の対象4件の最新実測を取り、summary-018 ローカル正本へ追記・Drive 同期・読み戻し（サイズ1,460,855一致）まで確認済み・期限2026-12-30 20:15 JST（上記の正式集計）・次:2026-12-30 20:15 JST 以降に `node ~/.claude/tools/cheap-route-24h-report.mjs` を dry-run なしで実行し正式24h集計を追記（追いかけ台帳登録済み）
 - 018・order-018-20261230-1500-fuwa-pace-018・金さん待ち・指示 20261230-1500-fuwa-pace-018 の作業（学会領域の期限超過行の処理・打ち手6承認パックの提示文の最終形）は完了し、summary-018 に本指示IDで記録・Drive 読み戻し済み。残るのは金さんの承認3件（打ち手6の18社送付＋古い下書き削除／ナビ6社＋事務局1通の送信／担当PC未設定35件の割り当て）・期限打ち手6は 2027-01-05(火)18:00（1/7の枠を使う場合）・次:承認が出たら、打ち手6は18社へ送付（送信直前に候補日再確認・アッヴィとCSLベーリングの窓口を人のブラウザで確認）、ナビは7通を送信。岩田さん向けは調査結果の本文を作り承認に回す
-- 018・STATUS — 20261230-1510-018-overdue-chase・完了・対象4項目の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記、Drive 同期後の読み戻し（local===drive true / 検証11項目 ALL OK）まで確認した。・期限2026-12-30 15:50 JST（15:29 完了・達成）・次:なし（次の催促回は別セッション）。残る自走分は 2026-12-30 20:15 JST 以降の cheap-route-24h-report.mjs 正式集計（追いかけ台帳登録済み）。
-- 018・STATUS — 20261230-1540-018-overdue-chase・完了・対象4項目の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記。Drive 同期後の読み戻し（fileId 1WXOTvu6PQWPJmue2WhMT0xt8Vth6_tRp / 1,475,918 バイト / modifiedTime 2026-12-30T07:01:21.173Z）で記録の存在を確認済み。・期限本指示の期限 2026-12-30 16:20 JST — 16:02 時点で達成済み。・次:2026-12-30 20:15 JST 以降に `node ~/.claude/tools/cheap-route-24h-report.mjs`（dry-run なし）を実行し、(2) の正式24時間集計を summary-018 へ追記する（追いかけ台帳に登録済み）。
 - 018・STATUS — 20261230-1610-018-overdue-chase・完了・対象4項目の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記（13897行目）。Drive 同期後の読み戻し（fileId 1WXOTvu6PQWPJmue2WhMT0xt8Vth6_tRp / fileSize 1,482,131 バイト＝ローカルと一致 / modifiedTime 2026-12-30T07:23:56.715・期限本指示の期限 2026-12-30 16:50 JST — 16:26 時点で達成済み。・次:2026-12-30 20:15 JST 以降に `node ~/.claude/tools/cheap-route-24h-report.mjs`（dry-run なし）を実行し、(2) の正式24時間集計を summary-018 へ追記する（追いかけ台帳に登録済み）。
 - 018・STATUS・完了・指示ID 20261230-1640-018-overdue-chase の対象4項目の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記（+6,618バイト / 1,482,131→1,488,749）。Drive 同期後の読み戻し（fileId 1WXOTvu6PQWPJmue2WhMT0xt8Vth6_tRp / fileSiz・期限なし（本指示分は 17:20 期限に対し 16:58 完了）・次:2026-12-30 20:15 JST 以降に `node ~/.claude/tools/cheap-route-24h-report.mjs`（dry-run なし）を実行し (2) の正式24時間集計を summary-018 へ追記。金さん待ち2件（plan6-start 承認カード ki-20261215063002-3ff8 への回答 / 00
 - 018・STATUS — 20261230-1710-018-overdue-chase・完了・対象4項目の最新実測を取り、summary-018 ローカル正本へ本指示IDつきで追記、Drive 同期と読み戻し（指示ID含有・サイズ一致）まで確認済み・期限2026-12-30 17:50 JST（17:30 時点で達成済み）・次:なし（本指示分）。未完了の2項目は別の完了条件待ち — (1) plan6-start は承認カード ki-20261215063002-3ff8 への金さんの回答待ち、(2) cheapai-routing-zero は 2026-12-30 20:15 JST 以降の本実行（追いかけ台帳に登録済み）
@@ -310,6 +306,7 @@
 - 018・order-018-20270101-2100-018-fin-execute-0105・進行中・指示 20270101-2100-018-fin-execute-0105 の(3)は前倒しで完了（脚4本版・2本版の確定座標、電気別紙1の影響、備品実測、フリガナ調査を成果物Docへ確定）。(1)はカード台帳が000側のため018から実測不能で、kim-PC へ照会メールを送り配達済み・返答待ち。(2)は白川さんの体調不良と金さんの「ゆっくり休んでください・期限2027-01-05 18:00（内部締切）／申請の実期限 2027-01-07・次:1/4（月）18:00 に kim-PC からの返答（mail-1798809128121-ac506ff3）と承認カード ki-20261228162241-f1ac の状態を確認し、未回答なら段取り(a)の適用を summary-018 に記録する。1/5（火）09:30 に素材・ピット図を再実測、10:00 に確認シートの4問＋ピット図の5問目を白川さ
 - 018・STATUS・進行中・候補3枠の本文と全検査は合格済みだが、Beeper送信が000KimPCのゲートウェイ経由で、human-askチケットがゲートウェイ席に無く403で止まっている。kim-PCへ配置を依頼済み（fleet-mail mail-1798807899257-cab99f12・期限 2027-01-02 09:51）。週次チェックの対象リストの実体はふわへ照会済み・期限2027-01-02 12:00（内部締切。アイテム確定MTGの設定期限は 2027-01-03）・次:kim-PCがチケットを配置したら、rq-83f3beb279 の receipt を取り直して beeper-send を再実行し、Beeperで読み戻して送信を確認する。ふわの回答が来たら 270301FDL・271124FNL を対象リストへ追加して証跡を記録する。
 - 018・order-018-20270102-0900-fuwa-patrol-018・完了・最終更新 01/02 09:32、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 018・order-018-20270102-1500-fuwa-pace-018・完了・指示 20270102-1500-fuwa-pace-018 の2要素を両方実施。(1) usage 再取得は1回実行し 429 継続を usage-018.md と summary-018.md に記録。(2) 学会領域（NXA様 出展実績の月次自動化）の次の一手「本番の指示投入が実際に動くか」を実測し、タスク実動・差分0のno-op・テスト54件pass・期限2027-01-02 21:00 JST（完了済み）・次:次に差分が出る回（2027/02/01 09:30 の月次実行）で投入経路の本番初通過を確認する。Growi マニュアル3か所修正（GROWI-FIX.md）は 018 に認証が無く kim-PC 回答待ちのまま。
 - 018・order-poll-split-fix-duplicate・停止・最終更新 12/12 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・outputs・停止・最終更新 12/26 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -368,7 +365,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 01/02 14:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 01/02 16:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS（倉庫アプリ 全体見直し・実装）・金さん待ち（実装は本番へ反映済み。消耗品の毎朝処理は 12/27 朝に5品目の記録を確認済み）・本番は @114（commit 19ab840、2026-12-27 05:24 公開）。48件のうち40件が本番、5件が案内・切り替え待ち、3件が一部のみ。対応表は設計書の8章。・期限2026-12-28 09:00（次の現場の勤務は 12/28 10:00 から）・次:1) （確認済み）消耗品の毎朝処理。リピートタイ黒・白は 11/6 の購買依頼が未完了のため発注待ち 2) 現場への案内文の承認をもらい、送信と同時に新パスコードへ切り替え、`operatorAuthSetMode ["observe"]` を実行 3) 給与のスイッチは締めと振込の後。
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

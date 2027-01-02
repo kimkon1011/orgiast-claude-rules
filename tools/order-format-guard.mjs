@@ -352,11 +352,18 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   }
 
   // 1ファイルの失敗で他PCの修正や見張りを止めない。
+  // GWS proxy の制約エラー（403 operation_not_allowed / 413 response_too_large）は
+  // 環境起因であり監視の継続を妨げないため exit code 1 にしない（2027-01-03）。
   let code = 0;
+  const GWS_PROXY_REGEX = /channel gws: HTTP (?:403|413)\b/;
   async function attempt(label, run) {
     try { await run(); } catch (error) {
-      code = 1;
-      (injected.stderr ?? console.error)(label, error.message);
+      if (GWS_PROXY_REGEX.test(error.message)) {
+        (injected.stderr ?? console.error)(`${label}（GWS proxy 制約: ${error.message.split('channel gws:')[1]?.trim() ?? error.message}）`);
+      } else {
+        code = 1;
+        (injected.stderr ?? console.error)(label, error.message);
+      }
     }
   }
   if (!dry) await attempt('心拍', () => io.write(heartbeat(pc), JSON.stringify({ pc, at }) + '\n'));

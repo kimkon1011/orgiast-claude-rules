@@ -3488,8 +3488,12 @@ test('timeout 行の試行秒数は予算+kill猶予に収まる（kill で締�
 // forceTimer を ref にすることで、kill 後に孫が pipe を握っていても予算+猶予内で打ち切る。
 test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer ref 版）', () => {
   const dir = workDir();
-  const pathDirs = [];
+  // 非 Git の一時ディレクトリで、実機の git 等の起動時間を計測に混ぜない。
+  // Windows の taskkill は実物を使い、Path / PATH の重複も避ける。
+  const pathKey = Object.keys(process.env).find(key => key.toUpperCase() === 'PATH') || 'PATH';
+  let testPath;
   if (process.platform === 'win32') {
+    testPath = path.join(process.env.SystemRoot, 'System32');
     // resolveNativeCodex が APPDATA/npm/node_modules/@openai/codex/bin/codex.js を探すため、
     // そのパスに無出力で生き続ける fake codex を置く。
     const codexJsDir = path.join(dir, 'npm', 'node_modules', '@openai', 'codex', 'bin');
@@ -3500,8 +3504,8 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
     // PATH に無出力で生き続ける fake codex を置く。
     const binDir = path.join(dir, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(path.join(binDir, 'codex'), '#!/bin/sh\nsleep 10\n', { mode: 0o755 });
-    pathDirs.push(binDir);
+    fs.writeFileSync(path.join(binDir, 'codex'), '#!/bin/sh\n/bin/sleep 10\n', { mode: 0o755 });
+    testPath = binDir;
   }
   const timeoutSecs = 3;
   const graceMs = 1000;
@@ -3515,7 +3519,7 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
       ...process.env,
       ORGIAST_HOME: home,
       APPDATA: dir,
-      PATH: pathDirs.length ? pathDirs.join(path.delimiter) + path.delimiter + (process.env.PATH || '') : undefined,
+      [pathKey]: testPath,
       CODEX_DO_NATIVE_PROBE: 'present',
       CODEX_DO_TIMEOUT_KILL_GRACE_MS: String(graceMs),
       CODEX_DO_AUTH_MODE: 'apikey',
@@ -3528,10 +3532,10 @@ test('primary path timeout は予算+kill猶予+許容に収まる（forceTimer 
   });
   const elapsed = (Date.now() - started) / 1000;
   const allowed = timeoutSecs + (graceMs / 1000) + 2; // timeout + grace(1s) + jitter(2s)
-  assert.ok(result.status === 124 || result.timedOut || /timedOut|timeout/.test(result.stderr || ''),
+  assert.equal(result.status, 124,
     `codex が timeout しなかった: status=${result.status}, stderr=${(result.stderr || '').slice(-200)}`);
   assert.ok(elapsed < allowed,
-    `timeout が ${elapsed} 秒かかり、許容 ${allowed} 秒を超えた`);
+    `timeout が ${elapsed} 秒かかり、許容 ${allowed} 秒を超えた: ${result.stderr}`);
 });
 
 test('gemini が拒否3回の後に無音で停滞しても周期判定で打ち切り次のバックエンドへ進む', () => {

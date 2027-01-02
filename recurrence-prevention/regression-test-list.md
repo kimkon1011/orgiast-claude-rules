@@ -270,7 +270,7 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法・週次テスト: `node --test tools/goal-check.test.mjs`。
 - 効き目: 続行指示件数、ESCALATE件数、ask-classifier の STOP_AS_STATUS 件数を集計し、2027-01-31 に数え直す。
 
-## RT-47 AI間の依頼結果は受領を確かめるまで完了にしない（事故#113・R-1697）
+## RT-47 AI間の依頼結果は受領を確かめるまで完了にしない（R-1697）
 
 - 発端: 2027-01-02、グロボがふわへの結果を、届いたか確かめずに「送った」扱いにした（1件）。同じ夜、民泊の bot が結果を代表に運ばせた（1件）。
 - 仕組み: R-1697 の様式（送信元・宛先・依頼ID）と受領。ai-reply-receipt-check が、送信の読み戻しと受領の両方がそろったときだけ完了と判定する。送信はしない。

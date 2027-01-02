@@ -63,6 +63,23 @@ test('言い換えから異なる場面の本文を選ぶ', t => {
   for (const [prompt, title, color] of cases) assert.equal(ask(prompt), `${header}\n# ${title}\n${color}\n`);
 });
 
+test('実行漏れの確認は送信の完結と台帳の追跡を一緒に選ぶ', t => {
+  const { ask } = fixture(t, '# 決まった社内連絡\n青い封筒。\n# 送信の終わり方\n緑の印。\n# 共通台帳\n完了まで紫の札。\n');
+  for (const prompt of ['もう返したっけ？', 'まだ出してないよ', 'やるって言ってた件は？']) {
+    const out = ask(prompt);
+    for (const mark of ['青い封筒', '緑の印', '紫の札']) assert.ok(out.includes(mark), prompt);
+  }
+  assert.equal(ask('お菓子を出してくれる？'), '');
+});
+
+test('旅行や予約と書かれていなくても手配の変更から条件保持を選ぶ', t => {
+  const { ask } = fixture(t, '# 条件保持\n黄色の札を残す。\n');
+  for (const prompt of ['１９時より後の便で', '別の日にずらそう', '席を取り直せる？', '宿を取りなおして', '合計で５千円以内']) {
+    assert.match(ask(prompt), /黄色の札/, prompt);
+  }
+  for (const prompt of ['郵便番号を調べて', '議事録の誤字を直して']) assert.equal(ask(prompt), '');
+});
+
 test('英数字は単語単位で照合し、全角と大小文字を正規化する', t => {
   const { ask } = fixture(t, '# BOX12\n金属製\n# toolBox123\n木製\n# 503\n再試行');
   assert.equal(ask('ｂｏｘ１２の材質'), header + '\n# BOX12\n金属製\n');

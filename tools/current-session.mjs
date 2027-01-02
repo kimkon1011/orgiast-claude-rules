@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SessionStart / UserPromptSubmit hook（2026-08-26）
+// UserPromptSubmit hook（2026-08-26）
 // 「今どのセッションが生きているか」を記録する最小 hook。
 //  - /session-close skill から close-session.mjs が session_id を知るために使う
 //    （モデル側は session_id を直接持てないので、hook が渡す唯一の経路）
@@ -11,23 +11,10 @@ import path from "node:path";
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 
 
-function unsetWatchPolling() {
-  const { CLAUDE_ENV_FILE: file, CHOKIDAR_USEPOLLING, CHOKIDAR_INTERVAL } = process.env;
-  if (!file || CHOKIDAR_USEPOLLING !== '1' || CHOKIDAR_INTERVAL !== '10000') return;
-  const line = 'unset CHOKIDAR_USEPOLLING CHOKIDAR_INTERVAL';
-  try {
-    const content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (content.split(/\r?\n/).includes(line)) return;
-    const separator = content && !content.endsWith('\n') ? '\n' : '';
-    fs.appendFileSync(file, separator + line + '\n');
-  } catch { /* Bash用の設定に書けなくてもセッション記録は続ける */ }
-}
-
 async function main() {
 try {
   const raw = await readStdinWithTimeout();
   const o = JSON.parse(raw || "{}");
-  if (o.hook_event_name === 'SessionStart') unsetWatchPolling();
   const sessionId = o.session_id || "";
   if (sessionId) {
     const record = {

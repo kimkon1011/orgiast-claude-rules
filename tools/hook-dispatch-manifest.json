@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/claude-watch-env.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/session-start-rules.mjs\"",
         "timeout": 90
       },

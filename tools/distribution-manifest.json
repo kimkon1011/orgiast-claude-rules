@@ -167,6 +167,9 @@
     "auto-progress-resume-*-evidence.md": {
       "reason": "セッション再開結果の検証証跡。配布先PCの実行時参照なし"
     },
+    "news-proposal-x????-*.md": {
+      "reason": "X案件のニュース提案書はレビュー用の文書で、配布先PCの実行時参照なし"
+    },
     "PROMPT-*.md": {
       "reason": "kim が他セッションへ貼る指示文。実行時参照なし"
     },
